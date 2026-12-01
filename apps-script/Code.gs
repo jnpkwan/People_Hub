@@ -52,7 +52,7 @@ var SCHEMA = {
   Settings: ['Key', 'Value', 'Notes'],
   Photos: ['EmpID', 'Thumb', 'Photo', 'UpdatedAt', 'UpdatedBy'],
   ChangeLog: ['ChangedAt', 'EmpID', 'Field', 'OldValue', 'NewValue', 'ChangedBy'],
-  Stores: ['StoreCode', 'StoreName', 'Area', 'Address', 'RequiredMerchandisers', 'Active', 'Notes'],
+  Stores: ['StoreCode', 'StoreName', 'Island', 'Region', 'CoordinatorID', 'RequiredMerchandisers', 'Active'],
   Roster: ['RosterID', 'EmpID', 'StoreCode', 'Days', 'From', 'To', 'Notes'],
   ChecklistItems: ['Type', 'Item', 'Owner', 'DueDays', 'AppliesTo', 'Order'],
   Tasks: ['TaskID', 'EmpID', 'Type', 'Item', 'Owner', 'DueDate', 'Status', 'DoneDate', 'DoneBy', 'Notes'],
@@ -1657,9 +1657,9 @@ function report_(req, user) {
         .sort(function (a, b) { return b.Total - a.Total; }) };
   } else if (type === 'roster') {
     var st2 = stores_({});
-    out = { title: 'Store coverage ' + st2.date, columns: [C('StoreCode', 'Store code'), C('StoreName', 'Store'), C('Area', 'Area'), C('Required', 'Required per day', 'num')]
+    out = { title: 'Store coverage ' + st2.date, columns: [C('StoreName', 'Store'), C('Island', 'Island'), C('Region', 'Region'), C('Coordinator', 'Coordinator'), C('Required', 'Required per day', 'num')]
       .concat(DAYS.map(function (d) { return C(d, d, 'num'); })).concat([C('WeekGaps', 'Days short this week', 'num'), C('People', 'Assigned')]),
-      rows: st2.stores.map(function (x) { var o = { StoreCode: x.StoreCode, StoreName: x.StoreName, Area: x.Area, Required: x.Required, WeekGaps: x.WeekGaps,
+      rows: st2.stores.map(function (x) { var o = { StoreName: x.StoreName, Island: x.Island, Region: x.Region, Coordinator: x.Coordinators.join(', '), Required: x.Required, WeekGaps: x.WeekGaps,
         People: st2.roster.filter(function (r) { return r.StoreCode === x.StoreCode; }).map(function (r) { return r.Name + ' (' + r.Days + ')'; }).join('; ') }; DAYS.forEach(function (d) { o[d] = x.Week[d]; }); return o; }) };
   } else if (type === 'expiring') {
     out = { title: 'Expiring and missing records', columns: [C('EmpID', 'Employee ID'), C('Name', 'Name'), C('DocType', 'Document'), C('State', 'State'), C('ExpiryDate', 'Expires', 'date'), C('Number', 'Number')], rows: docRecords_({ expiring: true }, user) };
@@ -1785,7 +1785,7 @@ function storeMap_() { var m = {}; rows_('Stores').forEach(function (s) { if (s.
 function myStores_(e, date) {
   var sm = storeMap_();
   return rows_('Roster').filter(function (r) { return r.EmpID === e.EmpID && rosterActive_(r, date); })
-    .map(function (r) { var st = sm[r.StoreCode] || {}; return { StoreCode: r.StoreCode, StoreName: st.StoreName || r.StoreCode, Area: st.Area || '', Days: Object.keys(daySet_(r.Days)).join(', ') }; });
+    .map(function (r) { var st = sm[r.StoreCode] || {}; return { StoreCode: r.StoreCode, StoreName: st.StoreName || r.StoreCode, Region: st.Region || st.Area || '', Days: Object.keys(daySet_(r.Days)).join(', ') }; });
 }
 function isFieldStaff_(s) { return /merchandiser/i.test(s.Level || '') || /merchandis/i.test(s.Department || '') || /merchandiser/i.test(s.Position || ''); }
 
@@ -1800,13 +1800,14 @@ function stores_(req) {
     DAYS.forEach(function (d) { week[d] = roster.filter(function (r) { return r.StoreCode === code && daySet_(r.Days)[d]; }).length; });
     var todayList = roster.filter(function (r) { return r.StoreCode === code && daySet_(r.Days)[dow]; });
     var avail = todayList.filter(function (r) { return !onLeave[r.EmpID]; }).length;
-    return { StoreCode: code, StoreName: st.StoreName || code, Area: st.Area || '', Address: st.Address || '', Required: req_, Active: st.Active !== 'N', Notes: st.Notes || '',
+    var cid = String(st.CoordinatorID || '').trim();
+    return { StoreCode: code, StoreName: st.StoreName || code, Island: st.Island || '', Region: st.Region || st.Area || '', CoordinatorID: cid, Coordinator: names[cid] || '', Required: req_, Active: st.Active !== 'N',
       Today: todayList.map(function (r) { return { EmpID: r.EmpID, Name: names[r.EmpID], OnLeave: !!onLeave[r.EmpID] }; }),
       Available: avail, Gap: st.Active === 'N' ? 0 : Math.max(0, req_ - avail),
       Week: week, WeekGaps: st.Active === 'N' ? 0 : DAYS.filter(function (d) { return d !== 'Sun' && week[d] < req_; }).length,
       People: uniq_(roster.filter(function (r) { return r.StoreCode === code; }).map(function (r) { return names[r.EmpID]; })),
-      Coordinators: uniq_(roster.filter(function (r) { return r.StoreCode === code && supOf[r.EmpID] && names[supOf[r.EmpID]]; }).map(function (r) { return names[supOf[r.EmpID]]; })) };
-  }).sort(function (a, b) { return (b.Gap - a.Gap) || (b.WeekGaps - a.WeekGaps) || String(a.StoreName).localeCompare(String(b.StoreName)); });
+      Coordinators: names[cid] ? [names[cid]] : uniq_(roster.filter(function (r) { return r.StoreCode === code && supOf[r.EmpID] && names[supOf[r.EmpID]]; }).map(function (r) { return names[supOf[r.EmpID]]; })) };
+  }).sort(function (a, b) { return String(a.StoreName).localeCompare(String(b.StoreName)); });
   var assigned = {}; roster.forEach(function (r) { assigned[r.EmpID] = 1; });
   var unassigned = act.filter(function (e) { var s = summary_(e, false); return isFieldStaff_(s) && !assigned[e.EmpID]; })
     .map(function (e) { var s = summary_(e, false); return { EmpID: e.EmpID, Name: s.Name, Position: s.Position, Thumb: th[e.EmpID.toUpperCase()] || '' }; });
@@ -1822,21 +1823,31 @@ function stores_(req) {
     var g = teams[sid] = teams[sid] || (function () { var ss = summary_(emp_(sid), false); return { EmpID: sid, Name: names[sid], Position: ss.Position, Thumb: th[sid.toUpperCase()] || '', People: [] }; })();
     g.People.push(o);
   });
-  return { date: t, day: dow, stores: stores, unassigned: unassigned, roster: rosterOut, field: field,
+  stores.forEach(function (x) { var cid = x.CoordinatorID; if (!cid || !names[cid]) return;
+    var g = teams[cid] = teams[cid] || (function () { var ss = summary_(emp_(cid), false); return { EmpID: cid, Name: names[cid], Position: ss.Position, Thumb: th[cid.toUpperCase()] || '', People: [] }; })();
+    g.Stores = (g.Stores || 0) + 1; });
+  return { date: t, day: dow, stores: stores, unassigned: unassigned, roster: rosterOut, field: field, hasRoster: roster.length > 0,
     teams: Object.keys(teams).map(function (k) { return teams[k]; }).sort(function (a, b) { return String(a.Name).localeCompare(String(b.Name)); }), noSupervisor: noSup,
-    empty: stores.filter(function (x) { return x.Active && !x.People.length; }).map(function (x) { return { StoreCode: x.StoreCode, StoreName: x.StoreName, Area: x.Area }; }),
+    empty: stores.filter(function (x) { return x.Active && !x.People.length; }).map(function (x) { return { StoreCode: x.StoreCode, StoreName: x.StoreName, Region: x.Region, Island: x.Island }; }),
     totals: { empty: stores.filter(function (x) { return x.Active && !x.People.length; }).length, stores: stores.filter(function (x) { return x.Active; }).length, gapsToday: stores.reduce(function (a, x) { return a + x.Gap; }, 0), uncovered: stores.filter(function (x) { return x.Active && x.Gap > 0; }).length } };
 }
 
 function saveStore_(req, user) {
-  var f = req.store || {}, code = String(f.StoreCode || '').trim().toUpperCase();
-  if (!/^[A-Z0-9._-]{1,24}$/.test(code)) fail_('Store code: letters, numbers, dot or dash, up to 24.');
-  if (!String(f.StoreName || '').trim()) fail_('Enter the store name.');
-  var reqd = num_(f.RequiredMerchandisers, 1); if (!(reqd >= 0 && reqd <= 20)) fail_('Required merchandisers must be 0–20.');
-  var row = { StoreCode: code, StoreName: String(f.StoreName).trim(), Area: String(f.Area || '').trim(), Address: String(f.Address || '').trim(), RequiredMerchandisers: reqd, Active: f.Active === 'N' ? 'N' : 'Y', Notes: String(f.Notes || '').trim() };
-  var ex = rows_('Stores').filter(function (x) { return x.StoreCode === code; })[0];
+  var f = req.store || {}, name = String(f.StoreName || '').trim(), code = String(f.StoreCode || '').trim().toUpperCase();
+  if (!name) fail_('Enter the store name.');
+  var all = rows_('Stores');
+  if (all.some(function (x) { return String(x.StoreName).trim().toLowerCase() === name.toLowerCase() && x.StoreCode !== code; })) fail_('There’s already a store called ' + name + '.');
+  if (!code) { // internal key only; never shown
+    var base = name.toUpperCase().replace(/[^A-Z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 20) || 'STORE', c = base, n = 2;
+    while (all.some(function (x) { return x.StoreCode === c; })) c = base + '-' + n++;
+    code = c;
+  }
+  var reqd = num_(f.RequiredMerchandisers, 1); if (!(reqd >= 0 && reqd <= 20)) fail_('Merchandisers needed must be 0–20.');
+  var cid = String(f.CoordinatorID || '').trim(); if (cid) cid = emp_(cid).EmpID;
+  var row = { StoreCode: code, StoreName: name, Island: String(f.Island || '').trim(), Region: String(f.Region || '').trim(), CoordinatorID: cid, RequiredMerchandisers: reqd, Active: f.Active === 'N' ? 'N' : 'Y' };
+  var ex = all.filter(function (x) { return x.StoreCode === code; })[0];
   if (ex) update_('Stores', ex, row); else append_('Stores', [row]);
-  return true;
+  return row;
 }
 
 function saveRoster_(req, user) {
@@ -2100,7 +2111,10 @@ function inbox_(req, user) {
     // ---- Stores
     if (rows_('Stores').length) {
       var st = stores_({});
-      if (st.empty.length) F('high', 'Stores', plural(st.empty.length, 'store') + ' with no merchandiser', 'No one is assigned on any day.', '#/team/stores', 'Assign', st.empty.map(function (x) { return x.StoreName; }));
+      if (!st.hasRoster) F('med', 'Stores', 'No merchandisers assigned to stores yet', st.totals.stores + ' active stores are set up. Assign merchandisers so coverage and gaps can be tracked.', '#/team/stores', 'Assign');
+      else if (st.empty.length) F('high', 'Stores', plural(st.empty.length, 'store') + ' with no merchandiser', 'No one is assigned on any day.', '#/team/stores', 'Assign', st.empty.map(function (x) { return x.StoreName; }));
+      var noCo = st.stores.filter(function (x) { return x.Active && !x.Coordinator; });
+      if (noCo.length) F('low', 'Stores', plural(noCo.length, 'store') + ' with no coordinator', '', '#/team/stores', 'Assign', noCo.map(function (x) { return x.StoreName; }));
       var short = st.stores.filter(function (x) { return x.Active && x.People.length && x.Gap > 0; });
       if (short.length) F('high', 'Stores', plural(short.length, 'store') + ' short today', 'Someone is on leave or not rostered for ' + st.day + '.', '#/team/stores', 'Cover', short.map(function (x) { return x.StoreName + ' · short ' + x.Gap; }));
       var wkShort = st.stores.filter(function (x) { return x.Active && x.People.length && !x.Gap && x.WeekGaps; });
@@ -2142,6 +2156,12 @@ function inbox_(req, user) {
     var noReg = act.filter(function (e) { return /^regular/i.test(String(e.EmploymentStatus || '')) && !e.RegularizationDate; });
     if (noReg.length) F('low', 'People', plural(noReg.length, 'regular employee') + ' with no regularization date', 'Leave counts from an assumed date (hire + ' + probMonths + ' months). Enter the real date under Employment → Edit to be exact.', '#/team/people', 'Open',
       noReg.map(function (e) { return nm[e.EmpID] + ' · assumed ' + fmt(regDate_(e)); }));
+    var histIds = {}; rows_('History').forEach(function (h) { if (h.EmpID) histIds[String(h.EmpID).toUpperCase()] = 1; });
+    var noRole = act.filter(function (e) { return !histIds[e.EmpID.toUpperCase()]; });
+    if (noRole.length) F('high', 'People', plural(noRole.length, 'person', 'people') + ' with no role on file', 'Position, level and pay come from the History tab. Record a change on their profile, or check that the History EmpID matches.', '#/team/people', 'Open', noRole.map(function (e) { return nm[e.EmpID] + ' · ' + e.EmpID; }));
+    var empIds = {}; all.forEach(function (e) { empIds[e.EmpID.toUpperCase()] = 1; });
+    var orphans = uniq_(rows_('History').filter(function (h) { return h.EmpID && !empIds[String(h.EmpID).toUpperCase()]; }).map(function (h) { return String(h.EmpID); }));
+    if (orphans.length) F('high', 'People', plural(orphans.length, 'History row') + ' with an ID that isn’t in Employees', 'Usually a typo in the EmpID. Fix it in the History tab so the role shows.', '', '', orphans);
     var noHire = act.filter(function (e) { return !e.HireDate; });
     if (noHire.length) F('med', 'People', plural(noHire.length, 'person', 'people') + ' with no hire date', 'Tenure, anniversaries and leave can’t be exact without it.', '#/team/people', 'Open', noHire.map(function (e) { return nm[e.EmpID]; }));
     if (reg.length) F(reg.some(function (x) { return x.indexOf('was due') >= 0; }) ? 'high' : 'med', 'People', plural(reg.length, 'regularization') + ' due within 30 days', 'Probation can’t legally run past 6 months. Decide and record it.', '#/team', 'Review', reg);
@@ -2381,6 +2401,10 @@ function setup() {
   Object.keys(SCHEMA).forEach(function (name) {
     var sh = ss.getSheetByName(name) || ss.insertSheet(name);
     var want = SCHEMA[name];
+    if (name === 'Stores' && sh.getLastColumn()) {
+      var hs = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0];
+      if (hs.indexOf('Region') < 0 && hs.indexOf('Area') >= 0) sh.getRange(1, hs.indexOf('Area') + 1).setValue('Region');
+    }
     if (name === 'Employees' && sh.getLastColumn()) {
       var old = { PinHash: 'PasswordHash', PinSalt: 'PasswordSalt', PinMustChange: 'MustChangePassword' };
       sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].forEach(function (h, i) { if (old[h]) sh.getRange(1, i + 1).setValue(old[h]); });
@@ -2640,9 +2664,9 @@ function seedDemo() {
   ]);
   append_('EvalScores', srows);
   append_('Stores', [
-    { StoreCode: 'DEMO-S014', StoreName: 'Davao – Store 014', Area: 'Davao City', RequiredMerchandisers: 1, Active: 'Y' },
-    { StoreCode: 'DEMO-S022', StoreName: 'Tagum – Store 022', Area: 'Tagum', RequiredMerchandisers: 1, Active: 'Y' },
-    { StoreCode: 'DEMO-S031', StoreName: 'Panabo – Store 031', Area: 'Panabo', RequiredMerchandisers: 1, Active: 'Y' }]);
+    { StoreCode: 'DEMO-S014', StoreName: 'Davao – Store 014', Island: 'Mindanao', Region: 'DAVAO', CoordinatorID: 'DEMO-004', RequiredMerchandisers: 1, Active: 'Y' },
+    { StoreCode: 'DEMO-S022', StoreName: 'Tagum – Store 022', Island: 'Mindanao', Region: 'DAVAO', CoordinatorID: 'DEMO-004', RequiredMerchandisers: 1, Active: 'Y' },
+    { StoreCode: 'DEMO-S031', StoreName: 'Panabo – Store 031', Island: 'Mindanao', Region: 'DAVAO', RequiredMerchandisers: 1, Active: 'Y' }]);
   append_('Roster', [
     { RosterID: 'DEMO-R1', EmpID: 'DEMO-005', StoreCode: 'DEMO-S014', Days: 'Mon,Wed,Fri', From: '2026-01-01' },
     { RosterID: 'DEMO-R2', EmpID: 'DEMO-005', StoreCode: 'DEMO-S022', Days: 'Tue,Thu,Sat', From: '2026-01-01' },

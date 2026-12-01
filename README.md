@@ -73,7 +73,7 @@ HR and Training staff see one work list (Today, People, Stores, Leave, Payroll, 
 
 ## Stores, onboarding, records, cases
 
-- **Stores & roster**: add stores with merchandisers needed per day, assign people to stores and days. Shows stores with no one, coverage today and this week, coordinator → merchandiser → store lines, and field staff without a store.
+- **Stores**: each store has a name, island, region, coordinator and merchandisers needed per day (the StoreCode column is an internal key; leave it alone). Filter by island, region, coordinator or status; assign merchandisers to stores and days; see who's working today, the week at a glance, and stores with nobody. Coordinator → merchandiser lines come from each merchandiser's Supervisor.
 - **People → Onboarding**: adding an employee starts onboarding; setting a separation date starts offboarding. Tasks come from the **ChecklistItems** tab (edit freely). Employee-owned tasks show on the employee's Home; supervisor-owned ones on My team.
 - **People → Records**: clearances, medicals, health cards, contracts with expiry dates. Warning window = `ExpiryWarningDays`.
 - **People → Cases**: incident and discipline log. Enforces the twin-notice minimum: no decision before an explanation is received or 5 calendar days pass after the NTE.
@@ -158,6 +158,10 @@ Either layout works; headers are matched by name:
 - Raw biometric punches: `EmpID` (or AC-No / User ID) + `DateTime` / `Check Time`. First punch = in, last = out.
 
 Dates as YYYY-MM-DD or MM/DD/YYYY. Re-uploading a day replaces it but keeps OT already entered. Rejected lines are listed after import.
+
+## Data checks
+
+Today flags anyone with **no role on file** (no History row) and any **History row whose EmpID isn't in Employees**, which is usually a typo. Roles, levels and pay only show when the IDs match exactly.
 
 ## Rules for the Sheet
 
