@@ -136,6 +136,7 @@ var SETTINGS_DEFAULTS = [
   ['LeaveLowDays', '1', 'Today flags people with this many leave days left or fewer (and anyone over their allocation).'],
   ['RemittanceDueDay', '10', 'Day of the month Today reminds you to remit SSS, PhilHealth, Pag-IBIG and file 1601-C for the month before. Match it to your actual due dates.'],
   ['CalendarId', '', 'Optional. Google Calendar IDs, comma-separated (Calendar settings → Integrate calendar → Calendar ID). Calendars from other Google accounts work once shared with the account that owns this Sheet (See all event details). Next 30 days show on Today.'],
+  ['UseAttendance', 'N', 'N = no attendance yet: payroll pays every scheduled workday, minus unpaid leave. Put OT and holiday work in PayAdjustments. Y = payroll uses uploaded fingerprint attendance (absences, lates, OT) and the portal shows attendance pages.'],
   ['NoLoginLevels', 'Merchandiser,Roving Merchandiser', 'Job levels that never log in (comma-separated; None = everyone can). Their records are kept by HR and their coordinator (supervisor), who can log their leave.'],
   ['NoEmailLevels', 'Merchandiser,Roving Merchandiser', 'Job levels that never get People Hub emails (comma-separated; None = no exceptions).'],
   ['EmailSenderName', 'Acacia People Hub', 'Name shown as the sender of People Hub emails.'],
@@ -249,6 +250,7 @@ var ACTIONS = {
   saveCase: A_(saveCase_, { role: 'HR', write: true }),
   bir2316: A_(bir2316_, { role: 'HR' }),
   inbox: A_(inbox_, { role: 'Training' }),
+  bundle: A_(bundle_),
   removePhoto: A_(removePhoto_, { write: true })
 };
 
@@ -504,7 +506,7 @@ function summary_(e, withPay) {
   var o = {
     EmpID: e.EmpID, Name: name_(e), FirstName: e.FirstName, LastName: e.LastName,
     Position: c.Position || '', Level: c.Level || '', Department: c.Department || '', Location: c.Location || '',
-    EmploymentStatus: e.EmploymentStatus, HireDate: e.HireDate, RegularizationDate: e.RegularizationDate,
+    EmploymentStatus: e.EmploymentStatus, HireDate: e.HireDate, RegularizationDate: e.RegularizationDate, RegAssumed: e.RegularizationDate ? '' : regDate_(e),
     SeparationDate: e.SeparationDate, Active: isActive_(e, t), Tenure: tenure_(e.HireDate, e.SeparationDate || t),
     SupervisorID: e.SupervisorID, Supervisor: sup ? name_(sup) : '', PortalRole: role_(e),
     Email: e.Email, Mobile: e.Mobile, HasPassword: !!e.PasswordHash, HasDrive: !!e.DriveFolderURL
@@ -564,7 +566,7 @@ function session_(token) {
 function userInfo_(e) {
   var s = summary_(e, false);
   return { empId: e.EmpID, name: s.Name, firstName: e.FirstName, role: role_(e), position: s.Position, level: s.Level, department: s.Department, level: s.Level, thumb: thumbs_()[e.EmpID.toUpperCase()] || '',
-    isSupervisor: people_().some(function (p) { return p.SupervisorID === e.EmpID && isActive_(p, today_()); }) };
+    isSupervisor: people_().some(function (p) { return p.SupervisorID === e.EmpID && isActive_(p, today_()); }), attendance: useAtt_() };
 }
 
 function login_(req) {
@@ -684,6 +686,7 @@ function holidays_() {
   });
 }
 
+var BIRTHDAY_LEAVE = { Code: 'BL', Name: 'Birthday Leave', Paid: 'Y', RequiresBalance: 'Y', AnnualGrant: 1, EligibleFrom: 'Regularization', CarryoverMax: 0, Notes: '1 day a year, taken in the birthday month (checked when a birthdate is on file). Doesn’t carry over.' };
 function leaveTypes_() {
   return rows_('LeaveTypes').filter(function (t) { return t.Code; }).map(function (t) {
     return {
@@ -695,12 +698,24 @@ function leaveTypes_() {
   });
 }
 
+/** When someone became regular. Status = Regular with no date: assume hire + probation (never later than today);
+ *  no hire date either: assume the leave go-live date. Set the real date in the profile to override. */
+function regDate_(e) {
+  if (e.RegularizationDate) return e.RegularizationDate;
+  if (!/^regular/i.test(String(e.EmploymentStatus || ''))) return '';
+  var t = today_();
+  if (!e.HireDate) { var g = S_('LeaveGoLive'); return isIso_(g) && g < t ? g : t; }
+  var d = addMonths_(e.HireDate, SN_('ProbationMonths'));
+  return d < t ? d : t;
+}
 function eligibleDate_(t, e) {
-  if (!e.HireDate) return '';
+  var regular = /^regular/i.test(String(e.EmploymentStatus || ''));
+  var hire = e.HireDate || (regular ? regDate_(e) : '');
+  if (!hire) return '';
   var f = t.EligibleFrom.trim();
-  if (/^regular/i.test(f)) return e.RegularizationDate || '';
-  if (/^\d+(\.\d+)?$/.test(f)) return addMonths_(e.HireDate, Math.round(+f));
-  return e.HireDate;
+  if (/^regular/i.test(f)) return regDate_(e);
+  if (/^\d+(\.\d+)?$/.test(f)) return addMonths_(hire, Math.round(+f));
+  return hire;
 }
 
 /** Leave earned in calendar year y, counting up to `until`. Monthly accrual credits each full month after eligibility, at month-end. */
@@ -782,6 +797,8 @@ function fileLeave_(req, user) {
   if (!isIso_(start) || !isIso_(end)) fail_('Pick valid dates.');
   if (start > end) fail_('End date is before start date.');
   if (!String(req.reason || '').trim()) fail_('Add a short reason.');
+  if (code === 'BL' && isIso_(e.Birthdate) && (start.slice(5, 7) !== e.Birthdate.slice(5, 7) || end.slice(5, 7) !== e.Birthdate.slice(5, 7)))
+    fail_('Birthday Leave is taken in your birthday month (' + ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][+e.Birthdate.slice(5, 7) - 1] + ').');
   var days = leaveDays_(e, start, end, half);
   if (!days) fail_('No working days in that range (rest days and holidays don’t count).');
   var clash = rows_('LeaveRequests').filter(function (r) {
@@ -971,6 +988,8 @@ function wtax_(taxable, freq) {
   return Math.max(0, r2_(b.base + b.rate * (taxable - b.over)));
 }
 
+function useAtt_() { return yes_(S_('UseAttendance')); }
+
 function payrollCtx_(start, end) {
   var att = {};
   attRows_(start, end).forEach(function (a) {
@@ -998,20 +1017,22 @@ function slipRegular_(e, start, end, ctx) {
   var W = [], daily = dailyRate_(c), hourly = daily / SN_('HoursPerDay'), perMin = hourly / 60;
   var ws = maxS_(start, e.HireDate), we = minS_(end, e.SeparationDate || end);
   var full = ws === start && we === end;
-  var wd = workdays_(e), hol = ctx.hol, att = ctx.att[e.EmpID] || {}, lv = leaveDates_(e, ws, we);
-  var hasAtt = Object.keys(att).some(function (d) { return d >= ws && d <= we; });
+  var useA = useAtt_(), wd = workdays_(e), hol = ctx.hol, att = useA ? (ctx.att[e.EmpID] || {}) : {}, lv = leaveDates_(e, ws, we);
+  var hasAtt = useA && Object.keys(att).some(function (d) { return d >= ws && d <= we; });
   var k = { sched: 0, schedFull: 0, worked: 0, paidLeave: 0, unpaid: 0, absent: 0, regWorked: 0, regOff: 0, specWorked: 0, restWorked: 0, late: 0, ut: 0, ot: 0 };
   dayList_(start, end).forEach(function (d) { if (wd[dow_(d)]) k.schedFull++; });
   dayList_(ws, we).forEach(function (d) {
-    var a = att[d], present = !!(a && a.TimeIn), h = hol[d], l = lv[d];
+    var a = att[d], h = hol[d], l = lv[d];
+    // No attendance: assume they worked every scheduled, non-holiday day they weren't on full-day leave.
+    var present = useA ? !!(a && a.TimeIn) : (!!wd[dow_(d)] && !h && !(l && l.frac >= 1));
     if (a) k.ot += num_(a.OTHours, 0);
     if (!wd[dow_(d)]) { if (present) { k.restWorked++; } return; }
     k.sched++;
     if (h) { if (present) h.Type === 'Regular' ? k.regWorked++ : k.specWorked++; else if (h.Type === 'Regular') k.regOff++; return; }
     if (present) {
-      k.worked++;
-      if (!l) { k.late += num_(a.LateMins, 0); k.ut += num_(a.UndertimeMins, 0); }
-      else if (l.frac < 1 && l.paid) k.paidLeave += l.frac;
+      k.worked += l && l.frac < 1 ? 1 - l.frac : 1; // half-day leave = half a day worked
+      if (!l) { if (a) { k.late += num_(a.LateMins, 0); k.ut += num_(a.UndertimeMins, 0); } }
+      else if (l.frac < 1) { if (l.paid) k.paidLeave += l.frac; else k.unpaid += l.frac; }
     } else if (l) {
       if (l.paid) k.paidLeave += l.frac; else k.unpaid += l.frac;
       if (l.frac < 1 && hasAtt) k.absent += 1 - l.frac;
@@ -1024,12 +1045,12 @@ function slipRegular_(e, start, end, ctx) {
   if (c.PayType === 'Daily') {
     basic = (k.worked + k.paidLeave) * daily;
     holidayPay = k.regOff * daily + k.regWorked * daily * (1 + RP) + k.specWorked * daily * (1 + SP);
-    if (!hasAtt) W.push('No attendance in period: daily pay is zero');
+    if (useA && !hasAtt) W.push('No attendance in period: daily pay is zero');
   } else {
     basic = full ? rate / 2 : daily * k.sched;
     absence = (hasAtt ? k.absent : 0) * daily + k.unpaid * daily;
     holidayPay = k.regWorked * daily * RP + k.specWorked * daily * SP;
-    if (!hasAtt) W.push('No attendance in period: no absence or tardiness deductions applied');
+    if (useA && !hasAtt) W.push('No attendance in period: no absence or tardiness deductions applied');
     if (!full) W.push('Partial period (' + ws + ' to ' + we + '): basic prorated by scheduled days');
   }
   var tardy = hasAtt ? (k.late + k.ut) * perMin : 0;
@@ -2023,6 +2044,22 @@ function bir2316_(req) {
 // flags clear themselves when the data is fixed.
 // ===========================================================================
 
+/** Many reads in one request: each sheet tab is read once and shared, so a whole app's worth of pages
+ *  costs about one round trip. items = [[action, params, key], ...]; returns { key: {data} | {error} }. */
+function bundle_(req, user) {
+  var out = {}, t0 = Date.now();
+  (req.items || []).slice(0, 80).forEach(function (it) {
+    var name = it[0], a = ACTIONS[name], key = it[2] || name;
+    if (Date.now() - t0 > 20000) { out[key] = { error: 'later' }; return; }
+    if (!a || a.write || a.pub || name === 'bundle') { out[key] = { error: 'Not allowed in a bundle.' }; return; }
+    try {
+      if (a.role && ROLE_RANK[user.role] < ROLE_RANK[a.role]) fail_('You don’t have access to that.');
+      out[key] = { data: a.fn(it[1] || {}, user) };
+    } catch (x) { out[key] = { error: (x && x.message) || String(x) }; }
+  });
+  return out;
+}
+
 function inbox_(req, user) {
   var t = today_(), hr = isStaff_(user), wk = addDays_(t, 7), horizon = addDays_(t, 30), y = +t.slice(0, 4), m = +t.slice(5, 7), d = +t.slice(8, 10);
   var all = people_(), act = all.filter(function (e) { return isActive_(e, t); }), nm = {}; all.forEach(function (e) { nm[e.EmpID] = name_(e); });
@@ -2081,7 +2118,7 @@ function inbox_(req, user) {
     if (drafts.length) F(drafts.some(function (r) { return r.PayDate <= addDays_(t, 1); }) ? 'high' : 'med', 'Payroll', plural(drafts.length, 'draft payroll run') + ' not finalized', 'Employees can’t see payslips until an Admin finalizes.', '#/team/run/' + drafts[0].RunID, 'Review',
       drafts.map(function (r) { return fmt(r.PeriodStart) + '–' + fmt(r.PeriodEnd) + ' · pay ' + fmt(r.PayDate); }));
     var lastAtt = rows_('Attendance').reduce(function (a, r) { return r.Date > a ? r.Date : a; }, '');
-    if (act.length && (!lastAtt || days(lastAtt, t) > 4)) F(days(t, cut.e) <= 3 ? 'high' : 'med', 'Payroll', 'Attendance not uploaded recently', lastAtt ? 'Latest day on file: ' + fmt(lastAtt) + '. Payroll counts missing days as absent.' : 'No attendance on file yet.', '#/team/attendance', 'Upload');
+    if (useAtt_() && act.length && (!lastAtt || days(lastAtt, t) > 4)) F(days(t, cut.e) <= 3 ? 'high' : 'med', 'Payroll', 'Attendance not uploaded recently', lastAtt ? 'Latest day on file: ' + fmt(lastAtt) + '. Payroll counts missing days as absent.' : 'No attendance on file yet.', '#/team/attendance', 'Upload');
     if (m === 12 && !runs.some(function (r) { return r.Type === '13th Month' && r.Status === 'Final' && r.PeriodStart.slice(0, 4) === String(y); }))
       F(d >= 15 ? 'high' : 'med', 'Payroll', '13th month pay due by Dec 24', 'No finalized 13th-month run for ' + y + ' yet. Compute it under Payroll → type 13th Month.', '#/team/payroll', 'Compute');
     var noIds = act.filter(function (e) { return !e.SSS || !e.PhilHealth || !e.PagIBIG || !e.TIN; });
@@ -2098,6 +2135,11 @@ function inbox_(req, user) {
         if (!evals.some(function (v) { return v.EmpID === e.EmpID && String(v.Type).indexOf(p[1]) >= 0; }) && dd <= addDays_(t, 14) && dd >= addDays_(t, -30)) evDue.push(nm[e.EmpID] + ' · ' + p[1] + ' month ' + fmt(dd));
         C(dd, 'Review', p[1] + '-month review: ' + nm[e.EmpID], '', '#/team/review/new/' + e.EmpID); });
     });
+    var noReg = act.filter(function (e) { return /^regular/i.test(String(e.EmploymentStatus || '')) && !e.RegularizationDate; });
+    if (noReg.length) F('low', 'People', plural(noReg.length, 'regular employee') + ' with no regularization date', 'Leave counts from an assumed date (hire + ' + probMonths + ' months). Enter the real date under Employment → Edit to be exact.', '#/team/people', 'Open',
+      noReg.map(function (e) { return nm[e.EmpID] + ' · assumed ' + fmt(regDate_(e)); }));
+    var noHire = act.filter(function (e) { return !e.HireDate; });
+    if (noHire.length) F('med', 'People', plural(noHire.length, 'person', 'people') + ' with no hire date', 'Tenure, anniversaries and leave can’t be exact without it.', '#/team/people', 'Open', noHire.map(function (e) { return nm[e.EmpID]; }));
     if (reg.length) F(reg.some(function (x) { return x.indexOf('was due') >= 0; }) ? 'high' : 'med', 'People', plural(reg.length, 'regularization') + ' due within 30 days', 'Probation can’t legally run past 6 months. Decide and record it.', '#/team', 'Review', reg);
     if (evDue.length) F('med', 'People', plural(evDue.length, 'probation review') + ' due', '', '#/team/reviews', 'Start', evDue);
     var draftEv = evals.filter(function (v) { return v.Status === 'Draft' && nm[v.EmpID]; });
@@ -2375,8 +2417,10 @@ function seedDefaults_() {
     { Code: 'SPL', Name: 'Solo Parent Leave', Paid: 'Y', RequiresBalance: 'Y', AnnualGrant: 7, EligibleFrom: '6', CarryoverMax: 0, Notes: 'RA 11861. Needs Solo Parent ID on file.' },
     { Code: 'PAT', Name: 'Paternity Leave', Paid: 'Y', RequiresBalance: 'Y', AnnualGrant: 7, EligibleFrom: 'Hire', CarryoverMax: 0, Notes: 'RA 8187. Per delivery, first 4 deliveries.' },
     { Code: 'MAT', Name: 'Maternity Leave', Paid: 'Y', RequiresBalance: 'Y', AnnualGrant: 105, EligibleFrom: 'Hire', CarryoverMax: 0, Notes: 'RA 11210. SSS benefit; adjust per case.' },
+    BIRTHDAY_LEAVE,
     { Code: 'LWOP', Name: 'Leave Without Pay', Paid: 'N', RequiresBalance: 'N', EligibleFrom: 'Hire', Notes: 'Deducted in payroll.' }
   ]);
+  else if (!rows_('LeaveTypes').some(function (t) { return t.Code === 'BL'; })) append_('LeaveTypes', [BIRTHDAY_LEAVE]);
   if (!rows_('TaxTable').length) append_('TaxTable', [
     ['SemiMonthly', 0, 0, 0], ['SemiMonthly', 10417, 0, 0.15], ['SemiMonthly', 16667, 937.5, 0.20], ['SemiMonthly', 33333, 4270.70, 0.25],
     ['SemiMonthly', 83333, 16770.70, 0.30], ['SemiMonthly', 333333, 91770.70, 0.35],

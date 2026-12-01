@@ -67,10 +67,13 @@ Merchandisers and roving merchandisers **don't log in** (Settings → `NoLoginLe
 
 Anyone with people reporting to them (Supervisor field on the profile) gets **My team**: everyone below them, including their leads' people, with stores, pending leave, training progress and last review. They can approve their **direct** reports' leave and open each person's leave, attendance, training and released reviews (read-only, no pay or government IDs). The employee is emailed when leave is decided.
 
-## Stores, hiring, onboarding, records, cases
+## Sidebar
+
+HR and Training staff see one work list (Today, People, Stores, Leave, Payroll, Performance, Reports), then **Personal**: My HR (their own leave, payslips, training, reviews, profile and documents as tabs) and My team. Everyone else sees Home, Leave, Payslips, Training & reviews, Profile, and My team if people report to them.
+
+## Stores, onboarding, records, cases
 
 - **Stores & roster**: add stores with merchandisers needed per day, assign people to stores and days. Shows stores with no one, coverage today and this week, coordinator → merchandiser → store lines, and field staff without a store.
-- **Hiring**: openings and an applicant board. **Create employee** on a hire fills in the new-hire form and links the record.
 - **People → Onboarding**: adding an employee starts onboarding; setting a separation date starts offboarding. Tasks come from the **ChecklistItems** tab (edit freely). Employee-owned tasks show on the employee's Home; supervisor-owned ones on My team.
 - **People → Records**: clearances, medicals, health cards, contracts with expiry dates. Warning window = `ExpiryWarningDays`.
 - **People → Cases**: incident and discipline log. Enforces the twin-notice minimum: no decision before an explanation is received or 5 calendar days pass after the NTE.
@@ -93,7 +96,15 @@ Anyone can switch their own pages to **Taglish** in Profile → Language. **Dark
 
 ## Speed
 
-Read-only pages are served from a 5-minute server cache and the last copy in the browser, so switching sections is instant and refreshes in the background. Any change made in the portal clears the cache immediately. Typing directly in the Sheet clears that tab's cache too (onEdit); other Sheet changes show within 5 minutes.
+Right after login, one request loads every page the person can open (a few seconds, in the background). From then on, switching pages and person tabs takes well under a tenth of a second because nothing waits on Google. The data stays on the device until logout, so reopening the app is instant too, then refreshes itself. Saving a change refetches the page you're on; the rest refresh together in one background request. On the server, sheet reads are cached for 5 minutes; changes made in the portal or typed in the Sheet clear that cache straight away.
+
+## Attendance (off for now)
+
+Settings → `UseAttendance` = **N** (default). Attendance pages are hidden and payroll pays everyone for every scheduled workday except unpaid leave. Put OT and holiday work in PayAdjustments. When the fingerprint machine is ready, set it to **Y**, log out and in, and upload its CSV from Leave → Attendance upload.
+
+## Regular employees and leave
+
+VL, SL and Birthday Leave start at regularization. If Status = Regular but **RegularizationDate** is blank, the system assumes hire date + `ProbationMonths` (or today, if that's later). Today lists everyone on an assumed date; enter the real dates under Employment → Edit to be exact. **Birthday Leave**: 1 day a year for regular staff, taken in the birthday month (checked when a birthdate is on file), no carry-over.
 
 ## Old attendance
 
@@ -111,7 +122,7 @@ In the Sheet: **HR System → Turn on daily backup (keeps 30 days)**. Every nigh
 
 ## Reports
 
-Team → Reports downloads Excel files: directory, headcount, role and pay history, labor cost per store, store coverage, leave balances, leave requests, attendance summary, training status, reviews, open onboarding tasks, expiring records, hiring pipeline, cases, and the change log. Numbers stay numbers, IDs and phone numbers stay text, so nothing turns into scientific notation.
+Team → Reports downloads Excel files: directory, headcount, role and pay history, labor cost per store, store coverage, leave balances, leave requests, training status, reviews, open onboarding tasks, expiring records, cases, and the change log. Numbers stay numbers, IDs and phone numbers stay text, so nothing turns into scientific notation.
 
 ## Who sees what
 

@@ -239,8 +239,8 @@ tfoot td{font:700 13px var(--mont);border-top:2px solid var(--blue);border-botto
   .noprint{display:none!important}
 }
 @media(prefers-reduced-motion:no-preference){
-  .fade>*{animation:up .4s var(--ease) both}
-  .fade>*:nth-child(2){animation-delay:60ms}.fade>*:nth-child(3){animation-delay:120ms}.fade>*:nth-child(4){animation-delay:180ms}.fade>*:nth-child(5){animation-delay:240ms}.fade>*:nth-child(n+6){animation-delay:300ms}
+  .fade>*{animation:fadeIn .14s linear both}
+  
   @keyframes up{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
 }
 /* ===== v2 · shell, fit-to-screen, headshots, motion ===== */
@@ -428,7 +428,7 @@ nav.tabs a{border-bottom:0!important;padding-bottom:16px}
   #app.intro .side{animation:fadeIn .6s var(--ease) both}
   #app.intro .nav a{animation:up .45s var(--ease) both}
   .nav a:nth-child(2){animation-delay:40ms}.nav a:nth-child(3){animation-delay:80ms}.nav a:nth-child(4){animation-delay:120ms}.nav a:nth-child(5){animation-delay:160ms}.nav a:nth-child(n+6){animation-delay:200ms}
-  .fade tbody tr:nth-child(-n+12){animation:rowin .3s var(--ease) both;animation-delay:calc(120ms + var(--r,0) * 30ms)}
+  
   @keyframes rowin{from{opacity:0;transform:translateY(8px)}}
 }
 @media(prefers-reduced-motion:reduce){.nav-ind,.side{transition:none}}
@@ -591,6 +591,18 @@ html[data-theme=dark] ::-webkit-scrollbar{background:#1a1a1a}html[data-theme=dar
 .flags summary{color:var(--blue)}
 .seg{flex-wrap:wrap;max-width:100%}
 @media(max-width:400px){.seg button{padding:8px 12px}}
+
+details.fold>summary{list-style:none;cursor:pointer;display:flex;flex-direction:column;gap:4px}
+details.fold>summary::-webkit-details-marker{display:none}
+details.fold>summary .h3::after{content:" ▾";color:var(--muted);font-size:13px}
+details.fold[open]>summary .h3::after{content:" ▴"}
+
+.nav a{display:flex;align-items:center;gap:12px}
+.nav a svg{width:18px;height:18px;flex:none;opacity:.75}
+.nav a.on svg,.nav a:hover svg{opacity:1}
+.nav a span{flex:1;min-width:0}
+.nav .nbadge{float:none;margin-left:auto}
+.nav-label{margin-top:10px;border-top:1px solid rgba(255,255,255,.1);padding-top:18px}
 </style>
 </head>
 <body>
@@ -668,12 +680,23 @@ const isStaff = (min = 'HR') => S.user && RANK[S.user.role] >= RANK[min];
 /* ---------- API ---------- */
 let inflight = 0;
 function busy(on) { inflight += on ? 1 : -1; const b = $('#bar'); b.style.opacity = inflight ? 1 : 0; b.style.width = inflight ? '70%' : '100%'; if (!inflight) setTimeout(() => { if (!inflight) b.style.width = 0; }, 300); }
-/* Pages paint instantly from the last answer for the same request, then refresh in the background.
-   Any write clears the cache so nothing stale survives a change. */
+/* ---------- Data layer ----------
+   After login, one bundled request loads everything this person can open. It's kept in memory and on this
+   device (cleared at logout), so switching pages never waits on the network. A change you make refetches
+   the page you're on; everything else refreshes together in one background request. */
 const READS = new Set(['home', 'leave', 'payslips', 'payslip', 'attendance', 'training', 'evals', 'docs', 'profile', 'employees', 'dashboard', 'leaveQueue', 'payrollRuns', 'payrollRegister',
   'trainingOverview', 'courses', 'evalCriteria', 'evalReport', 'myTeam', 'stores', 'tasks', 'docRecords', 'pipeline', 'cases', 'bir2316', 'inbox']);
-const CACHE = new Map(), clone = v => v === undefined ? v : JSON.parse(JSON.stringify(v));
-let USE_CACHE = false, HITS = [], SILENT = false, GEN = 0, BADGE_T;
+const CACHE = new Map(), META = new Map(), STALE = new Set(), clone = v => v === undefined ? v : JSON.parse(JSON.stringify(v));
+const keyOf = (a, p) => a + JSON.stringify(p || {});
+const FRESH_MS = 60000;
+let USE_CACHE = false, HITS = [], SILENT = false, GEN = 0, SYNC_T, SAVE_T;
+function put(a, p, d) { const k = keyOf(a, p); CACHE.set(k, clone(d)); META.set(k, { a, p, at: Date.now() }); STALE.delete(k); saveSoon(); }
+function sideEffects(a, d) {
+  if (!d) return;
+  if (a === 'inbox') { setBadge('team', d.counts.total); setBadge('team/leave', d.counts.leave); }
+  if (a === 'home' && d.teamPending !== null) setBadge('myteam', d.teamPending);
+  if (a === 'myTeam') setBadge('myteam', d.queue.pending.length);
+}
 async function call(action, params, quiet) {
   if (!API_URL) throw new Error('API_URL is not set. Paste the Apps Script web app URL at the top of index.html.');
   if (!quiet) busy(true);
@@ -683,11 +706,8 @@ async function call(action, params, quiet) {
     if (!res.ok) throw new Error('Server error (' + res.status + '). Try again.');
     const j = await res.json();
     if (!j.ok) { if (j.auth) { signOut(true); } throw new Error(j.error || 'Something went wrong.'); }
-    if (READS.has(action)) { if (gen === GEN) CACHE.set(action + JSON.stringify(params), clone(j.data)); }
-    if (action === 'inbox') { setBadge('team', j.data.counts.total); setBadge('team/leave', j.data.counts.leave); }
-    if (action === 'home' && j.data.teamPending !== null) setBadge('myteam', j.data.teamPending);
-    if (action === 'myTeam') setBadge('myteam', j.data.queue.pending.length);
-    else if (action !== 'login') { CACHE.clear(); GEN++; if (isStaff('Training')) { clearTimeout(BADGE_T); BADGE_T = setTimeout(() => call('inbox', {}, true).catch(() => { }), 900); } }
+    if (READS.has(action)) { if (gen === GEN) put(action, params, j.data); sideEffects(action, j.data); }
+    else if (!['login', 'logout', 'bundle', 'forgotPassword'].includes(action)) afterWrite();
     return j.data;
   } catch (e) {
     if (e instanceof TypeError) throw new Error('Can’t reach the server. Check your connection.');
@@ -695,19 +715,66 @@ async function call(action, params, quiet) {
   } finally { if (!quiet) busy(false); }
 }
 async function api(action, params = {}) {
-  const k = action + JSON.stringify(params);
-  if (USE_CACHE && CACHE.has(k)) { HITS.push([action, params, k]); return clone(CACHE.get(k)); }
+  const k = keyOf(action, params);
+  if (USE_CACHE && CACHE.has(k) && !STALE.has(k)) { HITS.push(k); return clone(CACHE.get(k)); }
   return call(action, params);
 }
-/* Load the pages people open most, right after login, so the first click is instant too. */
-function warm() {
-  const t = todayISO(), list = [['leave', {}], ['payslips', {}], ['training', {}], ['profile', {}], ['evals', {}], ['attendance', { from: addDays(t, -30), to: t }], ['docs', {}]];
-  if (S.user.isSupervisor) list.unshift(['myTeam', {}]);
-  if (isStaff('Training')) list.unshift(['inbox', {}], ['employees', {}], ['dashboard', {}]);
-  if (isStaff()) list.push(['leaveQueue', {}], ['payrollRuns', {}], ['stores', { date: t }], ['pipeline', {}], ['tasks', { all: true }], ['cases', {}], ['docRecords', { expiring: true }]);
-  let i = 0; const next = () => { if (!S.token || i >= list.length) return; const [a, p] = list[i++]; if (CACHE.has(a + JSON.stringify(p))) return next(); call(a, p, true).catch(() => { }).finally(() => setTimeout(next, 150)); };
-  setTimeout(() => { next(); next(); }, 600);
+/** Many reads, one request. */
+async function bundle(list, quiet = true) {
+  const seen = new Set(), items = [];
+  list.forEach(([a, p]) => { p = p || {}; const k = keyOf(a, p); if (!seen.has(k)) { seen.add(k); items.push([a, p, k]); } });
+  if (!items.length || !S.token) return false;
+  const gen = GEN, r = await call('bundle', { items }, quiet);
+  if (gen !== GEN || !r) return false;
+  let changed = false;
+  items.forEach(([a, p, k]) => { const x = r[k]; if (x && 'data' in x) { if (JSON.stringify(x.data) !== JSON.stringify(CACHE.get(k))) changed = true; put(a, p, x.data); sideEffects(a, x.data); } });
+  return changed;
 }
+/* A change was saved: everything we hold might be out of date. */
+function afterWrite() {
+  GEN++; CACHE.forEach((v, k) => STALE.add(k)); PEOPLE = null;
+  clearTimeout(SYNC_T); SYNC_T = setTimeout(syncStale, 600);
+}
+async function syncStale() {
+  const list = [...STALE].map(k => META.get(k)).filter(Boolean).map(m => [m.a, m.p]);
+  if (!list.length) return;
+  try { if (await bundle(list)) { SILENT = true; route(); } } catch (e) { }
+}
+/* Everything the sidebar can reach, in one request. */
+function everything() {
+  const t = todayISO(), list = [['home'], ['leave'], ['payslips'], ['training'], ['profile'], ['evals'], ['docRecords']];
+  if (attOn()) list.push(['attendance', { from: addDays(t, -30), to: t }]);
+  if (S.user.isSupervisor) list.push(['myTeam']);
+  if (isStaff('Training')) list.push(['inbox'], ['employees'], ['dashboard'], ['trainingOverview'], ['courses']);
+  if (isStaff()) list.push(['leaveQueue'], ['payrollRuns'], ['stores', { date: t }], ['tasks', { all: true }], ['cases'], ['docRecords', { expiring: true }], ['evalCriteria'],
+    ['evalReport', { type: '', from: '', to: '', includeDrafts: false }]);
+  return list;
+}
+function warm() { setTimeout(() => bundle(everything()).then(ch => { if (ch) { SILENT = true; route(); } }).catch(() => { }), 300); }
+/* A person's tabs, so clicking between them is instant. */
+function personList(id, lead) {
+  const p = { empId: id };
+  return lead ? [['profile', p], ['leave', p], ['training', p], ['evals', p]]
+    : [['profile', p], ['leave', p], ['payslips', p], ['evals', p], ['training', p], ['tasks', p], ['docRecords', p], ['cases', p]];
+}
+const PRE = new Set();
+function prefetchPerson(id, lead) { const k = (lead ? 'L' : 'P') + id; if (PRE.has(k) || !S.token) return; PRE.add(k); bundle(personList(id, lead).filter(([a, p]) => !CACHE.has(keyOf(a, p)))).catch(() => PRE.delete(k)); }
+let PF_T;
+document.addEventListener('pointerover', e => {
+  const el = e.target.closest && e.target.closest('[data-href^="#/team/person/"],a[href^="#/team/person/"],[data-href^="#/myteam/"],a[href^="#/myteam/"]'); if (!el) return;
+  const h = el.dataset.href || el.getAttribute('href'), m = h.match(/^#\/(team\/person|myteam)\/([^/?]+)/); if (!m) return;
+  clearTimeout(PF_T); PF_T = setTimeout(() => prefetchPerson(decodeURIComponent(m[2]), m[1] === 'myteam'), 90);
+});
+/* Keep the data on this device so reopening the app is instant. Cleared at logout. */
+const STORE_KEY = 'acaciaHRdata';
+function saveSoon() { clearTimeout(SAVE_T); SAVE_T = setTimeout(() => { try { if (!S.user) return; const d = []; CACHE.forEach((v, k) => { const m = META.get(k); if (m && m.a !== 'payslip') d.push([m.a, m.p, v]); });
+  const txt = JSON.stringify({ u: S.user.empId, at: Date.now(), d }); if (txt.length < 4e6) localStorage.setItem(STORE_KEY, txt); } catch (e) { } }, 1500); }
+function loadSaved() {
+  try { const x = JSON.parse(localStorage.getItem(STORE_KEY) || 'null'); if (!x || x.u !== S.user.empId || Date.now() - x.at > 7 * 864e5) return;
+    x.d.forEach(([a, p, v]) => { const k = keyOf(a, p); if (!CACHE.has(k)) { CACHE.set(k, v); META.set(k, { a, p, at: 0 }); } }); } catch (e) { }
+}
+function dropSaved() { CACHE.clear(); META.clear(); STALE.clear(); PRE.clear(); GEN++; try { localStorage.removeItem(STORE_KEY); } catch (e) { } }
+const attOn = () => !!(S.user && S.user.attendance);
 
 /* ---------- UI bits ---------- */
 let toastT;
@@ -843,7 +910,7 @@ function restore() { try { const s = JSON.parse(localStorage.getItem('acaciaHR')
 function persist() { try { localStorage.setItem('acaciaHR', JSON.stringify({ token: S.token, user: S.user, mode: S.mode })); } catch (e) { } }
 function signOut(expired) {
   if (S.token && !expired) api('logout').catch(() => { });
-  S.token = null; S.user = null; CACHE.clear(); GEN++; try { localStorage.removeItem('acaciaHR'); } catch (e) { }
+  S.token = null; S.user = null; dropSaved(); try { localStorage.removeItem('acaciaHR'); } catch (e) { }
   showLogin(expired ? 'Your session ended. Please log in again.' : '');
 }
 function showLogin(msg) {
@@ -896,26 +963,52 @@ function pwModal(forced) {
 }
 
 /* ---------- Shell & routing ---------- */
-/* Sidebar: one item per area. Pages that belong together share an item and show tabs at the top. */
-const ME_TABS = [['home', 'Home'], ['profile', 'Profile'], ['leave', 'Leave & attendance'], ['payslips', 'Payslips'], ['training', 'Training & reviews']];
-const TEAM_TABS = [['team', 'Today', 'Training'], ['team/people', 'People', 'Training'], ['team/stores', 'Stores & roster', 'HR'], ['team/hiring', 'Hiring', 'HR'],
-  ['team/leave', 'Leave & attendance', 'HR'], ['team/payroll', 'Payroll & gov’t', 'HR'], ['team/reviews', 'Performance', 'Training'], ['team/reports', 'Reports', 'Training']];
+/* Sidebar. Staff: one work list, then "Personal" (My HR + My team). Everyone else: one short list.
+   Pages that belong together share an item and show tabs at the top. */
+const I = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const ICON = {
+  today: I('<path d="M9 11l2 2 4-4"/><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M8 2v4M16 2v4"/>'),
+  people: I('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18.5 14.8c1.6.8 2.6 2.6 3 5.2"/>'),
+  store: I('<path d="M4 10v10h16V10"/><path d="M2.5 10 5 4h14l2.5 6z"/><path d="M10 20v-5h4v5"/>'),
+  leave: I('<rect x="3" y="4" width="18" height="17" rx="3"/><path d="M3 9h18M8 2v4M16 2v4"/><path d="M8 14h3"/>'),
+  pay: I('<rect x="2.5" y="6" width="19" height="13" rx="2.5"/><path d="M2.5 10h19"/><path d="M7 15h3"/>'),
+  perf: I('<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'),
+  reports: I('<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>'),
+  me: I('<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.2-6 8-6s7 2 8 6"/>'),
+  team: I('<circle cx="12" cy="7" r="3"/><circle cx="5" cy="15" r="2.5"/><circle cx="19" cy="15" r="2.5"/><path d="M12 10v3M7 14l3-1.5M17 14l-3-1.5"/>'),
+  home: I('<path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>'),
+  grow: I('<path d="M12 21v-8"/><path d="M12 13c0-4 3-7 8-7 0 5-3 7-8 7z"/><path d="M12 15c0-3-2.5-5.5-7-5.5 0 4 2.5 5.5 7 5.5z"/>')
+};
+const WORK = [['team', 'Today', 'Training', 'today'], ['team/people', 'People', 'Training', 'people'], ['team/stores', 'Stores', 'HR', 'store'], ['team/leave', 'Leave', 'HR', 'leave'],
+  ['team/payroll', 'Payroll', 'HR', 'pay'], ['team/reviews', 'Performance', 'Training', 'perf'], ['team/reports', 'Reports', 'Training', 'reports']];
 const SECTIONS = [
   [['team', 'Today', 'Training'], ['team/overview', 'Overview', 'Training']],
   [['profile', 'Profile'], ['documents', 'Documents']],
   [['leave', 'Leave'], ['attendance', 'Attendance']],
   [['training', 'Training'], ['reviews', 'Reviews']],
   [['team/people', 'Directory', 'Training'], ['team/org', 'Org chart', 'Training'], ['team/checklists', 'Onboarding', 'HR'], ['team/records', 'Records', 'HR'], ['team/cases', 'Cases', 'HR']],
-  [['team/leave', 'Leave approvals', 'HR'], ['team/attendance', 'Attendance upload', 'HR']],
+  [['team/leave', 'Approvals', 'HR'], ['team/attendance', 'Attendance upload', 'HR']],
   [['team/payroll', 'Payroll runs', 'HR'], ['team/govt', 'Government & tax', 'HR']],
   [['team/reviews', 'Reviews', 'HR'], ['team/training', 'Training', 'Training']]];
+/* For staff, all personal pages sit under one "My HR" item, with tabs. */
+const PERSONAL = [['home', 'Home'], ['leave', 'Leave'], ['attendance', 'Attendance'], ['payslips', 'Payslips'], ['training', 'Training'], ['reviews', 'Reviews'], ['profile', 'Profile'], ['documents', 'Documents']];
 const BADGE = {};
 function setBadge(k, n) { if ((BADGE[k] || 0) === (n || 0)) return; BADGE[k] = n || 0; const a = $(`#nav a[data-k="${k}"]`); if (!a) return; let b = $('.nbadge', a); if (!n) { if (b) b.remove(); return; } if (!b) { b = document.createElement('i'); b.className = 'nbadge'; a.appendChild(b); } b.textContent = n; }
-const sectionOf = k => SECTIONS.find(sec => sec.some(x => x[0] === k));
-const canSee = x => !x[2] || isStaff(x[2]);
+const staffNav = () => isStaff('Training');
+const sectionOf = k => (staffNav() && PERSONAL.some(x => x[0] === k)) ? PERSONAL : SECTIONS.find(sec => sec.some(x => x[0] === k));
+const ATT_ROUTES = new Set(['attendance', 'team/attendance']);
+const canSee = x => (!ATT_ROUTES.has(x[0]) || attOn()) && (!x[2] || isStaff(x[2]));
 const navHref = k => { const sec = sectionOf(k); const first = sec ? sec.find(canSee) : null; return '#/' + (first ? first[0] : k); };
-const meTabs = () => { const t = ME_TABS.map(([k, l]) => [k, T(l)]); if (S.user && S.user.isSupervisor) t.splice(2, 0, ['myteam', T('My team')]); return t; };
-const teamTabs = () => TEAM_TABS.filter(t => { const sec = sectionOf(t[0]); return sec ? sec.some(canSee) : isStaff(t[2]); });
+function navLists() {
+  const sup = S.user && S.user.isSupervisor;
+  if (staffNav()) {
+    const work = WORK.filter(t => { const sec = sectionOf(t[0]); return sec ? sec.some(canSee) : isStaff(t[2]); }).map(t => [t[0], t[1], t[3]]);
+    return { work, me: [['home', 'My HR', 'me']].concat(sup ? [['myteam', 'My team', 'team']] : []) };
+  }
+  return { work: [], me: [['home', T('Home'), 'home'], ['leave', T(attOn() ? 'Leave & attendance' : 'Leave'), 'leave'], ['payslips', T('Payslips'), 'pay'],
+    ['training', T('Training & reviews'), 'grow'], ['profile', T('Profile'), 'me']].concat(sup ? [['myteam', T('My team'), 'team']] : []) };
+}
+const meTabs = () => navLists().me.map(([k, l]) => [k, l]);
 function sectionTabs(path) {
   const sec = sectionOf(path); if (!sec) return '';
   const vis = sec.filter(canSee); if (vis.length < 2) return '';
@@ -964,6 +1057,8 @@ const TL = {
   'Tap a name for their leave, training and reviews': 'I-tap ang pangalan para makita ang leave, training at review', 'Your people': 'Mga tao mo', 'Search name or store': 'Hanapin ang pangalan o store', 'Last review': 'Huling review',
   'Released reviews show up here. HR or the evaluator starts them.': 'Dito lalabas ang mga na-release na review.',
   'Appearance': 'Itsura', 'Light or dark': 'Maliwanag o madilim', 'Auto follows your phone or computer setting.': 'Ang Auto ay susunod sa setting ng phone o computer mo.', 'Light': 'Maliwanag', 'Dark': 'Madilim',
+  'in your birthday month': 'sa birthday month mo', 'left': 'natitira', 'When they apply': 'Kung kailangan', 'Other leave': 'Iba pang leave', 'As needed': 'Kung kailangan', 'No holidays coming up': 'Walang paparating na holiday',
+  'The math': 'Paano binibilang', 'How each balance is counted': 'Paano binibilang ang bawat balance',
   'Edit': 'I-edit', 'Save': 'I-save', 'Change password': 'Palitan ang password', 'Language': 'Wika', 'Choose how People Hub talks to you.': 'Piliin kung paano ka kakausapin ng People Hub.',
   'Set your own password': 'Gumawa ng sariling password', 'HR gave you a temporary password. Pick a new one only you know.': 'Pansamantala lang ang password na bigay ng HR. Pumili ng bago na ikaw lang ang nakakaalam.',
   'Current password': 'Kasalukuyang password', 'New password': 'Bagong password', 'Repeat new password': 'Ulitin ang bagong password', 'At least 8 characters, with a letter and a number.': '8 characters pataas, may letra at numero.',
@@ -1021,6 +1116,7 @@ function startApp() {
   $('#login').classList.add('hidden'); $('#app').classList.remove('hidden');
   $('#app').classList.add('intro'); setTimeout(() => $('#app').classList.remove('intro'), 1600);
   setLang();
+  loadSaved();
   paintWho();
   buildNav();
   route();
@@ -1033,9 +1129,9 @@ function paintWho() {
   $('#whoRole').textContent = S.user.role === 'Employee' ? (S.user.position || 'Employee') : S.user.role + ' access';
 }
 function buildNav() {
-  const grp = (label, list) => `<div class="nav-label">${label}</div>` + list.map(([k, l]) => `<a href="${navHref(k)}" data-k="${k}">${esc(l)}${BADGE[k] ? `<i class="nbadge">${BADGE[k]}</i>` : ''}</a>`).join('');
-  const team = teamTabs();
-  $('#nav').innerHTML = '<span class="nav-ind" id="navInd"></span>' + grp('My HR', meTabs()) + (team.length ? grp('Team', team) : '');
+  const item = ([k, l, ic]) => `<a href="${navHref(k)}" data-k="${k}">${ICON[ic] || ''}<span>${esc(l)}</span>${BADGE[k] ? `<i class="nbadge">${BADGE[k]}</i>` : ''}</a>`;
+  const { work, me } = navLists();
+  $('#nav').innerHTML = '<span class="nav-ind" id="navInd"></span>' + (work.length ? work.map(item).join('') + '<div class="nav-label">Personal</div>' : '') + me.map(item).join('');
 }
 function tabs(path) {
   const team = path.startsWith('team');
@@ -1059,8 +1155,12 @@ document.addEventListener('keydown', e => {
   if ((e.metaKey || e.ctrlKey) && (e.key === 'k' || e.key === 'K') && S.token && !$('#app').classList.contains('hidden')) { e.preventDefault(); openSearch(); }
 });
 async function openSearch() {
-  const pages = meTabs().map(([k, l]) => ({ href: navHref(k), title: l, meta: 'My HR' })).concat(SECTIONS.flat().filter(x => x[0].startsWith('team') && canSee(x)).map(x => ({ href: '#/' + x[0], title: x[1], meta: 'Team' })))
-    .concat(teamTabs().filter(t => !sectionOf(t[0])).map(([k, l]) => ({ href: '#/' + k, title: l, meta: 'Team' })));
+  const { work } = navLists(), seen = new Set(), pages = [];
+  const add = (k, l, meta) => { if (!seen.has(k)) { seen.add(k); pages.push({ href: '#/' + k, title: l, meta }); } };
+  (staffNav() ? PERSONAL.filter(canSee) : navLists().me).forEach(x => add(x[0], x[1], 'Personal'));
+  if (S.user.isSupervisor) add('myteam', 'My team', 'Personal');
+  SECTIONS.flat().filter(x => x[0].startsWith('team') && canSee(x)).forEach(x => add(x[0], x[1], 'Work'));
+  work.forEach(x => add(x[0], x[1], 'Work'));
   modal(`<div class="eyebrow">Search</div><div class="search-box"><input class="input" id="gsQ" placeholder="${isStaff('Training') ? 'A person, a store or a page' : 'A page'}" autocomplete="off"></div><div class="gs-list" id="gsL"></div>`);
   let ppl = [];
   if (isStaff('Training')) { try { ppl = await people(); } catch (x) { } }
@@ -1103,6 +1203,8 @@ async function route() {
       let html;
       const silent = SILENT; SILENT = false;
       USE_CACHE = true; HITS = [];
+      if (/^team\/person\/([^/]+)/.test(path)) prefetchPerson(decodeURIComponent(path.split('/')[2]), false);
+      if (/^myteam\/([^/]+)/.test(path)) prefetchPerson(decodeURIComponent(path.split('/')[1]), true);
       try { html = await fn(...args); }
       catch (e) { html = `<div class="card"><div class="err">${esc(e.message)}</div></div>`; }
       finally { USE_CACHE = false; }
@@ -1112,26 +1214,28 @@ async function route() {
       const hooks = AFTER; AFTER = [];
       if (silent) {
         const el = document.activeElement;
-        if (!$('#modal').classList.contains('hidden') || (el && main.contains(el) && /INPUT|SELECT|TEXTAREA/.test(el.tagName))) { PEND = null; return; }
+        if (html === LAST_HTML || !$('#modal').classList.contains('hidden') || (el && main.contains(el) && /INPUT|SELECT|TEXTAREA/.test(el.tagName))) { PEND = null; return; }
         applyHero(); main.innerHTML = `<div class="stack">${html}</div>`;
       } else {
-        const paint = () => { applyHero(); main.innerHTML = `<div class="stack fade">${html}</div>`; main.dataset.ready = 1; fitTables(main); window.scrollTo({ top: 0 }); };
-        if (document.startViewTransition && !reduced() && main.dataset.ready && !document.hidden) { try { await document.startViewTransition(paint).updateCallbackDone; } catch (e) { paint(); } }
-        else paint();
+        const first = !main.dataset.ready;
+        applyHero(); main.innerHTML = `<div class="stack fade">${html}</div>`; main.dataset.ready = 1; window.scrollTo({ top: 0 });
+        if (first) countUp(main);
       }
+      LAST_HTML = html;
       hooks.forEach(h => { try { h(); } catch (e) { console.error(e); } });
-      fitTables(main); if (!silent) countUp(main);
-      if (hits.length && !silent) refresh(seq, hits);
+      fitTables(main);
+      const old = hits.filter(k => { const m = META.get(k); return m && Date.now() - m.at > FRESH_MS; });
+      if (old.length && !silent) refresh(seq, old);
       return;
     }
   }
   location.hash = '#/home';
 }
 /* Second pass with fresh data. Repaints only if something changed and the person isn't mid-edit. */
-async function refresh(seq, hits) {
-  const old = hits.map(h => JSON.stringify(CACHE.get(h[2])));
+let LAST_HTML = '';
+async function refresh(seq, keys) {
   let changed = false;
-  await Promise.all(hits.map(([a, p], i) => call(a, p, true).then(d => { if (JSON.stringify(d) !== old[i]) changed = true; }).catch(() => { })));
+  try { changed = await bundle(keys.map(k => META.get(k)).filter(Boolean).map(m => [m.a, m.p])); } catch (e) { }
   if (changed && seq === SEQ && S.token) { SILENT = true; route(); }
 }
 window.addEventListener('hashchange', route);
@@ -1160,7 +1264,7 @@ on(/^home$/, async () => {
     ${main.map((b, i) => `<div class="card ${i === 0 ? 'lead' : ''} stat"><div class="num">${b.Eligible ? cnt(b.Available) : '—'}<small>${b.Eligible ? T('days') : ''}</small></div><div class="eyebrow">${esc(b.Name)}</div><div class="meta">${b.Eligible ? `${num(b.Used)} ${T('used this year')}${b.Pending ? ` · ${num(b.Pending)} pending` : ''}` : (b.EligibleOn ? T('Starts') + ' ' + fd(b.EligibleOn) : T('Starts after regularization'))}</div></div>`).join('')}
     <div class="card stat click" data-href="${latest ? '#/payslip/' + esc(latest.RunID) : '#/payslips'}"><div class="num m">${latest ? cnt(latest.NetPay, 'money') : '—'}</div><div class="eyebrow">${T('Latest net pay')}</div><div class="meta">${latest ? T('Paid') + ' ' + fd(latest.PayDate) : T('No payslips yet')}</div></div>
   </div>
-  <div class="row"><a class="btn" href="#/leave">${T('File leave')}</a><a class="btn sec" href="#/attendance">${T('My attendance')}</a></div>
+  <div class="row"><a class="btn" href="#/leave">${T('File leave')}</a>${attOn() ? `<a class="btn sec" href="#/attendance">${T('My attendance')}</a>` : ''}</div>
   ${h.tasks.length || h.stores.length ? `<div class="grid g2">
     ${h.tasks.length ? `<div class="card lead"><div class="eyebrow">${T('To-do')}</div><h2 class="h2">${T('Things HR needs from you')}</h2><ul class="list">${h.tasks.map(t => taskItem(t, true)).join('')}</ul></div>` : ''}
     ${h.stores.length ? `<div class="card"><div class="eyebrow">${T('This week')}</div><h2 class="h2">${T('My stores')}</h2><ul class="list">${h.stores.map(s => `<li><div class="grow"><b>${esc(s.StoreName)}</b><span class="meta">${esc([s.Area, s.StoreCode].filter(Boolean).join(' · '))}</span></div><span class="days-mini">${dayDots(s.Days)}</span></li>`).join('')}</ul></div>` : ''}
@@ -1210,29 +1314,32 @@ on(/^leave$/, async () => {
   const lv = await api('leave');
   const types = lv.balances.filter(b => !b.RequiresBalance || b.Eligible);
   const t = todayISO();
-  const main = lv.balances.filter(b => b.RequiresBalance && b.Accrual !== null);
+  const key = lv.balances.filter(b => b.RequiresBalance && (b.Accrual !== null || b.Code === 'BL'));
+  const other = lv.balances.filter(b => !key.includes(b));
+  const left = b => b.Eligible ? `${num(b.Available)} ${T(b.Available == 1 ? 'day' : 'days')}` : (b.EligibleOn ? T('From') + ' ' + fd(b.EligibleOn) : T('After regularization'));
   return `
-  <div class="grid g3">${main.map((b, i) => `<div class="card ${i === 0 ? 'lead' : ''} stat"><div class="num">${b.Eligible ? cnt(b.Available) : '—'}<small>${b.Eligible ? T('days') : ''}</small></div><div class="eyebrow">${esc(b.Name)} ${T('available')}</div>
-    <div class="meta">${b.Eligible ? `${num(b.Opening + b.Adjustments)} ${T('carried in')} · ${num(b.Earned)} ${T('earned')} · ${num(b.Used)} ${T('used')}${b.Pending ? ` · ${num(b.Pending)} pending` : ''}` : (b.EligibleOn ? T('Starts') + ' ' + fd(b.EligibleOn) : T('Starts after regularization'))}</div></div>`).join('')}</div>
+  <div class="grid g3">${key.map((b, i) => `<div class="card ${i === 0 ? 'lead' : ''} stat"><div class="num">${b.Eligible ? cnt(b.Available) : '—'}<small>${b.Eligible ? T(+b.Available === 1 ? 'day' : 'days') : ''}</small></div><div class="eyebrow">${esc(b.Name)}</div>
+    <div class="meta">${b.Eligible ? `${num(b.Used)} ${T('used')}${b.Pending ? ` · ${num(b.Pending)} pending` : ''}${b.Code === 'BL' ? ' · ' + T('in your birthday month') : ''}` : (b.EligibleOn ? T('Starts') + ' ' + fd(b.EligibleOn) : T('Starts after regularization'))}</div></div>`).join('')}</div>
+  <div class="card"><div class="eyebrow">Request</div><h2 class="h2">${T('File a leave')}</h2>
+    <form class="form" data-form="fileLeave" style="margin-top:16px">
+      <div class="grid g4" style="gap:16px;align-items:start">
+        <label class="field"><span>${T('Type')}</span><select name="code" required>${types.map(b => `<option value="${esc(b.Code)}">${esc(b.Name)}${b.RequiresBalance ? ` (${num(b.Available)})` : ''}</option>`).join('')}</select></label>
+        <label class="field"><span>${T('From')}</span><input type="date" name="start" required value="${t}"></label>
+        <label class="field"><span>${T('To')}</span><input type="date" name="end" required value="${t}"></label>
+        <label class="field"><span>${T('Reason')}</span><input name="reason" required maxlength="500" placeholder="${esc(T('Short reason for your supervisor and HR'))}"></label>
+      </div>
+      <div class="row"><label class="check"><input type="checkbox" name="halfDay" value="1"> Half day</label><span class="meta">${T('Rest days and holidays aren’t counted.')}</span><span class="sp"></span><button class="btn" type="submit">${T('Submit request')}</button></div>
+    </form></div>
+  <div class="card"><div class="eyebrow">History</div><h2 class="h2">${T('My requests')}</h2>${requestTable(lv.requests, true)}</div>
   <div class="grid g2">
-    <div class="card"><div class="eyebrow">Request</div><h2 class="h2">${T('File a leave')}</h2>
-      <form class="form" data-form="fileLeave">
-        <label class="field"><span>${T('Type')}</span><select name="code" required>${types.map(b => `<option value="${esc(b.Code)}">${esc(b.Name)}${b.RequiresBalance ? ` · ${num(b.Available)} ${T('available')}` : ''}</option>`).join('')}</select></label>
-        <div class="grid g2" style="gap:16px">
-          <label class="field"><span>${T('From')}</span><input type="date" name="start" required value="${t}"></label>
-          <label class="field"><span>${T('To')}</span><input type="date" name="end" required value="${t}"></label>
-        </div>
-        <label class="check"><input type="checkbox" name="halfDay" value="1"> Half day</label>
-        <label class="field"><span>${T('Reason')}</span><textarea name="reason" required maxlength="500" placeholder="${esc(T('Short reason for your supervisor and HR'))}"></textarea></label>
-        <p class="meta" style="margin:0">${T('Rest days and holidays aren’t counted.')} (${esc(lv.workDays)})</p>
-        <button class="btn" type="submit">${T('Submit request')}</button>
-      </form>
-    </div>
-    <div class="card"><div class="eyebrow">${new Date().getFullYear()}</div><h2 class="h2">${T('All leave types')}</h2>${balanceTable(lv.balances)}
-      <p class="note" style="margin-top:16px">${T('VL and SL accrue monthly once you’re regular. Unused days carry over up to the limit HR sets.')}</p>
-      ${lv.holidays.length ? `<div class="eyebrow" style="margin-top:24px">${T('Coming holidays')}</div><ul class="list">${lv.holidays.slice(0, 4).map(h => `<li><div class="grow"><b>${esc(h.Name)}</b><span class="meta">${fd(h.Date)}</span></div>${pill(h.Type === 'Regular' ? 'Regular' : 'Special', 'info')}</li>`).join('')}</ul>` : ''}</div>
+    <div class="card"><div class="eyebrow">${T('When they apply')}</div><h2 class="h2">${T('Other leave')}</h2>
+      <ul class="list">${other.map(b => `<li><div class="grow"><b>${esc(b.Name)}</b>${b.Paid ? '' : `<span class="meta">${T('(unpaid)')}</span>`}</div><span class="meta">${b.RequiresBalance ? left(b) : T('As needed')}</span></li>`).join('')}</ul></div>
+    <div class="card"><div class="eyebrow">${new Date().getFullYear()}</div><h2 class="h2">${T('Coming holidays')}</h2>
+      ${lv.holidays.length ? `<ul class="list">${lv.holidays.slice(0, 5).map(h => `<li><div class="grow"><b>${esc(h.Name)}</b><span class="meta">${fd(h.Date)}</span></div>${pill(h.Type === 'Regular' ? 'Regular' : 'Special', 'info')}</li>`).join('')}</ul>` : nothing(T('No holidays coming up'))}</div>
   </div>
-  <div class="card"><div class="eyebrow">History</div><h2 class="h2">${T('My requests')}</h2>${requestTable(lv.requests, true)}</div>`;
+  <details class="card fold"><summary><span class="eyebrow">${T('The math')}</span><span class="h3">${T('How each balance is counted')}</span></summary>
+    <div style="margin-top:16px">${balanceTable(lv.balances)}</div>
+    <p class="note" style="margin-top:16px">${T('VL and SL accrue monthly once you’re regular. Unused days carry over up to the limit HR sets.')}</p></details>`;
 });
 function logLeaveCard(lv, empId, name) {
   const types = lv.balances.filter(b => !b.RequiresBalance || b.Eligible), t = todayISO();
@@ -1411,7 +1518,7 @@ async function profileView(empId) {
       ${pill(e.EmploymentStatus)}
     </div>
     ${e.CanEditPhoto && e.Photo ? `<button class="link" style="margin-top:12px" data-act="removePhoto" data-emp="${esc(empId || '')}">Remove photo</button>` : ''}
-    <div style="margin-top:24px">${head('Employment', 'Employment')}${kv([['Level', e.Level], ['Hired', e.HireDate ? fd(e.HireDate) : ''], ['Tenure', e.Tenure], ['Regularized', e.RegularizationDate ? fd(e.RegularizationDate) : ''], ['Supervisor', e.Supervisor],
+    <div style="margin-top:24px">${head('Employment', 'Employment')}${kv([['Level', e.Level], ['Hired', e.HireDate ? fd(e.HireDate) : ''], ['Tenure', e.Tenure], ['Regularized', e.RegularizationDate ? fd(e.RegularizationDate) : e.RegAssumed ? fd(e.RegAssumed).replace(/<[^>]+>/g, '') + ' (assumed)' : ''], ['Supervisor', e.Supervisor],
       ['Schedule', e.WorkDays !== undefined ? `${e.WorkDays} · ${e.ShiftStart}–${e.ShiftEnd}` : undefined], ['Separated', e.SeparationDate ? fd(e.SeparationDate) + (e.SeparationReason ? ' · ' + e.SeparationReason : '') : undefined],
       ['Portal access', isStaff() ? e.PortalRole : undefined]])}</div>
   </div>
@@ -1569,7 +1676,6 @@ on(/^team\/overview$/, async () => {
     <div class="card stat click" data-href="#/team/records"><div class="num">${cnt(d.expiring.length, 'int')}</div><div class="eyebrow">Records to renew</div></div>
     <div class="card stat click" data-href="#/team/checklists"><div class="num">${cnt(d.openTasks.total, 'int')}</div><div class="eyebrow">Onboarding tasks</div><div class="meta">${d.openTasks.overdue} overdue</div></div>
     <div class="card stat click" data-href="#/team/cases"><div class="num">${cnt(d.openCases, 'int')}</div><div class="eyebrow">Open cases</div></div>
-    <div class="card stat click" data-href="#/team/hiring"><div class="num">${cnt(d.hiring.active, 'int')}</div><div class="eyebrow">Applicants in process</div><div class="meta">${d.hiring.openings} open position${d.hiring.openings === 1 ? '' : 's'}</div></div>
   </div>` : ''}
   ${d.coverage && (d.coverage.empty.length || d.coverage.list.length) || d.expiring.length ? `<div class="grid g2">
     ${d.coverage ? `<div class="card"><div class="eyebrow">Stores</div><h2 class="h2">Needs a merchandiser</h2>
@@ -1665,7 +1771,7 @@ on(/^team\/person\/([^/]+)(?:\/([a-z]+))?$/, async (id, tab = '') => {
   const list = await people();
   const p = list.find(x => x.EmpID === id) || {};
   hero([p.Position, p.Department].filter(Boolean).join(' · ') || 'Employee', p.Name || id, [id, p.Location, p.Tenure].filter(Boolean).join(' · '));
-  const nav = `<div class="subtabs noprint"><a href="#/team/people" class="back">← People</a>${PTABS.filter(t => isStaff(t[2])).map(t => `<a href="#/team/person/${esc(id)}${t[0] ? '/' + t[0] : ''}" class="${t[0] === tab ? 'on' : ''}">${t[1]}</a>`).join('')}</div>`;
+  const nav = `<div class="subtabs noprint"><a href="#/team/people" class="back">← People</a>${PTABS.filter(t => isStaff(t[2]) && (t[0] !== 'attendance' || attOn())).map(t => `<a href="#/team/person/${esc(id)}${t[0] ? '/' + t[0] : ''}" class="${t[0] === tab ? 'on' : ''}">${t[1]}</a>`).join('')}</div>`;
   let body = '';
   if (tab === '') {
     ACT.resetPw = async () => {
@@ -1849,9 +1955,10 @@ on(/^team\/payroll$/, async () => {
       <div class="grid g3" style="gap:16px"><label class="field"><span>Period start</span><input type="date" name="start" value="${c.start}" required></label>
       <label class="field"><span>Period end</span><input type="date" name="end" value="${c.end}" required></label>
       <label class="field"><span>Pay date</span><input type="date" name="payDate" value="${c.end}" required></label></div>
-      <p class="meta" style="margin:0">Uses attendance, approved leave, holidays, History rates and PayAdjustments. Recomputing a draft replaces it.</p>
+      <p class="meta" style="margin:0">Uses ${attOn() ? 'attendance, ' : ''}approved leave, holidays, History rates and PayAdjustments. Recomputing a draft replaces it.</p>
       <button class="btn">Compute draft</button></form></div>
-    <div class="callout"><b>Before you compute</b><br>1. Upload attendance for the cutoff.<br>2. Approve or reject pending leave.<br>3. Enter approved OT hours in Attendance and one-off pay items in PayAdjustments.<br>4. After review, an Admin finalizes the run so employees can see their payslips.</div></div>
+    ${attOn() ? '<div class="callout"><b>Before you compute</b><br>1. Upload attendance for the cutoff.<br>2. Approve or reject pending leave.<br>3. Enter approved OT hours in Attendance and one-off pay items in PayAdjustments.<br>4. After review, an Admin finalizes the run so employees can see their payslips.</div>'
+      : '<div class="callout"><b>Before you compute</b><br>1. Approve or reject pending leave, and log any leave coordinators were told about.<br>2. Add OT, holiday work and one-off items in PayAdjustments.<br>3. After review, an Admin finalizes the run.<br><span class="meta">Attendance is off: everyone is paid for every scheduled workday except unpaid leave.</span></div>'}</div>
   <div class="card"><div class="eyebrow">History</div><h2 class="h2">Runs</h2>${tbl([{ k: 'PeriodStart', l: 'Period', f: (v, r) => `<b>${fdShort(v)} – ${fd(r.PeriodEnd)}</b> ${r.Type !== 'Regular' ? pill(r.Type, 'info') : ''}` },
     { k: 'PayDate', l: 'Pay date', f: fd }, { k: 'Status', l: 'Status', f: v => pill(v) }, { k: 'Headcount', l: 'People', n: 1 }, { k: 'TotalGross', l: 'Gross', n: 1, f: money }, { k: 'TotalNet', l: 'Net', n: 1, f: v => `<b>${money(v)}</b>` }],
     runs, { href: r => '#/team/run/' + r.RunID, none: nothing('No payroll runs yet', 'Upload attendance for the cutoff, then compute your first draft above. Nothing reaches employees until an Admin finalizes it.') })}</div>`;
@@ -1971,13 +2078,12 @@ const REPORTS = [
   ['reviews', 'Performance reviews', 'Scores, ratings and recommendations for reviews dated in the range.', 'HR', 'range'],
   ['checklists', 'Open onboarding tasks', 'Every open onboarding and offboarding task, with owner and due date.', 'HR', ''],
   ['expiring', 'Expiring records', 'Clearances, medicals and contracts that are expired, expiring or missing.', 'HR', ''],
-  ['pipeline', 'Hiring pipeline', 'Every applicant with opening, stage, source and rating.', 'HR', ''],
   ['cases', 'Incidents and discipline', 'Every case with NTE, explanation, hearing and decision dates.', 'HR', ''],
   ['changes', 'Profile change log', 'Who changed which detail, when, and what it was before.', 'HR', '']];
 on(/^team\/reports$/, async () => {
   hero('Team', 'Reports', 'Every report downloads as an Excel file. SSS, PhilHealth, Pag-IBIG and BIR are under Payroll → Government & tax.');
   const t = todayISO(), first = t.slice(0, 8) + '01';
-  return `<div class="grid g2">${REPORTS.filter(r => isStaff(r[3])).map((r, i) => `<form class="card ${i === 0 ? 'lead' : ''}" data-form="runReport" data-type="${r[0]}">
+  return `<div class="grid g2">${REPORTS.filter(r => isStaff(r[3]) && (r[0] !== 'attendance' || attOn())).map((r, i) => `<form class="card ${i === 0 ? 'lead' : ''}" data-form="runReport" data-type="${r[0]}">
     <div class="eyebrow">Datasheet</div><h2 class="h2">${esc(r[1])}</h2><p class="meta" style="margin:8px 0 16px">${esc(r[2])}</p>
     ${r[4] === 'range' ? `<div class="grid g2" style="gap:12px;margin-bottom:16px"><label class="field"><span>From</span><input type="date" name="from" value="${first}"></label><label class="field"><span>To</span><input type="date" name="to" value="${t}"></label></div>` : ''}
     ${r[0] === 'directory' ? '<label class="check" style="margin-bottom:16px"><input type="checkbox" name="includeSeparated" value="1"> Include people who have left</label>' : ''}
@@ -2081,7 +2187,7 @@ on(/^myteam\/([^/]+)(?:\/([a-z]+))?(?:\/([^/]+))?$/, async (id, tab = '', evalId
   const d = await api('myTeam'), p = d.people.find(x => x.EmpID === id);
   if (!p) throw new Error('That person isn’t in your team.');
   hero(p.Position || 'Team member', p.Name, [p.Supervisor && p.Depth > 1 ? T('under') + ' ' + p.Supervisor : '', p.Stores].filter(Boolean).join(' · '));
-  const nav = `<div class="subtabs noprint"><a href="#/myteam" class="back">← ${T('My team')}</a>${MTABS.map(t => `<a href="#/myteam/${esc(id)}${t[0] ? '/' + t[0] : ''}" class="${t[0] === tab ? 'on' : ''}">${T(t[1])}</a>`).join('')}</div>`;
+  const nav = `<div class="subtabs noprint"><a href="#/myteam" class="back">← ${T('My team')}</a>${MTABS.filter(t => t[0] !== 'attendance' || attOn()).map(t => `<a href="#/myteam/${esc(id)}${t[0] ? '/' + t[0] : ''}" class="${t[0] === tab ? 'on' : ''}">${T(t[1])}</a>`).join('')}</div>`;
   let body = '';
   if (tab === '') body = await profileView(id);
   else if (tab === 'leave') { const lv = await api('leave', { empId: id }), direct = p.Depth === 1;
