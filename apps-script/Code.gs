@@ -140,6 +140,7 @@ var SETTINGS_DEFAULTS = [
   ['CompanyTIN', '', 'Printed on BIR 2316 summaries.'],
   ['CompanyAddress', '20 Old Airport Road, Sasa, Davao City, Philippines 8000', 'Printed on BIR 2316 summaries.'],
   ['Locations', 'Gensan Office, Davao Office, Davao Warehouse', 'Choices for Location on staff profiles. Comma-separated.'],
+  ['ProductBrands', '', 'Brands the trainer can write modules for. Only Admins add brands (Training → Modules → + Brand).'],
   ['ProductPassScore', '80', 'Product training: lowest score (out of 100) that counts as passed. A module can set its own PassScore.'],
   ['ExpiryWarningDays', '30', 'Documents expiring within this many days show on the dashboard.'],
   ['LastBackup', '', 'Written by the nightly backup.'],
@@ -253,6 +254,7 @@ var ACTIONS = {
   saveMerch: A_(saveMerch_, { role: 'HR', write: true }),
   productModules: A_(productModules_, { role: 'Training' }),
   saveModule: A_(saveModule_, { role: 'Training', write: true }),
+  addBrand: A_(addBrand_, { role: 'Admin', write: true }),
   productMatrix: A_(productMatrix_),
   recordTraining: A_(recordTraining_, { role: 'Training', write: true }),
   deleteTrainingRec: A_(deleteTrainingRec_, { role: 'Training', write: true }),
@@ -1770,11 +1772,25 @@ function progress_(personId, cur, best) {
   });
   return byBrand;
 }
+/** Brands an Admin has added, plus any already used by a module. */
+function brandList_() {
+  var out = []; String(S_('ProductBrands') || '').split(',').concat(curriculum_(true).brands).forEach(function (b) { b = String(b || '').trim(); if (b && out.indexOf(b) < 0) out.push(b); });
+  return out.sort(function (a, b) { return a.toLowerCase() < b.toLowerCase() ? -1 : 1; });
+}
+function addBrand_(req, user) {
+  var b = String(req.brand || '').trim().slice(0, 40);
+  if (!b) fail_('Type the brand name.');
+  var list = brandList_();
+  if (list.some(function (x) { return x.toLowerCase() === b.toLowerCase(); })) fail_(b + ' is already a brand.');
+  var cur = String(S_('ProductBrands') || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean); cur.push(b);
+  setSetting_('ProductBrands', cur.join(', '));
+  return { brand: b, brands: brandList_() };
+}
 function productModules_(req, user) {
   var c = curriculum_(true), best = bestScores_(), t = today_(), ids = {}; trainees_(t).forEach(function (e) { ids[e.EmpID] = 1; });
   var n = Object.keys(ids).length;
   c.modules.forEach(function (m) { var done = 0; Object.keys(ids).forEach(function (p) { var b = best[p] || {}; if (m.Leaves.every(function (l) { var x = b[l] || b[m.ModuleID]; return x && x.Result !== 'Not yet'; })) done++; }); m.Completed = done; m.Trainees = n; });
-  return { brands: c.brands, modules: c.modules, passScore: SN_('ProductPassScore') };
+  return { brands: c.brands, brandList: brandList_(), canAddBrand: user.role === 'Admin', modules: c.modules, passScore: SN_('ProductPassScore') };
 }
 function saveModule_(req, user) {
   var f = req.module || {}, title = String(f.Title || '').trim(), brand = String(f.Brand || '').trim();
@@ -1782,7 +1798,8 @@ function saveModule_(req, user) {
   var parent = f.ParentID ? rows_('ProductModules').filter(function (m) { return m.ModuleID === f.ParentID; })[0] : null;
   if (f.ParentID && !parent) fail_('Parent module not found.');
   if (parent) { if (parent.ParentID) fail_('Sub-modules can’t have their own sub-modules.'); brand = parent.Brand; }
-  if (!brand) fail_('Pick or type a brand.');
+  if (!brand) fail_('Pick a brand.');
+  if (!parent && brandList_().indexOf(brand) < 0) fail_('Pick a brand from the list. Only an Admin can add a new brand.');
   var ps = String(f.PassScore === undefined || f.PassScore === null ? '' : f.PassScore).trim();
   if (ps !== '' && !(+ps >= 0 && +ps <= 100)) fail_('Passing score must be 0–100, or blank to use the default.');
   var row = { Brand: brand, Code: String(f.Code || '').trim(), Title: title.slice(0, 120), ParentID: parent ? parent.ModuleID : '', PassScore: ps === '' ? '' : +ps, Active: f.Active === false || f.Active === 'N' ? 'N' : 'Y', Notes: String(f.Notes || '').trim().slice(0, 300) };

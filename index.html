@@ -2684,7 +2684,7 @@ on(/^team\/product$/, async () => { hero('Training', 'Product training', 'Brands
 async function productMatrixView(ctx) {
   const d = await api('productMatrix', { brand: PT_BRAND }), lead = ctx === 'myteam', staff = isStaff('Training');
   PT_BRAND = d.brand;
-  if (!d.brands.length) return `<div class="card lead">${nothing('No modules yet', staff ? 'Start with a brand and its first module. Add sub-modules under it if the module is taught in parts.' : 'The trainer hasn’t set up product modules yet.', staff ? '<a class="btn" href="#/team/product/modules">Set up modules</a>' : '')}</div>`;
+  if (!d.brands.length) return `<div class="card lead">${nothing('No modules yet', staff ? 'Add each brand’s modules (an Admin adds the brands first). Add parts under a module if it’s taught in pieces.' : 'The trainer hasn’t set up product modules yet.', staff ? '<a class="btn" href="#/team/product/modules">Set up modules</a>' : '')}</div>`;
   ACT.ptBrand = b => { PT_BRAND = b.dataset.b; route(); };
   const coords = [...new Map(d.people.filter(p => p.CoordinatorID).map(p => [p.CoordinatorID, p.Coordinator])).entries()].sort((a, b) => a[1] < b[1] ? -1 : 1);
   const draw = () => {
@@ -2752,7 +2752,7 @@ on(/^team\/product\/modules$/, async () => {
   const modal = (m = {}, parent) => {
     const tops = c.modules; const par = parent || (m.ParentID ? tops.find(x => x.ModuleID === m.ParentID) : null);
     formModal(`<div class="eyebrow">${par ? 'Part of ' + esc(par.Title) : esc(m.Brand || 'New module')}</div><h2 class="h2">${m.ModuleID ? 'Edit' : par ? 'Add sub-module' : 'Add module'}</h2><form id="mForm" class="form">
-      ${par ? `<input type="hidden" name="ParentID" value="${esc(par.ModuleID)}">` : `<label class="field"><span>Brand</span><input name="Brand" list="ptBr" value="${esc(m.Brand || PT_BRAND || '')}" required><datalist id="ptBr">${brands.map(b => `<option value="${esc(b)}">`).join('')}</datalist><div class="hint">Type a new name to start a new brand.</div></label>`}
+      ${par ? `<input type="hidden" name="ParentID" value="${esc(par.ModuleID)}">` : `<label class="field"><span>Brand</span><select name="Brand" required><option value="">Choose…</option>${c.brandList.map(b => `<option ${b === (m.Brand || PT_BRAND) ? 'selected' : ''}>${esc(b)}</option>`).join('')}</select>${c.canAddBrand ? '' : '<div class="hint">Need a new brand? Ask an Admin to add it.</div>'}</label>`}
       <div class="grid g2" style="gap:16px"><label class="field"><span>Number</span><input name="Code" value="${esc(m.Code || '')}" placeholder="${par ? (par.Code || '1') + '.1' : '1'}"></label>
       <label class="field"><span>Passing score</span><input name="PassScore" type="number" min="0" max="100" value="${m.PassScore ?? ''}" placeholder="${c.passScore} (default)"></label></div>
       <label class="field"><span>Title</span><input name="Title" value="${esc(m.Title || '')}" required placeholder="${par ? 'e.g. Battery care' : 'e.g. Cordless drills'}"></label>
@@ -2761,16 +2761,22 @@ on(/^team\/product\/modules$/, async () => {
       ${mFoot(m.ModuleID ? 'Save' : 'Add')}</form>`,
       async (d, b) => { const r = await api('saveModule', { module: Object.assign({ ModuleID: m.ModuleID || '' }, d, { Active: m.ModuleID ? !!d.Active : true }) }); closeModal(); burst(b); toast(m.ModuleID ? 'Saved.' : `${r.Title} added.`); PT_BRAND = r.Brand; route(); });
   };
-  ACT.ptAdd = b => modal({ Brand: b.dataset.b || '' });
+  ACT.ptAdd = b => { if (!c.brandList.length) { toast(c.canAddBrand ? 'Add a brand first.' : 'No brands yet. Ask an Admin to add them.', true); return; } modal({ Brand: b.dataset.b || '' }); };
+  ACT.ptBrandAdd = () => formModal(`<div class="eyebrow">Admin</div><h2 class="h2">Add a brand</h2><form id="mForm" class="form"><label class="field"><span>Brand name</span><input name="brand" required placeholder="e.g. Makita"></label>
+      <p class="meta" style="margin:0">The trainer can then add modules for it.</p>${mFoot('Add brand')}</form>`,
+    async (d, b) => { const r = await api('addBrand', { brand: d.brand }); closeModal(); burst(b); toast(`${r.brand} added.`); PT_BRAND = r.brand; route(); });
   ACT.ptSub = b => modal({}, c.modules.find(x => x.ModuleID === b.dataset.id));
   ACT.ptEdit = b => { const id = b.dataset.id, m = c.modules.find(x => x.ModuleID === id) || c.modules.flatMap(x => x.Subs).find(x => x.ModuleID === id); modal(m); };
   const row = (m, sub) => `<li class="pt-mod ${sub ? 'sub' : ''} ${m.Active ? '' : 'off'}"><span class="pt-code">${esc(m.Code || '•')}</span><div class="grow"><b>${esc(m.Title)}</b><span class="meta">${[m.PassScore !== null ? 'Pass ' + m.PassScore : '', m.Notes, m.Active ? '' : 'Retired'].filter(Boolean).map(esc).join(' · ')}</span></div>
       ${!sub && m.Trainees ? `<span class="pt-done" title="Passed the whole module">${m.Completed}/${m.Trainees}</span>` : ''}${!sub ? `<button class="btn sec sm" type="button" data-act="ptSub" data-id="${esc(m.ModuleID)}">+ Part</button>` : ''}<button class="pf-edit" type="button" data-act="ptEdit" data-id="${esc(m.ModuleID)}">${I('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>')}<span>Edit</span></button></li>
       ${(m.Subs || []).map(s => row(s, true)).join('')}`;
-  return `<div class="row"><a class="link" href="#/team/product">← Product training</a><span class="sp"></span><button class="btn sm" data-act="ptAdd">+ Brand or module</button></div>
+  const brands2 = c.brandList.filter(b => !brands.includes(b)); // added by an Admin, no modules yet
+  return `<div class="row"><a class="link" href="#/team/product">← Product training</a><span class="sp"></span>${c.canAddBrand ? '<button class="btn sec sm" data-act="ptBrandAdd">+ Brand</button>' : ''}${c.brandList.length ? '<button class="btn sm" data-act="ptAdd">+ Module</button>' : ''}</div>
     ${brands.length ? brands.map((b, i) => `<div class="card ${i === 0 ? 'lead' : ''}"><div class="pf-ch"><div><div class="eyebrow">${c.modules.filter(m => m.Brand === b).length} modules</div><h2 class="h2">${esc(b)}</h2></div><button class="btn sec sm" data-act="ptAdd" data-b="${esc(b)}">+ Module</button></div>
       <ul class="list pt-mods">${c.modules.filter(m => m.Brand === b).map(m => row(m)).join('')}</ul></div>`).join('')
-      : `<div class="card lead">${nothing('No brands yet', 'Add the first module and type its brand. Then add parts under it, like 1.1, 1.2.', '<button class="btn" data-act="ptAdd">Add first module</button>')}</div>`}`;
+      : ''}
+    ${brands2.map(b => `<div class="card"><div class="pf-ch"><div><div class="eyebrow">No modules yet</div><h2 class="h2">${esc(b)}</h2></div><button class="btn sec sm" data-act="ptAdd" data-b="${esc(b)}">+ Module</button></div></div>`).join('')}
+    ${!c.brandList.length ? `<div class="card lead">${nothing('No brands yet', c.canAddBrand ? 'Add your brands first. Then the trainer adds each brand’s modules, and parts under them like 1.1, 1.2.' : 'An Admin adds the brands. Once they do, you can add each brand’s modules here.', c.canAddBrand ? '<button class="btn" data-act="ptBrandAdd">Add a brand</button>' : '')}</div>` : ''}`;
 });
 /* One person: every brand, every module and part, every attempt */
 async function productPerson(id, name) {
