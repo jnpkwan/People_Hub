@@ -800,7 +800,7 @@ html[data-theme=dark] .ar-pay{--act:#ffd76a}html[data-theme=dark] .ar-hol{--ac:#
 .pt-filters{display:flex;gap:8px;flex-wrap:wrap}.pt-filters .input{flex:1;min-width:160px;width:auto;padding:10px 12px;font-size:14px}.pt-filters select.input{flex:0 1 220px}
 .pt-card{padding:0;overflow:hidden}
 .pt-legend{display:flex;flex-wrap:wrap;gap:16px;padding:14px 20px;border-bottom:1px solid var(--silver);font-size:13px;color:var(--muted)}.pt-legend>span{display:inline-flex;align-items:center;gap:6px}
-.pt-wrap{overflow:auto;max-height:72vh}
+.pt-wrap{overflow-x:auto}
 table.pt{border-collapse:separate;border-spacing:0;width:max-content;min-width:100%;font-size:14px}
 .pt th,.pt td{padding:10px 8px;border-bottom:1px solid var(--silver);text-align:center;background:var(--surface)}
 .pt thead th{position:sticky;top:0;z-index:2;vertical-align:bottom;text-transform:none;letter-spacing:0;color:var(--carbon);font:600 12px/1.3 var(--os)}
@@ -1391,11 +1391,11 @@ const SECTIONS = [
   [['team', 'Today', 'Training']],
   [['profile', 'Profile'], ['documents', 'Documents']],
   [['leave', 'Leave'], ['attendance', 'Attendance']],
-  [['reviews', 'Reviews']],
+  [['reviews', 'Evaluations']],
   [['team/people', 'Directory', 'Training'], ['team/org', 'Org chart', 'Training'], ['team/checklists', 'Onboarding', 'HR'], ['team/records', 'Records', 'HR'], ['team/cases', 'Cases', 'Manager']],
   [['team/leave', 'Approvals', 'HR'], ['team/attendance', 'Attendance upload', 'HR']],
   [['team/payroll', 'Payroll runs', 'Manager'], ['team/govt', 'Government & tax', 'Manager']],
-  [['team/product', 'Product training', 'Training'], ['team/reviews', 'Reviews', 'Manager']]];
+  [['team/product', 'Product training', 'Training'], ['team/product/modules', 'Modules', 'Training'], ['team/reviews', 'Evaluations', 'Manager']]];
 const BADGE = {};
 function setBadge(k, n) { if ((BADGE[k] || 0) === (n || 0)) return; BADGE[k] = n || 0; const a = $(`#nav a[data-k="${k}"]`); if (!a) return; let b = $('.nbadge', a); if (!n) { if (b) b.remove(); return; } if (!b) { b = document.createElement('i'); b.className = 'nbadge'; a.appendChild(b); } b.textContent = n; }
 const staffNav = () => isStaff('Training');
@@ -1408,7 +1408,7 @@ function navLists() {
   /* Every role gets the same personal pages in the same order; roles only add Work pages below. */
   const work = staffNav() ? WORK.filter(t => { const sec = sectionOf(t[0]); return sec ? sec.some(canSee) : isStaff(t[2]); }).map(t => [t[0], t[1], t[3]]) : [];
   return { work, me: [['home', T('Home'), 'home'], ['profile', T('My profile'), 'me'], ['leave', T(attOn() ? 'My leaves & attendance' : 'My leaves'), 'leave'], ['payslips', T('My payslips'), 'pay'],
-    ['reviews', T('My reviews'), 'perf']].concat(sup ? [['myteam', T('My team'), 'team']] : []) };
+    ['reviews', T('My evaluations'), 'perf']].concat(sup ? [['myteam', T('My team'), 'team']] : []) };
 }
 const meTabs = () => navLists().me.map(([k, l]) => [k, l]);
 function sectionTabs(path) {
@@ -1444,20 +1444,20 @@ const TL = {
   'No attendance in this range': 'Walang attendance sa mga petsang ito', 'HR uploads biometric logs every cutoff. Try a wider date range.': 'Ina-upload ng HR ang biometrics kada cutoff. Subukan ang mas mahabang petsa.',
   'Completed': 'Tapos na', 'Overdue': 'Lampas na', 'My plan': 'Training ko', 'View': 'Tingnan',
   'No training assigned yet': 'Wala ka pang training', 'When HR assigns a course, it shows up here with a due date.': 'Kapag may training galing HR, dito ito lalabas kasama ang due date.',
-  'Released reviews': 'Mga na-release', 'My reviews': 'Mga review ko', 'No reviews yet': 'Wala pang review',
-  'Your probation and yearly reviews show up here once your supervisor releases them.': 'Dito lalabas ang probation at yearly review mo kapag na-release na ng supervisor mo.',
-  'Your turn': 'Ikaw naman', 'Acknowledge this review': 'I-acknowledge ang review', 'Comment (optional)': 'Comment (kung meron)',
-  'Acknowledging means you’ve read it, not that you agree with every point.': 'Ibig sabihin nabasa mo na ito, hindi na sang-ayon ka sa lahat.', 'Acknowledge': 'I-acknowledge', 'Thanks. Review acknowledged.': 'Salamat. Na-acknowledge na.',
+  'Released evaluations': 'Mga na-release', 'My evaluations': 'Mga evaluation ko', 'No evaluations yet': 'Wala pang evaluation',
+  'Your probation and yearly evaluations show up here once your supervisor releases them.': 'Dito lalabas ang probation at yearly evaluation mo kapag na-release na ng supervisor mo.',
+  'Your turn': 'Ikaw naman', 'Acknowledge this evaluation': 'I-acknowledge ang evaluation', 'Comment (optional)': 'Comment (kung meron)',
+  'Acknowledging means you’ve read it, not that you agree with every point.': 'Ibig sabihin nabasa mo na ito, hindi na sang-ayon ka sa lahat.', 'Acknowledge': 'I-acknowledge', 'Thanks. Evaluation acknowledged.': 'Salamat. Na-acknowledge na.',
   'Open Drive folder': 'Buksan ang Drive folder', 'Download': 'I-download', 'No documents yet': 'Wala pang dokumento',
   'Memos, contracts and signed forms HR files for you show up here.': 'Dito lalabas ang mga memo, kontrata at pinirmahang form na ifa-file ng HR para sa ’yo.',
   'waiting': 'naghihintay', 'Leave to approve': 'Leave na aaprubahan', 'All caught up': 'Wala nang naiwan', 'When someone on your team files leave, it lands here and in your email.': 'Kapag may nag-file ng leave sa team mo, dito at sa email mo ito lalabas.',
   'Onboarding and offboarding': 'Onboarding at offboarding', 'Your part': 'Bahagi mo', 'person': 'tao', 'people': 'tao', 'Reporting to you': 'Naka-report sa ’yo', 'Name': 'Pangalan', 'Stores': 'Mga store', 'until': 'hanggang',
   'No one reports to you yet': 'Wala pang naka-report sa ’yo', 'HR sets supervisors on each person’s profile.': 'Ang HR ang nagse-set ng supervisor sa profile ng bawat isa.', 'Last 60 days': 'Nakaraang 60 araw', 'Decided': 'Na-desisyunan',
   'Forgot it later? Use “Forgot your password?” on the log-in page.': 'Kapag nakalimutan, i-tap ang “Forgot your password?” sa log-in page.', 'Clearances, medicals, contracts': 'Clearance, medical, kontrata',
-  'Leave & attendance': 'Leave at attendance', 'Training & reviews': 'Training at review', 'Attendance': 'Attendance', 'Reviews': 'Review', 'Overview': 'Buod', 'Balances': 'Natitirang leave', 'Requests': 'Mga request', 'Training plan': 'Training plan',
+  'Leave & attendance': 'Leave at attendance', 'Training & evaluations': 'Training at evaluation', 'Attendance': 'Attendance', 'Evaluations': 'Evaluation', 'Overview': 'Buod', 'Balances': 'Natitirang leave', 'Requests': 'Mga request', 'Training plan': 'Training plan',
   'under': 'sa ilalim ni', 'Below you': 'Nasa ilalim mo', 'direct': 'direkta', 'through your leads': 'sa mga lead mo', 'Leave pending': 'Pending na leave', 'On leave today': 'Naka-leave ngayon', 'Overdue training': 'Lampas na training',
-  'Tap a name for their leave, training and reviews': 'I-tap ang pangalan para makita ang leave, training at review', 'Your people': 'Mga tao mo', 'Search name or store': 'Hanapin ang pangalan o store', 'Last review': 'Huling review',
-  'Released reviews show up here. HR or the evaluator starts them.': 'Dito lalabas ang mga na-release na review.',
+  'Tap a name for their leave, training and evaluations': 'I-tap ang pangalan para makita ang leave, training at evaluation', 'Your people': 'Mga tao mo', 'Search name or store': 'Hanapin ang pangalan o store', 'Last evaluation': 'Huling evaluation',
+  'Released evaluations show up here. HR or the evaluator starts them.': 'Dito lalabas ang mga na-release na evaluation.',
   'Appearance': 'Itsura', 'Light or dark': 'Maliwanag o madilim', 'Auto follows your phone or computer setting.': 'Ang Auto ay susunod sa setting ng phone o computer mo.', 'Light': 'Maliwanag', 'Dark': 'Madilim',
   'in your birthday month': 'sa birthday month mo', 'left': 'natitira', 'When they apply': 'Kung kailangan', 'Other leave': 'Iba pang leave', 'As needed': 'Kung kailangan', 'No holidays coming up': 'Walang paparating na holiday',
   'The math': 'Paano binibilang', 'How each balance is counted': 'Paano binibilang ang bawat balance',
@@ -1857,27 +1857,27 @@ function statusSelect(r) { return `<select class="input" style="padding:6px 8px;
 ACT.trStatus = async sel => { try { await api('updateTraining', { itemId: sel.dataset.item, fields: { Status: sel.value } }); if (sel.value === 'Completed') burst(sel); toast('Training updated.'); } catch (e) { fail(e); route(); } };
 
 on(/^reviews$/, async () => {
-  hero('My HR', 'My reviews');
+  hero('My HR', 'My evaluations');
   const [ev, fb] = await Promise.all([api('evals'), api('myFeedback')]), todo = fb.filter(r => r.Status === 'Requested' && !r.Locked);
   return `${todo.length ? `<div class="card lead"><div class="eyebrow">${T('Your answers are shared without your name')}</div><h2 class="h2">${T('Feedback you’ve been asked to give')}</h2>
     <ul class="list">${todo.map(r => `<li class="click" data-href="#/feedback/${esc(r.PeerID)}"><div class="grow"><b>${esc(r.Name)}</b><span class="meta">${esc([r.Position, r.Type].filter(Boolean).join(' · '))} · ${T('asked')} ${fd(r.RequestedAt)}</span></div><a class="btn sm" href="#/feedback/${esc(r.PeerID)}">${T('Give feedback')}</a></li>`).join('')}</ul></div>` : ''}
-  <div class="card ${todo.length ? '' : 'lead'}"><div class="eyebrow">${T('Released reviews')}</div><h2 class="h2">${T('My reviews')}</h2>${evalTable(ev, r => '#/review/' + r.EvalID, nothing(T('No reviews yet'), T('Your probation and yearly reviews show up here once your supervisor releases them.')))}</div>
+  <div class="card ${todo.length ? '' : 'lead'}"><div class="eyebrow">${T('Released evaluations')}</div><h2 class="h2">${T('My evaluations')}</h2>${evalTable(ev, r => '#/review/' + r.EvalID, nothing(T('No evaluations yet'), T('Your probation and yearly evaluations show up here once your supervisor releases them.')))}</div>
   ${fb.length > todo.length ? `<p class="meta">${T('Feedback you’ve already sent:')} ${fb.filter(r => !todo.includes(r)).map(r => `<a href="#/feedback/${esc(r.PeerID)}">${esc(r.Name)}</a>`).join(', ')}</p>` : ''}`;
 });
 function evalTable(ev, href, none) {
-  return tbl([{ k: 'Type', l: 'Review', f: (v, r) => `<b>${esc(v)}</b><div class="meta">${fd(r.PeriodFrom)} – ${fd(r.PeriodTo)}</div>` },
+  return tbl([{ k: 'Type', l: 'Evaluation', f: (v, r) => `<b>${esc(v)}</b><div class="meta">${fd(r.PeriodFrom)} – ${fd(r.PeriodTo)}</div>` },
     { k: 'EvalDate', l: 'Date', f: fd }, { k: 'OverallScore', l: 'Score', n: 1, f: v => blank(v) ? '—' : `<b>${num(v)}</b> / 5` },
-    { k: 'Rating', l: 'Rating' }, { k: 'Status', l: 'Status', f: (v, r) => r.AcknowledgedAt ? pill('Acknowledged', 'ok') : r.Released ? pill('Released', 'info') : v === 'Final' ? pill('Finished · hidden', 'warn') : pill('Draft', '') }], ev, { href, none: none || nothing('No reviews yet', 'Start one with “New review”. Probation reviews also show on the Dashboard when they’re due.') });
+    { k: 'Rating', l: 'Rating' }, { k: 'Status', l: 'Status', f: (v, r) => r.AcknowledgedAt ? pill('Acknowledged', 'ok') : r.Released ? pill('Released', 'info') : v === 'Final' ? pill('Finished · hidden', 'warn') : pill('Draft', '') }], ev, { href, none: none || nothing('No evaluations yet', 'Start one with “New evaluation”. Probation evaluations also show on the Dashboard when they’re due.') });
 }
 on(/^review\/([^/]+)$/, async id => {
   const ev = (await api('evals')).find(x => x.EvalID === id);
-  if (!ev) throw new Error('Review not found.');
-  hero('Performance review', ev.Type, fd(ev.EvalDate));
+  if (!ev) throw new Error('Evaluation not found.');
+  hero('Performance evaluation', ev.Type, fd(ev.EvalDate));
   ACT.printEval = () => printHTML(`<div class="stack">${evalDetail(ev)}</div>`);
-  return `<div class="row noprint"><a class="link" href="#/reviews">← ${T('My reviews')}</a><span class="sp"></span><button class="btn sec" data-act="printEval">Print</button></div>${evalDetail(ev)}${peerAnon(ev)}
-  ${!ev.AcknowledgedAt ? `<div class="card"><div class="eyebrow">${T('Your turn')}</div><h2 class="h2">${T('Acknowledge this review')}</h2><form class="form" data-form="ack" data-id="${esc(id)}"><label class="field"><span>${T('Comment (optional)')}</span><textarea name="comment" maxlength="1000"></textarea></label><p class="meta">${T('Acknowledging means you’ve read it, not that you agree with every point.')}</p><button class="btn">${T('Acknowledge')}</button></form></div>` : ''}`;
+  return `<div class="row noprint"><a class="link" href="#/reviews">← ${T('My evaluations')}</a><span class="sp"></span><button class="btn sec" data-act="printEval">Print</button></div>${evalDetail(ev)}${peerAnon(ev)}
+  ${!ev.AcknowledgedAt ? `<div class="card"><div class="eyebrow">${T('Your turn')}</div><h2 class="h2">${T('Acknowledge this evaluation')}</h2><form class="form" data-form="ack" data-id="${esc(id)}"><label class="field"><span>${T('Comment (optional)')}</span><textarea name="comment" maxlength="1000"></textarea></label><p class="meta">${T('Acknowledging means you’ve read it, not that you agree with every point.')}</p><button class="btn">${T('Acknowledge')}</button></form></div>` : ''}`;
 });
-FORM.ack = async (f, d, sub) => { await api('acknowledgeEval', { evalId: f.dataset.id, comment: d.comment }); burst(sub); toast(T('Thanks. Review acknowledged.')); route(); };
+FORM.ack = async (f, d, sub) => { await api('acknowledgeEval', { evalId: f.dataset.id, comment: d.comment }); burst(sub); toast(T('Thanks. Evaluation acknowledged.')); route(); };
 function peerAnon(ev) {
   const p = (ev.Peers || []).filter(x => x.Status === 'Submitted'); if (!p.length) return '';
   const avg = (ev.PeerAvg || []).filter(x => x.Count);
@@ -1886,7 +1886,7 @@ function peerAnon(ev) {
     <div class="rv-said open">${p.map(x => `<div class="rv-quote"><b>${esc(x.Reviewer)}</b>${x.Strengths ? `<p><span>${T('Strengths')}</span>${esc(x.Strengths)}</p>` : ''}${x.Improvements ? `<p><span>${T('To improve')}</span>${esc(x.Improvements)}</p>` : ''}</div>`).join('')}</div></div>`;
 }
 function evalDetail(ev) {
-  return `<div class="card lead"><div class="row"><div><div class="eyebrow">${esc(ev.Type)}</div><div class="h2">${esc(ev.Name || '')}</div><div class="meta">${esc([ev.Position, ev.Department].filter(Boolean).join(' · '))} · Reviewed by ${esc(ev.Evaluator)} on ${fd(ev.EvalDate)}</div></div><span class="sp"></span>
+  return `<div class="card lead"><div class="row"><div><div class="eyebrow">${esc(ev.Type)}</div><div class="h2">${esc(ev.Name || '')}</div><div class="meta">${esc([ev.Position, ev.Department].filter(Boolean).join(' · '))} · Evaluated by ${esc(ev.Evaluator)} on ${fd(ev.EvalDate)}</div></div><span class="sp"></span>
     <div class="stat" style="text-align:right"><div class="num">${blank(ev.OverallScore) ? '—' : num(ev.OverallScore)}<small>/ 5</small></div><div class="eyebrow">${esc(ev.Rating || '')}</div></div></div>
     <div style="margin-top:24px">${bars(ev.Scores.map(s => ({ l: s.Criterion, v: s.Score })), v => blank(v) ? '—' : v)}</div></div>
   <div class="grid g3">${[['Strengths', ev.Strengths], ['To improve', ev.Improvements], ['Goals', ev.Goals]].map(x => `<div class="card"><div class="eyebrow">${x[0]}</div><p style="margin:8px 0 0;white-space:pre-line">${esc(x[1] || '—')}</p></div>`).join('')}</div>
@@ -2280,7 +2280,7 @@ function filterPeople(list) {
   fitTables($('#pl'));
 }
 
-const PTABS = [['', 'Overview', 'Training'], ['leave', 'Leave', 'HR'], ['attendance', 'Attendance', 'HR'], ['pay', 'Payslips', 'Manager'], ['reviews', 'Reviews', 'Manager'], ['product', 'Product training', 'Training'],
+const PTABS = [['', 'Overview', 'Training'], ['leave', 'Leave', 'HR'], ['attendance', 'Attendance', 'HR'], ['pay', 'Payslips', 'Manager'], ['reviews', 'Evaluations', 'Manager'], ['product', 'Product training', 'Training'],
   ['checklist', 'Onboarding', 'HR'], ['records', 'Records', 'HR'], ['cases', 'Cases', 'Manager'], ['docs', 'Documents', 'HR']];
 on(/^team\/person\/([^/]+)(?:\/([a-z]+))?$/, async (id, tab = '') => {
   const list = await people();
@@ -2302,7 +2302,7 @@ on(/^team\/person\/([^/]+)(?:\/([a-z]+))?$/, async (id, tab = '') => {
       { k: 'GrossPay', l: 'Gross', n: 1, f: money }, { k: 'NetPay', l: 'Net', n: 1, f: v => `<b>${money(v)}</b>` }], ps, { href: r => `#/team/slip/${r.RunID}/${id}` })}</div>`;
   } else if (tab === 'reviews') {
     const ev = await api('evals', { empId: id });
-    body = `<div class="row"><a class="btn sm" href="#/team/review/new/${esc(id)}">New review</a></div><div class="card lead"><div class="eyebrow">Performance</div><h2 class="h2">Reviews</h2>${evalTable(ev, r => '#/team/review/edit/' + r.EvalID + '/' + id)}</div>`;
+    body = `<div class="row"><a class="btn sm" href="#/team/review/new/${esc(id)}">New evaluation</a></div><div class="card lead"><div class="eyebrow">Performance</div><h2 class="h2">Evaluations</h2>${evalTable(ev, r => '#/team/review/edit/' + r.EvalID + '/' + id)}</div>`;
   } else if (tab === 'training') {
     const tr = await api('training', { empId: id });
     body = `<div class="card lead"><div class="pf-ch"><div><div class="eyebrow">Courses</div><h2 class="h2">Training plan</h2></div><button class="btn sec sm" data-act="assignReq" data-emp="${esc(id)}">Assign required training</button></div>${trainingTable(tr, true)}</div>`;
@@ -2513,21 +2513,21 @@ on(/^team\/run\/([^/]+)$/, async runId => {
 
 /* ----- Reviews ----- */
 on(/^team\/reviews$/, async () => {
-  hero('Team', 'Performance reviews');
+  hero('Team', 'Performance evaluations');
   const q = new URLSearchParams(location.hash.split('?')[1] || '');
   const R = await api('evalReport', { type: q.get('type') || '', from: q.get('from') || '', to: q.get('to') || '', includeDrafts: q.get('drafts') === '1' });
-  const report = () => `<div class="card lead"><div class="eyebrow">${esc(R.company)}</div><h2 class="h2">Performance review report</h2><p class="meta">${esc(q.get('type') || 'All review types')} · ${R.from ? fd(R.from) : 'All dates'} – ${R.to ? fd(R.to) : 'today'} · ${R.rows.length} review(s)</p></div>
+  const report = () => `<div class="card lead"><div class="eyebrow">${esc(R.company)}</div><h2 class="h2">Performance evaluation report</h2><p class="meta">${esc(q.get('type') || 'All evaluation types')} · ${R.from ? fd(R.from) : 'All dates'} – ${R.to ? fd(R.to) : 'today'} · ${R.rows.length} evaluation(s)</p></div>
     <div class="grid g2"><div class="card"><div class="eyebrow">Distribution</div><h2 class="h2">Ratings</h2><div style="margin-top:16px">${bars(R.distribution.map(x => ({ l: x.Rating, v: x.Count })))}</div></div>
     <div class="card"><div class="eyebrow">Average score (1–5)</div><h2 class="h2">By criterion</h2><div style="margin-top:16px">${bars(R.criteria.map(x => ({ l: x.Criterion, v: x.Average })), v => blank(v) ? '—' : num(v))}</div></div></div>
-    ${R.departments.length ? `<div class="grid g2"><div class="card"><div class="eyebrow">Average score</div><h2 class="h2">By level</h2>${tbl([{ k: 'Level', l: 'Level', f: v => `<b>${esc(v)}</b>` }, { k: 'Count', l: 'Reviews', n: 1 }, { k: 'Average', l: 'Average', n: 1, f: v => num(v) }], R.levels)}</div><div class="card"><div class="eyebrow">Average score</div><h2 class="h2">By department</h2>${tbl([{ k: 'Department', l: 'Department', f: v => `<b>${esc(v)}</b>` }, { k: 'Count', l: 'Reviews', n: 1 }, { k: 'Average', l: 'Average', n: 1, f: v => num(v) }], R.departments)}</div></div>` : ''}
-    <div class="card"><div class="eyebrow">Detail</div><h2 class="h2">Reviews</h2>${tbl([{ k: 'Name', l: 'Employee', f: (v, r) => `<b>${esc(v)}</b><div class="meta">${esc([r.Position, r.Level].filter(Boolean).join(' · '))}</div>` },
+    ${R.departments.length ? `<div class="grid g2"><div class="card"><div class="eyebrow">Average score</div><h2 class="h2">By level</h2>${tbl([{ k: 'Level', l: 'Level', f: v => `<b>${esc(v)}</b>` }, { k: 'Count', l: 'Evaluations', n: 1 }, { k: 'Average', l: 'Average', n: 1, f: v => num(v) }], R.levels)}</div><div class="card"><div class="eyebrow">Average score</div><h2 class="h2">By department</h2>${tbl([{ k: 'Department', l: 'Department', f: v => `<b>${esc(v)}</b>` }, { k: 'Count', l: 'Evaluations', n: 1 }, { k: 'Average', l: 'Average', n: 1, f: v => num(v) }], R.departments)}</div></div>` : ''}
+    <div class="card"><div class="eyebrow">Detail</div><h2 class="h2">Evaluations</h2>${tbl([{ k: 'Name', l: 'Employee', f: (v, r) => `<b>${esc(v)}</b><div class="meta">${esc([r.Position, r.Level].filter(Boolean).join(' · '))}</div>` },
       { k: 'Type', l: 'Type' }, { k: 'EvalDate', l: 'Date', f: fd }, { k: 'OverallScore', l: 'Score', n: 1, f: v => blank(v) ? '—' : `<b>${num(v)}</b>` }, { k: 'Rating', l: 'Rating' },
-      { k: 'Recommendation', l: 'Recommendation' }, { k: 'Status', l: 'Status', f: (v, r) => pill(r.AcknowledgedAt ? 'Acknowledged' : v) }], R.rows, { href: r => `#/team/review/edit/${r.EvalID}/${r.EmpID}`, empty: 'No reviews match.' })}</div>`;
+      { k: 'Recommendation', l: 'Recommendation' }, { k: 'Status', l: 'Status', f: (v, r) => pill(r.AcknowledgedAt ? 'Acknowledged' : v) }], R.rows, { href: r => `#/team/review/edit/${r.EvalID}/${r.EmpID}`, empty: 'No evaluations match.' })}</div>`;
   ACT.printReport = () => printHTML(`<div class="stack">${report()}</div>`);
-  return `<form class="card row noprint" data-form="evalFilter"><select class="input" name="type" style="flex:1;min-width:160px"><option value="">All review types</option>${R.types.map(t => `<option ${t === q.get('type') ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>
+  return `<form class="card row noprint" data-form="evalFilter"><select class="input" name="type" style="flex:1;min-width:160px"><option value="">All evaluation types</option>${R.types.map(t => `<option ${t === q.get('type') ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>
     <input class="input" type="date" name="from" value="${esc(q.get('from') || '')}" style="width:auto"><input class="input" type="date" name="to" value="${esc(q.get('to') || '')}" style="width:auto">
     <label class="check"><input type="checkbox" name="drafts" value="1" ${q.get('drafts') === '1' ? 'checked' : ''}> Drafts</label><button class="btn sec sm">Filter</button><span class="sp"></span>
-    <button type="button" class="btn sec sm" data-act="printReport">Print report</button><a class="btn sm" href="#/team/review/new">New review</a></form>${report()}`;
+    <button type="button" class="btn sec sm" data-act="printReport">Print report</button><a class="btn sm" href="#/team/review/new">New evaluation</a></form>${report()}`;
 });
 FORM.evalFilter = (f, d) => { location.hash = '#/team/reviews?' + new URLSearchParams({ type: d.type || '', from: d.from || '', to: d.to || '', drafts: d.drafts || '' }).toString(); };
 const EVAL_TYPES = ['Probationary – 3rd Month', 'Probationary – 5th Month', 'Midyear', 'Annual', 'Special'];
@@ -2538,22 +2538,22 @@ async function evalEditor(ctx, mode, empId, evalId, presetType) {
   const lead = ctx === 'lead';
   const [crit, plist] = await Promise.all([api('evalCriteria'), lead ? api('myTeam').then(d => d.people.filter(p => p.Depth === 1)) : people()]);
   let ev = { EmpID: empId || '', Type: presetType || '', EvalDate: todayISO(), Evaluator: S.user.name, Scores: [] };
-  if (mode === 'edit') { ev = (await api('evals', { empId })).find(x => x.EvalID === evalId); if (!ev) throw new Error('Review not found.'); }
+  if (mode === 'edit') { ev = (await api('evals', { empId })).find(x => x.EvalID === evalId); if (!ev) throw new Error('Evaluation not found.'); }
   const sc = {}; (ev.Scores || []).forEach(x => sc[x.Code] = x);
   const pa = {}; (ev.PeerAvg || []).forEach(x => pa[x.Code] = x);
   const back = lead ? (empId ? `#/myteam/${empId}/reviews` : '#/myteam') : '#/team/reviews';
-  hero('Performance review', mode === 'new' ? 'New review' : (ev.Name || 'Review'), mode === 'edit' ? ev.Type : '');
+  hero('Performance evaluation', mode === 'new' ? 'New evaluation' : (ev.Name || 'Evaluation'), mode === 'edit' ? ev.Type : '');
   const peers = ev.Peers || [], subm = peers.filter(x => x.Status === 'Submitted');
   const state = !ev.EvalID ? '' : ev.Released ? `<div class="rv-state ok">${I('<path d="M20 6 9 17l-5-5"/>')}<div><b>Released ${ev.ReleasedAt ? fd(ev.ReleasedAt) : ''}</b><span>${ev.AcknowledgedAt ? 'Acknowledged ' + fd(ev.AcknowledgedAt) : 'Waiting for the employee to acknowledge it.'}</span></div></div>`
     : ev.Status === 'Final' ? `<div class="rv-state ready">${I('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>')}<div><b>Finished, hidden from ${esc((ev.Name || '').split(' ')[0] || 'the employee')}</b><span>${subm.length} of ${peers.length} peer${peers.length === 1 ? '' : 's'} answered. Release when you’re ready; open peer requests close then.</span></div><button class="btn" type="button" data-act="releaseEval" data-id="${esc(ev.EvalID)}">Release to employee</button></div>`
     : `<div class="rv-state draft">${I('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>')}<div><b>Draft, hidden from the employee</b><span>Only you${lead ? ', HR' : ' and the supervisor'} can see this. Peers never see it.</span></div></div>`;
-  ACT.releaseEval = async btn => { if (!await confirmBox('Release this review?', `${esc(ev.Name)} will see your review${subm.length ? ` and ${subm.length} peer response${subm.length === 1 ? '' : 's'} (without names)` : ''}. Open peer requests will close.`, 'Release')) return;
+  ACT.releaseEval = async btn => { if (!await confirmBox('Release this evaluation?', `${esc(ev.Name)} will see your evaluation${subm.length ? ` and ${subm.length} peer response${subm.length === 1 ? '' : 's'} (without names)` : ''}. Open peer requests will close.`, 'Release')) return;
     const r = await api('releaseEval', { evalId: ev.EvalID }); burst(btn); toast('Released' + (r && r.emailed === 'sent' ? ' and emailed.' : '.')); route(); };
   ACT.askPeers = () => peerPicker(ev, peers);
-  if (ev.AcknowledgedAt) return `<div class="row"><a class="link" href="${back}">← Reviews</a></div>${state}${evalDetail(ev)}${peerSection(ev, true)}`;
+  if (ev.AcknowledgedAt) return `<div class="row"><a class="link" href="${back}">← Evaluations</a></div>${state}${evalDetail(ev)}${peerSection(ev, true)}`;
   const opt = (arr, v) => arr.map(x => `<option ${x === v ? 'selected' : ''}>${esc(x)}</option>`).join('');
   const choices = lead ? plist : plist.filter(p => p.Active || p.EmpID === ev.EmpID);
-  return `<div class="row"><a class="link" href="${back}">← Reviews</a></div>
+  return `<div class="row"><a class="link" href="${back}">← Evaluations</a></div>
   ${state}
   <form class="stack" data-form="saveEval" data-id="${esc(ev.EvalID || '')}" data-ctx="${ctx}">
   <div class="card lead"><div class="eyebrow">Details</div><div class="grid g3" style="gap:16px;margin-top:8px">
@@ -2562,7 +2562,7 @@ async function evalEditor(ctx, mode, empId, evalId, presetType) {
     <label class="field"><span>Evaluator</span><input name="Evaluator" value="${esc(ev.Evaluator)}" required></label>
     <label class="field"><span>Period from</span><input type="date" name="PeriodFrom" value="${esc(ev.PeriodFrom || '')}"></label>
     <label class="field"><span>Period to</span><input type="date" name="PeriodTo" value="${esc(ev.PeriodTo || '')}"></label>
-    <label class="field"><span>Review date</span><input type="date" name="EvalDate" value="${esc(ev.EvalDate)}" required></label></div></div>
+    <label class="field"><span>Evaluation date</span><input type="date" name="EvalDate" value="${esc(ev.EvalDate)}" required></label></div></div>
   ${ev.EvalID ? peerSection(ev, false) : `<div class="callout">Save a draft first, then you can ask peers for feedback.</div>`}
   <div class="card"><div class="eyebrow">1 = unsatisfactory · 3 = meets · 5 = outstanding</div><h2 class="h2">Your scores</h2>
     ${crit.map(c => `<div class="rv-crit"><div class="row"><div style="flex:1;min-width:220px"><b>${esc(c.Criterion)}</b>${+c.Weight !== 1 ? ` <span class="meta">×${c.Weight}</span>` : ''}<div class="meta">${esc(c.Description)}</div>
@@ -2574,14 +2574,14 @@ async function evalEditor(ctx, mode, empId, evalId, presetType) {
     <label class="field"><span>To improve</span><textarea name="Improvements">${esc(ev.Improvements || '')}</textarea></label>
     <label class="field"><span>Goals</span><textarea name="Goals">${esc(ev.Goals || '')}</textarea></label></div>
     <label class="field" style="margin-top:16px;max-width:420px"><span>Recommendation</span><select name="Recommendation"><option value="">—</option>${opt(RECS.includes(ev.Recommendation) || !ev.Recommendation ? RECS : RECS.concat(ev.Recommendation), ev.Recommendation)}</select></label></div>
-  <div class="row"><span class="meta">${ev.Released ? 'The employee already sees this review. Changes show right away.' : 'Saving never shows it to the employee. You release it separately.'}</span><span class="sp"></span>${ev.Released ? '' : '<button class="btn sec" name="Status" value="Draft">Save draft</button>'}<button class="btn" name="Status" value="Final">${ev.Released ? 'Save changes' : 'Finish review'}</button></div>
+  <div class="row"><span class="meta">${ev.Released ? 'The employee already sees this evaluation. Changes show right away.' : 'Saving never shows it to the employee. You release it separately.'}</span><span class="sp"></span>${ev.Released ? '' : '<button class="btn sec" name="Status" value="Draft">Save draft</button>'}<button class="btn" name="Status" value="Final">${ev.Released ? 'Save changes' : 'Finish evaluation'}</button></div>
   </form>`;
 }
 function peerSection(ev, readOnly) {
   const peers = ev.Peers || [], subm = peers.filter(x => x.Status === 'Submitted');
   const rows = peers.map(x => `<li><div class="grow"><b>${esc(x.Reviewer)}</b><span class="meta">${x.Status === 'Submitted' ? 'Answered ' + fd(x.SubmittedAt) : x.Status === 'Requested' ? 'Asked ' + fd(x.RequestedAt) : x.Status}</span></div>${pill(x.Status === 'Requested' ? 'Waiting' : x.Status, x.Status === 'Submitted' ? 'ok' : x.Status === 'Requested' ? 'warn' : '')}</li>`).join('');
   return `<div class="card rv-peers"><div class="pf-ch"><div><div class="eyebrow">Only you${ev.Released ? '' : ' and HR'} see names</div><h2 class="h2">Peer feedback</h2></div>${!readOnly && !ev.Released ? '<button class="btn sec sm" type="button" data-act="askPeers">Ask peers</button>' : ''}</div>
-    ${peers.length ? `<ul class="list">${rows}</ul>` : nothing('No peers asked yet', 'Ask two or three colleagues who work with them. Each gets a short form; their answers stay hidden from the employee until you release the review, and then show without names.')}
+    ${peers.length ? `<ul class="list">${rows}</ul>` : nothing('No peers asked yet', 'Ask two or three colleagues who work with them. Each gets a short form; their answers stay hidden from the employee until you release the evaluation, and then show without names.')}
     ${subm.length ? `<details class="rv-said"><summary>Read what peers said (${subm.length})</summary>${subm.map(x => `<div class="rv-quote"><b>${esc(x.Reviewer)}</b>${x.Strengths ? `<p><span>Strengths</span>${esc(x.Strengths)}</p>` : ''}${x.Improvements ? `<p><span>To improve</span>${esc(x.Improvements)}</p>` : ''}</div>`).join('')}</details>` : ''}</div>`;
 }
 async function peerPicker(ev, existing) {
@@ -2614,7 +2614,7 @@ on(/^feedback-list$/, async () => {
   hero('My HR', T('Feedback requests'));
   const list = await api('myFeedback');
   return `<div class="card lead"><div class="eyebrow">${T('Your answers are shared without your name')}</div><h2 class="h2">${T('Feedback requests')}</h2>
-    ${tbl([{ k: 'Name', l: T('About'), f: (v, r) => `<b>${esc(v)}</b><div class="meta">${esc(r.Position || '')}</div>` }, { k: 'Type', l: 'Review' }, { k: 'RequestedAt', l: T('Asked'), h: 1, f: fd },
+    ${tbl([{ k: 'Name', l: T('About'), f: (v, r) => `<b>${esc(v)}</b><div class="meta">${esc(r.Position || '')}</div>` }, { k: 'Type', l: 'Evaluation' }, { k: 'RequestedAt', l: T('Asked'), h: 1, f: fd },
       { k: 'Status', l: 'Status', f: (v, r) => pill(v === 'Requested' ? (r.Locked ? 'Closed' : 'To do') : 'Sent', v === 'Requested' && !r.Locked ? 'warn' : 'ok') }], list,
       { href: r => '#/feedback/' + r.PeerID, none: nothing(T('No feedback requests'), T('When a manager asks for your feedback on a colleague, it shows up here and on your Home page.')) })}</div>`;
 });
@@ -2624,8 +2624,8 @@ on(/^feedback\/([^/]+)$/, async id => {
   hero(T('Peer feedback'), x.Name, [x.Position, x.Type].filter(Boolean).join(' · '));
   const sc = {}; (x.Scores || []).forEach(s => sc[s.Code] = s.Score);
   const done = x.Status !== 'Requested' || x.Locked;
-  return `<div class="row"><a class="link" href="#/reviews">← ${T('Reviews')}</a></div>
-  <div class="callout">${T('Your manager and HR see your name. The employee sees your answers without your name, and only after their manager releases the review.')}</div>
+  return `<div class="row"><a class="link" href="#/reviews">← ${T('Evaluations')}</a></div>
+  <div class="callout">${T('Your manager and HR see your name. The employee sees your answers without your name, and only after their manager releases the evaluation.')}</div>
   <form class="stack" data-form="peerSubmit" data-id="${esc(id)}">
   <div class="card lead"><div class="eyebrow">1 = unsatisfactory · 3 = meets · 5 = outstanding</div><h2 class="h2">${T('How does')} ${esc(x.Name.split(' ')[0])} ${T('do?')}</h2>
     ${crit.map(c => `<div class="rv-crit"><div class="row"><div style="flex:1;min-width:220px"><b>${esc(c.Criterion)}</b><div class="meta">${esc(c.Description)}</div></div>
@@ -2633,7 +2633,7 @@ on(/^feedback\/([^/]+)$/, async id => {
   <div class="card"><div class="grid g2" style="gap:16px">
     <label class="field"><span>${T('What they do well')}</span><textarea name="strengths" required ${done ? 'disabled' : ''}>${esc(x.Strengths || '')}</textarea></label>
     <label class="field"><span>${T('What would help them grow')}</span><textarea name="improvements" ${done ? 'disabled' : ''}>${esc(x.Improvements || '')}</textarea></label></div></div>
-  ${done ? `<p class="meta">${x.Locked && x.Status === 'Requested' ? T('This review was already released, so feedback is closed.') : T('Sent. Thank you.')}</p>` : `<div class="row"><button type="button" class="link" data-act="peerDecline" data-id="${esc(id)}">${T('I can’t give feedback on this person')}</button><span class="sp"></span><button class="btn">${T('Send feedback')}</button></div>`}
+  ${done ? `<p class="meta">${x.Locked && x.Status === 'Requested' ? T('This evaluation was already released, so feedback is closed.') : T('Sent. Thank you.')}</p>` : `<div class="row"><button type="button" class="link" data-act="peerDecline" data-id="${esc(id)}">${T('I can’t give feedback on this person')}</button><span class="sp"></span><button class="btn">${T('Send feedback')}</button></div>`}
   </form>`;
 });
 FORM.peerSubmit = async (f, d, sub) => {
@@ -2659,7 +2659,7 @@ const REPORTS = [
     ['attendance', 'Attendance summary', 'Days present, absences, lates, undertime and OT per person.', 'HR', 'range']]],
   ['Growth', 'grow', [
     ['product', 'Product training', 'Every merchandiser × brand × module: best score, result, date and tries.', 'Training', ''],
-    ['reviews', 'Performance reviews', 'Scores, ratings and recommendations for reviews dated in the period.', 'Manager', 'range']]],
+    ['reviews', 'Performance evaluations', 'Scores, ratings and recommendations for evaluations dated in the period.', 'Manager', 'range']]],
   ['Records and compliance', 'records', [
     ['expiring', 'Expiring records', 'Clearances, medicals and contracts that are expired, expiring or missing.', 'HR', ''],
     ['checklists', 'Open onboarding tasks', 'Open onboarding and offboarding tasks, with owner and due date.', 'HR', ''],
@@ -2724,7 +2724,7 @@ async function productMatrixView(ctx) {
   const all = d.people.reduce((a, p) => a + p.Done, 0), tot = d.people.reduce((a, p) => a + p.Total, 0);
   return `<div class="card lead pt-head"><div class="pt-brands">${d.brands.map(b => `<button type="button" class="${b === d.brand ? 'on' : ''}" data-act="ptBrand" data-b="${esc(b)}">${esc(b)}</button>`).join('')}</div>
       <div class="pt-tools"><span class="meta">${tot ? Math.round(all / tot * 100) : 0}% of ${esc(d.brand)} done across ${d.people.length} ${d.people.length === 1 ? 'person' : 'people'} · pass mark ${d.passScore}</span><span class="sp"></span>
-      ${staff ? `<a class="btn sec sm" href="#/team/product/modules">Modules</a><a class="btn sm" href="#/team/product/record">Record scores</a>` : ''}</div>
+      ${staff ? `<a class="btn sm" href="#/team/product/record">Record scores</a>` : ''}</div>
       <div class="pt-filters"><input class="input" id="ptQ" placeholder="Search name, store or region">${coords.length > 1 ? `<select class="input" id="ptCo"><option value="">All coordinators</option>${coords.map(c => `<option value="${esc(c[0])}">${esc(c[1])}</option>`).join('')}</select>` : ''}
       <select class="input" id="ptSt"><option value="">Everyone</option><option value="none">Not started</option><option value="part">In progress</option><option value="done">Finished ${esc(d.brand)}</option></select></div></div>
     <div class="card pt-card"><div class="pt-legend"><span><span class="pt-c ok">88</span> passed (avg score)</span><span><span class="pt-c part">1/3</span> parts passed</span><span><span class="pt-c bad">62</span> not yet</span><span><span class="pt-c none">–</span> not taken</span></div><div id="ptM"></div></div>`;
@@ -2769,7 +2769,7 @@ FORM.ptRecord = async (f, d, sub) => {
 };
 /* Curriculum: brands, modules, sub-modules */
 on(/^team\/product\/modules$/, async () => {
-  hero('Product training', 'Modules', 'Each brand’s modules, and the smaller parts taught under them.');
+  hero('Training', 'Modules', 'Each brand’s modules, and the smaller parts taught under them.');
   const c = await api('productModules'), brands = c.brands;
   const modal = (m = {}, parent) => {
     const tops = c.modules; const par = parent || (m.ParentID ? tops.find(x => x.ModuleID === m.ParentID) : null);
@@ -2793,7 +2793,7 @@ on(/^team\/product\/modules$/, async () => {
       ${!sub && m.Trainees ? `<span class="pt-done" title="Passed the whole module">${m.Completed}/${m.Trainees}</span>` : ''}${!sub ? `<button class="btn sec sm" type="button" data-act="ptSub" data-id="${esc(m.ModuleID)}">+ Part</button>` : ''}<button class="pf-edit" type="button" data-act="ptEdit" data-id="${esc(m.ModuleID)}">${I('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>')}<span>Edit</span></button></li>
       ${(m.Subs || []).map(s => row(s, true)).join('')}`;
   const brands2 = c.brandList.filter(b => !brands.includes(b)); // added by an Admin, no modules yet
-  return `<div class="row"><a class="link" href="#/team/product">← Product training</a><span class="sp"></span>${c.canAddBrand ? '<button class="btn sec sm" data-act="ptBrandAdd">+ Brand</button>' : ''}${c.brandList.length ? '<button class="btn sm" data-act="ptAdd">+ Module</button>' : ''}</div>
+  return `<div class="row"><span class="sp"></span>${c.canAddBrand ? '<button class="btn sec sm" data-act="ptBrandAdd">+ Brand</button>' : ''}${c.brandList.length ? '<button class="btn sm" data-act="ptAdd">+ Module</button>' : ''}</div>
     ${brands.length ? brands.map((b, i) => `<div class="card ${i === 0 ? 'lead' : ''}"><div class="pf-ch"><div><div class="eyebrow">${c.modules.filter(m => m.Brand === b).length} modules</div><h2 class="h2">${esc(b)}</h2></div><button class="btn sec sm" data-act="ptAdd" data-b="${esc(b)}">+ Module</button></div>
       <ul class="list pt-mods">${c.modules.filter(m => m.Brand === b).map(m => row(m)).join('')}</ul></div>`).join('')
       : ''}
@@ -2885,7 +2885,7 @@ function teamTable(people, hrefFn) {
     { k: 'Stores', l: T('Stores'), h: 1, f: v => esc(v || '—') },
     { k: 'PendingLeave', l: 'Leave', f: (v, r) => (v ? pill(v + ' pending', 'warn') : '') + (r.OnLeaveUntil ? ' ' + pill('On leave', 'info') : '') || '<span class="meta">—</span>' },
     { k: 'TrainingTotal', l: 'Training', f: (v, r) => v ? `${r.TrainingDone}/${v}${r.TrainingOverdue ? ' ' + pill(r.TrainingOverdue + ' overdue', 'bad') : ''}` : '<span class="meta">None</span>' },
-    { k: 'LastReview', l: T('Last review'), f: v => v ? `<b>${num(v.Score)}</b> <span class="meta">${esc(v.Rating || '')} · ${fdShort(v.EvalDate)}</span>` : '<span class="meta">None yet</span>' }],
+    { k: 'LastReview', l: T('Last evaluation'), f: v => v ? `<b>${num(v.Score)}</b> <span class="meta">${esc(v.Rating || '')} · ${fdShort(v.EvalDate)}</span>` : '<span class="meta">None yet</span>' }],
     people, { href: hrefFn, none: nothing(T('No one reports to you yet'), T('HR sets supervisors on each person’s profile.')) });
 }
 on(/^myteam$/, async () => {
@@ -2902,14 +2902,14 @@ on(/^myteam$/, async () => {
   ${d.people.some(p => p.Agency || isField(p)) ? `<div class="row"><a class="btn sec sm" href="#/myteam/product">${T('Product training progress')}</a></div>` : ''}
   ${q.pending.length ? `<div class="card lead"><div class="eyebrow">${q.pending.length} ${T('waiting')}</div><h2 class="h2">${T('Leave to approve')}</h2><ul class="list">${q.pending.map(leaveItem).join('')}</ul></div>` : ''}
   ${d.tasks.length ? `<div class="card"><div class="eyebrow">${T('Onboarding and offboarding')}</div><h2 class="h2">${T('Your part')}</h2><ul class="list">${d.tasks.map(t => taskItem(Object.assign({}, t, { Item: t.Item + ' · ' + t.Name }), true)).join('')}</ul></div>` : ''}
-  <div class="card"><div class="row"><div><div class="eyebrow">${T('Tap a name for their leave, training and reviews')}</div><h2 class="h2">${T('Your people')}</h2>${d.people.some(p => p.NoLogin && p.Depth === 1) ? '<p class="meta" style="margin:4px 0 0">Merchandisers don’t log in. When one calls in sick or asks for leave, open their Leave tab and log it.</p>' : ''}</div><span class="sp"></span>
+  <div class="card"><div class="row"><div><div class="eyebrow">${T('Tap a name for their leave, training and evaluations')}</div><h2 class="h2">${T('Your people')}</h2>${d.people.some(p => p.NoLogin && p.Depth === 1) ? '<p class="meta" style="margin:4px 0 0">Merchandisers don’t log in. When one calls in sick or asks for leave, open their Leave tab and log it.</p>' : ''}</div><span class="sp"></span>
     <input class="input" id="mtQ" placeholder="${esc(T('Search name or store'))}" style="width:auto;min-width:min(220px,100%)"></div><div id="mtL" style="margin-top:16px">${teamTable(d.people, href)}</div></div>
   ${q.recent.length ? `<div class="card"><div class="eyebrow">${T('Last 60 days')}</div><h2 class="h2">${T('Decided')}</h2>${decidedTable(q.recent)}</div>` : ''}
 `;
 });
 on(/^myteam\/([^/]+)\/review\/(new|edit)(?:\/([^/]+))?$/, async (id, mode, evalId) => evalEditor('lead', mode, id, evalId || null, ''));
 on(/^myteam\/product$/, async () => { hero('My HR', T('Product training'), T('Your merchandisers’ progress, module by module.')); return `<div class="row"><a class="link" href="#/myteam">← ${T('My team')}</a></div>` + await productMatrixView('myteam'); });
-const MTABS = [['', 'Overview'], ['leave', 'Leave'], ['attendance', 'Attendance'], ['product', 'Product training'], ['reviews', 'Reviews']];
+const MTABS = [['', 'Overview'], ['leave', 'Leave'], ['attendance', 'Attendance'], ['product', 'Product training'], ['reviews', 'Evaluations']];
 on(/^myteam\/([^/]+)(?:\/([a-z]+))?(?:\/([^/]+))?$/, async (id, tab = '', evalId) => {
   const d = await api('myTeam'), p = d.people.find(x => x.EmpID === id);
   if (!p) throw new Error('That person isn’t in your team.');
@@ -2925,9 +2925,9 @@ on(/^myteam\/([^/]+)(?:\/([a-z]+))?(?:\/([^/]+))?$/, async (id, tab = '', evalId
   else if (tab === 'reviews') {
     const ev = await api('evals', { empId: id });
     const mine = p.Depth === 1;
-    if (evalId) { const e = ev.find(x => x.EvalID === evalId); if (!e) throw new Error('Review not found.'); body = evalDetail(e) + peerSection(e, true); }
-    else body = `<div class="card lead"><div class="pf-ch"><div><div class="eyebrow">${mine ? T('Hidden from them until you release it') : T('Written by their supervisor or HR')}</div><h2 class="h2">${T('Reviews')}</h2></div>${mine ? `<a class="btn sm" href="#/myteam/${esc(id)}/review/new">${T('New review')}</a>` : ''}</div>
-      ${evalTable(ev, r => mine && !r.AcknowledgedAt ? `#/myteam/${id}/review/edit/${r.EvalID}` : `#/myteam/${id}/reviews/${r.EvalID}`, nothing(T('No reviews yet'), mine ? T('Start one with “New review”. You can ask peers for feedback before you release it.') : T('Their supervisor or HR starts reviews.')))}</div>`;
+    if (evalId) { const e = ev.find(x => x.EvalID === evalId); if (!e) throw new Error('Evaluation not found.'); body = evalDetail(e) + peerSection(e, true); }
+    else body = `<div class="card lead"><div class="pf-ch"><div><div class="eyebrow">${mine ? T('Hidden from them until you release it') : T('Written by their supervisor or HR')}</div><h2 class="h2">${T('Evaluations')}</h2></div>${mine ? `<a class="btn sm" href="#/myteam/${esc(id)}/review/new">${T('New evaluation')}</a>` : ''}</div>
+      ${evalTable(ev, r => mine && !r.AcknowledgedAt ? `#/myteam/${id}/review/edit/${r.EvalID}` : `#/myteam/${id}/reviews/${r.EvalID}`, nothing(T('No evaluations yet'), mine ? T('Start one with “New evaluation”. You can ask peers for feedback before you release it.') : T('Their supervisor or HR starts evaluations.')))}</div>`;
   }
   return nav + body;
 });

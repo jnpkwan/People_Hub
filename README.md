@@ -11,7 +11,7 @@ Two files run the whole thing:
 1. Create a blank Google Sheet, e.g. **Acacia HR**. Share it with HR only.
 2. **Extensions → Apps Script.** Delete the sample code and paste all of `Code.gs`. Save.
 3. **Project Settings (gear) → Time zone → (GMT+08:00) Manila.**
-4. Reload the Sheet. A **HR System** menu appears. Run **Set up / repair tabs** and authorize. All tabs, headers, dropdowns, 2026–2027 holidays, PH tax table, leave types, review criteria and a starter course catalog are created.
+4. Reload the Sheet. A **HR System** menu appears. Run **Set up / repair tabs** and authorize. All tabs, headers, dropdowns, 2026–2027 holidays, PH tax table, leave types, evaluation criteria and a starter course catalog are created.
 5. Optional test drive: **HR System → Load demo data**, then log in as `DEMO-001` / `People2026` (Admin) or `DEMO-005` / `People2026` (merchandiser). Run **Remove demo data** before go-live.
 
 ## 2. Deploy the API
@@ -50,9 +50,9 @@ Then:
 
 Team → **Today** is the first page HR sees, and the only dashboard. A strip across the top gives the pulse: staff and agency headcount, stores staffed, leave to approve, overdue training, records to renew. Each subject keeps one colour everywhere on the page (green people, blue leave, teal stores, yellow payroll, red records and cases), so a to-do, a date and a number about the same thing read as related. Below that, the to-do list ranks everything that needs someone, ranked **Do today / This week / When you can**, and each item has a button that goes straight to the fix. Items clear themselves once the data is fixed. The sidebar badge shows how many are open.
 
-It flags: leave waiting for approval (urgent if it starts within 2 days or was filed 3+ days ago) · people over or nearly out of leave (`LeaveLowDays`) · stores with no merchandiser, stores short today, short days this week, approved leave that leaves a store uncovered · merchandisers with no store or no coordinator · payroll not computed near cutoff, drafts not finalized, attendance not uploaded · 13th month (December) · remittance/1601-C reminder (`RemittanceDueDay`) · missing government IDs · regularizations and probation reviews due · draft or unacknowledged reviews · overdue onboarding tasks · expired/expiring records · cases ready for decision or missing an NTE · stale applicants and hires with no employee record · overdue training · people who can't log in yet.
+It flags: leave waiting for approval (urgent if it starts within 2 days or was filed 3+ days ago) · people over or nearly out of leave (`LeaveLowDays`) · stores with no merchandiser, stores short today, short days this week, approved leave that leaves a store uncovered · merchandisers with no store or no coordinator · payroll not computed near cutoff, drafts not finalized, attendance not uploaded · 13th month (December) · remittance/1601-C reminder (`RemittanceDueDay`) · missing government IDs · regularizations and probation evaluations due · draft or unacknowledged evaluations · overdue onboarding tasks · expired/expiring records · cases ready for decision or missing an NTE · stale applicants and hires with no employee record · overdue training · people who can't log in yet.
 
-**Coming up** shows the next 30 days: holidays you observe (and the ones you stay open on), birthdays, anniversaries, regularizations, review due dates, contract and record expiries, starts and last days, approved leave, hearings, training due dates. **Calendars from any Google account:** in that account open Google Calendar → the calendar's **Settings and sharing → Share with specific people → add the email that owns the HR Sheet → See all event details**. Then copy **Integrate calendar → Calendar ID** into Settings → `CalendarId`. Several calendars: separate the IDs with commas. If one can't be opened, Today says which.
+**Coming up** shows the next 30 days: holidays you observe (and the ones you stay open on), birthdays, anniversaries, regularizations, evaluation due dates, contract and record expiries, starts and last days, approved leave, hearings, training due dates. **Calendars from any Google account:** in that account open Google Calendar → the calendar's **Settings and sharing → Share with specific people → add the email that owns the HR Sheet → See all event details**. Then copy **Integrate calendar → Calendar ID** into Settings → `CalendarId`. Several calendars: separate the IDs with commas. If one can't be opened, Today says which.
 
 ## Agency merchandisers
 
@@ -71,11 +71,11 @@ Merchandisers and roving merchandisers on Acacia's own payroll **don't log in** 
 
 ## Supervisors
 
-Anyone with people reporting to them (Supervisor field on the profile) gets **My team**: everyone below them, including their leads' people, with stores, pending leave, training progress and last review. They can approve their **direct** reports' leave and open each person's leave, attendance, training and released reviews (read-only, no pay or government IDs). The employee is emailed when leave is decided.
+Anyone with people reporting to them (Supervisor field on the profile) gets **My team**: everyone below them, including their leads' people, with stores, pending leave, training progress and last evaluation. They can approve their **direct** reports' leave and open each person's leave, attendance, training and released evaluations (read-only, no pay or government IDs). The employee is emailed when leave is decided.
 
 ## Sidebar
 
-Everyone sees the same personal pages in the same order: Home (leave balances, latest pay, requests, holidays), My profile, My leaves, My payslips, My reviews, and My team if people report to them. HR, Training and Managers also get an **HR work** list (**Training work** for trainers) below it (Today, People, Stores, Approvals, Payroll, Training, Reports), filtered by role. Staff land on Today after login.
+Everyone sees the same personal pages in the same order: Home (leave balances, latest pay, requests, holidays), My profile, My leaves, My payslips, My evaluations, and My team if people report to them. HR, Training and Managers also get an **HR work** list (**Training work** for trainers) below it (Today, People, Stores, Approvals, Payroll, Training, Reports), filtered by role. Staff land on Today after login.
 
 ## Stores, onboarding, records, cases
 
@@ -110,7 +110,7 @@ Settings → `UseAttendance` = **N** (default). Attendance pages are hidden and 
 
 ## Regular employees and leave
 
-VL, SL and Birthday Leave start at regularization. If Status = Regular but **RegularizationDate** is blank, the system assumes hire date + `ProbationMonths` (or today, if that's later). Today lists everyone on an assumed date; enter the real dates under Employment → Edit to be exact. Solo Parent, Paternity and Maternity Leave are hidden for now (Settings → `HiddenLeaveTypes` = `SPL,PAT,MAT`; write `None` to show them again). When shown, Maternity Leave appears only for employees with Sex = F and Paternity only for Sex = M (Employment → Edit); neither appears until Sex is set. The LeaveTypes `ForSex` column controls this. **Birthday Leave**: 1 day a year for regular staff, taken in the birthday month (checked when a birthdate is on file), no carry-over.
+VL, SL and Birthday Leave start at regularization. VL and SL are 5 days a year each, earned monthly: 5 ÷ 12 (0.42 day) for every full month after regularization, so a full year adds up to exactly 5. Change the rate in LeaveTypes → AccrualPerMonth. If Status = Regular but **RegularizationDate** is blank, the system assumes hire date + `ProbationMonths` (or today, if that's later). Today lists everyone on an assumed date; enter the real dates under Employment → Edit to be exact. Solo Parent, Paternity and Maternity Leave are hidden for now (Settings → `HiddenLeaveTypes` = `SPL,PAT,MAT`; write `None` to show them again). When shown, Maternity Leave appears only for employees with Sex = F and Paternity only for Sex = M (Employment → Edit); neither appears until Sex is set. The LeaveTypes `ForSex` column controls this. **Birthday Leave**: 1 day a year for regular staff, taken in the birthday month (checked when a birthdate is on file), no carry-over.
 
 ## Old attendance
 
@@ -137,11 +137,11 @@ Portal access is set by **PortalRole** in Employees, not by job level. Rule of t
 
 | Role | Sees |
 |---|---|
-| Employee | Own leave, payslips (final runs only), attendance, training, reviews, documents, role & pay history, records |
-| Supervisor (any role) | + My team: read-only leave, attendance, training and released reviews of everyone below them; approve direct reports' leave |
+| Employee | Own leave, payslips (final runs only), attendance, training, evaluations, documents, role & pay history, records |
+| Supervisor (any role) | + My team: read-only leave, attendance, training and released evaluations of everyone below them; approve direct reports' leave |
 | Training | + directory (no pay), Today, assign/update training, reports without pay |
 | Associate | + leave approvals, stores, agency merchandisers, onboarding, records, documents, password resets. **No** pay, bank details, payslips, payroll, government & tax, performance reviews, discipline cases or change log |
-| Manager | + everything an associate can't see: pay and bank, payroll drafts, government & tax, reviews (and releasing them), cases, pay reports |
+| Manager | + everything an associate can't see: pay and bank, payroll drafts, government & tax, evaluations (and releasing them), cases, pay reports |
 | Admin | + finalize/reopen payroll, change anyone's PortalRole, reset Manager/Admin passwords |
 
 ## Payroll, semi-monthly
@@ -176,15 +176,15 @@ Today flags anyone with **no role on file** (no History row) and any **History r
 - No formulas inside the data tabs. Build analysis on separate tabs.
 - Blank ≠ zero: leave a cell empty when the value is unknown.
 
-## Performance reviews and peer feedback
+## Performance evaluations and peer feedback
 
-HR managers and a person's **direct supervisor** write reviews (Performance → Reviews, or My team → person → Reviews → New review). Nothing is visible to the employee until it's **released**:
+HR managers and a person's **direct supervisor** write evaluations (Performance → Evaluations, or My team → person → Evaluations → New evaluation). Nothing is visible to the employee until it's **released**:
 
 1. **Save draft** as often as you like. Then **Ask peers**: pick colleagues who work with them. Each gets an email (if they have one) and a request on their Home page. They score the same criteria 1–5 and write strengths and what would help.
-2. **Finish review** once every criterion is scored. It's still hidden. Peer averages show next to your scores, and you can read what each peer wrote (with names).
-3. **Release to employee** when you're ready. Open peer requests close, the employee gets an email, and they can read the review plus peer feedback **without names** ("Peer 1"), then acknowledge it.
+2. **Finish evaluation** once every criterion is scored. It's still hidden. Peer averages show next to your scores, and you can read what each peer wrote (with names).
+3. **Release to employee** when you're ready. Open peer requests close, the employee gets an email, and they can read the evaluation plus peer feedback **without names** ("Peer 1"), then acknowledge it.
 
-Today flags finished reviews that haven't been released and peer requests waiting more than a week.
+Today flags finished evaluations that haven't been released and peer requests waiting more than a week.
 
 ## Holidays
 
