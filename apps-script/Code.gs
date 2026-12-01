@@ -57,6 +57,8 @@ var SCHEMA = {
   ChangeLog: ['ChangedAt', 'EmpID', 'Field', 'OldValue', 'NewValue', 'ChangedBy'],
   Stores: ['StoreCode', 'StoreName', 'Island', 'Region', 'CoordinatorID', 'RequiredMerchandisers', 'Active'],
   Roster: ['RosterID', 'EmpID', 'StoreCode', 'Days', 'From', 'To', 'Notes'],
+  ProductModules: ['ModuleID', 'Brand', 'Code', 'Title', 'ParentID', 'PassScore', 'Active', 'Notes'],
+  ProductTraining: ['RecID', 'PersonID', 'ModuleID', 'Date', 'Score', 'Result', 'TrainerID', 'Notes', 'RecordedAt'],
   Merchandisers: ['MerchID', 'FirstName', 'MiddleName', 'LastName', 'Agency', 'StoreCode', 'CoordinatorID', 'Mobile', 'Birthdate', 'StartDate', 'EndDate', 'WorkDays', 'Notes'],
   ChecklistItems: ['Type', 'Item', 'Owner', 'DueDays', 'AppliesTo', 'Order'],
   Tasks: ['TaskID', 'EmpID', 'Type', 'Item', 'Owner', 'DueDate', 'Status', 'DoneDate', 'DoneBy', 'Notes'],
@@ -68,7 +70,7 @@ var SCHEMA = {
 };
 
 // Columns kept as plain text so Sheets never turns "0012" into 12, an SSS number into 1.2E+10, or "08:00" into a time.
-var TEXT_COLS = { MerchID: 1, CoordinatorID: 1, StoreCode: 1, RosterID: 1, TaskID: 1, DocID: 1, OpeningID: 1, CandID: 1, CaseID: 1, Days: 1, Number: 1, EmpID: 1, ReqID: 1, RunID: 1, EvalID: 1, ItemID: 1, CourseID: 1, Code: 1, LeaveCode: 1, SupervisorID: 1,
+var TEXT_COLS = { ModuleID: 1, ParentID: 1, RecID: 1, PersonID: 1, TrainerID: 1, MerchID: 1, CoordinatorID: 1, StoreCode: 1, RosterID: 1, TaskID: 1, DocID: 1, OpeningID: 1, CandID: 1, CaseID: 1, Days: 1, Number: 1, EmpID: 1, ReqID: 1, RunID: 1, EvalID: 1, ItemID: 1, CourseID: 1, Code: 1, LeaveCode: 1, SupervisorID: 1,
   TIN: 1, SSS: 1, PhilHealth: 1, PagIBIG: 1, BankAccount: 1, Mobile: 1, EmergencyPhone: 1, TimeIn: 1, TimeOut: 1,
   ShiftStart: 1, ShiftEnd: 1, WorkDays: 1, PasswordHash: 1, PasswordSalt: 1, Lines: 1, Thumb: 1, Photo: 1 };
 var TIME_COLS = { TimeIn: 1, TimeOut: 1, ShiftStart: 1, ShiftEnd: 1 };
@@ -80,6 +82,7 @@ var DROPDOWNS = {
   LeaveTypes: { Paid: ['Y', 'N'], RequiresBalance: ['Y', 'N'], ForSex: ['F', 'M'] },
   LeaveRequests: { Status: ['Pending', 'Approved', 'Rejected', 'Cancelled'], HalfDay: ['Y', 'N'] },
   Holidays: { Type: ['Regular', 'Special'], Observed: ['Y', 'N'] },
+  ProductModules: { Active: ['Y', 'N'] }, ProductTraining: { Result: ['Passed', 'Not yet', 'Attended'] },
   PayAdjustments: { Kind: ['Earning', 'Deduction'], Taxable: ['Y', 'N'] },
   PayrollRuns: { Status: ['Draft', 'Final'], Type: ['Regular', '13th Month'] },
   Evaluations: { Status: ['Draft', 'Final'] },
@@ -136,6 +139,7 @@ var SETTINGS_DEFAULTS = [
   ['EmailNotifications', 'Y', 'Y = email employees when leave is decided and payslips are released. N = off.'],
   ['CompanyTIN', '', 'Printed on BIR 2316 summaries.'],
   ['CompanyAddress', '20 Old Airport Road, Sasa, Davao City, Philippines 8000', 'Printed on BIR 2316 summaries.'],
+  ['ProductPassScore', '80', 'Product training: lowest score (out of 100) that counts as passed. A module can set its own PassScore.'],
   ['ExpiryWarningDays', '30', 'Documents expiring within this many days show on the dashboard.'],
   ['LastBackup', '', 'Written by the nightly backup.'],
   ['LeaveLowDays', '1', 'Today flags people with this many leave days left or fewer (and anyone over their allocation).'],
@@ -241,6 +245,12 @@ var ACTIONS = {
   updateProfile: A_(updateProfile_, { write: true }),
   addEmployee: A_(addEmployee_, { role: 'HR', write: true }),
   saveMerch: A_(saveMerch_, { role: 'HR', write: true }),
+  productModules: A_(productModules_, { role: 'Training' }),
+  saveModule: A_(saveModule_, { role: 'Training', write: true }),
+  productMatrix: A_(productMatrix_),
+  recordTraining: A_(recordTraining_, { role: 'Training', write: true }),
+  deleteTrainingRec: A_(deleteTrainingRec_, { role: 'Training', write: true }),
+  personProduct: A_(personProduct_),
   addHistory: A_(addHistory_, { role: 'Manager', write: true }),
   report: A_(report_, { role: 'Training' }),
   home: A_(home_),
@@ -350,7 +360,7 @@ function norm_(h, v) {
   return v;
 }
 
-function dirty_(name) { FAST = false; tabDrop_(name); delete MEMO['t:' + name]; delete MEMO.people; delete MEMO.settings; delete MEMO.holidays; delete MEMO.holidaysOff; delete MEMO.roster; }
+function dirty_(name) { FAST = false; tabDrop_(name); delete MEMO['t:' + name]; delete MEMO.people; delete MEMO.settings; delete MEMO.holidays; delete MEMO.holidaysOff; delete MEMO.roster; delete MEMO.curr; delete MEMO.currA; delete MEMO.pbest; }
 
 function toRow_(t, o) { return t.headers.map(function (h) { return h && o[h] !== undefined && o[h] !== null ? o[h] : ''; }); }
 
@@ -1610,7 +1620,7 @@ function dashboard_(req, user) {
     noPassword: act.filter(function (e) { return !e.PasswordHash && !noLogin_(e); }).length,
     noDrive: act.filter(function (e) { return !e.DriveFolderURL; }).length,
     lastBackup: isStaff_(user) ? S_('LastBackup') : null,
-    coverage: isStaff_(user) && rows_('Stores').length ? (function () { var c = stores_({}); return { stores: c.totals.stores, staffed: c.totals.stores - c.totals.empty, uncovered: c.totals.uncovered, gaps: c.totals.gapsToday, empty: c.empty, noSupervisor: c.noSupervisor.length, unassigned: c.unassigned.length, list: c.stores.filter(function (x) { return x.Gap > 0; }).slice(0, 6) }; })() : null,
+    coverage: isStaff_(user) && rows_('Stores').length ? (function () { var c = stores_({}); return { stores: c.totals.stores, staffed: c.totals.stores - c.totals.empty, uncovered: c.totals.short, gaps: c.totals.gapsToday, empty: c.empty, noSupervisor: c.noSupervisor.length, unassigned: c.unassigned.length, list: c.stores.filter(function (x) { return x.Gap > 0; }).slice(0, 6) }; })() : null,
     expiring: isStaff_(user) ? docRecords_({ expiring: true }, user).slice(0, 8) : [],
     openTasks: isStaff_(user) ? (function () { var l = tasks_({ all: true }, user); return { total: l.length, overdue: l.filter(function (x) { return x.Overdue; }).length }; })() : null,
     openCases: isStaff_(user) ? rows_('Incidents').filter(function (c) { return c.CaseID && c.Stage !== 'Closed' && c.Stage !== 'Decided'; }).length : null,
@@ -1692,6 +1702,143 @@ function histRow_(id, h) {
   return o;
 }
 
+// ===========================================================================
+// PRODUCT TRAINING: brands → modules → sub-modules, scored per person
+// ===========================================================================
+function codeKey_(c) { return String(c || '').split(/[.\s]+/).map(function (x) { return isNaN(+x) ? x : ('0000' + x).slice(-4); }).join('.'); }
+/** Active curriculum, sorted. Leaves are what gets scored: a module's sub-modules, or the module itself if it has none. */
+function curriculum_(all) {
+  return memo_('curr' + (all ? 'A' : ''), function () {
+    var mods = rows_('ProductModules').filter(function (m) { return m.ModuleID && (all || !/^n/i.test(String(m.Active))); }).map(function (m) {
+      var o = clean_(m); o.PassScore = m.PassScore === '' || m.PassScore === undefined ? null : +m.PassScore; o.Active = !/^n/i.test(String(m.Active)); return o; });
+    var byId = {}; mods.forEach(function (m) { byId[m.ModuleID] = m; m.Subs = []; });
+    mods.forEach(function (m) { if (m.ParentID && byId[m.ParentID]) byId[m.ParentID].Subs.push(m); });
+    var sort = function (a, b) { return codeKey_(a.Code) < codeKey_(b.Code) ? -1 : codeKey_(a.Code) > codeKey_(b.Code) ? 1 : (a.Title < b.Title ? -1 : 1); };
+    var top = mods.filter(function (m) { return !m.ParentID || !byId[m.ParentID]; }).sort(sort);
+    top.forEach(function (m) { m.Subs.sort(sort); m.Leaves = m.Subs.length ? m.Subs.map(function (x) { return x.ModuleID; }) : [m.ModuleID]; });
+    var brands = []; top.forEach(function (m) { if (brands.indexOf(m.Brand) < 0) brands.push(m.Brand); });
+    brands.sort(function (a, b) { return String(a).toLowerCase() < String(b).toLowerCase() ? -1 : 1; });
+    return { brands: brands, modules: top, byId: byId };
+  });
+}
+function passOf_(m) { var p = m && m.PassScore !== null && m.PassScore !== undefined ? m.PassScore : SN_('ProductPassScore'); return isNaN(p) ? 80 : p; }
+/** Best attempt per person and leaf: { personId: { moduleId: {Score, Result, Date, Tries} } } */
+function bestScores_() {
+  return memo_('pbest', function () {
+    var out = {};
+    rows_('ProductTraining').forEach(function (r) {
+      if (!r.RecID || !r.PersonID || !r.ModuleID) return;
+      var p = out[r.PersonID] = out[r.PersonID] || {}, cur = p[r.ModuleID], score = r.Score === '' ? null : +r.Score;
+      var rank = function (x) { return x.Result === 'Passed' ? 2 : x.Result === 'Attended' ? 1 : 0; };
+      var me = { Score: score, Result: r.Result, Date: r.Date, Tries: (cur ? cur.Tries : 0) + 1 };
+      if (!cur || rank(me) > rank(cur) || (rank(me) === rank(cur) && (me.Score || 0) > (cur.Score || 0)) || (rank(me) === rank(cur) && me.Score === cur.Score && me.Date > cur.Date)) p[r.ModuleID] = me;
+      else cur.Tries = me.Tries;
+    });
+    return out;
+  });
+}
+/** People who get product training: agency merchandisers plus field staff on payroll. */
+function trainees_(t) {
+  return people_().filter(function (e) { if (!isActive_(e, t)) return false; if (e._agency) return true; var s = summary_(e, false); return isFieldStaff_(s); });
+}
+function progress_(personId, cur, best) {
+  var b = best[personId] || {}, byBrand = {};
+  cur.modules.forEach(function (m) {
+    var leaves = m.Leaves.map(function (id) { return b[id] || b[m.ModuleID] || null; }), done = leaves.filter(function (x) { return x && (x.Result === 'Passed' || x.Result === 'Attended'); }).length;
+    var scores = leaves.filter(function (x) { return x && x.Score !== null; }).map(function (x) { return x.Score; });
+    var g = byBrand[m.Brand] = byBrand[m.Brand] || { done: 0, total: 0, modulesDone: 0, modules: 0 };
+    g.done += done; g.total += m.Leaves.length; g.modules++; if (done === m.Leaves.length) g.modulesDone++;
+  });
+  return byBrand;
+}
+function productModules_(req, user) {
+  var c = curriculum_(true), best = bestScores_(), t = today_(), ids = {}; trainees_(t).forEach(function (e) { ids[e.EmpID] = 1; });
+  var n = Object.keys(ids).length;
+  c.modules.forEach(function (m) { var done = 0; Object.keys(ids).forEach(function (p) { var b = best[p] || {}; if (m.Leaves.every(function (l) { var x = b[l] || b[m.ModuleID]; return x && x.Result !== 'Not yet'; })) done++; }); m.Completed = done; m.Trainees = n; });
+  return { brands: c.brands, modules: c.modules, passScore: SN_('ProductPassScore') };
+}
+function saveModule_(req, user) {
+  var f = req.module || {}, title = String(f.Title || '').trim(), brand = String(f.Brand || '').trim();
+  if (!title) fail_('Give the module a title.');
+  var parent = f.ParentID ? rows_('ProductModules').filter(function (m) { return m.ModuleID === f.ParentID; })[0] : null;
+  if (f.ParentID && !parent) fail_('Parent module not found.');
+  if (parent) { if (parent.ParentID) fail_('Sub-modules can’t have their own sub-modules.'); brand = parent.Brand; }
+  if (!brand) fail_('Pick or type a brand.');
+  var ps = String(f.PassScore === undefined || f.PassScore === null ? '' : f.PassScore).trim();
+  if (ps !== '' && !(+ps >= 0 && +ps <= 100)) fail_('Passing score must be 0–100, or blank to use the default.');
+  var row = { Brand: brand, Code: String(f.Code || '').trim(), Title: title.slice(0, 120), ParentID: parent ? parent.ModuleID : '', PassScore: ps === '' ? '' : +ps, Active: f.Active === false || f.Active === 'N' ? 'N' : 'Y', Notes: String(f.Notes || '').trim().slice(0, 300) };
+  if (f.ModuleID) {
+    var ex = rows_('ProductModules').filter(function (m) { return m.ModuleID === f.ModuleID; })[0]; if (!ex) fail_('Module not found.');
+    if (row.ParentID === ex.ModuleID) fail_('A module can’t sit under itself.');
+    update_('ProductModules', ex, row);
+    if (!ex.ParentID && ex.Brand !== brand) rows_('ProductModules').forEach(function (s) { if (s.ParentID === ex.ModuleID) update_('ProductModules', s, { Brand: brand }); });
+    row.ModuleID = ex.ModuleID;
+  } else { row.ModuleID = id_('PM'); append_('ProductModules', [row]); }
+  return row;
+}
+function productMatrix_(req, user) {
+  var t = today_(), c = curriculum_(false), best = bestScores_(), sm = storeMap_();
+  var brand = req.brand && c.brands.indexOf(req.brand) >= 0 ? req.brand : c.brands[0] || '';
+  var mods = c.modules.filter(function (m) { return m.Brand === brand; });
+  var mine = isStaff_(user, 'Training') ? null : downline_(user.empId);
+  if (mine && !Object.keys(mine).length) fail_('You don’t have access to that.');
+  var people = trainees_(t).filter(function (e) { return !mine || mine[e.EmpID]; }).map(function (e) {
+    var s = summary_(e, false), b = best[e.EmpID] || {}, cells = {};
+    mods.forEach(function (m) {
+      var lv = m.Leaves.map(function (l) { return b[l] || b[m.ModuleID] || null; }), got = lv.filter(function (x) { return x && x.Result !== 'Not yet'; }).length;
+      var sc = lv.filter(function (x) { return x && x.Score !== null; }).map(function (x) { return x.Score; });
+      cells[m.ModuleID] = { done: got, of: m.Leaves.length, avg: sc.length ? r2_(sum_(sc, function (x) { return x; }) / sc.length) : null, failed: lv.some(function (x) { return x && x.Result === 'Not yet'; }) };
+    });
+    var pr = progress_(e.EmpID, c, best)[brand] || { done: 0, total: 0, modulesDone: 0, modules: 0 };
+    return { EmpID: e.EmpID, Name: name_(e), Store: s.Location || '', Region: (sm[e.StoreCode] || {}).Region || '', Coordinator: s.Supervisor || '', CoordinatorID: e.SupervisorID || '', Agency: !!e._agency,
+      Done: pr.done, Total: pr.total, ModulesDone: pr.modulesDone, Cells: cells };
+  }).sort(function (a, b) { return a.Name < b.Name ? -1 : 1; });
+  return { brands: c.brands, brand: brand, modules: mods, people: people, passScore: SN_('ProductPassScore') };
+}
+/** Grade a session: one module or sub-module, one date, many people. */
+function recordTraining_(req, user) {
+  var c = curriculum_(true), m = c.byId[req.moduleId];
+  if (!m) fail_('Pick a module.');
+  if (m.Subs && m.Subs.length) fail_(m.Title + ' has sub-modules. Score each sub-module instead.');
+  var date = isIso_(req.date) ? req.date : today_();
+  if (date > today_()) fail_('The session date can’t be in the future.');
+  var pass = passOf_(m), rows = [], ok = {};
+  trainees_(today_()).concat(people_()).forEach(function (e) { ok[e.EmpID] = 1; });
+  (req.entries || []).forEach(function (x) {
+    if (!x || !x.personId) return;
+    if (!ok[x.personId]) fail_('Unknown person: ' + x.personId);
+    var raw = x.score === undefined || x.score === null ? '' : String(x.score).trim();
+    if (raw !== '' && !(+raw >= 0 && +raw <= 100)) fail_('Scores are 0–100 (' + x.personId + ').');
+    var score = raw === '' ? '' : +raw, result = score === '' ? 'Attended' : (score >= pass ? 'Passed' : 'Not yet');
+    rows.push({ RecID: id_('PT'), PersonID: x.personId, ModuleID: m.ModuleID, Date: date, Score: score, Result: result, TrainerID: user.empId, Notes: String(x.notes || '').trim().slice(0, 300), RecordedAt: now_() });
+  });
+  if (!rows.length) fail_('Tick at least one person.');
+  append_('ProductTraining', rows);
+  return { recorded: rows.length, passed: rows.filter(function (r) { return r.Result === 'Passed'; }).length, notYet: rows.filter(function (r) { return r.Result === 'Not yet'; }).length };
+}
+function deleteTrainingRec_(req, user) {
+  var r = rows_('ProductTraining').filter(function (x) { return x.RecID === req.recId; })[0]; if (!r) fail_('Record not found.');
+  rewrite_('ProductTraining', function (x) { return x.RecID !== r.RecID; }, []);
+  return true;
+}
+/** One person's product training: progress by brand, every module, every attempt. Supervisors can read their people. */
+function personProduct_(req, user) {
+  var id = target_(req, user, 'Training', true), c = curriculum_(false), best = bestScores_(), b = best[id] || {}, names = {};
+  people_().forEach(function (e) { names[e.EmpID] = name_(e); });
+  var hist = rows_('ProductTraining').filter(function (r) { return r.PersonID === id && r.RecID; }).map(function (r) {
+    var o = clean_(r), m = c.byId[r.ModuleID] || {}, p = m.ParentID ? c.byId[m.ParentID] || {} : null;
+    o.Brand = m.Brand || ''; o.Module = (p ? (p.Code ? p.Code + ' ' : '') + p.Title + ' › ' : '') + (m.Code ? m.Code + ' ' : '') + (m.Title || r.ModuleID); o.Trainer = names[r.TrainerID] || r.TrainerID; return o;
+  }).sort(function (a, b) { return a.Date < b.Date ? 1 : -1; });
+  var pr = progress_(id, c, best);
+  return { brands: c.brands.map(function (br) { var g = pr[br] || { done: 0, total: 0, modulesDone: 0, modules: 0 };
+      return { Brand: br, Done: g.done, Total: g.total, ModulesDone: g.modulesDone, Modules: g.modules,
+        Items: c.modules.filter(function (m) { return m.Brand === br; }).map(function (m) {
+          var leaf = function (x) { var s = b[x.ModuleID] || (x !== m ? b[m.ModuleID] : null) || null; return { ModuleID: x.ModuleID, Code: x.Code, Title: x.Title, Score: s ? s.Score : null, Result: s ? s.Result : '', Date: s ? s.Date : '', Tries: s ? s.Tries : 0 }; };
+          var subs = m.Subs.map(leaf), self = m.Subs.length ? null : leaf(m), list = subs.length ? subs : [self];
+          return { ModuleID: m.ModuleID, Code: m.Code, Title: m.Title, Subs: subs, Self: self, Done: list.filter(function (x) { return x.Result === 'Passed' || x.Result === 'Attended'; }).length, Of: list.length };
+        }) }; }), history: hist, canEdit: isStaff_(user, 'Training'), passScore: SN_('ProductPassScore') };
+}
+
 /** Add or edit an agency merchandiser (Merchandisers tab). */
 function saveMerch_(req, user) {
   var f = req.merch || {}, first = String(f.FirstName || '').trim(), last = String(f.LastName || '').trim();
@@ -1746,7 +1893,7 @@ function addHistory_(req, user) {
 
 function report_(req, user) {
   var type = req.type, t = today_(), hr = isStaff_(user);
-  if (!hr && type !== 'training') fail_('You don’t have access to that report.');
+  if (!hr && type !== 'training' && type !== 'product') fail_('You don’t have access to that report.');
   if (['cases', 'history', 'reviews', 'laborCost', 'changes', 'sss', 'philhealth', 'pagibig', 'withholding', 'alphalist'].indexOf(type) >= 0 && !isMgr_(user)) fail_('That report is for HR managers.');
   var C = function (k, l, ty) { return { k: k, l: l, t: ty || 'text' }; };
   var act = people_().filter(function (e) { return !e._agency && (req.includeSeparated || isActive_(e, t)); });
@@ -1761,6 +1908,14 @@ function report_(req, user) {
       C('PayType', 'Pay type'), C('BasicRate', 'Basic rate', 'money'), C('Allowance', 'Allowance', 'money'), C('PortalRole', 'Portal role')],
       rows: act.map(function (e) { var s = summary_(e, true); ['MiddleName', 'Birthdate', 'Address', 'EmergencyContact', 'EmergencyPhone', 'TIN', 'SSS', 'PhilHealth', 'PagIBIG', 'BankName', 'BankAccount'].forEach(function (k) { s[k] = e[k]; }); return s; }) };
     if (!isMgr_(user)) out.columns = out.columns.filter(function (c) { return ['BankName', 'BankAccount', 'PayType', 'BasicRate', 'Allowance'].indexOf(c.k) < 0; });
+  } else if (type === 'product') {
+    var cu = curriculum_(false), bs = bestScores_(), rowsP = [];
+    trainees_(t).forEach(function (e) { var s = summary_(e, false), b = bs[e.EmpID] || {};
+      cu.modules.forEach(function (m) { (m.Subs.length ? m.Subs : [m]).forEach(function (x) { var r = b[x.ModuleID] || (x !== m ? b[m.ModuleID] : null);
+        rowsP.push({ EmpID: e.EmpID, Name: name_(e), Store: s.Location || '', Coordinator: s.Supervisor || '', Brand: m.Brand, Module: (m.Code ? m.Code + ' ' : '') + m.Title, Part: x === m ? '' : (x.Code ? x.Code + ' ' : '') + x.Title,
+          Score: r && r.Score !== null ? r.Score : '', Result: r ? r.Result : 'Not taken', Date: r ? r.Date : '', Tries: r ? r.Tries : 0 }); }); }); });
+    out = { title: 'Product training', columns: [C('EmpID', 'ID'), C('Name', 'Name'), C('Store', 'Store'), C('Coordinator', 'Coordinator'), C('Brand', 'Brand'), C('Module', 'Module'), C('Part', 'Part'),
+      C('Score', 'Best score', 'num'), C('Result', 'Result'), C('Date', 'Date', 'date'), C('Tries', 'Tries', 'num')], rows: rowsP };
   } else if (type === 'merchandisers') {
     var sm2 = storeMap_();
     out = { title: 'Agency merchandisers', columns: [C('EmpID', 'ID'), C('LastName', 'Last name'), C('FirstName', 'First name'), C('Agency', 'Agency'), C('StoreName', 'Store'), C('Region', 'Region'),
@@ -2002,11 +2157,13 @@ function stores_(req) {
     var cid = String(st.CoordinatorID || '').trim();
     return { StoreCode: code, StoreName: st.StoreName || code, Island: st.Island || '', Region: st.Region || st.Area || '', CoordinatorID: cid, Coordinator: names[cid] || '', Required: req_, Active: st.Active !== 'N',
       Today: todayList.map(function (r) { return { EmpID: r.EmpID, Name: names[r.EmpID], OnLeave: !!onLeave[r.EmpID] }; }),
-      Available: avail, Gap: st.Active === 'N' ? 0 : Math.max(0, req_ - avail),
+      Available: avail, Gap: 0,
       Week: week, WeekGaps: st.Active === 'N' ? 0 : DAYS.filter(function (d) { return d !== 'Sun' && week[d] < req_; }).length,
       People: uniq_(roster.filter(function (r) { return r.StoreCode === code; }).map(function (r) { return names[r.EmpID]; })),
       Coordinators: names[cid] ? [names[cid]] : uniq_(roster.filter(function (r) { return r.StoreCode === code && supOf[r.EmpID] && names[supOf[r.EmpID]]; }).map(function (r) { return names[supOf[r.EmpID]]; })) };
   }).sort(function (a, b) { return String(a.StoreName).localeCompare(String(b.StoreName)); });
+  // Coverage is headcount, not days: a store needs RequiredMerchandisers people assigned to it.
+  stores.forEach(function (x) { x.Assigned = x.People.length; x.Gap = x.Active ? Math.max(0, x.Required - x.Assigned) : 0; });
   var assigned = {}; roster.forEach(function (r) { assigned[r.EmpID] = 1; });
   var unassigned = act.filter(function (e) { var s = summary_(e, false); return isFieldStaff_(s) && !assigned[e.EmpID]; })
     .map(function (e) { var s = summary_(e, false); return { EmpID: e.EmpID, Name: s.Name, Position: s.Position, Thumb: th[e.EmpID.toUpperCase()] || '' }; });
@@ -2028,7 +2185,7 @@ function stores_(req) {
   return { date: t, day: dow, stores: stores, unassigned: unassigned, roster: rosterOut, field: field, hasRoster: roster.length > 0,
     teams: Object.keys(teams).map(function (k) { return teams[k]; }).sort(function (a, b) { return String(a.Name).localeCompare(String(b.Name)); }), noSupervisor: noSup,
     empty: stores.filter(function (x) { return x.Active && !x.People.length; }).map(function (x) { return { StoreCode: x.StoreCode, StoreName: x.StoreName, Region: x.Region, Island: x.Island }; }),
-    totals: { empty: stores.filter(function (x) { return x.Active && !x.People.length; }).length, stores: stores.filter(function (x) { return x.Active; }).length, gapsToday: stores.reduce(function (a, x) { return a + x.Gap; }, 0), uncovered: stores.filter(function (x) { return x.Active && x.Gap > 0; }).length } };
+    totals: { empty: stores.filter(function (x) { return x.Active && !x.People.length; }).length, stores: stores.filter(function (x) { return x.Active; }).length, gapsToday: stores.reduce(function (a, x) { return a + x.Gap; }, 0), short: stores.filter(function (x) { return x.Active && x.Assigned && x.Gap > 0; }).length, uncovered: stores.filter(function (x) { return x.Active && x.Gap > 0; }).length } };
 }
 
 function saveStore_(req, user) {
@@ -2315,19 +2472,13 @@ function inbox_(req, user) {
     if (rows_('Stores').length) {
       var st = stores_({});
       if (!st.hasRoster) F('med', 'Stores', 'No merchandisers assigned to stores yet', st.totals.stores + ' active stores are set up. Assign merchandisers so coverage and gaps can be tracked.', '#/team/stores', 'Assign');
-      else if (st.empty.length) F('high', 'Stores', plural(st.empty.length, 'store') + ' with no merchandiser', 'No one is assigned on any day.', '#/team/stores', 'Assign', st.empty.map(function (x) { return x.StoreName; }));
+      else if (st.empty.length) F('high', 'Stores', plural(st.empty.length, 'store') + ' with no merchandiser', '', '#/team/stores', 'Assign', st.empty.map(function (x) { return x.StoreName; }));
       var noCo = st.stores.filter(function (x) { return x.Active && !x.Coordinator; });
       if (noCo.length) F('low', 'Stores', plural(noCo.length, 'store') + ' with no coordinator', '', '#/team/stores', 'Assign', noCo.map(function (x) { return x.StoreName; }));
-      var short = st.stores.filter(function (x) { return x.Active && x.People.length && x.Gap > 0; });
-      if (short.length) F('high', 'Stores', plural(short.length, 'store') + ' short today', 'Someone is on leave or not rostered for ' + st.day + '.', '#/team/stores', 'Cover', short.map(function (x) { return x.StoreName + ' · short ' + x.Gap; }));
-      var wkShort = st.stores.filter(function (x) { return x.Active && x.People.length && !x.Gap && x.WeekGaps; });
-      if (wkShort.length) F('med', 'Stores', plural(wkShort.length, 'store') + ' short on some days this week', 'Check the week grid.', '#/team/stores', 'Open', wkShort.map(function (x) { return x.StoreName + ' · ' + plural(x.WeekGaps, 'day'); }));
+      var short = st.stores.filter(function (x) { return x.Active && x.Assigned && x.Gap > 0; });
+      if (short.length) F('med', 'Stores', plural(short.length, 'store') + ' below the merchandisers it needs', 'Fewer people assigned than its RequiredMerchandisers.', '#/team/stores', 'Assign', short.map(function (x) { return x.StoreName + ' · ' + x.Assigned + ' of ' + x.Required; }));
       if (st.unassigned.length) F('med', 'Stores', plural(st.unassigned.length, 'merchandiser') + ' with no store', '', '#/team/stores', 'Assign', st.unassigned.map(function (x) { return x.Name; }));
       if (st.noSupervisor.length) F('low', 'Stores', plural(st.noSupervisor.length, 'merchandiser') + ' not under a coordinator', 'Their leave goes to HR only.', '#/team/org', 'Fix', st.noSupervisor.map(function (x) { return x.Name; }));
-      // Leave next 7 days that leaves a store uncovered
-      var ahead = [];
-      for (var i = 1; i <= 6; i++) { var dd = addDays_(t, i), sd = stores_({ date: dd }); sd.stores.forEach(function (x) { if (x.Active && x.People.length && x.Gap > 0 && x.Today.some(function (p) { return p.OnLeave; })) ahead.push(x.StoreName + ' · ' + dow_(dd) + ' ' + fmt(dd)); }); if (ahead.length > 12) break; }
-      if (ahead.length) F('med', 'Stores', 'Approved leave leaves stores uncovered this week', 'Line up a reliever or roving merchandiser.', '#/team/stores', 'Plan', ahead);
     }
     // ---- Payroll & attendance
     var cut = d <= 15 ? { s: t.slice(0, 8) + '01', e: t.slice(0, 8) + '15' } : { s: t.slice(0, 8) + '16', e: monthEnd_(y, m) };
@@ -2896,6 +3047,21 @@ function seedDemo() {
   MEMO = {}; FAST = false; dropAllTabs_();
   makeChecklist_(emp_('DEMO-006'), 'Onboarding', { empId: 'DEMO-001' });
   MEMO = {}; FAST = false; dropAllTabs_();
+  // Product training: two brands, a module with parts, some scores
+  append_('ProductModules', [
+    { ModuleID: 'DEMO-PM1', Brand: 'Makita', Code: '1', Title: 'Cordless drills', Active: 'Y' },
+    { ModuleID: 'DEMO-PM1A', Brand: 'Makita', Code: '1.1', Title: 'Chucks and bits', ParentID: 'DEMO-PM1', Active: 'Y' },
+    { ModuleID: 'DEMO-PM1B', Brand: 'Makita', Code: '1.2', Title: 'Batteries and chargers', ParentID: 'DEMO-PM1', Active: 'Y' },
+    { ModuleID: 'DEMO-PM2', Brand: 'Makita', Code: '2', Title: 'Angle grinders', Active: 'Y' },
+    { ModuleID: 'DEMO-PM3', Brand: 'Makita', Code: '3', Title: 'Store demo and safety', PassScore: 90, Active: 'Y' },
+    { ModuleID: 'DEMO-PM4', Brand: 'Bosch', Code: '1', Title: 'Brand story and line-up', Active: 'Y' },
+    { ModuleID: 'DEMO-PM5', Brand: 'Bosch', Code: '2', Title: 'Rotary hammers', Active: 'Y' }]);
+  append_('ProductTraining', [
+    { RecID: 'DEMO-PT1', PersonID: 'DEMO-005', ModuleID: 'DEMO-PM1A', Date: '2026-11-10', Score: 92, Result: 'Passed', TrainerID: 'DEMO-003' },
+    { RecID: 'DEMO-PT2', PersonID: 'DEMO-005', ModuleID: 'DEMO-PM1B', Date: '2026-11-10', Score: 85, Result: 'Passed', TrainerID: 'DEMO-003' },
+    { RecID: 'DEMO-PT3', PersonID: 'DEMO-005', ModuleID: 'DEMO-PM2', Date: '2026-11-17', Score: 74, Result: 'Not yet', TrainerID: 'DEMO-003' },
+    { RecID: 'DEMO-PT4', PersonID: 'DEMO-006', ModuleID: 'DEMO-PM1A', Date: '2026-11-10', Score: 81, Result: 'Passed', TrainerID: 'DEMO-003' },
+    { RecID: 'DEMO-PT5', PersonID: 'DEMO-006', ModuleID: 'DEMO-PM4', Date: '2026-11-24', Score: '', Result: 'Attended', TrainerID: 'DEMO-003' }]);
   try { SpreadsheetApp.getUi().alert('Demo loaded. Log in as DEMO-001 (Admin) with password People2026.'); } catch (x) {}
 }
 
@@ -2909,6 +3075,8 @@ function removeDemo() {
   rewrite_('Photos', function (r) { return !isDemo(r.EmpID); }, []);
   ['Roster', 'Tasks', 'DocRecords', 'Incidents'].forEach(function (t) { rewrite_(t, function (r) { return !isDemo(r.EmpID); }, []); });
   rewrite_('Stores', function (r) { return !/^DEMO/.test(r.StoreCode); }, []);
+  rewrite_('ProductTraining', function (r) { return !isDemo(r.PersonID) && !/^DEMO/.test(r.RecID); }, []);
+  rewrite_('ProductModules', function (r) { return !/^DEMO/.test(r.ModuleID); }, []);
   rewrite_('Candidates', function (r) { return !/^DEMO/.test(r.CandID); }, []);
   rewrite_('Openings', function (r) { return !/^DEMO/.test(r.OpeningID); }, []);
   var live = {}; rows_('Payslips').forEach(function (p) { live[p.RunID] = 1; });
