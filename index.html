@@ -418,6 +418,7 @@ nav.tabs a{border-bottom:0!important;padding-bottom:16px}
   .hero{background-size:cover!important}
 }
 .search-box input{font-size:18px;padding:14px 16px}
+.gs-list[hidden]{display:none}
 .gs-list{display:flex;flex-direction:column;gap:2px;max-height:min(56vh,480px);overflow:auto;margin-top:12px}
 .gs-hit{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:10px 12px;border:0;border-radius:10px;background:none;cursor:pointer;font:inherit;color:inherit}
 .gs-hit:hover,.gs-hit.on{background:var(--b50)}
@@ -711,6 +712,74 @@ html[data-theme=dark] .pf-grp header>svg,html[data-theme=dark] .pf-ah>svg{color:
 html[data-theme=dark] .pf-add{color:#8fb1ea;border-color:#46608f}html[data-theme=dark] .pf-add:hover{background:#1e2531}
 html[data-theme=dark] .pf-done b,html[data-theme=dark] .pf-grp h3,html[data-theme=dark] .pf-ah b,html[data-theme=dark] .pf-set b{color:#ededed}
 html[data-theme=dark] .pf-head .link{color:#8fb1ea}
+
+/* Review: visibility state, peer panel */
+.rv-state{display:flex;align-items:center;gap:16px;padding:16px 20px;border-radius:14px;border:1px solid var(--b100);background:var(--surface)}
+.rv-state>svg{width:28px;height:28px;flex:none;padding:7px;border-radius:50%;box-sizing:content-box}
+.rv-state>div{flex:1;display:flex;flex-direction:column;gap:2px}.rv-state b{font:700 16px/1.3 var(--mont)}.rv-state span{color:var(--muted);font-size:14px}
+.rv-state.draft>svg{background:var(--mist);color:var(--muted)}
+.rv-state.ready{border-color:var(--yellow);background:var(--y50)}.rv-state.ready>svg{background:var(--yellow);color:var(--carbon)}
+.rv-state.ok{border-color:var(--g300);background:var(--sage)}.rv-state.ok>svg{background:var(--green);color:#fff}
+.rv-crit{padding:16px 0;border-top:1px solid var(--silver)}.rv-crit:first-of-type{border-top:0}
+.rv-peeravg{margin-top:6px;font-size:13px;color:var(--g700)}.rv-peeravg b{font-family:var(--mont)}
+.rv-said{margin-top:16px}.rv-said summary{cursor:pointer;font:700 14px/1.4 var(--mont);color:var(--blue)}
+.rv-quote{margin-top:12px;padding:12px 16px;border-left:3px solid var(--b300);background:var(--b50);border-radius:0 10px 10px 0}
+.rv-quote b{font:700 13px/1.3 var(--mont)}.rv-quote p{margin:6px 0 0;white-space:pre-line}.rv-quote p span{display:block;font:700 11px/1.4 var(--mont);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.pp-list{max-height:min(46vh,380px);overflow:auto;display:flex;flex-direction:column;gap:2px;margin-top:8px;border:1px solid var(--silver);border-radius:12px;padding:6px}
+.pp{padding:8px 10px;border-radius:8px}.pp:hover{background:var(--mist)}
+@media (max-width:640px){.rv-state{flex-wrap:wrap}.rv-state .btn{width:100%}}
+html[data-theme=dark] .rv-state{background:#232323;border-color:#2e2e2e}html[data-theme=dark] .rv-state.ready{border-color:#6b5414;background:#2a2516}html[data-theme=dark] .rv-state.ok{border-color:#1f4d2d;background:#1c2a20}
+html[data-theme=dark] .rv-quote{background:#1f2633;border-left-color:#3b5998}html[data-theme=dark] .rv-peeravg{color:#7fd39a}
+
+/* Reports library */
+.rp-period{display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap}
+.rp-ctl{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.rp-seg{display:inline-flex;background:var(--mist);border-radius:999px;padding:4px;gap:2px}
+.rp-seg button{border:0;background:none;color:var(--muted);font:700 13px/1 var(--mont);padding:9px 14px;border-radius:999px;cursor:pointer;transition:background .2s var(--ease),color .2s var(--ease)}
+.rp-seg button:hover{color:var(--carbon)}.rp-seg button.on{background:var(--surface);color:var(--blue);box-shadow:0 1px 4px rgba(16,33,59,.12)}
+.rp-dates{display:flex;align-items:center;gap:8px}.rp-dates .input{width:auto;padding:8px 10px;font-size:14px}.rp-dates span{color:var(--muted);font-size:14px}
+.rp-groups{display:flex;flex-direction:column;gap:0;background:var(--surface);border-radius:16px;box-shadow:var(--shadow);overflow:hidden}
+.rp-group{display:grid;grid-template-columns:220px 1fr;border-top:1px solid var(--silver)}.rp-group:first-child{border-top:0}
+.rp-group header{display:flex;align-items:center;gap:10px;padding:22px 24px;align-self:start;position:sticky;top:0}
+.rp-group header .meta{margin-left:auto;font:700 12px var(--mont)}
+.rp-ic{width:34px;height:34px;border-radius:10px;background:var(--sky);color:var(--blue);display:grid;place-items:center;flex:none}.rp-ic svg{width:18px;height:18px}
+.rp-list{margin:0;padding:6px 24px 6px 0}
+.rp-row{display:flex;align-items:center;gap:16px;padding:14px 0}
+.rp-row .grow{display:flex;flex-direction:column;gap:2px;min-width:0}.rp-row .grow b{font:700 15px/1.35 var(--mont)}
+.rp-opt{margin-top:6px;font-size:14px}
+.rp-scope{font:600 12px/1.3 var(--mont);color:var(--muted);white-space:nowrap;min-width:118px;text-align:right}
+.rp-range{color:var(--blue)}
+.rp-dl{display:inline-flex;align-items:center;gap:6px}.rp-dl svg{width:16px;height:16px}
+.rp-row.busy .rp-dl{opacity:.55}
+@media (max-width:900px){.rp-group{grid-template-columns:1fr}.rp-group header{padding:18px 20px 4px;position:static}.rp-list{padding:0 20px 8px}}
+@media (max-width:560px){.rp-row{flex-wrap:wrap;gap:8px 12px}.rp-row .grow{flex:1 1 100%}.rp-scope{text-align:left;min-width:0;flex:1}.rp-dates{flex-wrap:wrap}.rp-seg{flex-wrap:wrap}}
+html[data-theme=dark] .rp-ic{background:#1e2531;color:#9fb6e0}html[data-theme=dark] .rp-range{color:#9fb6e0}html[data-theme=dark] .rp-seg button.on{background:#333;color:#fff}
+
+/* Dashboard areas: one colour per subject across tiles, to-dos, calendar and cards */
+.ar-people{--ac:#22A749;--act:#1A713E}.ar-leave{--ac:#1B4DA0;--act:#1B4DA0}.ar-stores{--ac:#1E7A74;--act:#17625D}.ar-pay{--ac:#FFC62E;--act:#8A5A00}
+.ar-rec{--ac:#D63C34;--act:#A52A24}.ar-hol{--ac:#8A8A8A;--act:#6E6E6E}.ar-misc{--ac:#BBBBBB;--act:#6E6E6E}
+html[data-theme=dark] .ar-people{--act:#7fd39a}html[data-theme=dark] .ar-leave{--ac:#4f7fd6;--act:#9fb6e0}html[data-theme=dark] .ar-stores{--ac:#2aa39b;--act:#7fd1ca}
+html[data-theme=dark] .ar-pay{--act:#ffd76a}html[data-theme=dark] .ar-rec{--act:#f08a84}html[data-theme=dark] .ar-hol,html[data-theme=dark] .ar-misc{--act:#a3a3a3}
+.pulse{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));background:var(--surface);border-radius:16px;box-shadow:var(--shadow);overflow:hidden}
+.pulse-t{display:flex;flex-direction:column;gap:2px;padding:20px 22px 18px;color:var(--carbon);position:relative;border-left:1px solid var(--silver);transition:background .2s var(--ease)}
+.pulse-t:first-child{border-left:0}.pulse-t:hover{background:var(--mist);text-decoration:none}
+.pulse-t::before{content:"";position:absolute;left:0;right:0;top:0;height:4px;background:var(--ac)}
+.pulse-a{font:700 11px/1.3 var(--mont);letter-spacing:.14em;text-transform:uppercase;color:var(--act)}
+.pulse-t b{font:800 34px/1.1 var(--mont);letter-spacing:-.02em;color:var(--num);margin-top:6px}.pulse-t b small{font-size:18px;color:var(--muted);font-weight:700}
+.pulse-l{font:700 14px/1.3 var(--mont)}
+.flags>li::before{background:var(--ac,var(--silver))!important}
+.flags>li.high::before{width:4px}
+.flags>li .eyebrow{color:var(--act)}
+.adot{width:9px;height:9px;border-radius:50%;background:var(--ac);flex:none;display:inline-block}
+.cal-i .adot{margin-top:6px}.cal-i .grow{min-width:0}
+#calF button{display:inline-flex;align-items:center;gap:6px}
+.snap{align-items:start}.snap .card{position:relative;overflow:hidden}
+.snap .card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--ac)}
+.snap .card>.eyebrow{color:var(--act)}
+.snap .h3{margin:2px 0 4px}
+.snap .bars i{background:var(--ac)}
+.cel-d{font:700 13px var(--mont);color:var(--act);white-space:nowrap}
+@media (max-width:640px){.pulse{grid-template-columns:1fr 1fr}.pulse-t{border-left:0;border-top:1px solid var(--silver)}.pulse-t b{font-size:28px}}
 </style>
 </head>
 <body>
@@ -768,7 +837,7 @@ html[data-theme=dark] .pf-head .link{color:#8fb1ea}
 const API_URL = 'https://script.google.com/macros/s/AKfycby4sXCpNNYV8TM5AgVD9W4lLPbBCuE_uH4FkVr8RoFhBtn8qvTz2DZSM8PoSiZ0sxM0/exec';
 
 const TREE = 'data:image/png;base64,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';
-const RANK = { Employee: 1, Training: 2, HR: 3, Admin: 4 };
+const RANK = { Employee: 1, Training: 2, HR: 3, Associate: 3, Manager: 4, Admin: 5 };
 const LEVELS = ['Executive', 'Manager', 'Lead', 'Senior', 'Associate / Coordinator', 'Roving Merchandiser', 'Merchandiser'];
 const S = { token: null, user: null, mode: 'me' };
 const $ = (s, el = document) => el.querySelector(s);
@@ -779,7 +848,7 @@ const blank = v => v === '' || v === null || v === undefined;
 const money = v => blank(v) || isNaN(+v) ? '—' : (+v < 0 ? '−₱' : '₱') + Math.abs(+v).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const amt = v => blank(v) || isNaN(+v) ? '—' : (+v < 0 ? '−' : '') + Math.abs(+v).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const num = (v, d = 2) => blank(v) || isNaN(+v) ? '—' : (+v).toLocaleString('en-PH', { maximumFractionDigits: d });
-const fd = s => { if (!s || !/^\d{4}-\d{2}-\d{2}/.test(s)) return s ? esc(s) : '—'; const [y, m, d] = s.slice(0, 10).split('-'); return `${MON[+m - 1]} ${+d}, ${y}`; };
+const fd = s => { if (/^--\d{2}-\d{2}$/.test(s || '')) return `${MON[+s.slice(2, 4) - 1]} ${+s.slice(5)}`; if (!s || !/^\d{4}-\d{2}-\d{2}/.test(s)) return s ? esc(s) : '—'; const [y, m, d] = s.slice(0, 10).split('-'); return `${MON[+m - 1]} ${+d}, ${y}`; };
 const fdShort = s => { if (!s) return '—'; const [, m, d] = s.slice(0, 10).split('-'); return `${MON[+m - 1]} ${+d}`; };
 const todayISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const addDays = (s, n) => { const [y, m, d] = s.split('-').map(Number); const t = new Date(Date.UTC(y, m - 1, d + n)); return t.toISOString().slice(0, 10); };
@@ -793,7 +862,7 @@ function busy(on) { inflight += on ? 1 : -1; const b = $('#bar'); b.style.opacit
    device (cleared at logout), so switching pages never waits on the network. A change you make refetches
    the page you're on; everything else refreshes together in one background request. */
 const READS = new Set(['home', 'leave', 'payslips', 'payslip', 'attendance', 'training', 'evals', 'docs', 'profile', 'employees', 'dashboard', 'leaveQueue', 'payrollRuns', 'payrollRegister',
-  'trainingOverview', 'courses', 'evalCriteria', 'evalReport', 'myTeam', 'stores', 'tasks', 'docRecords', 'pipeline', 'cases', 'bir2316', 'inbox']);
+  'trainingOverview', 'courses', 'evalCriteria', 'evalReport', 'myTeam', 'stores', 'tasks', 'docRecords', 'pipeline', 'cases', 'bir2316', 'inbox', 'myFeedback', 'peerOptions']);
 const CACHE = new Map(), META = new Map(), STALE = new Set(), clone = v => v === undefined ? v : JSON.parse(JSON.stringify(v));
 const keyOf = (a, p) => a + JSON.stringify(p || {});
 const FRESH_MS = 60000;
@@ -850,7 +919,7 @@ async function syncStale() {
 }
 /* Everything the sidebar can reach, in one request. */
 function everything() {
-  const t = todayISO(), list = [['home'], ['leave'], ['payslips'], ['training'], ['profile'], ['evals'], ['docRecords']];
+  const t = todayISO(), list = [['home'], ['leave'], ['payslips'], ['training'], ['profile'], ['evals'], ['docRecords'], ['myFeedback']];
   if (attOn()) list.push(['attendance', { from: addDays(t, -30), to: t }]);
   if (S.user.isSupervisor) list.push(['myTeam']);
   if (isStaff('Training')) list.push(['inbox'], ['employees'], ['dashboard'], ['trainingOverview'], ['courses']);
@@ -1090,16 +1159,16 @@ const ICON = {
 const WORK = [['team', 'Today', 'Training', 'today'], ['team/people', 'People', 'Training', 'people'], ['team/stores', 'Stores', 'HR', 'store'], ['team/leave', 'Leave', 'HR', 'leave'],
   ['team/payroll', 'Payroll', 'HR', 'pay'], ['team/reviews', 'Performance', 'Training', 'perf'], ['team/reports', 'Reports', 'Training', 'reports']];
 const SECTIONS = [
-  [['team', 'Today', 'Training'], ['team/overview', 'Overview', 'Training']],
+  [['team', 'Today', 'Training']],
   [['profile', 'Profile'], ['documents', 'Documents']],
   [['leave', 'Leave'], ['attendance', 'Attendance']],
-  [['training', 'Training'], ['reviews', 'Reviews']],
-  [['team/people', 'Directory', 'Training'], ['team/org', 'Org chart', 'Training'], ['team/checklists', 'Onboarding', 'HR'], ['team/records', 'Records', 'HR'], ['team/cases', 'Cases', 'HR']],
+  [['training', 'Training'], ['reviews', 'Reviews'], ['feedback', 'Peer feedback']],
+  [['team/people', 'Directory', 'Training'], ['team/org', 'Org chart', 'Training'], ['team/checklists', 'Onboarding', 'HR'], ['team/records', 'Records', 'HR'], ['team/cases', 'Cases', 'Manager']],
   [['team/leave', 'Approvals', 'HR'], ['team/attendance', 'Attendance upload', 'HR']],
-  [['team/payroll', 'Payroll runs', 'HR'], ['team/govt', 'Government & tax', 'HR']],
-  [['team/reviews', 'Reviews', 'HR'], ['team/training', 'Training', 'Training']]];
+  [['team/payroll', 'Payroll runs', 'Manager'], ['team/govt', 'Government & tax', 'Manager']],
+  [['team/training', 'Training', 'Training'], ['team/reviews', 'Reviews', 'Manager']]];
 /* For staff, all personal pages sit under one "My HR" item, with tabs. */
-const PERSONAL = [['home', 'Home'], ['leave', 'Leave'], ['attendance', 'Attendance'], ['payslips', 'Payslips'], ['training', 'Training'], ['reviews', 'Reviews'], ['profile', 'Profile'], ['documents', 'Documents']];
+const PERSONAL = [['home', 'Home'], ['leave', 'Leave'], ['attendance', 'Attendance'], ['payslips', 'Payslips'], ['training', 'Training'], ['reviews', 'Reviews'], ['feedback', 'Peer feedback'], ['profile', 'Profile'], ['documents', 'Documents']];
 const BADGE = {};
 function setBadge(k, n) { if ((BADGE[k] || 0) === (n || 0)) return; BADGE[k] = n || 0; const a = $(`#nav a[data-k="${k}"]`); if (!a) return; let b = $('.nbadge', a); if (!n) { if (b) b.remove(); return; } if (!b) { b = document.createElement('i'); b.className = 'nbadge'; a.appendChild(b); } b.textContent = n; }
 const staffNav = () => isStaff('Training');
@@ -1281,13 +1350,14 @@ async function openSearch() {
   const draw = () => {
     const q = $('#gsQ') ? $('#gsQ').value.trim().toLowerCase() : '';
     const pp = q ? ppl.filter(p => [p.Name, p.EmpID, p.Position, p.Department, p.Location, p.Level, p.Supervisor].join(' ').toLowerCase().includes(q)).slice(0, 6) : [];
-    const pg = pages.filter(p => !q || (p.title + ' ' + p.where).toLowerCase().includes(q));
+    const pg = q ? pages.filter(p => (p.title + ' ' + p.where).toLowerCase().includes(q)) : [];
     hits = pp.map(p => ({ group: 'People', href: '#/team/person/' + p.EmpID, html: `${avatar(p.Name, p.Thumb, 'xs')}<span class="gs-t">${esc(p.Name)}</span><span class="gs-w">${esc([p.Position, p.Active ? '' : 'Separated'].filter(Boolean).join(' · '))}</span>` }))
       .concat(pg.map(p => ({ group: p.group, href: p.href, html: `<span class="gs-i">${ICON[p.icon] || ''}</span><span class="gs-t">${esc(p.title)}</span><span class="gs-w">${esc(p.where)}</span>` })));
     cur = Math.min(cur, Math.max(0, hits.length - 1));
     let last = '', out = '';
     hits.forEach((h, i) => { if (h.group !== last) { out += `<div class="gs-g">${esc(h.group)}</div>`; last = h.group; } out += row(h, i); });
-    $('#gsL').innerHTML = out || `<div class="empty">No matches for “${esc(q)}”.</div>`;
+    $('#gsL').innerHTML = out || (q ? `<div class="empty">No matches for “${esc(q)}”.</div>` : '');
+    $('#gsL').hidden = !out && !q;
     const on = $('#gsL .gs-hit.on'); if (on) on.scrollIntoView({ block: 'nearest' });
   };
   draw();
@@ -1375,6 +1445,7 @@ on(/^home$/, async () => {
   const pending = lv.requests.filter(r => r.Status === 'Pending');
   const card = installCard(true);
   return `
+  ${(h.feedback || []).length ? `<div class="callout row"><span><b>${h.feedback.length === 1 ? esc(h.feedback[0].Name) + ' — ' + T('your feedback was requested') : h.feedback.length + ' ' + T('colleagues need your feedback')}</b> ${T('Takes about 3 minutes. Your name stays hidden from them.')}</span><span class="sp"></span><a class="btn sm" href="${h.feedback.length === 1 ? '#/feedback/' + esc(h.feedback[0].PeerID) : '#/feedback'}">${T('Give feedback')}</a></div>` : ''}
   ${sup && h.teamPending ? `<div class="callout row"><span><b>${h.teamPending} ${T(h.teamPending === 1 ? 'leave request is waiting for you' : 'leave requests are waiting for you')}</b> ${T('from your team.')}</span><span class="sp"></span><a class="btn sm" href="#/myteam">${T('Review now')}</a></div>` : ''}
   <div class="grid g3">
     ${main.map((b, i) => `<div class="card ${i === 0 ? 'lead' : ''} stat"><div class="num">${b.Eligible ? cnt(b.Available) : '—'}<small>${b.Eligible ? T('days') : ''}</small></div><div class="eyebrow">${esc(b.Name)}</div><div class="meta">${b.Eligible ? `${num(b.Used)} ${T('used this year')}${b.Pending ? ` · ${num(b.Pending)} pending` : ''}` : (b.EligibleOn ? T('Starts') + ' ' + fd(b.EligibleOn) : T('Starts after regularization'))}</div></div>`).join('')}
@@ -1569,17 +1640,24 @@ on(/^reviews$/, async () => {
 function evalTable(ev, href, none) {
   return tbl([{ k: 'Type', l: 'Review', f: (v, r) => `<b>${esc(v)}</b><div class="meta">${fd(r.PeriodFrom)} – ${fd(r.PeriodTo)}</div>` },
     { k: 'EvalDate', l: 'Date', f: fd }, { k: 'OverallScore', l: 'Score', n: 1, f: v => blank(v) ? '—' : `<b>${num(v)}</b> / 5` },
-    { k: 'Rating', l: 'Rating' }, { k: 'Status', l: 'Status', f: (v, r) => pill(r.AcknowledgedAt ? 'Acknowledged' : v) }], ev, { href, none: none || nothing('No reviews yet', 'Start one with “New review”. Probation reviews also show on the Dashboard when they’re due.') });
+    { k: 'Rating', l: 'Rating' }, { k: 'Status', l: 'Status', f: (v, r) => r.AcknowledgedAt ? pill('Acknowledged', 'ok') : r.Released ? pill('Released', 'info') : v === 'Final' ? pill('Finished · hidden', 'warn') : pill('Draft', '') }], ev, { href, none: none || nothing('No reviews yet', 'Start one with “New review”. Probation reviews also show on the Dashboard when they’re due.') });
 }
 on(/^review\/([^/]+)$/, async id => {
   const ev = (await api('evals')).find(x => x.EvalID === id);
   if (!ev) throw new Error('Review not found.');
   hero('Performance review', ev.Type, fd(ev.EvalDate));
   ACT.printEval = () => printHTML(`<div class="stack">${evalDetail(ev)}</div>`);
-  return `<div class="row noprint"><a class="link" href="#/reviews">← ${T('My reviews')}</a><span class="sp"></span><button class="btn sec" data-act="printEval">Print</button></div>${evalDetail(ev)}
+  return `<div class="row noprint"><a class="link" href="#/reviews">← ${T('My reviews')}</a><span class="sp"></span><button class="btn sec" data-act="printEval">Print</button></div>${evalDetail(ev)}${peerAnon(ev)}
   ${!ev.AcknowledgedAt ? `<div class="card"><div class="eyebrow">${T('Your turn')}</div><h2 class="h2">${T('Acknowledge this review')}</h2><form class="form" data-form="ack" data-id="${esc(id)}"><label class="field"><span>${T('Comment (optional)')}</span><textarea name="comment" maxlength="1000"></textarea></label><p class="meta">${T('Acknowledging means you’ve read it, not that you agree with every point.')}</p><button class="btn">${T('Acknowledge')}</button></form></div>` : ''}`;
 });
 FORM.ack = async (f, d, sub) => { await api('acknowledgeEval', { evalId: f.dataset.id, comment: d.comment }); burst(sub); toast(T('Thanks. Review acknowledged.')); route(); };
+function peerAnon(ev) {
+  const p = (ev.Peers || []).filter(x => x.Status === 'Submitted'); if (!p.length) return '';
+  const avg = (ev.PeerAvg || []).filter(x => x.Count);
+  return `<div class="card rv-peers"><div class="eyebrow">${p.length} ${T(p.length === 1 ? 'colleague' : 'colleagues')} · ${T('names hidden')}</div><h2 class="h2">${T('Peer feedback')}</h2>
+    ${avg.length ? `<div style="margin-top:12px">${bars(avg.map(x => ({ l: x.Criterion, v: x.Average })), v => blank(v) ? '—' : num(v))}</div>` : ''}
+    <div class="rv-said open">${p.map(x => `<div class="rv-quote"><b>${esc(x.Reviewer)}</b>${x.Strengths ? `<p><span>${T('Strengths')}</span>${esc(x.Strengths)}</p>` : ''}${x.Improvements ? `<p><span>${T('To improve')}</span>${esc(x.Improvements)}</p>` : ''}</div>`).join('')}</div></div>`;
+}
 function evalDetail(ev) {
   return `<div class="card lead"><div class="row"><div><div class="eyebrow">${esc(ev.Type)}</div><div class="h2">${esc(ev.Name || '')}</div><div class="meta">${esc([ev.Position, ev.Department].filter(Boolean).join(' · '))} · Reviewed by ${esc(ev.Evaluator)} on ${fd(ev.EvalDate)}</div></div><span class="sp"></span>
     <div class="stat" style="text-align:right"><div class="num">${blank(ev.OverallScore) ? '—' : num(ev.OverallScore)}<small>/ 5</small></div><div class="eyebrow">${esc(ev.Rating || '')}</div></div></div>
@@ -1628,6 +1706,15 @@ const PF_ICON = {
   tenure: I('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'), hired: I('<rect x="3" y="4" width="18" height="17" rx="3"/><path d="M3 9h18M8 2v4M16 2v4"/>'),
   sup: I('<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.2-6 8-6s7 2 8 6"/>'), reg: I('<path d="M20 6 9 17l-5-5"/>'), key: I('<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3M15 8l2 2"/>')
 };
+function agencyCard(p, list) {
+  ACT.editMerch = async () => merchModal(list || await people(), p);
+  const row = (l, v) => `<div class="pf-row"><span>${l}</span>${blank(v) ? '<span class="pf-none">Not on file</span>' : `<span class="pf-v">${v}</span>`}</div>`;
+  return `<div class="card lead"><div class="pf-ch"><div><div class="eyebrow">Agency merchandiser · records only</div><h2 class="h2">${esc(p.Name)}</h2>
+      <p class="meta" style="margin:4px 0 0">Hired and paid by ${esc(p.Agency === 'Agency' ? 'the agency' : p.Agency)}. Not in payroll, government reports or leave balances. Log days off under Leave so store coverage stays right.</p></div>
+      ${isStaff() && list ? '<button class="btn sec sm" data-act="editMerch">Edit</button>' : ''}</div>
+    <div class="grid g2" style="gap:0 32px;margin-top:16px"><div>${row('Agency', esc(p.Agency === 'Agency' ? '' : p.Agency))}${row('Store', esc(p.Location || ''))}${row('Coordinator', esc(p.Supervisor || ''))}${row('Mobile', esc(p.Mobile || ''))}</div>
+    <div>${row('Birthday', p.Birthdate ? fd(p.Birthdate) : '')}${row('Started', p.HireDate ? fd(p.HireDate) : '')}${row('Ends', p.SeparationDate ? fd(p.SeparationDate) : '')}${row('Notes', esc(p.Notes || ''))}</div></div></div>`;
+}
 async function profileView(empId) {
   const [p, recs] = await Promise.all([api('profile', { empId }), empId ? null : api('docRecords').catch(() => [])]), e = p.employee;
   PROFILE = { p, empId };
@@ -1709,7 +1796,7 @@ ACT.editGroup = async a => {
     const v = esc(val(k));
     if (t === 'status') return `<label class="field"><span>${l}</span><select name="${k}"><option value="">—</option>${STATUSES.map(x => `<option ${x === val(k) ? 'selected' : ''}>${x}</option>`).join('')}</select></label>`;
     if (t === 'sex') return `<label class="field"><span>${l}</span><select name="${k}"><option value="">—</option>${[['F', 'Female'], ['M', 'Male']].map(([v, x]) => `<option value="${v}" ${v === val(k) ? 'selected' : ''}>${x}</option>`).join('')}</select></label>`;
-    if (t === 'role') return `<label class="field"><span>${l}</span><select name="${k}">${['Employee', 'Training', 'HR', 'Admin', 'Disabled'].map(x => `<option ${x === val(k) ? 'selected' : ''}>${x}</option>`).join('')}</select></label>`;
+    if (t === 'role') return `<label class="field"><span>${l}</span><select name="${k}">${['Employee', 'Training', 'Associate', 'Manager', 'Admin', 'Disabled'].map(x => `<option ${x === val(k) ? 'selected' : ''}>${x}</option>`).join('')}</select></label>`;
     if (t === 'sup') return `<label class="field"><span>${l}</span><select name="${k}"><option value="">None</option>${sups.map(x => `<option value="${esc(x.EmpID)}" ${x.EmpID === e.SupervisorID ? 'selected' : ''}>${esc(x.Name)} · ${esc(x.Position)}</option>`).join('')}</select></label>`;
     if (t === 'area') return `<label class="field"><span>${l}</span><textarea name="${k}">${v}</textarea></label>`;
     return `<label class="field"><span>${l}</span><input name="${k}" type="${t || 'text'}" value="${v}" ${t === 'tel' ? 'inputmode="tel"' : ''}></label>`;
@@ -1793,77 +1880,67 @@ ACT.removePhoto = async a => {
    TODAY — what HR needs to do, and what's coming
    ===================================================================== */
 const SEV = { high: ['Do today', 'bad'], med: ['This week', 'warn'], low: ['When you can', ''] };
-const KIND_ICON = { Holiday: 'info', Payroll: 'ok', Remittance: 'warn', BIR: 'warn', Birthday: '', Anniversary: '', Leave: 'info', Start: 'ok', 'Last day': 'bad', Regularization: 'warn', Review: 'warn', Expires: 'bad', 'Contract ends': 'bad', Case: 'bad', Training: '', Calendar: 'info' };
+/* One colour per area, used by every block on the dashboard so a flag, a date and a number about the same thing read as related. */
+const AREA = { People: 'people', Hiring: 'people', Training: 'people', Leave: 'leave', Stores: 'stores', Payroll: 'pay', Records: 'rec', Cases: 'rec', Setup: 'misc' };
+const KIND_AREA = { Birthday: 'people', Anniversary: 'people', Start: 'people', 'Last day': 'people', Regularization: 'people', Review: 'people', Training: 'people',
+  Leave: 'leave', 'On leave': 'leave', Expires: 'rec', 'Contract ends': 'rec', Case: 'rec', Holiday: 'hol', Open: 'hol', Calendar: 'misc' };
+const AREA_NAME = { people: 'People', leave: 'Leave', stores: 'Stores', pay: 'Payroll', rec: 'Records', hol: 'Holidays', misc: 'Other' };
+const KIND_ICON = {};
+on(/^team\/overview$/, async () => { location.replace('#/team'); return ''; });
 on(/^team$/, async () => {
-  const d = await api('inbox'), t = d.today;
-  const dl = (x, n) => { const dt = new Date(x + 'T00:00:00'); return dt.toLocaleDateString('en-PH', { weekday: 'short', month: 'short', day: 'numeric' }); };
+  const mgr = isStaff('Manager');
+  const [d, o] = await Promise.all([api('inbox'), api('dashboard')]), t = d.today;
+  const dl = x => new Date(x + 'T00:00:00').toLocaleDateString('en-PH', { weekday: 'short', month: 'short', day: 'numeric' });
   hero(greeting() + ', ' + (S.user.firstName || S.user.name), d.flags.length ? `${d.counts.total} thing${d.counts.total === 1 ? '' : 's'} need${d.counts.total === 1 ? 's' : ''} you` : 'Nothing needs you right now', dl(t) + (d.counts.high ? ` · ${d.counts.high} for today` : ''));
-  const groups = ['high', 'med', 'low'].map(sv => [sv, d.flags.filter(f => f.sev === sv)]).filter(g => g[1].length);
-  const flag = f => `<li class="flag ${f.sev}"><div class="grow"><div class="eyebrow">${esc(f.area)}</div><b>${esc(f.title)}</b>${f.detail ? `<span class="meta">${esc(f.detail)}</span>` : ''}
+  const ar = a => AREA[a] || 'misc';
+  const flag = f => `<li class="flag ${f.sev} ar-${ar(f.area)}"><div class="grow"><div class="eyebrow">${esc(f.area)}</div><b>${esc(f.title)}</b>${f.detail ? `<span class="meta">${esc(f.detail)}</span>` : ''}
       ${f.list.length ? `<details><summary>${f.list.length + f.more === 1 ? 'Show' : `Show ${f.list.length + f.more}`}</summary><ul>${f.list.map(x => `<li>${esc(x)}</li>`).join('')}${f.more ? `<li class="meta">and ${f.more} more</li>` : ''}</ul></details>` : ''}</div>
       ${f.href ? `<a class="btn ${f.sev === 'high' ? '' : 'sec'} sm" href="${esc(f.href)}">${esc(f.action)}</a>` : ''}</li>`;
-  const byDate = {}; d.calendar.forEach(c => (byDate[c.date] = byDate[c.date] || []).push(c));
-  const kinds = [...new Set(d.calendar.map(c => c.kind))];
-  const dates = Object.keys(byDate);
-  after(() => { $$('#calF button').forEach(b => b.onclick = () => { $$('#calF button').forEach(x => x.classList.toggle('on', x === b)); const k = b.dataset.k; $$('#cal .cal-i').forEach(i => i.hidden = k && i.dataset.k !== k); $$('#cal .cal-d').forEach(g => g.hidden = !$$('.cal-i', g).some(i => !i.hidden)); }); });
+  const groups = ['high', 'med', 'low'].map(sv => [sv, d.flags.filter(f => f.sev === sv)]).filter(g => g[1].length);
+  const cal = d.calendar.filter(c => !['Payroll', 'Remittance', 'BIR'].includes(c.kind));
+  const byDate = {}; cal.forEach(c => (byDate[c.date] = byDate[c.date] || []).push(c));
+  const dates = Object.keys(byDate), areas = [...new Set(cal.map(c => KIND_AREA[c.kind] || 'misc'))];
+  after(() => { $$('#calF button').forEach(b => b.onclick = () => { $$('#calF button').forEach(x => x.classList.toggle('on', x === b)); const k = b.dataset.k; $$('#cal .cal-i').forEach(i => i.hidden = k && i.dataset.a !== k); $$('#cal .cal-d').forEach(g => g.hidden = !$$('.cal-i', g).some(i => !i.hidden)); }); });
+  const cv = o.coverage, li = (arr, f, empty) => arr.length ? `<ul class="list">${arr.map(f).join('')}</ul>` : `<p class="meta" style="margin:8px 0 0">${empty}</p>`;
+  const tile = (a, href, num, label, sub) => `<a class="pulse-t ar-${a}" href="${href}"><span class="pulse-a">${AREA_NAME[a]}</span><b>${num}</b><span class="pulse-l">${label}</span>${sub ? `<span class="meta">${sub}</span>` : ''}</a>`;
+  const people = o.byLevel.reduce((n, x) => n + x.Count, 0);
   return `
+  <div class="pulse">
+    ${tile('people', '#/team/people', cnt(o.headcount, 'int'), 'Acacia staff', o.agency ? `${o.agency} agency merchandisers` : '')}
+    ${cv ? tile('stores', '#/team/stores', `${cnt(cv.staffed, 'int')}<small>/${cv.stores}</small>`, 'Stores staffed', [cv.empty.length ? cv.empty.length + ' with no one' : '', cv.uncovered ? cv.uncovered + ' short today' : ''].filter(Boolean).join(' · ') || 'All covered today') : ''}
+    ${tile('leave', '#/team/leave', cnt(o.pendingLeave || 0, 'int'), 'Leave to approve', o.onLeave.length ? `${o.onLeave.length} out today` : 'Everyone’s in')}
+    ${tile('people', '#/team/training', cnt(o.trainingOverdue.length, 'int'), 'Overdue training', o.regularization.length ? `${o.regularization.length} regularization${o.regularization.length === 1 ? '' : 's'} due` : '')}
+    ${tile('rec', '#/team/records', cnt(o.expiring.length, 'int'), 'Records to renew', mgr && o.openCases ? `${o.openCases} open case${o.openCases === 1 ? '' : 's'}` : '')}
+  </div>
   <div class="grid today">
-    <div class="card lead"><div class="row"><div><div class="eyebrow">Needs action</div><h2 class="h2">To do</h2></div><span class="sp"></span><span class="meta">Clears itself when the data is fixed</span></div>
+    <div class="card lead"><div class="row"><div><div class="eyebrow">Needs action</div><h2 class="h2">To do</h2></div><span class="sp"></span><span class="meta">Each item clears itself once it’s handled</span></div>
       ${groups.length ? groups.map(([sv, list]) => `<div class="sevh">${pill(SEV[sv][0], SEV[sv][1])}<span class="meta">${list.length}</span></div><ul class="list flags">${list.map(flag).join('')}</ul>`).join('')
-        : nothing('All clear', 'No pending approvals, coverage gaps, expiring records or overdue tasks. Check back tomorrow, or look at what’s coming up.')}</div>
+        : nothing('All clear', 'No pending approvals, coverage gaps, expiring records or overdue tasks.')}</div>
     <div class="card"><div class="eyebrow">Next 30 days</div><h2 class="h2">Coming up</h2>
-      ${kinds.length > 1 ? `<div class="chips" id="calF"><button class="on" data-k="">All</button>${kinds.map(k => `<button data-k="${esc(k)}">${esc(k)}</button>`).join('')}</div>` : ''}
+      ${areas.length > 1 ? `<div class="chips" id="calF"><button class="on" data-k="">All</button>${areas.map(k => `<button data-k="${k}" class="ar-${k}"><i class="adot"></i>${AREA_NAME[k]}</button>`).join('')}</div>` : ''}
       ${d.calendarNote ? `<p class="meta">${esc(d.calendarNote)}</p>` : ''}
-      <div id="cal">${dates.length ? dates.map((k, i) => `<div class="cal-d${i > 12 ? ' later' : ''}"><div class="cal-h${k === t ? ' now' : ''}">${k === t ? 'Today' : dl(k)}</div>${byDate[k].map(c => `<${c.href ? `a href="${esc(c.href)}"` : 'div'} class="cal-i" data-k="${esc(c.kind)}"><span class="dot ${KIND_ICON[c.kind] ?? ''}"></span><span class="grow"><b>${esc(c.title)}</b>${c.detail ? `<small>${esc(c.detail)}</small>` : ''}</span><span class="kind">${esc(c.kind)}</span></${c.href ? 'a' : 'div'}>`).join('')}</div>`).join('')
-        : nothing('Nothing scheduled', 'Holidays, pay days, birthdays, regularizations and expiries show up here.')}</div>
-      ${dates.length > 13 ? '<button class="link" style="margin-top:12px" onclick="this.previousElementSibling.classList.add(\'all\');this.remove()">Show all 30 days</button>' : ''}
-      ${kinds.includes('Calendar') || d.calendarNote ? '' : '<p class="meta" style="margin-top:16px">To include a Google Calendar (meetings, store visits, trainings), paste its ID into the Settings tab → CalendarId.</p>'}</div>
-  </div>`;
-});
-on(/^team\/overview$/, async () => {
-  hero('Team', 'Overview', 'Headcount and people trends.');
-  const d = await api('dashboard');
-  const li = (arr, f, empty) => arr.length ? `<ul class="list">${arr.map(f).join('')}</ul>` : `<p class="meta">${empty}</p>`;
-  return `
-  <div class="grid g4">
-    <div class="card lead stat"><div class="num">${cnt(d.headcount, 'int')}</div><div class="eyebrow">Active headcount</div></div>
-    ${d.pendingLeave !== null ? `<div class="card stat click" data-href="#/team/leave"><div class="num">${cnt(d.pendingLeave, 'int')}</div><div class="eyebrow">Leave to review</div></div>` : ''}
-    <div class="card stat"><div class="num">${cnt(d.onLeave.length, 'int')}</div><div class="eyebrow">On leave today</div></div>
-    <div class="card stat click" data-href="#/team/training"><div class="num">${cnt(d.trainingOverdue.length, 'int')}</div><div class="eyebrow">Overdue training</div></div>
+      <div id="cal">${dates.length ? dates.map((k, i) => `<div class="cal-d${i > 12 ? ' later' : ''}"><div class="cal-h${k === t ? ' now' : ''}">${k === t ? 'Today' : dl(k)}</div>${byDate[k].map(c => `<${c.href ? `a href="${esc(c.href)}"` : 'div'} class="cal-i ar-${KIND_AREA[c.kind] || 'misc'}" data-a="${KIND_AREA[c.kind] || 'misc'}"><i class="adot"></i><span class="grow"><b>${esc(c.title)}</b>${c.detail ? `<small>${esc(c.detail)}</small>` : ''}</span></${c.href ? 'a' : 'div'}>`).join('')}</div>`).join('')
+        : nothing('Nothing scheduled', 'Holidays, birthdays, leave, starts and regularizations show up here.')}</div>
+      ${dates.length > 13 ? '<button class="link" style="margin-top:12px" onclick="this.previousElementSibling.classList.add(\'all\');this.remove()">Show all 30 days</button>' : ''}</div>
   </div>
-  ${d.openTasks ? `<div class="grid g4">
-    ${d.coverage ? `<div class="card stat click" data-href="#/team/stores"><div class="num">${cnt(d.coverage.empty.length, 'int')}</div><div class="eyebrow">Stores with no merchandiser</div><div class="meta">${d.coverage.uncovered} short today</div></div>` : `<div class="card stat click" data-href="#/team/stores"><div class="num">—</div><div class="eyebrow">Stores</div><div class="meta">Add stores to track coverage</div></div>`}
-    <div class="card stat click" data-href="#/team/records"><div class="num">${cnt(d.expiring.length, 'int')}</div><div class="eyebrow">Records to renew</div></div>
-    <div class="card stat click" data-href="#/team/checklists"><div class="num">${cnt(d.openTasks.total, 'int')}</div><div class="eyebrow">Onboarding tasks</div><div class="meta">${d.openTasks.overdue} overdue</div></div>
-    <div class="card stat click" data-href="#/team/cases"><div class="num">${cnt(d.openCases, 'int')}</div><div class="eyebrow">Open cases</div></div>
-  </div>` : ''}
-  ${d.coverage && (d.coverage.empty.length || d.coverage.list.length) || d.expiring.length ? `<div class="grid g2">
-    ${d.coverage ? `<div class="card"><div class="eyebrow">Stores</div><h2 class="h2">Needs a merchandiser</h2>
-      ${d.coverage.empty.length || d.coverage.list.length ? `<ul class="list">${d.coverage.empty.map(x => `<li class="click" data-href="#/team/stores"><div class="grow"><b>${esc(x.StoreName)}</b><span class="meta">${esc([x.Region, x.Island].filter(Boolean).join(' · '))}</span></div>${pill('No one assigned', 'bad')}</li>`).join('')}
-        ${d.coverage.list.filter(x => !d.coverage.empty.some(e => e.StoreCode === x.StoreCode)).map(x => `<li class="click" data-href="#/team/stores"><div class="grow"><b>${esc(x.StoreName)}</b><span class="meta">${esc(x.Region || '')}</span></div>${pill('Short ' + x.Gap, 'warn')}</li>`).join('')}</ul>` : nothing('Every store is covered today')}
-      ${d.coverage.noSupervisor ? `<p class="meta" style="margin:12px 0 0">${d.coverage.noSupervisor} field staff aren’t under a coordinator. <a href="#/team/stores">See who</a></p>` : ''}</div>` : ''}
-    <div class="card"><div class="eyebrow">Records</div><h2 class="h2">Expiring or missing</h2>
-      ${d.expiring.length ? `<ul class="list">${d.expiring.map(r => `<li class="click" data-href="#/team/person/${esc(r.EmpID)}/records"><div class="grow"><b>${esc(r.Name)}</b><span class="meta">${esc(r.DocType)}${r.ExpiryDate ? ' · ' + fd(r.ExpiryDate) : ''}</span></div>${pill(r.State)}</li>`).join('')}</ul>` : nothing('Nothing expiring', 'Clearances, medicals and contracts due within 30 days show up here.')}</div>
-  </div>` : ''}
-  <div class="grid g2">
-    <div class="card"><div class="eyebrow">Headcount</div><h2 class="h2">By level</h2><div style="margin-top:16px">${bars(d.byLevel.map(x => ({ l: x.Label, v: x.Count })))}</div>
-      <p class="meta" style="margin-top:16px">${d.byStatus.map(x => `${esc(x.Label)} ${x.Count}`).join(' · ')}</p></div>
-    <div class="card"><div class="eyebrow">Headcount</div><h2 class="h2">By department</h2><div style="margin-top:16px">${bars(d.byDepartment.map(x => ({ l: x.Label, v: x.Count })))}</div></div>
+  <div class="grid g3 snap">
+    <div class="card ar-leave"><div class="eyebrow">Out today</div><h2 class="h3">${o.onLeave.length ? `${o.onLeave.length} on leave` : 'Everyone’s in'}</h2>
+      ${li(o.onLeave, r => `<li><div class="grow"><b>${esc(r.Name)}</b><span class="meta">${esc(r.LeaveCode)} · back after ${fd(r.Until)}</span></div></li>`, 'No approved leave today.')}</div>
+    <div class="card ar-people"><div class="eyebrow">Next 45 days</div><h2 class="h3">Probation</h2>
+      ${li(o.regularization, r => `<li class="click" data-href="#/team/person/${esc(r.EmpID)}"><div class="grow"><b>${esc(r.Name)}</b><span class="meta">Regularization ${fd(r.Due)}</span></div>${r.Overdue ? pill('Overdue', 'bad') : ''}</li>`, 'No regularizations coming up.')}
+      ${mgr && o.evalsDue.length ? `<div class="eyebrow" style="margin-top:16px">Reviews due</div>${li(o.evalsDue, r => `<li><div class="grow"><b>${esc(r.Name)}</b><span class="meta">${esc(r.Type)} · ${fd(r.Due)}</span></div><a class="btn sec sm" href="#/team/review/new/${esc(r.EmpID)}/${encodeURIComponent(r.Type)}">Start</a></li>`, '')}` : ''}</div>
+    <div class="card ar-people"><div class="eyebrow">${MON[+t.slice(5, 7) - 1]}</div><h2 class="h3">Celebrations</h2>
+      ${li(o.birthdays.map(r => Object.assign({ k: 'b' }, r)).concat(o.anniversaries.map(r => Object.assign({ k: 'a' }, r))).sort((a, b) => a.Day < b.Day ? -1 : 1),
+        r => `<li><div class="grow"><b>${esc(r.Name)}</b><span class="meta">${r.k === 'b' ? 'Birthday' : `${r.Years} year${r.Years === 1 ? '' : 's'} at Acacia`}</span></div><span class="cel-d">${fdShort('2000-' + r.Day)}</span></li>`, 'No birthdays or anniversaries this month.')}</div>
   </div>
-  <div class="grid g2">
-    <div class="card"><div class="eyebrow">Next 45 days</div><h2 class="h2">Probation</h2>
-      ${li(d.regularization, r => `<li class="click" data-href="#/team/person/${esc(r.EmpID)}"><div class="grow"><b>${esc(r.Name)}</b><span class="meta">Regularization due ${fd(r.Due)}</span></div>${r.Overdue ? pill('Overdue') : pill('Upcoming', 'warn')}</li>`, 'No regularizations coming up.')}
-      ${d.evalsDue.length ? `<div class="eyebrow" style="margin-top:24px">Reviews due</div>${li(d.evalsDue, r => `<li><div class="grow"><b>${esc(r.Name)}</b><span class="meta">${esc(r.Type)} · ${fd(r.Due)}</span></div>${isStaff() ? `<a class="btn sec sm" href="#/team/review/new/${esc(r.EmpID)}/${encodeURIComponent(r.Type)}">Start</a>` : ''}</li>`, '')}` : ''}
-    </div>
-    <div class="card"><div class="eyebrow">Today</div><h2 class="h2">On leave</h2>${li(d.onLeave, r => `<li><div class="grow"><b>${esc(r.Name)}</b><span class="meta">${esc(r.LeaveCode)} until ${fd(r.Until)}</span></div></li>`, 'Everyone’s in.')}</div>
+  <div class="grid g2 snap">
+    <div class="card ar-people"><div class="eyebrow">${people} Acacia staff</div><h2 class="h3">Headcount by level</h2><div style="margin-top:12px">${bars(o.byLevel.map(x => ({ l: x.Label, v: x.Count })))}</div></div>
+    ${cv ? `<div class="card ar-stores"><div class="eyebrow">${cv.empty.length + cv.list.filter(x => !cv.empty.some(e => e.StoreCode === x.StoreCode)).length ? 'Coverage gaps' : 'Coverage'}</div><h2 class="h3">Stores that need a merchandiser</h2>
+      ${li(cv.empty.slice(0, 6).map(x => Object.assign({ none: 1 }, x)).concat(cv.list.filter(x => !cv.empty.some(e => e.StoreCode === x.StoreCode))).slice(0, 8),
+        x => `<li class="click" data-href="#/team/stores"><div class="grow"><b>${esc(x.StoreName)}</b><span class="meta">${esc([x.Region, x.Coordinator].filter(Boolean).join(' · '))}</span></div>${x.none ? pill('No one', 'bad') : pill('Short ' + x.Gap, 'warn')}</li>`, 'Every store has its merchandisers.')}
+      ${cv.empty.length > 6 ? `<a class="link" href="#/team/stores" style="display:inline-block;margin-top:10px">All ${cv.empty.length} empty stores</a>` : ''}</div>` : ''}
   </div>
-  <div class="grid g2">
-    <div class="card"><div class="eyebrow">This month</div><h2 class="h2">Birthdays</h2>${li(d.birthdays, r => `<li><div class="grow"><b>${esc(r.Name)}</b></div><span class="meta">${fdShort('2000-' + r.Day)}</span></li>`, 'None this month.')}</div>
-    <div class="card"><div class="eyebrow">This month</div><h2 class="h2">Work anniversaries</h2>${li(d.anniversaries, r => `<li><div class="grow"><b>${esc(r.Name)}</b></div><span class="meta">${r.Years} yr · ${fdShort('2000-' + r.Day)}</span></li>`, 'None this month.')}</div>
-  </div>
-  ${d.trainingOverdue.length ? `<div class="card"><div class="eyebrow">Training</div><h2 class="h2">Overdue</h2>${tbl([{ k: 'Name', l: 'Employee', f: v => `<b>${esc(v)}</b>` }, { k: 'Title', l: 'Course' }, { k: 'DueDate', l: 'Was due', f: fd }], d.trainingOverdue, { href: r => '#/team/person/' + r.EmpID + '/training' })}</div>` : ''}
-  ${isStaff() && d.lastBackup !== null ? `<p class="meta">${d.lastBackup ? 'Last backup: ' + esc(d.lastBackup) : '<b>No backup yet.</b> In the Sheet, run HR System → Turn on daily backup.'}</p>` : ''}
-  ${(d.noPassword || d.noDrive) && isStaff() ? `<div class="callout w"><b>Setup gaps:</b> ${d.noPassword ? `${d.noPassword} active employee(s) have no password yet` : ''}${d.noPassword && d.noDrive ? ' · ' : ''}${d.noDrive ? `${d.noDrive} have no Drive folder linked (Sheet menu: HR System → Create missing Drive folders)` : ''}.</div>` : ''}`;
+  ${isStaff() && o.lastBackup !== null && !o.lastBackup ? `<div class="callout w"><b>No backup yet.</b> In the Sheet, run HR System → Turn on daily backup.</div>` : ''}`;
 });
 
 let PEOPLE = null;
@@ -1874,17 +1951,41 @@ on(/^team\/people$/, async () => {
   const depts = [...new Set(list.map(p => p.Department).filter(Boolean))].sort();
   const levels = LEVELS.filter(l => list.some(p => p.Level === l));
   ACT.addEmp = () => addEmployeeModal(list);
+  ACT.addMerch = () => merchModal(list);
   ACT.exportPeople = async () => { const r = await api('report', { type: isStaff() ? 'directory' : 'training' }); xlsx('directory-' + todayISO() + '.xlsx', r.title, r.columns, r.rows); };
   after(() => { const f = () => filterPeople(list); $$('#pf input,#pf select').forEach(x => x.addEventListener('input', f)); f(); });
   return `<div class="card lead"><form id="pf" class="row" onsubmit="return false">
     <input class="input" style="flex:2;min-width:200px" name="q" placeholder="Search name, ID, position, store…" autofocus>
+    <select class="input" style="flex:1;min-width:150px" name="who"><option value="staff">Acacia staff</option><option value="agency">Agency merchandisers</option><option value="all">Everyone</option></select>
     <select class="input" style="flex:1;min-width:150px" name="dept"><option value="">All departments</option>${depts.map(d => `<option>${esc(d)}</option>`).join('')}</select>
     <select class="input" style="flex:1;min-width:150px" name="level"><option value="">All levels</option>${levels.map(d => `<option>${esc(d)}</option>`).join('')}</select>
     <select class="input" style="flex:1;min-width:170px" name="sup"><option value="">Any supervisor</option>${[...new Map(list.filter(p => p.Active && list.some(x => x.SupervisorID === p.EmpID)).map(p => [p.EmpID, p.Name])).entries()].map(([id, n]) => `<option value="${esc(id)}">Reports to ${esc(n)}</option>`).join('')}<option value="-">No supervisor</option></select>
     <label class="check"><input type="checkbox" name="all"> Include separated</label>
-    ${isStaff() ? '<button type="button" class="btn sec sm" data-act="exportPeople">Export Excel</button><button type="button" class="btn sm" data-act="addEmp">Add employee</button>' : ''}</form>
+    ${isStaff() ? '<button type="button" class="btn sec sm" data-act="exportPeople">Export Excel</button><button type="button" class="btn sec sm" data-act="addMerch">Add merchandiser</button><button type="button" class="btn sm" data-act="addEmp">Add employee</button>' : ''}</form>
     <div id="pl" style="margin-top:24px"></div></div>`;
 });
+/* Agency merchandisers: their own tab, records only. */
+async function merchModal(list, m = {}) {
+  const st = (await api('stores', { date: todayISO() })).stores.filter(s => s.Active), v = k => esc(m[k] || '');
+  const coords = list.filter(p => p.Active && !p.Agency && list.some(x => x.SupervisorID === p.EmpID || st.some(s => s.CoordinatorID === p.EmpID)));
+  const agencies = [...new Set(list.map(p => p.Agency).filter(a => a && a !== 'Agency'))];
+  formModal(`<div class="eyebrow">Hired and paid by the agency · records only</div><h2 class="h2">${m.MerchID ? 'Edit merchandiser' : 'Add merchandiser'}</h2><form id="mForm" class="form">
+    <div class="grid g2" style="gap:16px">
+      <label class="field"><span>First name</span><input name="FirstName" value="${v('FirstName')}" required></label>
+      <label class="field"><span>Last name</span><input name="LastName" value="${v('LastName')}" required></label>
+      <label class="field"><span>Middle name</span><input name="MiddleName" value="${v('MiddleName')}"></label>
+      <label class="field"><span>Agency</span><input name="Agency" list="agList" value="${m.Agency && m.Agency !== 'Agency' ? v('Agency') : ''}"><datalist id="agList">${agencies.map(a => `<option value="${esc(a)}">`).join('')}</datalist></label>
+      <label class="field"><span>Store</span><select name="StoreCode"><option value="">No store yet</option>${st.map(s => `<option value="${esc(s.StoreCode)}" ${s.StoreCode === m.StoreCode ? 'selected' : ''}>${esc(s.StoreName)}${s.Coordinator ? ' · ' + esc(s.Coordinator) : ''}</option>`).join('')}</select></label>
+      <label class="field"><span>Coordinator</span><select name="CoordinatorID"><option value="">The store’s coordinator</option>${coords.map(c => `<option value="${esc(c.EmpID)}" ${c.EmpID === m.SupervisorID ? 'selected' : ''}>${esc(c.Name)}</option>`).join('')}</select></label>
+      <label class="field"><span>Mobile</span><input name="Mobile" value="${v('Mobile')}" inputmode="tel"></label>
+      <label class="field"><span>Birthdate</span><input type="date" name="Birthdate" value="${/^\d{4}/.test(m.Birthdate || '') ? v('Birthdate') : ''}">${/^--/.test(m.Birthdate || '') ? `<div class="hint">On file: ${fd(m.Birthdate)} (no year)</div>` : ''}</label>
+      <label class="field"><span>Start date</span><input type="date" name="StartDate" value="${v('HireDate')}"></label>
+      <label class="field"><span>End date</span><input type="date" name="EndDate" value="${v('SeparationDate')}"><div class="hint">Set when they leave the store or the agency pulls them out.</div></label>
+    </div>
+    <label class="field"><span>Notes</span><input name="Notes" value="${v('Notes')}"></label>
+    ${mFoot(m.MerchID ? 'Save' : 'Add merchandiser')}</form>`,
+    async (d, b) => { const r = await api('saveMerch', { merch: Object.assign({ MerchID: m.MerchID || '' }, d) }); closeModal(); burst(b); toast(m.MerchID ? 'Saved.' : `${d.FirstName} added${r.StoreCode ? '' : ' · no store yet'}.`); if (m.MerchID) route(); else location.hash = '#/team/person/' + r.MerchID; });
+}
 function addEmployeeModal(list, pre = {}, done) {
   const sups = list.filter(x => x.Active), pv = k => esc(pre[k] || '');
   modal(`<div class="eyebrow">New hire</div><h2 class="h2">Add employee</h2><form id="aeForm" class="form">
@@ -1917,24 +2018,25 @@ function addEmployeeModal(list, pre = {}, done) {
 }
 function filterPeople(list) {
   const f = $('#pf'); if (!f) return;
-  const q = f.q.value.trim().toLowerCase(), dept = f.dept.value, level = f.level.value, all = f.all.checked, sup = f.sup.value;
-  const rows = list.filter(p => (all || p.Active) && (!dept || p.Department === dept) && (!level || p.Level === level) && (!sup || (sup === '-' ? !p.SupervisorID : p.SupervisorID === sup)) && (!q || [p.Name, p.EmpID, p.Position, p.Level, p.Location, p.Department, p.Supervisor].join(' ').toLowerCase().includes(q)));
-  $('#pl').innerHTML = `<p class="meta">${rows.length} of ${list.length}</p>` + tbl([{ k: 'Name', l: 'Name', f: (v, r) => `<div class="whocell">${avatar(v, r.Thumb, 'sm')}<div><b>${esc(v)}</b><div class="meta">${esc(r.EmpID)}</div></div></div>` },
+  const q = f.q.value.trim().toLowerCase(), dept = f.dept.value, level = f.level.value, all = f.all.checked, sup = f.sup.value, who = f.who.value;
+  const rows = list.filter(p => (all || p.Active) && (who === 'all' || (who === 'agency') === !!p.Agency) && (!dept || p.Department === dept) && (!level || p.Level === level) && (!sup || (sup === '-' ? !p.SupervisorID : p.SupervisorID === sup)) && (!q || [p.Name, p.EmpID, p.Position, p.Level, p.Location, p.Department, p.Supervisor].join(' ').toLowerCase().includes(q)));
+  $('#pl').innerHTML = `<p class="meta">${rows.length} of ${list.filter(p => who === 'all' || (who === 'agency') === !!p.Agency).length}</p>` + tbl([{ k: 'Name', l: 'Name', f: (v, r) => `<div class="whocell">${avatar(v, r.Thumb, 'sm')}<div><b>${esc(v)}</b><div class="meta">${esc(r.EmpID)}</div></div></div>` },
     { k: 'Position', l: 'Position', f: (v, r) => `${esc(v || '—')}<div class="meta">${esc(r.Level)}</div>` }, { k: 'Supervisor', l: 'Reports to', f: v => v ? esc(v) : '<span class="meta">—</span>' }, { k: 'Location', l: 'Location', h: 1 },
-    { k: 'EmploymentStatus', l: 'Status', f: (v, r) => pill(r.Active ? v : (v || 'Separated')) }, { k: 'Tenure', l: 'Tenure', h: 1 }], rows, { href: r => '#/team/person/' + r.EmpID });
+    { k: 'EmploymentStatus', l: 'Status', f: (v, r) => r.Agency ? pill(r.Agency === 'Agency' ? 'Agency' : r.Agency, 'info') : pill(r.Active ? v : (v || 'Separated')) }, { k: 'Tenure', l: 'Tenure', h: 1 }], rows, { href: r => '#/team/person/' + r.EmpID });
   fitTables($('#pl'));
 }
 
-const PTABS = [['', 'Overview', 'Training'], ['leave', 'Leave', 'HR'], ['attendance', 'Attendance', 'HR'], ['pay', 'Payslips', 'HR'], ['reviews', 'Reviews', 'HR'], ['training', 'Training', 'Training'],
-  ['checklist', 'Onboarding', 'HR'], ['records', 'Records', 'HR'], ['cases', 'Cases', 'HR'], ['docs', 'Documents', 'HR']];
+const PTABS = [['', 'Overview', 'Training'], ['leave', 'Leave', 'HR'], ['attendance', 'Attendance', 'HR'], ['pay', 'Payslips', 'Manager'], ['reviews', 'Reviews', 'Manager'], ['training', 'Training', 'Training'],
+  ['checklist', 'Onboarding', 'HR'], ['records', 'Records', 'HR'], ['cases', 'Cases', 'Manager'], ['docs', 'Documents', 'HR']];
 on(/^team\/person\/([^/]+)(?:\/([a-z]+))?$/, async (id, tab = '') => {
   const list = await people();
   const p = list.find(x => x.EmpID === id) || {};
   hero([p.Position, p.Department].filter(Boolean).join(' · ') || 'Employee', p.Name || id, [id, p.Location, p.Tenure].filter(Boolean).join(' · '));
-  const nav = `<div class="subtabs noprint"><a href="#/team/people" class="back">← People</a>${PTABS.filter(t => isStaff(t[2]) && (t[0] !== 'attendance' || attOn())).map(t => `<a href="#/team/person/${esc(id)}${t[0] ? '/' + t[0] : ''}" class="${t[0] === tab ? 'on' : ''}">${t[1]}</a>`).join('')}</div>`;
+  const AG_TABS = ['', 'leave', 'training', 'records', 'cases'];
+  const nav = `<div class="subtabs noprint"><a href="#/team/people" class="back">← People</a>${PTABS.filter(t => isStaff(t[2]) && (t[0] !== 'attendance' || attOn()) && (!p.Agency || AG_TABS.includes(t[0]))).map(t => `<a href="#/team/person/${esc(id)}${t[0] ? '/' + t[0] : ''}" class="${t[0] === tab ? 'on' : ''}">${t[1]}</a>`).join('')}</div>`;
   let body = '';
   if (tab === '') {
-    body = await profileView(id);
+    body = p.Agency ? agencyCard(p, list) : await profileView(id);
   } else if (tab === 'leave') {
     const lv = await api('leave', { empId: id });
     body = `${logLeaveCard(lv, id, p.Name || id)}<div class="card lead"><div class="eyebrow">${new Date().getFullYear()}</div><h2 class="h2">Balances</h2>${balanceTable(lv.balances)}<p class="note" style="margin-top:16px">Opening balances and corrections: add a row in the LeaveAdjustments tab.</p></div><div class="card"><div class="eyebrow">History</div><h2 class="h2">Requests</h2>${requestTable(lv.requests, false, true)}</div>`;
@@ -2175,26 +2277,41 @@ on(/^team\/reviews$/, async () => {
 FORM.evalFilter = (f, d) => { location.hash = '#/team/reviews?' + new URLSearchParams({ type: d.type || '', from: d.from || '', to: d.to || '', drafts: d.drafts || '' }).toString(); };
 const EVAL_TYPES = ['Probationary – 3rd Month', 'Probationary – 5th Month', 'Midyear', 'Annual', 'Special'];
 const RECS = ['Regularize', 'Extend probation', 'Merit increase', 'Promotion', 'Maintain', 'Performance improvement plan', 'End employment'];
-on(/^team\/review\/(new|edit)(?:\/([^/]+))?(?:\/([^/]+))?$/, async (mode, a, b) => {
-  const [crit, list] = await Promise.all([api('evalCriteria'), people()]);
-  let ev = { EmpID: mode === 'new' ? (a || '') : b, Type: mode === 'new' && b ? b : '', EvalDate: todayISO(), Evaluator: S.user.name, Scores: [] };
-  if (mode === 'edit') { ev = (await api('evals', { empId: b })).find(x => x.EvalID === a); if (!ev) throw new Error('Review not found.'); }
-  const sc = {}; (ev.Scores || []).forEach(s => sc[s.Code] = s);
-  const locked = !!ev.AcknowledgedAt;
+/* Review editor: HR (team/review/...) and direct supervisors (myteam/ID/review/...) share it. */
+on(/^team\/review\/(new|edit)(?:\/([^/]+))?(?:\/([^/]+))?$/, async (mode, a, b) => evalEditor('team', mode, mode === 'new' ? a : b, mode === 'edit' ? a : null, mode === 'new' ? b : ''));
+async function evalEditor(ctx, mode, empId, evalId, presetType) {
+  const lead = ctx === 'lead';
+  const [crit, plist] = await Promise.all([api('evalCriteria'), lead ? api('myTeam').then(d => d.people.filter(p => p.Depth === 1)) : people()]);
+  let ev = { EmpID: empId || '', Type: presetType || '', EvalDate: todayISO(), Evaluator: S.user.name, Scores: [] };
+  if (mode === 'edit') { ev = (await api('evals', { empId })).find(x => x.EvalID === evalId); if (!ev) throw new Error('Review not found.'); }
+  const sc = {}; (ev.Scores || []).forEach(x => sc[x.Code] = x);
+  const pa = {}; (ev.PeerAvg || []).forEach(x => pa[x.Code] = x);
+  const back = lead ? (empId ? `#/myteam/${empId}/reviews` : '#/myteam') : '#/team/reviews';
   hero('Performance review', mode === 'new' ? 'New review' : (ev.Name || 'Review'), mode === 'edit' ? ev.Type : '');
-  if (locked) return `<div class="row"><a class="link" href="#/team/reviews">← Reviews</a></div>${evalDetail(ev)}`;
+  const peers = ev.Peers || [], subm = peers.filter(x => x.Status === 'Submitted');
+  const state = !ev.EvalID ? '' : ev.Released ? `<div class="rv-state ok">${I('<path d="M20 6 9 17l-5-5"/>')}<div><b>Released ${ev.ReleasedAt ? fd(ev.ReleasedAt) : ''}</b><span>${ev.AcknowledgedAt ? 'Acknowledged ' + fd(ev.AcknowledgedAt) : 'Waiting for the employee to acknowledge it.'}</span></div></div>`
+    : ev.Status === 'Final' ? `<div class="rv-state ready">${I('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>')}<div><b>Finished, hidden from ${esc((ev.Name || '').split(' ')[0] || 'the employee')}</b><span>${subm.length} of ${peers.length} peer${peers.length === 1 ? '' : 's'} answered. Release when you’re ready; open peer requests close then.</span></div><button class="btn" type="button" data-act="releaseEval" data-id="${esc(ev.EvalID)}">Release to employee</button></div>`
+    : `<div class="rv-state draft">${I('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>')}<div><b>Draft, hidden from the employee</b><span>Only you${lead ? ', HR' : ' and the supervisor'} can see this. Peers never see it.</span></div></div>`;
+  ACT.releaseEval = async btn => { if (!await confirmBox('Release this review?', `${esc(ev.Name)} will see your review${subm.length ? ` and ${subm.length} peer response${subm.length === 1 ? '' : 's'} (without names)` : ''}. Open peer requests will close.`, 'Release')) return;
+    const r = await api('releaseEval', { evalId: ev.EvalID }); burst(btn); toast('Released' + (r && r.emailed === 'sent' ? ' and emailed.' : '.')); route(); };
+  ACT.askPeers = () => peerPicker(ev, peers);
+  if (ev.AcknowledgedAt) return `<div class="row"><a class="link" href="${back}">← Reviews</a></div>${state}${evalDetail(ev)}${peerSection(ev, true)}`;
   const opt = (arr, v) => arr.map(x => `<option ${x === v ? 'selected' : ''}>${esc(x)}</option>`).join('');
-  return `<div class="row"><a class="link" href="#/team/reviews">← Reviews</a></div>
-  <form class="stack" data-form="saveEval" data-id="${esc(ev.EvalID || '')}">
+  const choices = lead ? plist : plist.filter(p => p.Active || p.EmpID === ev.EmpID);
+  return `<div class="row"><a class="link" href="${back}">← Reviews</a></div>
+  ${state}
+  <form class="stack" data-form="saveEval" data-id="${esc(ev.EvalID || '')}" data-ctx="${ctx}">
   <div class="card lead"><div class="eyebrow">Details</div><div class="grid g3" style="gap:16px;margin-top:8px">
-    <label class="field"><span>Employee</span><select name="EmpID" required><option value="">Choose…</option>${list.filter(p => p.Active || p.EmpID === ev.EmpID).map(p => `<option value="${esc(p.EmpID)}" ${p.EmpID === ev.EmpID ? 'selected' : ''}>${esc(p.Name)} · ${esc(p.Position)}</option>`).join('')}</select></label>
+    <label class="field"><span>Employee</span><select name="EmpID" required ${ev.EvalID ? 'disabled' : ''}><option value="">Choose…</option>${choices.map(p => `<option value="${esc(p.EmpID)}" ${p.EmpID === ev.EmpID ? 'selected' : ''}>${esc(p.Name)} · ${esc(p.Position || '')}</option>`).join('')}</select>${ev.EvalID ? `<input type="hidden" name="EmpID" value="${esc(ev.EmpID)}">` : ''}</label>
     <label class="field"><span>Type</span><select name="Type" required><option value="">Choose…</option>${opt(EVAL_TYPES.includes(ev.Type) || !ev.Type ? EVAL_TYPES : EVAL_TYPES.concat(ev.Type), ev.Type)}</select></label>
     <label class="field"><span>Evaluator</span><input name="Evaluator" value="${esc(ev.Evaluator)}" required></label>
     <label class="field"><span>Period from</span><input type="date" name="PeriodFrom" value="${esc(ev.PeriodFrom || '')}"></label>
     <label class="field"><span>Period to</span><input type="date" name="PeriodTo" value="${esc(ev.PeriodTo || '')}"></label>
     <label class="field"><span>Review date</span><input type="date" name="EvalDate" value="${esc(ev.EvalDate)}" required></label></div></div>
-  <div class="card"><div class="eyebrow">1 = unsatisfactory · 3 = meets · 5 = outstanding</div><h2 class="h2">Scores</h2>
-    ${crit.map(c => `<div style="padding:16px 0;border-bottom:1px solid var(--silver)"><div class="row"><div style="flex:1;min-width:220px"><b>${esc(c.Criterion)}</b>${+c.Weight !== 1 ? ` <span class="meta">×${c.Weight}</span>` : ''}<div class="meta">${esc(c.Description)}</div></div>
+  ${ev.EvalID ? peerSection(ev, false) : `<div class="callout">Save a draft first, then you can ask peers for feedback.</div>`}
+  <div class="card"><div class="eyebrow">1 = unsatisfactory · 3 = meets · 5 = outstanding</div><h2 class="h2">Your scores</h2>
+    ${crit.map(c => `<div class="rv-crit"><div class="row"><div style="flex:1;min-width:220px"><b>${esc(c.Criterion)}</b>${+c.Weight !== 1 ? ` <span class="meta">×${c.Weight}</span>` : ''}<div class="meta">${esc(c.Description)}</div>
+        ${pa[c.Code] && pa[c.Code].Count ? `<div class="rv-peeravg">Peers: <b>${num(pa[c.Code].Average)}</b> avg from ${pa[c.Code].Count}</div>` : ''}</div>
       <div class="scale" style="flex:1;min-width:240px">${[1, 2, 3, 4, 5].map(n => `<label><input type="radio" name="s_${esc(c.Code)}" value="${n}" ${+(sc[c.Code] || {}).Score === n ? 'checked' : ''}><span>${n}</span></label>`).join('')}</div></div>
       <input class="input" style="margin-top:8px" name="c_${esc(c.Code)}" placeholder="Comment (optional)" value="${esc((sc[c.Code] || {}).Comment || '')}"></div>`).join('')}</div>
   <div class="card"><div class="eyebrow">Narrative</div><div class="grid g3" style="gap:16px;margin-top:8px">
@@ -2202,9 +2319,28 @@ on(/^team\/review\/(new|edit)(?:\/([^/]+))?(?:\/([^/]+))?$/, async (mode, a, b) 
     <label class="field"><span>To improve</span><textarea name="Improvements">${esc(ev.Improvements || '')}</textarea></label>
     <label class="field"><span>Goals</span><textarea name="Goals">${esc(ev.Goals || '')}</textarea></label></div>
     <label class="field" style="margin-top:16px;max-width:420px"><span>Recommendation</span><select name="Recommendation"><option value="">—</option>${opt(RECS.includes(ev.Recommendation) || !ev.Recommendation ? RECS : RECS.concat(ev.Recommendation), ev.Recommendation)}</select></label></div>
-  <div class="row"><span class="sp"></span><button class="btn sec" name="Status" value="Draft">Save draft</button><button class="btn" name="Status" value="Final">Finalize &amp; release</button></div>
+  <div class="row"><span class="meta">${ev.Released ? 'The employee already sees this review. Changes show right away.' : 'Saving never shows it to the employee. You release it separately.'}</span><span class="sp"></span>${ev.Released ? '' : '<button class="btn sec" name="Status" value="Draft">Save draft</button>'}<button class="btn" name="Status" value="Final">${ev.Released ? 'Save changes' : 'Finish review'}</button></div>
   </form>`;
-});
+}
+function peerSection(ev, readOnly) {
+  const peers = ev.Peers || [], subm = peers.filter(x => x.Status === 'Submitted');
+  const rows = peers.map(x => `<li><div class="grow"><b>${esc(x.Reviewer)}</b><span class="meta">${x.Status === 'Submitted' ? 'Answered ' + fd(x.SubmittedAt) : x.Status === 'Requested' ? 'Asked ' + fd(x.RequestedAt) : x.Status}</span></div>${pill(x.Status === 'Requested' ? 'Waiting' : x.Status, x.Status === 'Submitted' ? 'ok' : x.Status === 'Requested' ? 'warn' : '')}</li>`).join('');
+  return `<div class="card rv-peers"><div class="pf-ch"><div><div class="eyebrow">Only you${ev.Released ? '' : ' and HR'} see names</div><h2 class="h2">Peer feedback</h2></div>${!readOnly && !ev.Released ? '<button class="btn sec sm" type="button" data-act="askPeers">Ask peers</button>' : ''}</div>
+    ${peers.length ? `<ul class="list">${rows}</ul>` : nothing('No peers asked yet', 'Ask two or three colleagues who work with them. Each gets a short form; their answers stay hidden from the employee until you release the review, and then show without names.')}
+    ${subm.length ? `<details class="rv-said"><summary>Read what peers said (${subm.length})</summary>${subm.map(x => `<div class="rv-quote"><b>${esc(x.Reviewer)}</b>${x.Strengths ? `<p><span>Strengths</span>${esc(x.Strengths)}</p>` : ''}${x.Improvements ? `<p><span>To improve</span>${esc(x.Improvements)}</p>` : ''}</div>`).join('')}</details>` : ''}</div>`;
+}
+async function peerPicker(ev, existing) {
+  const opts = await api('peerOptions'), asked = new Set(existing.map(x => x.ReviewerID));
+  const list = opts.filter(p => p.EmpID !== ev.EmpID && p.EmpID !== S.user.empId);
+  formModal(`<div class="eyebrow">${esc(ev.Name)} · ${esc(ev.Type)}</div><h2 class="h2">Ask peers for feedback</h2>
+    <p class="meta">Pick people who work with ${esc((ev.Name || '').split(' ')[0])}. They get an email (if they have one) and a request on their Home page.</p><form id="mForm" class="form">
+    <input class="input" id="ppQ" placeholder="Search name or department">
+    <div class="pp-list">${list.map(p => `<label class="check pp" data-s="${esc((p.Name + ' ' + p.Department + ' ' + p.Position).toLowerCase())}"><input type="checkbox" name="p_${esc(p.EmpID)}" ${asked.has(p.EmpID) ? 'checked disabled' : ''}> <span><b>${esc(p.Name)}</b> <span class="meta">${esc([p.Position, p.Department].filter(Boolean).join(' · '))}${asked.has(p.EmpID) ? ' · already asked' : ''}</span></span></label>`).join('')}</div>
+    ${mFoot('Send requests')}</form>`,
+    async (d, b) => { const ids = Object.keys(d).filter(k => k.startsWith('p_')).map(k => k.slice(2)); if (!ids.length) throw new Error('Pick at least one person.');
+      const r = await api('requestPeers', { evalId: ev.EvalID, peerIds: ids }); closeModal(); burst(b); toast(`${r.requested} request${r.requested === 1 ? '' : 's'} sent${r.skipped.length ? ` · skipped ${r.skipped.join(', ')}` : ''}.`); route(); });
+  const q = $('#ppQ'); if (q) q.oninput = () => { const v = q.value.trim().toLowerCase(); $$('.pp').forEach(l => l.hidden = v && !l.dataset.s.includes(v)); };
+}
 FORM.saveEval = async (f, d, sub) => {
   const status = sub && sub.name === 'Status' ? sub.value : 'Draft';
   const scores = {}; Object.keys(d).forEach(k => { if (k.startsWith('s_')) scores[k.slice(2)] = { score: +d[k], comment: d['c_' + k.slice(2)] || '' }; });
@@ -2213,40 +2349,94 @@ FORM.saveEval = async (f, d, sub) => {
     Strengths: d.Strengths, Improvements: d.Improvements, Goals: d.Goals, Recommendation: d.Recommendation, Status: status, scores };
   const r = await api('saveEval', { eval: ev });
   if (status === 'Final') burst(sub);
-  toast(status === 'Final' ? `Released. Score ${num(r.OverallScore)} · ${r.Rating}.` : 'Draft saved.');
-  location.hash = '#/team/person/' + r.EmpID + '/reviews';
+  toast(status === 'Final' ? (r.Released ? 'Saved.' : `Finished · ${num(r.OverallScore)} · ${r.Rating}. Still hidden until you release it.`) : 'Draft saved. Still hidden.');
+  const to = f.dataset.ctx === 'lead' ? `#/myteam/${r.EmpID}/review/edit/${r.EvalID}` : `#/team/review/edit/${r.EvalID}/${r.EmpID}`;
+  if (location.hash === to) route(); else location.hash = to;
 };
+/* Peer feedback: requests for me, and the form. */
+on(/^feedback$/, async () => {
+  hero('My HR', T('Feedback requests'));
+  const list = await api('myFeedback');
+  return `<div class="card lead"><div class="eyebrow">${T('Your answers are shared without your name')}</div><h2 class="h2">${T('Feedback requests')}</h2>
+    ${tbl([{ k: 'Name', l: T('About'), f: (v, r) => `<b>${esc(v)}</b><div class="meta">${esc(r.Position || '')}</div>` }, { k: 'Type', l: 'Review' }, { k: 'RequestedAt', l: T('Asked'), h: 1, f: fd },
+      { k: 'Status', l: 'Status', f: (v, r) => pill(v === 'Requested' ? (r.Locked ? 'Closed' : 'To do') : 'Sent', v === 'Requested' && !r.Locked ? 'warn' : 'ok') }], list,
+      { href: r => '#/feedback/' + r.PeerID, none: nothing(T('No feedback requests'), T('When a manager asks for your feedback on a colleague, it shows up here and on your Home page.')) })}</div>`;
+});
+on(/^feedback\/([^/]+)$/, async id => {
+  const [list, crit] = await Promise.all([api('myFeedback'), api('evalCriteria')]), x = list.find(r => r.PeerID === id);
+  if (!x) throw new Error('Request not found.');
+  hero(T('Peer feedback'), x.Name, [x.Position, x.Type].filter(Boolean).join(' · '));
+  const sc = {}; (x.Scores || []).forEach(s => sc[s.Code] = s.Score);
+  const done = x.Status !== 'Requested' || x.Locked;
+  return `<div class="row"><a class="link" href="#/feedback">← ${T('Feedback requests')}</a></div>
+  <div class="callout">${T('Your manager and HR see your name. The employee sees your answers without your name, and only after their manager releases the review.')}</div>
+  <form class="stack" data-form="peerSubmit" data-id="${esc(id)}">
+  <div class="card lead"><div class="eyebrow">1 = unsatisfactory · 3 = meets · 5 = outstanding</div><h2 class="h2">${T('How does')} ${esc(x.Name.split(' ')[0])} ${T('do?')}</h2>
+    ${crit.map(c => `<div class="rv-crit"><div class="row"><div style="flex:1;min-width:220px"><b>${esc(c.Criterion)}</b><div class="meta">${esc(c.Description)}</div></div>
+      <div class="scale" style="flex:1;min-width:240px">${[1, 2, 3, 4, 5].map(n => `<label><input type="radio" name="s_${esc(c.Code)}" value="${n}" ${+sc[c.Code] === n ? 'checked' : ''} ${done ? 'disabled' : ''}><span>${n}</span></label>`).join('')}</div></div></div>`).join('')}</div>
+  <div class="card"><div class="grid g2" style="gap:16px">
+    <label class="field"><span>${T('What they do well')}</span><textarea name="strengths" required ${done ? 'disabled' : ''}>${esc(x.Strengths || '')}</textarea></label>
+    <label class="field"><span>${T('What would help them grow')}</span><textarea name="improvements" ${done ? 'disabled' : ''}>${esc(x.Improvements || '')}</textarea></label></div></div>
+  ${done ? `<p class="meta">${x.Locked && x.Status === 'Requested' ? T('This review was already released, so feedback is closed.') : T('Sent. Thank you.')}</p>` : `<div class="row"><button type="button" class="link" data-act="peerDecline" data-id="${esc(id)}">${T('I can’t give feedback on this person')}</button><span class="sp"></span><button class="btn">${T('Send feedback')}</button></div>`}
+  </form>`;
+});
+FORM.peerSubmit = async (f, d, sub) => {
+  const scores = {}; Object.keys(d).forEach(k => { if (k.startsWith('s_')) scores[k.slice(2)] = +d[k]; });
+  await api('submitPeer', { peerId: f.dataset.id, scores, strengths: d.strengths, improvements: d.improvements });
+  burst(sub); toast(T('Sent. Thank you.')); location.hash = '#/feedback';
+};
+ACT.peerDecline = async a => { if (!await confirmBox(T('Decline this request?'), T('The manager will see that you declined.'), T('Decline'), true)) return; await api('submitPeer', { peerId: a.dataset.id, decline: true }); toast(T('Declined.')); location.hash = '#/feedback'; };
 
 /* ----- Reports ----- */
 const REPORTS = [
-  ['directory', 'Employee directory', 'Everyone with position, level, department, supervisor, contact, government IDs, bank and current pay.', 'HR', ''],
-  ['headcount', 'Headcount', 'Active headcount by department and level.', 'HR', ''],
-  ['history', 'Role and pay history', 'Every hire, promotion, transfer and raise on record.', 'HR', ''],
-  ['laborCost', 'Labor cost per store', 'Gross pay plus employer contributions from finalized payroll, split across stores by rostered days.', 'HR', 'range'],
-  ['roster', 'Store coverage', 'Each store’s required headcount, assigned people per day, and days short this week.', 'HR', ''],
-  ['leaveBalances', 'Leave balances', 'Carried in, earned, used, pending and available days per person, as of today.', 'HR', ''],
-  ['leaveRequests', 'Leave requests', 'Every request that overlaps the dates you pick, with status and decision.', 'HR', 'range'],
-  ['attendance', 'Attendance summary', 'Days present, absences, lates, undertime and OT per person for the dates you pick.', 'HR', 'range'],
-  ['training', 'Training status', 'Every assignment with due date, status, completion and score.', 'Training', ''],
-  ['reviews', 'Performance reviews', 'Scores, ratings and recommendations for reviews dated in the range.', 'HR', 'range'],
-  ['checklists', 'Open onboarding tasks', 'Every open onboarding and offboarding task, with owner and due date.', 'HR', ''],
-  ['expiring', 'Expiring records', 'Clearances, medicals and contracts that are expired, expiring or missing.', 'HR', ''],
-  ['cases', 'Incidents and discipline', 'Every case with NTE, explanation, hearing and decision dates.', 'HR', ''],
-  ['changes', 'Profile change log', 'Who changed which detail, when, and what it was before.', 'HR', '']];
+  ['People', 'people', [
+    ['directory', 'Employee directory', 'Position, level, department, supervisor, contact and government IDs. Managers also get bank and current pay.', 'HR', ''],
+    ['headcount', 'Headcount', 'Active people by department and level.', 'HR', ''],
+    ['history', 'Role and pay history', 'Every hire, promotion, transfer and raise on record.', 'Manager', '']]],
+  ['Stores and cost', 'store', [
+    ['roster', 'Store coverage', 'Required headcount, who’s assigned each day, and days short this week.', 'HR', ''],
+    ['merchandisers', 'Agency merchandisers', 'Every merchandiser with agency, store, region and coordinator.', 'HR', ''],
+    ['laborCost', 'Labor cost per store', 'Gross pay plus employer contributions from finalized payroll, split by rostered days.', 'Manager', 'range']]],
+  ['Leave and time', 'leave', [
+    ['leaveBalances', 'Leave balances', 'Carried in, earned, used, pending and available days per person, as of today.', 'HR', ''],
+    ['leaveRequests', 'Leave requests', 'Every request overlapping the period, with status and decision.', 'HR', 'range'],
+    ['attendance', 'Attendance summary', 'Days present, absences, lates, undertime and OT per person.', 'HR', 'range']]],
+  ['Growth', 'grow', [
+    ['training', 'Training status', 'Every assignment with due date, status, completion and score.', 'Training', ''],
+    ['reviews', 'Performance reviews', 'Scores, ratings and recommendations for reviews dated in the period.', 'Manager', 'range']]],
+  ['Records and compliance', 'records', [
+    ['expiring', 'Expiring records', 'Clearances, medicals and contracts that are expired, expiring or missing.', 'HR', ''],
+    ['checklists', 'Open onboarding tasks', 'Open onboarding and offboarding tasks, with owner and due date.', 'HR', ''],
+    ['cases', 'Incidents and discipline', 'Every case with NTE, explanation, hearing and decision dates.', 'Manager', ''],
+    ['changes', 'Profile change log', 'Who changed which detail, when, and what it was before.', 'Manager', '']]]];
+const DL = I('<path d="M12 4v11M7 10l5 5 5-5"/><path d="M5 20h14"/>');
 on(/^team\/reports$/, async () => {
-  hero('Team', 'Reports', 'Every report downloads as an Excel file. SSS, PhilHealth, Pag-IBIG and BIR are under Payroll → Government & tax.');
-  const t = todayISO(), first = t.slice(0, 8) + '01';
-  return `<div class="grid g2">${REPORTS.filter(r => isStaff(r[3]) && (r[0] !== 'attendance' || attOn())).map((r, i) => `<form class="card ${i === 0 ? 'lead' : ''}" data-form="runReport" data-type="${r[0]}">
-    <div class="eyebrow">Datasheet</div><h2 class="h2">${esc(r[1])}</h2><p class="meta" style="margin:8px 0 16px">${esc(r[2])}</p>
-    ${r[4] === 'range' ? `<div class="grid g2" style="gap:12px;margin-bottom:16px"><label class="field"><span>From</span><input type="date" name="from" value="${first}"></label><label class="field"><span>To</span><input type="date" name="to" value="${t}"></label></div>` : ''}
-    ${r[0] === 'directory' ? '<label class="check" style="margin-bottom:16px"><input type="checkbox" name="includeSeparated" value="1"> Include people who have left</label>' : ''}
-    <button class="btn">Download Excel</button></form>`).join('')}</div>`;
+  hero('Team', 'Reports', 'Every report downloads as an Excel file.');
+  const t = todayISO(), y = t.slice(0, 4), m = +t.slice(5, 7);
+  const lm = m === 1 ? `${+y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`, lmEnd = addDays(t.slice(0, 8) + '01', -1);
+  const PRE = { month: [t.slice(0, 8) + '01', t], last: [lm + '-01', lmEnd], quarter: [`${y}-${String(Math.floor((m - 1) / 3) * 3 + 1).padStart(2, '0')}-01`, t], year: [y + '-01-01', t] };
+  const groups = REPORTS.map(g => [g[0], g[1], g[2].filter(r => isStaff(r[3]) && (r[0] !== 'attendance' || attOn()))]).filter(g => g[2].length);
+  const label = () => { const f = $('#rpFrom').value, to = $('#rpTo').value; $$('.rp-range').forEach(x => x.textContent = f && to ? `${f.slice(0, 4) === to.slice(0, 4) ? fdShort(f) : fd(f)} – ${fd(to)}` : 'Pick a period'); };
+  ACT.rpPre = b => { const [f, to] = PRE[b.dataset.p]; $('#rpFrom').value = f; $('#rpTo').value = to; $$('.rp-seg button').forEach(x => x.classList.toggle('on', x === b)); label(); };
+  ACT.runRep = async b => {
+    const type = b.dataset.type, row = b.closest('.rp-row'), from = $('#rpFrom').value, to = $('#rpTo').value;
+    if (b.dataset.range && (!from || !to || from > to)) { toast('Pick a period first.'); $('#rpFrom').focus(); return; }
+    b.disabled = true; row.classList.add('busy');
+    try { const r = await api('report', { type, from, to, includeSeparated: !!(row.querySelector('[name=includeSeparated]') || {}).checked });
+      xlsx(`${type}-${todayISO()}.xlsx`, r.title, r.columns, r.rows); burst(b); toast(`${r.rows.length} row${r.rows.length === 1 ? '' : 's'} exported.`); }
+    finally { b.disabled = false; row.classList.remove('busy'); }
+  };
+  after(() => { ['#rpFrom', '#rpTo'].forEach(q => $(q).oninput = () => { $$('.rp-seg button').forEach(x => x.classList.remove('on')); label(); }); label(); });
+  const row = r => `<li class="rp-row"><div class="grow"><b>${esc(r[1])}</b><span class="meta">${esc(r[2])}</span>
+      ${r[0] === 'directory' ? '<label class="check rp-opt"><input type="checkbox" name="includeSeparated" value="1"> Include people who have left</label>' : ''}</div>
+      <span class="rp-scope">${r[4] === 'range' ? '<span class="rp-range"></span>' : 'As of today'}</span>
+      <button class="btn sec sm rp-dl" data-act="runRep" data-type="${r[0]}" ${r[4] === 'range' ? 'data-range="1"' : ''} aria-label="Download ${esc(r[1])}">${DL}<span>Excel</span></button></li>`;
+  return `<div class="card lead rp-period"><div><div class="eyebrow">Period</div><p class="meta" style="margin:4px 0 0">Used by the reports marked with dates. The rest are a snapshot of today.</p></div>
+      <div class="rp-ctl"><div class="rp-seg">${[['month', 'This month'], ['last', 'Last month'], ['quarter', 'This quarter'], ['year', 'This year']].map((p, i) => `<button type="button" class="${i === 0 ? 'on' : ''}" data-act="rpPre" data-p="${p[0]}">${p[1]}</button>`).join('')}</div>
+      <div class="rp-dates"><input class="input" type="date" id="rpFrom" value="${PRE.month[0]}" aria-label="From"><span>to</span><input class="input" type="date" id="rpTo" value="${t}" aria-label="To"></div></div></div>
+    <div class="rp-groups">${groups.map(g => `<section class="rp-group"><header><span class="rp-ic">${ICON[g[1]] || ICON.reports || ''}</span><h2 class="h3">${g[0]}</h2><span class="meta">${g[2].length}</span></header><ul class="list rp-list">${g[2].map(row).join('')}</ul></section>`).join('')}
+      ${isStaff('Manager') ? `<section class="rp-group"><header><span class="rp-ic">${ICON.pay || ''}</span><h2 class="h3">Government and tax</h2></header><ul class="list rp-list"><li class="rp-row"><div class="grow"><b>SSS, PhilHealth, Pag-IBIG and BIR</b><span class="meta">Remittance sheets, 1601-C, alphalist and 2316 live with payroll.</span></div><a class="btn sec sm" href="#/team/govt">Open</a></li></ul></section>` : ''}</div>`;
 });
-FORM.runReport = async (f, d, sub) => {
-  const r = await api('report', { type: f.dataset.type, from: d.from, to: d.to, includeSeparated: !!d.includeSeparated });
-  xlsx(`${f.dataset.type}-${todayISO()}.xlsx`, r.title, r.columns, r.rows);
-  burst(sub); toast(`${r.rows.length} row${r.rows.length === 1 ? '' : 's'} exported.`);
-};
 
 /* ----- Training (team) ----- */
 on(/^team\/training$/, async () => {
@@ -2335,6 +2525,7 @@ on(/^myteam$/, async () => {
   ${q.recent.length ? `<div class="card"><div class="eyebrow">${T('Last 60 days')}</div><h2 class="h2">${T('Decided')}</h2>${decidedTable(q.recent)}</div>` : ''}
 `;
 });
+on(/^myteam\/([^/]+)\/review\/(new|edit)(?:\/([^/]+))?$/, async (id, mode, evalId) => evalEditor('lead', mode, id, evalId || null, ''));
 const MTABS = [['', 'Overview'], ['leave', 'Leave'], ['attendance', 'Attendance'], ['training', 'Training'], ['reviews', 'Reviews']];
 on(/^myteam\/([^/]+)(?:\/([a-z]+))?(?:\/([^/]+))?$/, async (id, tab = '', evalId) => {
   const d = await api('myTeam'), p = d.people.find(x => x.EmpID === id);
@@ -2342,15 +2533,17 @@ on(/^myteam\/([^/]+)(?:\/([a-z]+))?(?:\/([^/]+))?$/, async (id, tab = '', evalId
   hero(p.Position || 'Team member', p.Name, [p.Supervisor && p.Depth > 1 ? T('under') + ' ' + p.Supervisor : '', p.Stores].filter(Boolean).join(' · '));
   const nav = `<div class="subtabs noprint"><a href="#/myteam" class="back">← ${T('My team')}</a>${MTABS.filter(t => t[0] !== 'attendance' || attOn()).map(t => `<a href="#/myteam/${esc(id)}${t[0] ? '/' + t[0] : ''}" class="${t[0] === tab ? 'on' : ''}">${T(t[1])}</a>`).join('')}</div>`;
   let body = '';
-  if (tab === '') body = await profileView(id);
+  if (tab === '') body = p.Agency ? agencyCard(p, null) : await profileView(id);
   else if (tab === 'leave') { const lv = await api('leave', { empId: id }), direct = p.Depth === 1;
     body = `${direct ? logLeaveCard(lv, id, p.Name) : ''}<div class="card lead"><div class="eyebrow">${new Date().getFullYear()}</div><h2 class="h2">${T('Balances')}</h2>${balanceTable(lv.balances)}</div><div class="card"><div class="eyebrow">History</div><h2 class="h2">${T('Requests')}</h2>${requestTable(lv.requests, false, direct)}</div>`; }
   else if (tab === 'attendance') body = await attendanceView(id);
   else if (tab === 'training') body = `<div class="card lead"><div class="eyebrow">Courses</div><h2 class="h2">${T('Training plan')}</h2>${trainingTable(await api('training', { empId: id }), false)}</div>`;
   else if (tab === 'reviews') {
     const ev = await api('evals', { empId: id });
-    if (evalId) { const e = ev.find(x => x.EvalID === evalId); if (!e) throw new Error('Review not found.'); body = evalDetail(e); }
-    else body = `<div class="card lead"><div class="eyebrow">${T('Released reviews')}</div><h2 class="h2">${T('Reviews')}</h2>${evalTable(ev, r => `#/myteam/${id}/reviews/${r.EvalID}`, nothing(T('No reviews yet'), T('Released reviews show up here. HR or the evaluator starts them.')))}</div>`;
+    const mine = p.Depth === 1;
+    if (evalId) { const e = ev.find(x => x.EvalID === evalId); if (!e) throw new Error('Review not found.'); body = evalDetail(e) + peerSection(e, true); }
+    else body = `<div class="card lead"><div class="pf-ch"><div><div class="eyebrow">${mine ? T('Hidden from them until you release it') : T('Written by their supervisor or HR')}</div><h2 class="h2">${T('Reviews')}</h2></div>${mine ? `<a class="btn sm" href="#/myteam/${esc(id)}/review/new">${T('New review')}</a>` : ''}</div>
+      ${evalTable(ev, r => mine && !r.AcknowledgedAt ? `#/myteam/${id}/review/edit/${r.EvalID}` : `#/myteam/${id}/reviews/${r.EvalID}`, nothing(T('No reviews yet'), mine ? T('Start one with “New review”. You can ask peers for feedback before you release it.') : T('Their supervisor or HR starts reviews.')))}</div>`;
   }
   return nav + body;
 });

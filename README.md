@@ -33,7 +33,7 @@ Two files run the whole thing:
 
 | Tab | What goes in |
 |---|---|
-| **Employees** | One row per person. EmpID with letters (e.g. `AHB-0001`). PortalRole: Employee / Training / HR / Admin / Disabled. WorkDays & shift only if different from Settings. |
+| **Employees** | One row per person. EmpID with letters (e.g. `AHB-0001`). PortalRole: Employee / Training / Associate / Manager / Admin / Disabled. WorkDays & shift only if different from Settings. |
 | **History** | The single source for position, level, department, store and pay. Level is one of: Executive, Manager, Lead, Senior, Associate / Coordinator, Roving Merchandiser, Merchandiser. One **Hire** row per person, then a **new row** for every promotion, transfer or raise. Never edit old rows; that's the tenure record. PayType Monthly or Daily. Allowance = per month (Monthly) or per day worked (Daily). |
 | **LeaveAdjustments** | Opening balances from before go-live, dated on the `LeaveGoLive` setting (default 2026-01-01). Also manual corrections (+/−). |
 | **Settings** | Check `DaysPerYear` (313 for 6-day weeks, 261 for 5-day), `WorkDays`, shift times, `ContributionTiming`. Paste the Drive folder ID into `DriveRootFolderId`. |
@@ -48,15 +48,21 @@ Then:
 
 ## Today: the HR team's daily workspace
 
-Team → **Today** is the first page HR sees. It lists everything that needs someone, ranked **Do today / This week / When you can**, and each item has a button that goes straight to the fix. Items clear themselves once the data is fixed. The sidebar badge shows how many are open.
+Team → **Today** is the first page HR sees, and the only dashboard. A strip across the top gives the pulse: staff and agency headcount, stores staffed, leave to approve, overdue training, records to renew. Each subject keeps one colour everywhere on the page (green people, blue leave, teal stores, yellow payroll, red records and cases), so a to-do, a date and a number about the same thing read as related. Below that, the to-do list ranks everything that needs someone, ranked **Do today / This week / When you can**, and each item has a button that goes straight to the fix. Items clear themselves once the data is fixed. The sidebar badge shows how many are open.
 
 It flags: leave waiting for approval (urgent if it starts within 2 days or was filed 3+ days ago) · people over or nearly out of leave (`LeaveLowDays`) · stores with no merchandiser, stores short today, short days this week, approved leave that leaves a store uncovered · merchandisers with no store or no coordinator · payroll not computed near cutoff, drafts not finalized, attendance not uploaded · 13th month (December) · remittance/1601-C reminder (`RemittanceDueDay`) · missing government IDs · regularizations and probation reviews due · draft or unacknowledged reviews · overdue onboarding tasks · expired/expiring records · cases ready for decision or missing an NTE · stale applicants and hires with no employee record · overdue training · people who can't log in yet.
 
-**Coming up** shows the next 30 days: pay days, remittance dates, 13th-month and BIR deadlines, holidays, birthdays, anniversaries, regularizations, review due dates, contract and record expiries, starts and last days, approved leave, hearings, training due dates. **Calendars from any Google account:** in that account open Google Calendar → the calendar's **Settings and sharing → Share with specific people → add the email that owns the HR Sheet → See all event details**. Then copy **Integrate calendar → Calendar ID** into Settings → `CalendarId`. Several calendars: separate the IDs with commas. If one can't be opened, Today says which.
+**Coming up** shows the next 30 days: holidays you observe (and the ones you stay open on), birthdays, anniversaries, regularizations, review due dates, contract and record expiries, starts and last days, approved leave, hearings, training due dates. **Calendars from any Google account:** in that account open Google Calendar → the calendar's **Settings and sharing → Share with specific people → add the email that owns the HR Sheet → See all event details**. Then copy **Integrate calendar → Calendar ID** into Settings → `CalendarId`. Several calendars: separate the IDs with commas. If one can't be opened, Today says which.
 
-## Merchandisers: records only
+## Agency merchandisers
 
-Merchandisers and roving merchandisers **don't log in** (Settings → `NoLoginLevels`; write `None` to let everyone log in). HR keeps their records, and their coordinator monitors them from **My team**. So:
+Store merchandisers are hired and paid by the agency, so they live in their own **Merchandisers** tab, never in Employees or History. One row each: MerchID, name, Agency, **StoreCode** (their home store), **CoordinatorID**, Mobile, Birthdate, StartDate, EndDate, WorkDays, Notes. Add or edit them from People → **Add merchandiser** (or type rows in the tab). Set EndDate when they leave.
+
+They show up in Stores coverage, in their coordinator's My team, and in People under the **Agency merchandisers** filter. They're left out of payroll, government reports, 13th month, leave balances, staff headcount and staff to-dos. Their coordinator logs days off as **Day off / absent** so store gaps show. A store's RequiredMerchandisers is how many it should have; set it to 2 or more where a store runs several. Extra or relief assignments still go in the Roster tab with their MerchID.
+
+## Merchandisers on staff (records only)
+
+Merchandisers and roving merchandisers on Acacia's own payroll **don't log in** (Settings → `NoLoginLevels`; write `None` to let everyone log in). HR keeps their records, and their coordinator monitors them from **My team**. So:
 
 - Set each merchandiser's **Supervisor** to their Sales Coordinator. That's what puts them under the coordinator.
 - When a merchandiser calls or texts in for leave, the coordinator opens **My team → the person → Leave → Log leave**. It's saved as approved with the coordinator's name on it. HR can do the same from Team → People → person → Leave. Either can cancel it if it was logged wrong.
@@ -122,20 +128,21 @@ In the Sheet: **HR System → Turn on daily backup (keeps 30 days)**. Every nigh
 
 ## Reports
 
-Team → Reports downloads Excel files: directory, headcount, role and pay history, labor cost per store, store coverage, leave balances, leave requests, training status, reviews, open onboarding tasks, expiring records, cases, and the change log. Numbers stay numbers, IDs and phone numbers stay text, so nothing turns into scientific notation.
+Team → Reports is grouped by subject (People, Stores and cost, Leave and time, Growth, Records and compliance). Pick the period once at the top; reports that use dates show it, the rest are a snapshot of today. Every report downloads as Excel, including the agency merchandiser list. Numbers stay numbers, IDs and phone numbers stay text, so nothing turns into scientific notation.
 
 ## Who sees what
 
-Portal access is set by **PortalRole** in Employees, not by job level. An Associate-level HR staffer still needs PortalRole = HR.
+Portal access is set by **PortalRole** in Employees, not by job level. Rule of thumb: anything an associate shouldn't see is hidden from them, not just greyed out. Old `HR` values become **Associate** the next time you run Set up / repair tabs.
 
 
 | Role | Sees |
 |---|---|
 | Employee | Own leave, payslips (final runs only), attendance, training, reviews, documents, role & pay history, records |
 | Supervisor (any role) | + My team: read-only leave, attendance, training and released reviews of everyone below them; approve direct reports' leave |
-| Training | + directory (no pay), dashboard, assign/update training |
-| HR | + Today, leave approvals, attendance upload, payroll drafts, reviews, stores, hiring, onboarding, records, cases, government & tax, password resets, documents |
-| Admin | + finalize/reopen payroll, reset HR/Admin passwords |
+| Training | + directory (no pay), Today, assign/update training, reports without pay |
+| Associate | + leave approvals, stores, agency merchandisers, onboarding, records, documents, password resets. **No** pay, bank details, payslips, payroll, government & tax, performance reviews, discipline cases or change log |
+| Manager | + everything an associate can't see: pay and bank, payroll drafts, government & tax, reviews (and releasing them), cases, pay reports |
+| Admin | + finalize/reopen payroll, change anyone's PortalRole, reset Manager/Admin passwords |
 
 ## Payroll, semi-monthly
 
@@ -168,3 +175,21 @@ Today flags anyone with **no role on file** (no History row) and any **History r
 - Don't rename headers. Adding columns anywhere is fine.
 - No formulas inside the data tabs. Build analysis on separate tabs.
 - Blank ≠ zero: leave a cell empty when the value is unknown.
+
+## Performance reviews and peer feedback
+
+HR managers and a person's **direct supervisor** write reviews (Performance → Reviews, or My team → person → Reviews → New review). Nothing is visible to the employee until it's **released**:
+
+1. **Save draft** as often as you like. Then **Ask peers**: pick colleagues who work with them. Each gets an email (if they have one) and a request on their Home page. They score the same criteria 1–5 and write strengths and what would help.
+2. **Finish review** once every criterion is scored. It's still hidden. Peer averages show next to your scores, and you can read what each peer wrote (with names).
+3. **Release to employee** when you're ready. Open peer requests close, the employee gets an email, and they can read the review plus peer feedback **without names** ("Peer 1"), then acknowledge it.
+
+Today flags finished reviews that haven't been released and peer requests waiting more than a week.
+
+## Holidays
+
+The Holidays tab has an **Observed** column (Y/N). Set N for national holidays you stay open on: they disappear from Home, Leave and the calendar as days off, leave filed on them counts as a work day, and payroll pays the legal premium to anyone who works (200% regular, 130% special). Each October, Today reminds you to load next year: **HR System → Add next year's holidays** copies this year's list and your Observed choices, moves Holy Week, Heroes Day and Chinese New Year, and leaves the Eid dates for you to add from the proclamation.
+
+## Birthdays without a year
+
+Birthdate can be a full date or month and day only, written `--MM-DD` (e.g. `--09-23`). Month-day birthdays drive the calendar and Birthday Leave; no age is shown.
