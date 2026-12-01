@@ -75,7 +75,7 @@ Anyone with people reporting to them (Supervisor field on the profile) gets **My
 
 ## Sidebar
 
-Everyone sees the same personal pages in the same order: Home (leave balances, latest pay, requests, holidays), Profile, Leave, Payslips, Reviews, and My team if people report to them. HR, Training and Managers also get a **Work** list below it (Today, People, Stores, Approvals, Payroll, Training, Reports), filtered by role. Staff land on Today after login.
+Everyone sees the same personal pages in the same order: Home (leave balances, latest pay, requests, holidays), Profile, Leave, Payslips, Reviews, and My team if people report to them. HR, Training and Managers also get an **HR work** list (**Training work** for trainers) below it (Today, People, Stores, Approvals, Payroll, Training, Reports), filtered by role. Staff land on Today after login.
 
 ## Stores, onboarding, records, cases
 

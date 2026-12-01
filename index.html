@@ -1526,7 +1526,7 @@ function paintWho() {
 function buildNav() {
   const item = ([k, l, ic]) => `<a href="${navHref(k)}" data-k="${k}">${ICON[ic] || ''}<span>${esc(l)}</span>${BADGE[k] ? `<i class="nbadge">${BADGE[k]}</i>` : ''}</a>`;
   const { work, me } = navLists();
-  $('#nav').innerHTML = '<span class="nav-ind" id="navInd"></span>' + me.map(item).join('') + (work.length ? '<div class="nav-label">Work</div>' + work.map(item).join('') : '');
+  $('#nav').innerHTML = '<span class="nav-ind" id="navInd"></span>' + me.map(item).join('') + (work.length ? `<div class="nav-label">${isStaff('HR') ? 'HR work' : 'Training work'}</div>` + work.map(item).join('') : '');
 }
 function tabs(path) {
   const team = path.startsWith('team');
