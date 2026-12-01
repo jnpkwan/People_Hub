@@ -460,12 +460,13 @@ function login_(req) {
   var token = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
   var ttl = Math.min(21600, Math.max(900, Math.round(SN_('SessionHours') * 3600)));
   cache.put('S:' + token, JSON.stringify({ empId: e.EmpID }), ttl);
-  return { token: token, user: userInfo_(e), mustChangePassword: yes_(e.MustChangePassword) };
+  return { token: token, user: userInfo_(e), mustChangePassword: role_(e) !== 'Admin' && yes_(e.MustChangePassword) };
 }
 
 function logout_(req) { CacheService.getScriptCache().remove('S:' + req.token); return true; }
 
-function validPassword_(pw, empId) {
+function validPassword_(pw, empId, role) {
+  if (role === 'Admin') { if (!pw) fail_('Enter a password.'); return; }
   if (pw.length < 8) fail_('Password must be at least 8 characters.');
   if (!/[A-Za-z]/.test(pw) || !/\d/.test(pw)) fail_('Use at least one letter and one number.');
   if (/\s/.test(pw)) fail_('Password can’t contain spaces.');
@@ -489,7 +490,7 @@ function tempPassword_() {
 function changePassword_(req, user) {
   var e = emp_(user.empId), oldPw = String(req.oldPassword || ''), newPw = String(req.newPassword || '');
   if (hashPw_(oldPw, e.PasswordSalt) !== e.PasswordHash) fail_('Current password is incorrect.');
-  validPassword_(newPw, e.EmpID);
+  validPassword_(newPw, e.EmpID, role_(e));
   if (newPw === oldPw) fail_('New password must be different.');
   setPassword_(e, newPw, false);
   return true;
@@ -1436,9 +1437,10 @@ function menuSetPassword() {
   var b = ui.prompt('Set password for ' + name_(e), 'Temporary password: 8+ characters with a letter and a number. They’ll choose their own on first login.', ui.ButtonSet.OK_CANCEL);
   if (b.getSelectedButton() !== ui.Button.OK) return;
   var pw = b.getResponseText();
-  validPassword_(pw, e.EmpID);
-  setPassword_(e, pw, true);
-  ui.alert('Password set for ' + name_(e) + '. They’ll be asked to change it when they first log in.');
+  var admin = role_(e) === 'Admin';
+  validPassword_(pw, e.EmpID, role_(e));
+  setPassword_(e, pw, !admin);
+  ui.alert('Password set for ' + name_(e) + '.' + (admin ? '' : ' They’ll be asked to change it when they first log in.'));
 }
 
 function createDriveFolders() {

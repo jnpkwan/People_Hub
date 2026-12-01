@@ -397,7 +397,7 @@ function pwModal(forced) {
   ${forced ? '<p>HR gave you a temporary password. Pick a new one only you know.</p>' : ''}
   <form id="pwForm" class="form">
     <label class="field"><span>Current password</span><input name="oldPassword" type="password" autocomplete="current-password" required></label>
-    <label class="field"><span>New password</span><input name="newPassword" type="password" autocomplete="new-password" minlength="8" required><div class="hint">At least 8 characters, with a letter and a number.</div></label>
+    <label class="field"><span>New password</span><input name="newPassword" type="password" autocomplete="new-password" ${S.user.role === 'Admin' ? '' : 'minlength="8"'} required>${S.user.role === 'Admin' ? '' : '<div class="hint">At least 8 characters, with a letter and a number.</div>'}</label>
     <label class="field"><span>Repeat new password</span><input name="newPassword2" type="password" autocomplete="new-password" required></label>
     <div class="err hidden" id="pwErr"></div>
     <div class="row"><span class="sp"></span>${forced ? '' : '<button type="button" class="btn sec" onclick="closeModal()">Cancel</button>'}<button class="btn">Save password</button></div>
