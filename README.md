@@ -4,6 +4,7 @@ Two files run the whole thing:
 
 - **Code.gs** → Apps Script inside the HR Google Sheet (the database + API)
 - **index.html** → the portal on GitHub Pages (self-contained, no CDN)
+- **manifest.webmanifest, sw.js, icon-\*.png, apple-touch-icon.png** → lets people add the portal to their phone's home screen
 
 ## 1. Backend (Google Sheet)
 
@@ -26,6 +27,7 @@ Two files run the whole thing:
 1. Open `index.html`, paste the `/exec` URL into `const API_URL = '';` near the top of the script.
 2. Commit it to a repo as `index.html`. **Settings → Pages → Deploy from branch → main / root.**
 3. Hard refresh after each update (Safari: ⌘⌥R).
+4. **Phones:** iPhone → open the link in Safari → Share → **Add to Home Screen**. Android → Chrome → ⋮ → **Add to Home screen** (or the **Install app** button on Home/Profile). It opens full screen like an app.
 
 ## 4. Load real data
 
@@ -44,6 +46,46 @@ Then:
 - Everyone else: Portal → Team → People → person → **Issue password**. The portal shows a one-time temporary password; they choose their own on first login.
 - **HR System → Create missing Drive folders** makes `EmpID — Last, First` with Onboarding / Memos / Contracts / Offboarding / _HR Only. Employees download through the portal (no Google account needed). Folders starting with `_` are hidden from them.
 
+## Today: the HR team's daily workspace
+
+Team → **Today** is the first page HR sees. It lists everything that needs someone, ranked **Do today / This week / When you can**, and each item has a button that goes straight to the fix. Items clear themselves once the data is fixed. The sidebar badge shows how many are open.
+
+It flags: leave waiting for approval (urgent if it starts within 2 days or was filed 3+ days ago) · people over or nearly out of leave (`LeaveLowDays`) · stores with no merchandiser, stores short today, short days this week, approved leave that leaves a store uncovered · merchandisers with no store or no coordinator · payroll not computed near cutoff, drafts not finalized, attendance not uploaded · 13th month (December) · remittance/1601-C reminder (`RemittanceDueDay`) · missing government IDs · regularizations and probation reviews due · draft or unacknowledged reviews · overdue onboarding tasks · expired/expiring records · cases ready for decision or missing an NTE · stale applicants and hires with no employee record · overdue training · people who can't log in yet.
+
+**Coming up** shows the next 30 days: pay days, remittance dates, 13th-month and BIR deadlines, holidays, birthdays, anniversaries, regularizations, review due dates, contract and record expiries, starts and last days, approved leave, hearings, training due dates. To add a Google Calendar, paste its ID into Settings → `CalendarId` and share the calendar with the script owner.
+
+## Supervisors
+
+Anyone with people reporting to them (Supervisor field on the profile) gets **My team**: everyone below them, including their leads' people, with stores, pending leave, training progress and last review. They can approve their **direct** reports' leave and open each person's leave, attendance, training and released reviews (read-only, no pay or government IDs). The employee is emailed when leave is decided.
+
+## Stores, hiring, onboarding, records, cases
+
+- **Stores & roster**: add stores with merchandisers needed per day, assign people to stores and days. Shows stores with no one, coverage today and this week, coordinator → merchandiser → store lines, and field staff without a store.
+- **Hiring**: openings and an applicant board. **Create employee** on a hire fills in the new-hire form and links the record.
+- **People → Onboarding**: adding an employee starts onboarding; setting a separation date starts offboarding. Tasks come from the **ChecklistItems** tab (edit freely). Employee-owned tasks show on the employee's Home; supervisor-owned ones on My team.
+- **People → Records**: clearances, medicals, health cards, contracts with expiry dates. Warning window = `ExpiryWarningDays`.
+- **People → Cases**: incident and discipline log. Enforces the twin-notice minimum: no decision before an explanation is received or 5 calendar days pass after the NTE.
+
+## Government & tax
+
+Payroll → **Government & tax**: monthly SSS (R3), PhilHealth (RF1), Pag-IBIG (MCRF) and tax-withheld sheets; yearly alphalist; printable 2316 data sheets. Built from **finalized** payroll only. These are data sheets laid out like the forms for encoding into the agency portals and eBIRForms, not the agencies' upload files. Set `CompanyTIN` and `CompanyAddress` in Settings.
+
+## Email and password reset
+
+Leave decisions, payslip releases and password resets are emailed from the Google account that owns the script (consumer Gmail ≈ 100 emails/day). Turn off with Settings → `EmailNotifications` = N. **Forgot your password?** on the log-in page emails a temporary password; people with no email on file must ask HR.
+
+## Language and theme
+
+Merchandisers and roving merchandisers see the employee pages in **Taglish** by default; anyone can switch in Profile → Language. **Dark mode** follows the phone/computer setting; switch with the moon button in the sidebar or Profile → Appearance.
+
+## Speed
+
+Read-only pages are served from a 5-minute server cache and the last copy in the browser, so switching sections is instant and refreshes in the background. Any change made in the portal clears the cache immediately. Typing directly in the Sheet clears that tab's cache too (onEdit); other Sheet changes show within 5 minutes.
+
+## Old attendance
+
+**HR System → Archive old attendance (by year)** moves past years into `Attendance 2025`-style tabs. Reports and payslips still read them.
+
 ## Daily backup
 
 In the Sheet: **HR System → Turn on daily backup (keeps 30 days)**. Every night around 2 AM a full copy of the Sheet goes to a “People Hub backups” folder next to it; copies older than 30 days are deleted. **Back up now** makes an extra copy any time. The Team dashboard shows the last backup. To restore, open a backup copy and copy the tabs you need back.
@@ -56,7 +98,7 @@ In the Sheet: **HR System → Turn on daily backup (keeps 30 days)**. Every nigh
 
 ## Reports
 
-Team → Reports downloads Excel files: directory, headcount, role and pay history, leave balances, leave requests, attendance summary, training status, reviews, and the change log. Numbers stay numbers, IDs and phone numbers stay text, so nothing turns into scientific notation.
+Team → Reports downloads Excel files: directory, headcount, role and pay history, labor cost per store, store coverage, leave balances, leave requests, attendance summary, training status, reviews, open onboarding tasks, expiring records, hiring pipeline, cases, and the change log. Numbers stay numbers, IDs and phone numbers stay text, so nothing turns into scientific notation.
 
 ## Who sees what
 
@@ -65,9 +107,10 @@ Portal access is set by **PortalRole** in Employees, not by job level. An Associ
 
 | Role | Sees |
 |---|---|
-| Employee | Own leave, payslips (final runs only), attendance, training, reviews, documents, role & pay history |
+| Employee | Own leave, payslips (final runs only), attendance, training, reviews, documents, role & pay history, records |
+| Supervisor (any role) | + My team: read-only leave, attendance, training and released reviews of everyone below them; approve direct reports' leave |
 | Training | + directory (no pay), dashboard, assign/update training |
-| HR | + leave approvals, attendance upload, payroll drafts, reviews, password resets, documents |
+| HR | + Today, leave approvals, attendance upload, payroll drafts, reviews, stores, hiring, onboarding, records, cases, government & tax, password resets, documents |
 | Admin | + finalize/reopen payroll, reset HR/Admin passwords |
 
 ## Payroll, semi-monthly
