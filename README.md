@@ -193,3 +193,13 @@ The Holidays tab has an **Observed** column (Y/N). Set N for national holidays y
 ## Birthdays without a year
 
 Birthdate can be a full date or month and day only, written `--MM-DD` (e.g. `--09-23`). Month-day birthdays drive the calendar and Birthday Leave; no age is shown.
+
+## Product training
+
+Training → **Product training** is the trainer's grade book for merchandisers (agency and on payroll).
+
+- **Modules**: per brand, numbered modules (1, 2, 3) with optional parts under them (1.1, 1.2). Each can have its own passing score; otherwise Settings → `ProductPassScore` (80). Retire a module by unticking Active; past scores stay.
+- **Record scores**: pick the module or part and the session date, tick who took it, type scores out of 100. Blank score = attended only (for modules with no test). Several tries are kept; the best one counts.
+- **The grid**: one brand at a time, a row per merchandiser, a column per module. Green = passed (average score), yellow = some parts passed, red = not passed yet. Filter by coordinator or status; click a row for the person's full record and every attempt.
+- Coordinators see their own merchandisers' grid from My team → Product training progress, and each person's record, read-only.
+- Reports → **Product training** exports every person × module with best score, result, date and tries. Data lives in the **ProductModules** and **ProductTraining** tabs.
