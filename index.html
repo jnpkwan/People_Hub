@@ -967,6 +967,14 @@ html[data-theme=dark] .subtabs{background:#232323;box-shadow:0 10px 30px rgba(0,
   .pt-r:hover{transform:translateX(3px)}
   .pf-tile:hover,.fact:hover{transform:translateY(-3px)}
 }
+
+/* People picker: count and Clear sit with the label, pickers are grouped and named */
+.pick-h{display:flex;align-items:baseline;gap:10px}.pick-h>span{font:700 12px/1.3 var(--mont);letter-spacing:.16em;text-transform:uppercase;color:var(--g700)}
+.pick-h b{font:600 13px var(--os);color:var(--muted)}.pick-h .link{margin-left:auto;font-size:13px}
+.pick-g{display:flex;flex-direction:column;gap:6px;margin-top:10px}.pick-g>span{font-size:13px;color:var(--muted)}.pick-g .chips{margin:0}
+.pick-g .chips button{padding:7px 12px;font-size:12.5px;background:var(--mist);color:var(--carbon)}.pick-g .chips button:hover{background:var(--b50);color:var(--blue)}
+.pick-list{margin-top:12px;max-height:260px;overflow:auto;border:1.5px solid var(--silver);border-radius:14px;padding:6px 14px}.pick-list .check{padding:6px 0}
+html[data-theme=dark] .pick-g .chips button{background:#2e2e2e;color:#d4d4d4}
 </style>
 </head>
 <body>
@@ -2787,9 +2795,11 @@ on(/^team\/training$/, async () => {
   const act = list.filter(p => p.Active), depts = [...new Set(act.map(p => p.Department).filter(Boolean))].sort();
   const open = o.items.filter(i => !['Completed', 'Waived'].includes(i.Status));
   const lvls = LEVELS.filter(l => act.some(p => p.Level === l));
-  ACT.pickDept = a => { $$('#asgn input[name=emp]').forEach(i => { if (i.dataset.dept === a.dataset.dept) i.checked = true; }); };
-  ACT.pickLevel = a => { $$('#asgn input[name=emp]').forEach(i => { if (i.dataset.level === a.dataset.level) i.checked = true; }); };
-  ACT.pickNone = () => $$('#asgn input[name=emp]').forEach(i => i.checked = false);
+  const pickN = () => { const n = $$('#asgn input[name=emp]:checked').length; $('#asgnN').textContent = n ? n + ' picked' : 'None picked'; };
+  ACT.pickDept = a => { $$('#asgn input[name=emp]').forEach(i => { if (i.dataset.dept === a.dataset.dept) i.checked = true; }); pickN(); };
+  ACT.pickLevel = a => { $$('#asgn input[name=emp]').forEach(i => { if (i.dataset.level === a.dataset.level) i.checked = true; }); pickN(); };
+  after(() => { $$('#asgn input[name=emp]').forEach(i => i.onchange = pickN); });
+  ACT.pickNone = () => { $$('#asgn input[name=emp]').forEach(i => i.checked = false); pickN(); };
   return `<div class="grid g2"><div class="card lead"><div class="eyebrow">Catalog</div><h2 class="h2">Completion by course</h2>
     ${tbl([{ k: 'Title', l: 'Course', f: (v, r) => `<b>${esc(v)}</b><div class="meta">${esc(r.Category)}</div>` }, { k: 'Completed', l: 'Done', n: 1, f: (v, r) => `${v}/${r.Assigned}` },
       { k: 'Assigned', l: 'Progress', f: (v, r) => `<div class="prog" title="${v ? Math.round(r.Completed / v * 100) : 0}%"><i style="width:${v ? r.Completed / v * 100 : 0}%"></i></div>` }, { k: 'Overdue', l: 'Overdue', n: 1, f: v => +v ? pill(String(v), 'bad') : '—' }], o.courses)}
@@ -2797,9 +2807,10 @@ on(/^team\/training$/, async () => {
     <form class="card" id="asgn" data-form="assign"><div class="eyebrow">Assign</div><h2 class="h2">Assign a course</h2><div class="form" style="margin-top:16px">
       <label class="field"><span>Course</span><select name="courseId" required>${courses.map(c => `<option value="${esc(c.CourseID)}">${esc(c.Title)}</option>`).join('')}</select></label>
       <label class="field"><span>Due date</span><input type="date" name="dueDate"><div class="hint">Blank = course default.</div></label>
-      <div class="field"><span>Employees</span><div class="row" style="margin-bottom:8px">${depts.map(d => `<button type="button" class="btn sec sm" data-act="pickDept" data-dept="${esc(d)}">${esc(d)}</button>`).join('')}<button type="button" class="link" data-act="pickNone">Clear</button></div>
-        <div class="row" style="margin-bottom:8px">${lvls.map(l => `<button type="button" class="btn sec sm" data-act="pickLevel" data-level="${esc(l)}">${esc(l)}</button>`).join('')}</div>
-        <div style="max-height:240px;overflow:auto;border:1.5px solid var(--silver);border-radius:8px;padding:8px 12px">${act.map(p => `<label class="check" style="padding:4px 0"><input type="checkbox" name="emp" value="${esc(p.EmpID)}" data-dept="${esc(p.Department)}" data-level="${esc(p.Level)}"> ${esc(p.Name)} <span class="meta">· ${esc(p.Position)}</span></label>`).join('')}</div></div>
+      <div class="field"><div class="pick-h"><span>Employees</span><b id="asgnN">None picked</b><button type="button" class="link" data-act="pickNone">Clear</button></div>
+        <div class="pick-g"><span>Add a department</span><div class="chips">${depts.map(d => `<button type="button" data-act="pickDept" data-dept="${esc(d)}">${esc(d)}</button>`).join('')}</div></div>
+        <div class="pick-g"><span>Add a level</span><div class="chips">${lvls.map(l => `<button type="button" data-act="pickLevel" data-level="${esc(l)}">${esc(l)}</button>`).join('')}</div></div>
+        <div class="pick-list">${act.map(p => `<label class="check"><input type="checkbox" name="emp" value="${esc(p.EmpID)}" data-dept="${esc(p.Department)}" data-level="${esc(p.Level)}"> ${esc(p.Name)} <span class="meta">· ${esc(p.Position)}</span></label>`).join('')}</div></div>
       <button class="btn">Assign</button></div></form></div>
   <div class="card"><div class="eyebrow">${open.length} open</div><h2 class="h2">Open assignments</h2>
     ${tbl([{ k: 'Name', l: 'Employee', f: (v, r) => `<a href="#/team/person/${esc(r.EmpID)}/training"><b>${esc(v)}</b></a><div class="meta">${esc(r.Department)}</div>` }, { k: 'Title', l: 'Course' }, { k: 'DueDate', l: 'Due', f: fd },
