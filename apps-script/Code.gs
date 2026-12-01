@@ -470,7 +470,6 @@ function validPassword_(pw, empId) {
   if (!/[A-Za-z]/.test(pw) || !/\d/.test(pw)) fail_('Use at least one letter and one number.');
   if (/\s/.test(pw)) fail_('Password can’t contain spaces.');
   if (empId && pw.toLowerCase().indexOf(String(empId).toLowerCase()) >= 0) fail_('Don’t use your Employee ID in your password.');
-  if (/^(password|passw0rd|acacia|qwerty|abc123|12345)/i.test(pw)) fail_('That password is too easy to guess. Pick another.');
 }
 
 function setPassword_(e, pw, mustChange) {
