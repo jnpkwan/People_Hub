@@ -1,0 +1,1545 @@
+/**
+ * ACACIA HR — Apps Script backend  v1.0
+ * ---------------------------------------------------------------------------
+ * The Google Sheet is the database. This script is the JSON API that the
+ * GitHub Pages portal (index.html) talks to.
+ *
+ * Deploy:  Deploy → New deployment → Web app
+ *          Execute as: Me   ·   Who has access: Anyone
+ * Then paste the /exec URL into API_URL at the top of index.html.
+ *
+ * Rules this file follows:
+ *  - Every lookup is by header name. Add columns anywhere; never rename the
+ *    ones listed in SCHEMA.
+ *  - Blank is not zero. An empty cell stays '' all the way to the UI.
+ *  - Errors surface to the caller. Nothing fails silently.
+ *  - Don't put formulas inside the data tabs; build analysis on separate tabs.
+ */
+
+var VERSION = '1.0';
+var TZ = Session.getScriptTimeZone() || 'Asia/Manila';
+var ROLE_RANK = { Employee: 1, Training: 2, HR: 3, Admin: 4 };
+var LEVELS = ['Executive', 'Manager', 'Lead', 'Senior', 'Associate / Coordinator', 'Roving Merchandiser', 'Merchandiser'];
+var MEMO = {};
+
+var SCHEMA = {
+  Employees: ['EmpID', 'FirstName', 'MiddleName', 'LastName', 'Email', 'Mobile', 'Birthdate', 'Address',
+    'EmploymentStatus', 'HireDate', 'RegularizationDate', 'SeparationDate', 'SeparationReason', 'SupervisorID',
+    'PortalRole', 'WorkDays', 'ShiftStart', 'ShiftEnd', 'TIN', 'SSS', 'PhilHealth', 'PagIBIG', 'BankName',
+    'BankAccount', 'EmergencyContact', 'EmergencyPhone', 'DriveFolderURL', 'Notes', 'PinHash', 'PinSalt', 'PinMustChange'],
+  History: ['EmpID', 'EffectiveDate', 'Position', 'Level', 'Department', 'Location', 'PayType', 'BasicRate', 'Allowance', 'Reason', 'Notes'],
+  LeaveTypes: ['Code', 'Name', 'Paid', 'RequiresBalance', 'AccrualPerMonth', 'AnnualGrant', 'EligibleFrom', 'CarryoverMax', 'Notes'],
+  LeaveRequests: ['ReqID', 'EmpID', 'LeaveCode', 'StartDate', 'EndDate', 'HalfDay', 'Days', 'Reason', 'Status', 'FiledAt', 'DecidedBy', 'DecidedAt', 'DecisionNote'],
+  LeaveAdjustments: ['EmpID', 'LeaveCode', 'Date', 'Days', 'Reason', 'EnteredBy'],
+  Holidays: ['Date', 'Name', 'Type'],
+  Attendance: ['EmpID', 'Date', 'TimeIn', 'TimeOut', 'LateMins', 'UndertimeMins', 'OTHours', 'Remarks', 'Source'],
+  PayAdjustments: ['EmpID', 'Kind', 'Taxable', 'Amount', 'Description', 'From', 'To', 'EnteredBy'],
+  PayrollRuns: ['RunID', 'Type', 'PeriodStart', 'PeriodEnd', 'PayDate', 'Status', 'Headcount', 'TotalGross', 'TotalNet', 'CreatedBy', 'CreatedAt', 'FinalizedBy', 'FinalizedAt', 'Notes'],
+  Payslips: ['RunID', 'EmpID', 'Name', 'Position', 'Department', 'PayType', 'Rate', 'DailyRate', 'DaysWorked', 'PaidLeaveDays',
+    'AbsentDays', 'LateMins', 'UndertimeMins', 'OTHours', 'BasicPay', 'AbsenceDeduction', 'TardinessDeduction', 'OvertimePay',
+    'HolidayPay', 'RestDayPay', 'Allowance', 'OtherEarnings', 'GrossPay', 'SSS_EE', 'PhilHealth_EE', 'PagIBIG_EE', 'TaxableIncome',
+    'WithholdingTax', 'OtherDeductions', 'NetPay', 'SSS_ER', 'SSS_EC', 'PhilHealth_ER', 'PagIBIG_ER', 'Lines', 'Warnings'],
+  EvalCriteria: ['Code', 'Criterion', 'Description', 'Weight'],
+  Evaluations: ['EvalID', 'EmpID', 'Type', 'PeriodFrom', 'PeriodTo', 'Evaluator', 'EvalDate', 'OverallScore', 'Rating',
+    'Strengths', 'Improvements', 'Goals', 'Recommendation', 'Status', 'AcknowledgedAt', 'EmployeeComment'],
+  EvalScores: ['EvalID', 'Code', 'Score', 'Comment'],
+  Courses: ['CourseID', 'Title', 'Category', 'Provider', 'DurationHours', 'DefaultDueDays', 'RequiredFor', 'Notes'],
+  TrainingPlan: ['ItemID', 'EmpID', 'CourseID', 'AssignedDate', 'DueDate', 'Status', 'CompletedDate', 'Score', 'CertificateURL', 'Notes', 'AssignedBy'],
+  TaxTable: ['Frequency', 'Over', 'BaseTax', 'Rate'],
+  Settings: ['Key', 'Value', 'Notes']
+};
+
+// Columns kept as plain text so Sheets never turns "0012" into 12, an SSS number into 1.2E+10, or "08:00" into a time.
+var TEXT_COLS = { EmpID: 1, ReqID: 1, RunID: 1, EvalID: 1, ItemID: 1, CourseID: 1, Code: 1, LeaveCode: 1, SupervisorID: 1,
+  TIN: 1, SSS: 1, PhilHealth: 1, PagIBIG: 1, BankAccount: 1, Mobile: 1, EmergencyPhone: 1, TimeIn: 1, TimeOut: 1,
+  ShiftStart: 1, ShiftEnd: 1, WorkDays: 1, PinHash: 1, PinSalt: 1, Lines: 1 };
+var TIME_COLS = { TimeIn: 1, TimeOut: 1, ShiftStart: 1, ShiftEnd: 1 };
+
+var DROPDOWNS = {
+  Employees: { EmploymentStatus: ['Probationary', 'Regular', 'Contractual', 'Project', 'Resigned', 'Terminated', 'End of Contract'],
+    PortalRole: ['Employee', 'Training', 'HR', 'Admin', 'Disabled'], PinMustChange: ['Y', 'N'] },
+  History: { Level: LEVELS, PayType: ['Monthly', 'Daily'], Reason: ['Hire', 'Regularization', 'Promotion', 'Merit Increase', 'Transfer', 'Adjustment', 'Demotion'] },
+  LeaveTypes: { Paid: ['Y', 'N'], RequiresBalance: ['Y', 'N'] },
+  LeaveRequests: { Status: ['Pending', 'Approved', 'Rejected', 'Cancelled'], HalfDay: ['Y', 'N'] },
+  Holidays: { Type: ['Regular', 'Special'] },
+  PayAdjustments: { Kind: ['Earning', 'Deduction'], Taxable: ['Y', 'N'] },
+  PayrollRuns: { Status: ['Draft', 'Final'], Type: ['Regular', '13th Month'] },
+  Evaluations: { Status: ['Draft', 'Final'] },
+  TrainingPlan: { Status: ['Assigned', 'In Progress', 'Completed', 'Waived'] },
+  TaxTable: { Frequency: ['SemiMonthly', 'Monthly'] }
+};
+
+var SETTINGS_DEFAULTS = [
+  ['CompanyName', 'Acacia Home Builders Corporation', 'Printed on payslips and reports.'],
+  ['WorkDays', 'Mon,Tue,Wed,Thu,Fri,Sat', 'Default work week. Override per employee in Employees.WorkDays.'],
+  ['ShiftStart', '08:00', 'Default shift start (24h). Override per employee.'],
+  ['ShiftEnd', '17:00', 'Default shift end (24h). Override per employee.'],
+  ['GraceMinutes', '0', 'Late within this many minutes counts as on time.'],
+  ['HoursPerDay', '8', ''],
+  ['DaysPerYear', '313', 'Monthly↔daily factor. 313 = 6-day week, 261 = 5-day week.'],
+  ['OTMultiplier', '1.25', 'Ordinary-day overtime rate.'],
+  ['RegularHolidayPremium', '1.0', 'Extra on top of the day’s pay for working a regular holiday (200% total).'],
+  ['SpecialHolidayPremium', '0.3', 'Extra for working a special non-working day (130% total).'],
+  ['RestDayPremium', '0.3', 'Extra for working on a rest day (130% total).'],
+  ['ContributionTiming', 'Split', 'Split = half of SSS/PhilHealth/Pag-IBIG each cutoff. SecondCutoff = all on the 2nd cutoff.'],
+  ['SSS_EE_Rate', '0.05', '2026 rate (RA 11199).'],
+  ['SSS_ER_Rate', '0.10', '2026 rate.'],
+  ['SSS_MSC_Min', '5000', ''],
+  ['SSS_MSC_Max', '35000', ''],
+  ['SSS_MSC_Step', '500', ''],
+  ['SSS_EC_Low', '10', 'Employer EC when MSC is below SSS_EC_Threshold.'],
+  ['SSS_EC_High', '30', ''],
+  ['SSS_EC_Threshold', '15000', ''],
+  ['PhilHealth_Rate', '0.05', 'Total premium, split 50/50.'],
+  ['PhilHealth_Floor', '10000', ''],
+  ['PhilHealth_Ceiling', '100000', ''],
+  ['PagIBIG_EE_Rate', '0.02', ''],
+  ['PagIBIG_EE_LowRate', '0.01', 'Applies when monthly pay ≤ PagIBIG_LowThreshold.'],
+  ['PagIBIG_LowThreshold', '1500', ''],
+  ['PagIBIG_ER_Rate', '0.02', ''],
+  ['PagIBIG_MaxFundSalary', '10000', ''],
+  ['ThirteenthMonthExempt', '90000', 'Tax-exempt ceiling for 13th month and other benefits.'],
+  ['ProbationMonths', '6', 'Drives regularization reminders.'],
+  ['LeaveGoLive', '2026-01-01', 'Leave is accrued from this date. Enter balances carried in from before it as LeaveAdjustments dated on this date.'],
+  ['DriveRootFolderId', '', 'Folder holding one subfolder per employee. Paste the ID from the folder’s URL.'],
+  ['DocSubfolders', 'Onboarding,Memos,Contracts,Offboarding,_HR Only', 'Made inside each employee folder. Folders starting with _ are hidden from the employee.'],
+  ['SessionHours', '6', 'Login length. Max 6.']
+];
+
+// ===========================================================================
+// HTTP
+// ===========================================================================
+
+function doGet() {
+  return json_({ ok: true, service: 'Acacia HR API', version: VERSION });
+}
+
+function doPost(e) {
+  MEMO = {};
+  var req;
+  try { req = JSON.parse((e && e.postData && e.postData.contents) || '{}'); }
+  catch (err) { return json_({ ok: false, error: 'Bad request.' }); }
+  try {
+    var a = ACTIONS[req.action];
+    if (!a) fail_('Unknown action: ' + req.action);
+    var user = a.pub ? null : session_(req.token);
+    if (a.role && ROLE_RANK[user.role] < ROLE_RANK[a.role]) fail_('You don’t have access to that.');
+    var data = a.write ? withLock_(function () { return a.fn(req, user); }) : a.fn(req, user);
+    return json_({ ok: true, data: data });
+  } catch (err) {
+    return json_({ ok: false, error: (err && err.message) || String(err), auth: !!(err && err.auth) });
+  }
+}
+
+function json_(o) {
+  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; throw e; }
+
+function withLock_(fn) {
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) fail_('The system is busy. Try again in a moment.');
+  try { return fn(); } finally { lock.releaseLock(); }
+}
+
+function A_(fn, o) { o = o || {}; return { fn: fn, role: o.role || null, write: !!o.write, pub: !!o.pub }; }
+
+var ACTIONS = {
+  login: A_(login_, { pub: true }),
+  logout: A_(logout_),
+  changePin: A_(changePin_, { write: true }),
+  resetPin: A_(resetPin_, { role: 'HR', write: true }),
+
+  profile: A_(profile_),
+  employees: A_(employees_, { role: 'Training' }),
+  dashboard: A_(dashboard_, { role: 'Training' }),
+
+  leave: A_(leave_),
+  fileLeave: A_(fileLeave_, { write: true }),
+  cancelLeave: A_(cancelLeave_, { write: true }),
+  leaveQueue: A_(leaveQueue_, { role: 'HR' }),
+  decideLeave: A_(decideLeave_, { role: 'HR', write: true }),
+
+  attendance: A_(attendance_),
+  importAttendance: A_(importAttendance_, { role: 'HR', write: true }),
+
+  payslips: A_(payslips_),
+  payslip: A_(payslip_),
+  payrollRuns: A_(payrollRuns_, { role: 'HR' }),
+  computePayroll: A_(computePayroll_, { role: 'HR', write: true }),
+  payrollRegister: A_(payrollRegister_, { role: 'HR' }),
+  finalizePayroll: A_(finalizePayroll_, { role: 'Admin', write: true }),
+  reopenPayroll: A_(reopenPayroll_, { role: 'Admin', write: true }),
+
+  evals: A_(evals_),
+  evalCriteria: A_(evalCriteria_),
+  saveEval: A_(saveEval_, { role: 'HR', write: true }),
+  acknowledgeEval: A_(acknowledgeEval_, { write: true }),
+  evalReport: A_(evalReport_, { role: 'HR' }),
+
+  training: A_(training_),
+  courses: A_(courses_, { role: 'Training' }),
+  trainingOverview: A_(trainingOverview_, { role: 'Training' }),
+  assignTraining: A_(assignTraining_, { role: 'Training', write: true }),
+  assignRequired: A_(assignRequired_, { role: 'Training', write: true }),
+  updateTraining: A_(updateTraining_, { role: 'Training', write: true }),
+
+  docs: A_(docs_),
+  doc: A_(doc_)
+};
+
+// ===========================================================================
+// SHEET ACCESS
+// ===========================================================================
+
+function ss_() { return SpreadsheetApp.getActive(); }
+
+function tbl_(name) {
+  var key = 't:' + name;
+  if (MEMO[key]) return MEMO[key];
+  var sh = ss_().getSheetByName(name);
+  if (!sh) fail_('Missing tab “' + name + '”. Run HR System → Set up / repair tabs.');
+  var lastRow = sh.getLastRow(), lastCol = sh.getLastColumn();
+  if (lastRow < 1 || lastCol < 1) fail_('Tab “' + name + '” has no header row. Run setup.');
+  var rng = sh.getRange(1, 1, lastRow, lastCol);
+  var vals = rng.getValues();
+  var headers = vals[0].map(function (h) { return String(h).trim(); });
+  var needDisp = name === 'Settings' || headers.some(function (h) { return TIME_COLS[h]; });
+  var disp = needDisp && lastRow > 1 ? rng.getDisplayValues() : null;
+  var rows = [];
+  for (var r = 1; r < vals.length; r++) {
+    var o = { _row: r + 1, _raw: vals[r] }, any = false;
+    for (var c = 0; c < headers.length; c++) {
+      var h = headers[c];
+      if (!h) continue;
+      var v = (disp && (TIME_COLS[h] || name === 'Settings')) ? disp[r][c] : vals[r][c];
+      v = norm_(h, v);
+      if (v !== '') any = true;
+      o[h] = v;
+    }
+    if (any) rows.push(o);
+  }
+  var t = { name: name, sh: sh, headers: headers, rows: rows };
+  MEMO[key] = t;
+  return t;
+}
+
+function rows_(name) { return tbl_(name).rows; }
+
+function norm_(h, v) {
+  if (v === null || v === undefined) return '';
+  if (TIME_COLS[h]) { var s = String(v).trim(); return normTime_(s) || s; }
+  if (v instanceof Date) return /At$/.test(h) ? Utilities.formatDate(v, TZ, 'yyyy-MM-dd HH:mm') : Utilities.formatDate(v, TZ, 'yyyy-MM-dd');
+  if (TEXT_COLS[h]) return String(v).trim();
+  if (typeof v === 'string') return v.trim();
+  return v;
+}
+
+function dirty_(name) { delete MEMO['t:' + name]; delete MEMO.people; delete MEMO.settings; delete MEMO.holidays; }
+
+function toRow_(t, o) { return t.headers.map(function (h) { return h && o[h] !== undefined && o[h] !== null ? o[h] : ''; }); }
+
+function append_(name, objs) {
+  if (!objs.length) return;
+  var t = tbl_(name);
+  var data = objs.map(function (o) { return toRow_(t, o); });
+  t.sh.getRange(t.sh.getLastRow() + 1, 1, data.length, t.headers.length).setValues(data);
+  dirty_(name);
+}
+
+function update_(name, row, changes) {
+  var t = tbl_(name);
+  Object.keys(changes).forEach(function (k) {
+    var c = t.headers.indexOf(k);
+    if (c < 0) fail_('Column “' + k + '” is missing from ' + name + '. Run setup.');
+    t.sh.getRange(row._row, c + 1).setValue(changes[k]);
+  });
+  dirty_(name);
+}
+
+/** Keeps rows where keep(row) is true, adds `add`, rewrites the body in one write. */
+function rewrite_(name, keep, add) {
+  dirty_(name);
+  var t = tbl_(name);
+  var width = t.headers.length;
+  var kept = t.rows.filter(keep).map(function (r) {
+    var raw = r._raw.slice(0, width);
+    while (raw.length < width) raw.push('');
+    return raw;
+  });
+  var all = kept.concat(add.map(function (o) { return toRow_(t, o); }));
+  var oldBody = t.sh.getLastRow() - 1;
+  if (all.length) t.sh.getRange(2, 1, all.length, width).setValues(all);
+  if (oldBody > all.length) t.sh.getRange(all.length + 2, 1, oldBody - all.length, width).clearContent();
+  dirty_(name);
+}
+
+function memo_(k, fn) { if (!(k in MEMO)) MEMO[k] = fn(); return MEMO[k]; }
+
+function settings_() {
+  return memo_('settings', function () {
+    var m = {};
+    SETTINGS_DEFAULTS.forEach(function (d) { m[d[0]] = d[1]; });
+    rows_('Settings').forEach(function (r) { if (r.Key && r.Value !== '') m[r.Key] = String(r.Value).trim(); });
+    return m;
+  });
+}
+function S_(k) { var v = settings_()[k]; return v === undefined ? '' : v; }
+function SN_(k) {
+  var raw = String(S_(k)).replace(/,/g, ''), pct = /%$/.test(raw);
+  var n = parseFloat(raw);
+  if (isNaN(n)) fail_('Setting “' + k + '” must be a number.');
+  return pct ? n / 100 : n;
+}
+
+// ===========================================================================
+// SMALL HELPERS
+// ===========================================================================
+
+function today_() { return Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd'); }
+function now_() { return Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm'); }
+function D_(s) { var p = s.split('-'); return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])); }
+function iso_(d) { return d.toISOString().slice(0, 10); }
+function addDays_(s, n) { var d = D_(s); d.setUTCDate(d.getUTCDate() + n); return iso_(d); }
+function addMonths_(s, n) {
+  var p = s.split('-').map(Number), m = p[1] - 1 + n;
+  var last = new Date(Date.UTC(p[0], m + 1, 0)).getUTCDate();
+  return iso_(new Date(Date.UTC(p[0], m, Math.min(p[2], last))));
+}
+function monthEnd_(y, m) { return iso_(new Date(Date.UTC(y, m, 0))); }
+function dayList_(a, b) { var out = []; for (var d = a; d <= b; d = addDays_(d, 1)) out.push(d); return out; }
+function dow_(s) { return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][D_(s).getUTCDay()]; }
+function isIso_(s) { s = String(s || ''); if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false; var d = D_(s); return !isNaN(d) && iso_(d) === s; }
+function maxS_() { return Array.prototype.slice.call(arguments).filter(Boolean).sort().pop(); }
+function minS_() { return Array.prototype.slice.call(arguments).filter(Boolean).sort()[0]; }
+function pad2_(n) { return ('0' + n).slice(-2); }
+function r2_(n) { return Math.round((+n + Number.EPSILON) * 100) / 100; }
+function yes_(v) { return v === true || /^(y|yes|true|1)$/i.test(String(v).trim()); }
+function num_(v, d) {
+  if (v === '' || v === null || v === undefined) return d;
+  var n = typeof v === 'number' ? v : parseFloat(String(v).replace(/[,₱\s]/g, ''));
+  return isNaN(n) ? d : n;
+}
+function id_(prefix) { return prefix + '-' + Utilities.formatDate(new Date(), TZ, 'yyMMdd') + '-' + Math.random().toString(36).slice(2, 6).toUpperCase(); }
+function groupBy_(arr, k) { var m = {}; arr.forEach(function (r) { (m[r[k]] = m[r[k]] || []).push(r); }); return m; }
+function sum_(arr, f) { return arr.reduce(function (s, x) { return s + (f ? f(x) : x); }, 0); }
+function clean_(r) { var o = {}; Object.keys(r).forEach(function (k) { if (k.charAt(0) !== '_') o[k] = r[k]; }); return o; }
+
+function normTime_(s) {
+  var m = String(s || '').trim().match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*([AaPp])?\.?\s*[Mm]?\.?$/);
+  if (!m) return '';
+  var h = +m[1], mi = +m[2], ap = m[3] ? m[3].toUpperCase() : '';
+  if (ap === 'P' && h < 12) h += 12;
+  if (ap === 'A' && h === 12) h = 0;
+  if (h > 23 || mi > 59) return '';
+  return pad2_(h) + ':' + pad2_(mi);
+}
+function mins_(t) { var p = t.split(':'); return +p[0] * 60 + +p[1]; }
+
+function normDate_(v) {
+  var s = String(v || '').trim();
+  if (isIso_(s)) return s;
+  var m = s.match(/^(\d{4})[\/.](\d{1,2})[\/.](\d{1,2})/);
+  if (m) return m[1] + '-' + pad2_(m[2]) + '-' + pad2_(m[3]);
+  m = s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})/); // MM/DD/YYYY
+  if (m) { var r = m[3] + '-' + pad2_(m[1]) + '-' + pad2_(m[2]); return isIso_(r) ? r : ''; }
+  m = s.match(/^(\d{4}-\d{2}-\d{2})[T ]/);
+  return m ? m[1] : '';
+}
+
+// ===========================================================================
+// PEOPLE
+// ===========================================================================
+
+function people_() {
+  return memo_('people', function () {
+    var hist = groupBy_(rows_('History').filter(function (h) { return h.EmpID && isIso_(h.EffectiveDate); }), 'EmpID');
+    Object.keys(hist).forEach(function (k) { hist[k].sort(function (a, b) { return a.EffectiveDate < b.EffectiveDate ? -1 : 1; }); });
+    return rows_('Employees').filter(function (e) { return e.EmpID; }).map(function (e) {
+      e._hist = hist[e.EmpID] || [];
+      return e;
+    });
+  });
+}
+
+function emp_(id) {
+  var key = String(id || '').trim().toUpperCase();
+  var e = people_().filter(function (p) { return p.EmpID.toUpperCase() === key; })[0];
+  if (!e) fail_('Employee not found: ' + id);
+  return e;
+}
+
+function compAsOf_(e, date) {
+  var c = null;
+  e._hist.forEach(function (h) { if (h.EffectiveDate <= date) c = h; });
+  return c;
+}
+function isActive_(e, date) { return !!e.HireDate && e.HireDate <= date && (!e.SeparationDate || e.SeparationDate >= date); }
+function name_(e) { return [e.FirstName, e.LastName].filter(Boolean).join(' '); }
+function role_(e) { return ROLE_RANK[e.PortalRole] ? e.PortalRole : 'Employee'; }
+function workdays_(e) {
+  var set = {};
+  String(e.WorkDays || S_('WorkDays')).split(/[,\s]+/).forEach(function (d) {
+    if (d) set[d.charAt(0).toUpperCase() + d.slice(1, 3).toLowerCase()] = true;
+  });
+  return set;
+}
+
+function tenure_(from, to) {
+  if (!from) return '';
+  var a = D_(from), b = D_(to);
+  var months = (b.getUTCFullYear() - a.getUTCFullYear()) * 12 + (b.getUTCMonth() - a.getUTCMonth()) - (b.getUTCDate() < a.getUTCDate() ? 1 : 0);
+  if (months < 0) return 'Starts ' + from;
+  var y = Math.floor(months / 12), m = months % 12;
+  return (y ? y + ' yr' + (y > 1 ? 's' : '') + ' ' : '') + m + ' mo';
+}
+
+function summary_(e, withPay) {
+  var t = today_(), c = compAsOf_(e, t) || e._hist[0] || {};
+  var sup = e.SupervisorID ? people_().filter(function (p) { return p.EmpID === e.SupervisorID; })[0] : null;
+  var o = {
+    EmpID: e.EmpID, Name: name_(e), FirstName: e.FirstName, LastName: e.LastName,
+    Position: c.Position || '', Level: c.Level || '', Department: c.Department || '', Location: c.Location || '',
+    EmploymentStatus: e.EmploymentStatus, HireDate: e.HireDate, RegularizationDate: e.RegularizationDate,
+    SeparationDate: e.SeparationDate, Active: isActive_(e, t), Tenure: tenure_(e.HireDate, e.SeparationDate || t),
+    SupervisorID: e.SupervisorID, Supervisor: sup ? name_(sup) : '', PortalRole: role_(e),
+    Email: e.Email, Mobile: e.Mobile, HasPin: !!e.PinHash, HasDrive: !!e.DriveFolderURL
+  };
+  if (withPay) { o.PayType = c.PayType || ''; o.BasicRate = c.BasicRate === undefined ? '' : c.BasicRate; o.Allowance = c.Allowance === undefined ? '' : c.Allowance; }
+  return o;
+}
+
+/** Resolves whose data a request is about. Other people's data needs minRole. */
+function target_(req, user, minRole) {
+  if (!req.empId || String(req.empId).toUpperCase() === user.empId.toUpperCase()) return user.empId;
+  if (ROLE_RANK[user.role] < ROLE_RANK[minRole || 'HR']) fail_('You don’t have access to that.');
+  return emp_(req.empId).EmpID;
+}
+function isStaff_(user, minRole) { return ROLE_RANK[user.role] >= ROLE_RANK[minRole || 'HR']; }
+
+// ===========================================================================
+// AUTH
+// ===========================================================================
+
+function hashPin_(pin, salt) {
+  var h = salt + ':' + pin;
+  for (var i = 0; i < 300; i++) {
+    h = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, h + salt, Utilities.Charset.UTF_8)
+      .map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join('');
+  }
+  return h;
+}
+function newSalt_() { return Utilities.getUuid().replace(/-/g, ''); }
+
+function session_(token) {
+  if (!token) fail_('Please log in.', true);
+  var raw = CacheService.getScriptCache().get('S:' + token);
+  if (!raw) fail_('Your session expired. Please log in again.', true);
+  var s = JSON.parse(raw), e;
+  try { e = emp_(s.empId); } catch (x) { fail_('Account not found. Please log in again.', true); }
+  if (e.PortalRole === 'Disabled') fail_('Portal access is disabled. Contact HR.', true);
+  return { empId: e.EmpID, role: role_(e), name: name_(e), token: token };
+}
+
+function userInfo_(e) {
+  var s = summary_(e, false);
+  return { empId: e.EmpID, name: s.Name, firstName: e.FirstName, role: role_(e), position: s.Position, level: s.Level, department: s.Department };
+}
+
+function login_(req) {
+  var id = String(req.empId || '').trim().toUpperCase(), pin = String(req.pin || '').trim();
+  if (!id || !pin) fail_('Enter your Employee ID and PIN.');
+  var cache = CacheService.getScriptCache(), fk = 'F:' + id, fails = +(cache.get(fk) || 0);
+  if (fails >= 5) fail_('Too many wrong tries. Wait 15 minutes, or ask HR to reset your PIN.');
+  var e = people_().filter(function (p) { return p.EmpID.toUpperCase() === id; })[0];
+  var ok = e && e.PinHash && e.PinSalt && hashPin_(pin, e.PinSalt) === e.PinHash;
+  if (!ok) { cache.put(fk, String(fails + 1), 900); fail_('Employee ID or PIN is incorrect.'); }
+  if (e.PortalRole === 'Disabled') fail_('Portal access is disabled. Contact HR.');
+  cache.remove(fk);
+  var token = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
+  var ttl = Math.min(21600, Math.max(900, Math.round(SN_('SessionHours') * 3600)));
+  cache.put('S:' + token, JSON.stringify({ empId: e.EmpID }), ttl);
+  return { token: token, user: userInfo_(e), mustChangePin: yes_(e.PinMustChange) };
+}
+
+function logout_(req) { CacheService.getScriptCache().remove('S:' + req.token); return true; }
+
+function validPin_(pin) {
+  if (!/^\d{6}$/.test(pin)) fail_('PIN must be exactly 6 digits.');
+  if (/^(\d)\1{5}$/.test(pin) || '0123456789'.indexOf(pin) >= 0 || '9876543210'.indexOf(pin) >= 0) fail_('That PIN is too easy to guess. Pick another.');
+}
+
+function changePin_(req, user) {
+  var e = emp_(user.empId), oldPin = String(req.oldPin || ''), newPin = String(req.newPin || '');
+  if (hashPin_(oldPin, e.PinSalt) !== e.PinHash) fail_('Current PIN is incorrect.');
+  validPin_(newPin);
+  if (newPin === oldPin) fail_('New PIN must be different.');
+  var salt = newSalt_();
+  update_('Employees', e, { PinHash: hashPin_(newPin, salt), PinSalt: salt, PinMustChange: 'N' });
+  return true;
+}
+
+function resetPin_(req, user) {
+  var e = emp_(req.empId);
+  if (ROLE_RANK[role_(e)] >= ROLE_RANK.HR && user.role !== 'Admin' && e.EmpID !== user.empId) fail_('Only an Admin can reset an HR or Admin PIN.');
+  var pin;
+  do { pin = String(Math.floor(100000 + Math.random() * 900000)); } while (/^(\d)\1{5}$/.test(pin));
+  var salt = newSalt_();
+  update_('Employees', e, { PinHash: hashPin_(pin, salt), PinSalt: salt, PinMustChange: 'Y' });
+  CacheService.getScriptCache().remove('F:' + e.EmpID.toUpperCase());
+  return { empId: e.EmpID, name: name_(e), tempPin: pin };
+}
+
+// ===========================================================================
+// PROFILE & DIRECTORY
+// ===========================================================================
+
+function profile_(req, user) {
+  var id = target_(req, user, 'Training');
+  var e = emp_(id), self = id === user.empId, hr = isStaff_(user, 'HR');
+  var seePay = self || hr;
+  var base = summary_(e, seePay);
+  if (self || hr) {
+    ['MiddleName', 'Birthdate', 'Address', 'TIN', 'SSS', 'PhilHealth', 'PagIBIG', 'BankName', 'BankAccount',
+      'EmergencyContact', 'EmergencyPhone', 'WorkDays', 'ShiftStart', 'ShiftEnd', 'SeparationReason']
+      .forEach(function (k) { base[k] = e[k] === undefined ? '' : e[k]; });
+    base.WorkDays = e.WorkDays || S_('WorkDays');
+    base.ShiftStart = e.ShiftStart || S_('ShiftStart');
+    base.ShiftEnd = e.ShiftEnd || S_('ShiftEnd');
+  }
+  if (hr) { base.Notes = e.Notes; base.DriveFolderURL = e.DriveFolderURL; base.MustChangePin = yes_(e.PinMustChange); }
+  var history = e._hist.map(function (h) {
+    var o = { EffectiveDate: h.EffectiveDate, Position: h.Position, Level: h.Level, Department: h.Department, Location: h.Location, Reason: h.Reason, Notes: h.Notes };
+    if (seePay) { o.PayType = h.PayType; o.BasicRate = h.BasicRate; o.Allowance = h.Allowance; }
+    return o;
+  }).reverse();
+  return { employee: base, history: history, canSeePay: seePay };
+}
+
+function employees_(req, user) {
+  var withPay = isStaff_(user, 'HR');
+  return people_().map(function (e) { return summary_(e, withPay); })
+    .sort(function (a, b) { return (b.Active - a.Active) || levelRank_(a.Level) - levelRank_(b.Level) || String(a.LastName).localeCompare(String(b.LastName)); });
+}
+
+function levelRank_(l) { var i = LEVELS.indexOf(l); return i < 0 ? LEVELS.length : i; }
+function byLevel_(list) {
+  var m = {}; list.forEach(function (x) { var k = x.Level || 'Unassigned'; m[k] = m[k] || []; m[k].push(x); });
+  return Object.keys(m).sort(function (a, b) { return levelRank_(a) - levelRank_(b); }).map(function (k) { return { Label: k, Items: m[k] }; });
+}
+
+// ===========================================================================
+// HOLIDAYS & LEAVE
+// ===========================================================================
+
+function holidays_() {
+  return memo_('holidays', function () {
+    var m = {};
+    rows_('Holidays').forEach(function (h) {
+      if (isIso_(h.Date)) m[h.Date] = { Name: h.Name, Type: /regular/i.test(h.Type) ? 'Regular' : 'Special' };
+    });
+    return m;
+  });
+}
+
+function leaveTypes_() {
+  return rows_('LeaveTypes').filter(function (t) { return t.Code; }).map(function (t) {
+    return {
+      Code: t.Code, Name: t.Name || t.Code, Paid: t.Paid === '' ? true : yes_(t.Paid),
+      RequiresBalance: t.RequiresBalance === '' ? (t.Paid === '' || yes_(t.Paid)) : yes_(t.RequiresBalance),
+      Accrual: num_(t.AccrualPerMonth, null), Grant: num_(t.AnnualGrant, null),
+      EligibleFrom: String(t.EligibleFrom || 'Hire'), Carry: num_(t.CarryoverMax, null), Notes: t.Notes
+    };
+  });
+}
+
+function eligibleDate_(t, e) {
+  if (!e.HireDate) return '';
+  var f = t.EligibleFrom.trim();
+  if (/^regular/i.test(f)) return e.RegularizationDate || '';
+  if (/^\d+(\.\d+)?$/.test(f)) return addMonths_(e.HireDate, Math.round(+f));
+  return e.HireDate;
+}
+
+/** Leave earned in calendar year y, counting up to `until`. Monthly accrual credits each full month after eligibility, at month-end. */
+function earned_(t, elig, y, until) {
+  if (!elig || elig > until) return 0;
+  if (t.Accrual !== null) {
+    var n = 0;
+    for (var m = 1; m <= 12; m++) {
+      var first = y + '-' + pad2_(m) + '-01', last = monthEnd_(y, m);
+      if (first >= elig && last <= until) n++;
+    }
+    return n * t.Accrual;
+  }
+  if (t.Grant !== null) return +elig.slice(0, 4) <= y ? t.Grant : 0;
+  return 0;
+}
+
+function leaveDays_(e, start, end, half) {
+  var wd = workdays_(e), hol = holidays_(), n = 0;
+  dayList_(start, end).forEach(function (d) { if (wd[dow_(d)] && !hol[d]) n++; });
+  if (half) { if (start !== end) fail_('A half-day leave must start and end on the same day.'); return n ? 0.5 : 0; }
+  return n;
+}
+
+function balances_(e, asOf) {
+  var reqs = rows_('LeaveRequests').filter(function (r) { return r.EmpID === e.EmpID; });
+  var adjs = rows_('LeaveAdjustments').filter(function (r) { return r.EmpID === e.EmpID && isIso_(r.Date); });
+  var cur = +asOf.slice(0, 4), goLive = isIso_(S_('LeaveGoLive')) ? S_('LeaveGoLive') : '';
+  var first = Math.max(e.HireDate ? +e.HireDate.slice(0, 4) : cur, goLive ? +goLive.slice(0, 4) : 0);
+  adjs.forEach(function (a) { first = Math.min(first, +a.Date.slice(0, 4)); });
+  first = Math.min(first, cur);
+  return leaveTypes_().map(function (t) {
+    var elig = eligibleDate_(t, e), bal = 0, last = null;
+    var accrueFrom = elig && goLive && elig < goLive ? goLive : elig;
+    var mine = reqs.filter(function (r) { return r.LeaveCode === t.Code; });
+    for (var y = first; y <= cur; y++) {
+      var opening = y === first ? 0 : (t.Carry === null ? bal : Math.min(bal, t.Carry));
+      var earned = earned_(t, accrueFrom, y, y === cur ? asOf : y + '-12-31');
+      var adj = sum_(adjs.filter(function (a) { return a.LeaveCode === t.Code && +a.Date.slice(0, 4) === y; }), function (a) { return num_(a.Days, 0); });
+      var used = sum_(mine.filter(function (r) { return r.Status === 'Approved' && +String(r.StartDate).slice(0, 4) === y; }), function (r) { return num_(r.Days, 0); });
+      bal = opening + earned + adj - used;
+      last = { opening: opening, earned: earned, adjustments: adj, used: used };
+    }
+    var pending = sum_(mine.filter(function (r) { return r.Status === 'Pending'; }), function (r) { return num_(r.Days, 0); });
+    return {
+      Code: t.Code, Name: t.Name, Paid: t.Paid, RequiresBalance: t.RequiresBalance,
+      Accrual: t.Accrual, Grant: t.Grant, EligibleOn: elig, Eligible: !!elig && elig <= asOf,
+      EligibleFrom: t.EligibleFrom,
+      Opening: r2_(last.opening), Earned: r2_(last.earned), Adjustments: r2_(last.adjustments), Used: r2_(last.used),
+      Pending: r2_(pending), Balance: r2_(bal), Available: r2_(bal - pending)
+    };
+  });
+}
+
+function leave_(req, user) {
+  var id = target_(req, user, 'HR'), e = emp_(id), t = today_();
+  var types = {}; leaveTypes_().forEach(function (x) { types[x.Code] = x.Name; });
+  var requests = rows_('LeaveRequests').filter(function (r) { return r.EmpID === id; }).map(function (r) {
+    var o = clean_(r); o.TypeName = types[r.LeaveCode] || r.LeaveCode; return o;
+  }).sort(function (a, b) { return a.StartDate < b.StartDate ? 1 : -1; });
+  var hol = holidays_();
+  var upcoming = Object.keys(hol).filter(function (d) { return d >= t; }).sort().slice(0, 6)
+    .map(function (d) { return { Date: d, Name: hol[d].Name, Type: hol[d].Type }; });
+  return { balances: balances_(e, t), requests: requests, holidays: upcoming, workDays: e.WorkDays || S_('WorkDays') };
+}
+
+function fileLeave_(req, user) {
+  var id = target_(req, user, 'HR'), e = emp_(id);
+  var code = String(req.code || ''), start = req.start, end = req.end || req.start, half = !!req.halfDay;
+  var bal = balances_(e, today_()).filter(function (b) { return b.Code === code; })[0];
+  if (!bal) fail_('Unknown leave type.');
+  if (!isIso_(start) || !isIso_(end)) fail_('Pick valid dates.');
+  if (start > end) fail_('End date is before start date.');
+  if (!String(req.reason || '').trim()) fail_('Add a short reason.');
+  var days = leaveDays_(e, start, end, half);
+  if (!days) fail_('No working days in that range (rest days and holidays don’t count).');
+  var clash = rows_('LeaveRequests').filter(function (r) {
+    return r.EmpID === id && (r.Status === 'Pending' || r.Status === 'Approved') && r.StartDate <= end && r.EndDate >= start;
+  })[0];
+  if (clash) fail_('Overlaps your ' + clash.Status.toLowerCase() + ' leave on ' + clash.StartDate + '.');
+  if (bal.RequiresBalance) {
+    if (!bal.Eligible) fail_(bal.Name + ' becomes available ' + (bal.EligibleOn ? 'on ' + bal.EligibleOn : 'after regularization') + '.');
+    if (days > bal.Available) fail_('Not enough ' + bal.Name + '. Available: ' + bal.Available + ' day(s), requested: ' + days + '.');
+  }
+  var row = { ReqID: id_('LV'), EmpID: id, LeaveCode: code, StartDate: start, EndDate: end, HalfDay: half ? 'Y' : 'N',
+    Days: days, Reason: String(req.reason).trim().slice(0, 500), Status: 'Pending', FiledAt: now_() };
+  append_('LeaveRequests', [row]);
+  return row;
+}
+
+function cancelLeave_(req, user) {
+  var r = rows_('LeaveRequests').filter(function (x) { return x.ReqID === req.reqId; })[0];
+  if (!r) fail_('Request not found.');
+  if (r.EmpID !== user.empId && !isStaff_(user)) fail_('You can only cancel your own requests.');
+  if (r.Status !== 'Pending') fail_('Only pending requests can be cancelled here. Ask HR to cancel an approved one.');
+  update_('LeaveRequests', r, { Status: 'Cancelled', DecidedBy: user.empId, DecidedAt: now_(), DecisionNote: 'Cancelled by ' + user.name });
+  return true;
+}
+
+function leaveQueue_() {
+  var t = today_(), since = addDays_(t, -60), cache = {};
+  var types = {}; leaveTypes_().forEach(function (x) { types[x.Code] = x.Name; });
+  var out = rows_('LeaveRequests').filter(function (r) { return r.Status === 'Pending' || (r.DecidedAt && r.DecidedAt.slice(0, 10) >= since); })
+    .map(function (r) {
+      var o = clean_(r), e;
+      try { e = emp_(r.EmpID); } catch (x) { o.Name = r.EmpID + ' (not found)'; return o; }
+      var s = summary_(e, false);
+      o.Name = s.Name; o.Position = s.Position; o.Department = s.Department; o.TypeName = types[r.LeaveCode] || r.LeaveCode;
+      if (r.Status === 'Pending') {
+        cache[r.EmpID] = cache[r.EmpID] || balances_(e, t);
+        var b = cache[r.EmpID].filter(function (x) { return x.Code === r.LeaveCode; })[0];
+        o.Balance = b ? b.Balance : '';
+        o.RequiresBalance = b ? b.RequiresBalance : false;
+      }
+      return o;
+    });
+  return {
+    pending: out.filter(function (r) { return r.Status === 'Pending'; }).sort(function (a, b) { return a.StartDate < b.StartDate ? -1 : 1; }),
+    recent: out.filter(function (r) { return r.Status !== 'Pending'; }).sort(function (a, b) { return a.DecidedAt < b.DecidedAt ? 1 : -1; })
+  };
+}
+
+function decideLeave_(req, user) {
+  var r = rows_('LeaveRequests').filter(function (x) { return x.ReqID === req.reqId; })[0];
+  if (!r) fail_('Request not found.');
+  var d = req.decision;
+  if (['Approved', 'Rejected', 'Cancelled'].indexOf(d) < 0) fail_('Bad decision.');
+  if (d === 'Cancelled' ? ['Pending', 'Approved'].indexOf(r.Status) < 0 : r.Status !== 'Pending') fail_('This request is already ' + r.Status.toLowerCase() + '.');
+  if (r.EmpID === user.empId && user.role !== 'Admin') fail_('Someone else has to decide your own leave.');
+  if (d === 'Approved') {
+    var b = balances_(emp_(r.EmpID), today_()).filter(function (x) { return x.Code === r.LeaveCode; })[0];
+    if (b && b.RequiresBalance && num_(r.Days, 0) > b.Balance) fail_('Balance is only ' + b.Balance + ' day(s). Reject it, or add a LeaveAdjustment first.');
+  }
+  if (d === 'Rejected' && !String(req.note || '').trim()) fail_('Add a reason when rejecting.');
+  update_('LeaveRequests', r, { Status: d, DecidedBy: user.empId, DecidedAt: now_(), DecisionNote: String(req.note || '').trim() });
+  return true;
+}
+
+// ===========================================================================
+// ATTENDANCE
+// ===========================================================================
+
+function attendance_(req, user) {
+  var id = target_(req, user, 'HR'), e = emp_(id), t = today_();
+  var to = isIso_(req.to) ? req.to : t;
+  var from = isIso_(req.from) ? req.from : addDays_(to, -30);
+  var rows = rows_('Attendance').filter(function (a) { return a.EmpID === id && a.Date >= from && a.Date <= to; });
+  var byDate = {}; rows.forEach(function (a) { byDate[a.Date] = a; });
+  var wd = workdays_(e), hol = holidays_(), leaves = leaveDates_(e, from, to);
+  var lastData = rows.reduce(function (m, a) { return a.Date > m ? a.Date : m; }, '');
+  var days = [], sum = { present: 0, absent: 0, leave: 0, late: 0, lateMins: 0, undertimeMins: 0, otHours: 0 };
+  dayList_(maxS_(from, e.HireDate), minS_(to, e.SeparationDate || to)).forEach(function (d) {
+    var a = byDate[d], status;
+    if (a && a.TimeIn) status = 'Present';
+    else if (hol[d]) status = 'Holiday';
+    else if (!wd[dow_(d)]) status = 'Rest day';
+    else if (leaves[d]) status = 'On leave';
+    else if (d <= lastData) status = 'Absent';
+    else status = 'No record';
+    if (status === 'Present') { sum.present++; if (num_(a.LateMins, 0) > 0) sum.late++; sum.lateMins += num_(a.LateMins, 0); sum.undertimeMins += num_(a.UndertimeMins, 0); sum.otHours += num_(a.OTHours, 0); }
+    if (status === 'Absent') sum.absent++;
+    if (status === 'On leave') sum.leave++;
+    days.push({ Date: d, Day: dow_(d), Status: status, Holiday: hol[d] ? hol[d].Name : '', Leave: leaves[d] ? leaves[d].code : '',
+      TimeIn: a ? a.TimeIn : '', TimeOut: a ? a.TimeOut : '', LateMins: a ? a.LateMins : '', UndertimeMins: a ? a.UndertimeMins : '',
+      OTHours: a ? a.OTHours : '', Remarks: a ? a.Remarks : '' });
+  });
+  return { from: from, to: to, days: days.reverse(), summary: sum, shift: (e.ShiftStart || S_('ShiftStart')) + '–' + (e.ShiftEnd || S_('ShiftEnd')) };
+}
+
+/** Approved leave → { date: {code, paid, frac} } on scheduled workdays only. */
+function leaveDates_(e, from, to) {
+  var types = {}; leaveTypes_().forEach(function (t) { types[t.Code] = t; });
+  var wd = workdays_(e), hol = holidays_(), out = {};
+  rows_('LeaveRequests').forEach(function (r) {
+    if (r.EmpID !== e.EmpID || r.Status !== 'Approved' || !isIso_(r.StartDate) || r.StartDate > to || (r.EndDate || r.StartDate) < from) return;
+    dayList_(maxS_(r.StartDate, from), minS_(r.EndDate || r.StartDate, to)).forEach(function (d) {
+      if (!wd[dow_(d)] || hol[d]) return;
+      out[d] = { code: r.LeaveCode, paid: types[r.LeaveCode] ? types[r.LeaveCode].Paid : false, frac: yes_(r.HalfDay) ? 0.5 : 1 };
+    });
+  });
+  return out;
+}
+
+function importAttendance_(req, user) {
+  var input = req.rows;
+  if (!Array.isArray(input) || !input.length) fail_('No rows to import.');
+  if (input.length > 25000) fail_('Too many rows in one upload. Split the file.');
+  var byId = {}; people_().forEach(function (p) { byId[p.EmpID.toUpperCase()] = p; });
+  var existing = {}; rows_('Attendance').forEach(function (a) { existing[a.EmpID + '|' + a.Date] = a; });
+  var grace = SN_('GraceMinutes'), rejected = [], clean = {};
+  input.forEach(function (r, i) {
+    var line = r._line || i + 2, e = byId[String(r.EmpID || '').trim().toUpperCase()];
+    if (!e) return rejected.push({ line: line, reason: 'Unknown EmpID “' + (r.EmpID || '') + '”' });
+    var date = normDate_(r.Date);
+    if (!date) return rejected.push({ line: line, reason: 'Unreadable date “' + (r.Date || '') + '”' });
+    var tin = normTime_(r.TimeIn), tout = normTime_(r.TimeOut);
+    if (r.TimeIn && !tin) return rejected.push({ line: line, reason: 'Unreadable time-in “' + r.TimeIn + '”' });
+    if (r.TimeOut && !tout) return rejected.push({ line: line, reason: 'Unreadable time-out “' + r.TimeOut + '”' });
+    if (tin && tout && tout === tin) tout = '';
+    var ss = normTime_(e.ShiftStart || S_('ShiftStart')), se = normTime_(e.ShiftEnd || S_('ShiftEnd'));
+    if (!ss || !se) fail_('Shift times for ' + e.EmpID + ' are not valid HH:MM.');
+    var late = tin ? Math.max(0, mins_(tin) - mins_(ss)) : '';
+    if (late !== '' && late <= grace) late = 0;
+    var ut = tout ? Math.max(0, mins_(se) - mins_(tout)) : '';
+    var key = e.EmpID + '|' + date, old = existing[key] || {};
+    var ot = (r.OTHours === '' || r.OTHours === undefined || r.OTHours === null) ? (old.OTHours === undefined ? '' : old.OTHours) : num_(r.OTHours, '');
+    var remarks = String(r.Remarks || '').trim() || (tin && !tout ? 'No time-out' : '') || old.Remarks || '';
+    clean[key] = { EmpID: e.EmpID, Date: date, TimeIn: tin, TimeOut: tout, LateMins: late, UndertimeMins: ut,
+      OTHours: ot, Remarks: remarks, Source: String(req.source || 'Upload').slice(0, 60) + ' · ' + user.empId };
+  });
+  var keys = {}; Object.keys(clean).forEach(function (k) { keys[k] = 1; });
+  if (Object.keys(keys).length) rewrite_('Attendance', function (a) { return !keys[a.EmpID + '|' + a.Date]; }, Object.keys(clean).map(function (k) { return clean[k]; }));
+  return { imported: Object.keys(keys).length, rejected: rejected };
+}
+
+// ===========================================================================
+// PAYROLL
+// ===========================================================================
+
+function monthlyBase_(c) { var r = num_(c.BasicRate, 0); return c.PayType === 'Daily' ? r * SN_('DaysPerYear') / 12 : r; }
+function dailyRate_(c) { var r = num_(c.BasicRate, 0); return c.PayType === 'Daily' ? r : r * 12 / SN_('DaysPerYear'); }
+
+function sssMsc_(comp) {
+  var min = SN_('SSS_MSC_Min'), max = SN_('SSS_MSC_Max'), step = SN_('SSS_MSC_Step');
+  return Math.min(max, Math.max(min, Math.floor((comp + step / 2) / step) * step));
+}
+
+function statutory_(monthly) {
+  var msc = sssMsc_(monthly);
+  var ph = Math.min(SN_('PhilHealth_Ceiling'), Math.max(SN_('PhilHealth_Floor'), monthly)) * SN_('PhilHealth_Rate');
+  var fund = Math.min(monthly, SN_('PagIBIG_MaxFundSalary'));
+  return {
+    SSS_EE: msc * SN_('SSS_EE_Rate'), SSS_ER: msc * SN_('SSS_ER_Rate'),
+    SSS_EC: msc < SN_('SSS_EC_Threshold') ? SN_('SSS_EC_Low') : SN_('SSS_EC_High'),
+    PhilHealth_EE: ph / 2, PhilHealth_ER: ph / 2,
+    PagIBIG_EE: fund * (monthly <= SN_('PagIBIG_LowThreshold') ? SN_('PagIBIG_EE_LowRate') : SN_('PagIBIG_EE_Rate')),
+    PagIBIG_ER: fund * SN_('PagIBIG_ER_Rate')
+  };
+}
+
+function wtax_(taxable, freq) {
+  var rows = rows_('TaxTable').filter(function (r) { return r.Frequency === freq; })
+    .map(function (r) { return { over: num_(r.Over, 0), base: num_(r.BaseTax, 0), rate: num_(r.Rate, 0) }; })
+    .sort(function (a, b) { return a.over - b.over; });
+  if (!rows.length) fail_('TaxTable has no ' + freq + ' rows. Run setup.');
+  var b = rows[0];
+  rows.forEach(function (r) { if (taxable > r.over) b = r; });
+  return Math.max(0, r2_(b.base + b.rate * (taxable - b.over)));
+}
+
+function payrollCtx_(start, end) {
+  var att = {};
+  rows_('Attendance').forEach(function (a) {
+    if (a.Date >= start && a.Date <= end) (att[a.EmpID] = att[a.EmpID] || {})[a.Date] = a;
+  });
+  var adj = groupBy_(rows_('PayAdjustments').filter(function (p) {
+    if (!p.EmpID || !isIso_(p.From)) return false;
+    var to = isIso_(p.To) ? p.To : p.From;
+    return p.From <= end && to >= start;
+  }), 'EmpID');
+  var runs = {};
+  rows_('PayrollRuns').forEach(function (r) { if (r.Status === 'Final' && r.Type !== '13th Month') runs[r.RunID] = r; });
+  var finals = groupBy_(rows_('Payslips').filter(function (p) { return runs[p.RunID]; }).map(function (p) {
+    return { EmpID: p.EmpID, PeriodStart: runs[p.RunID].PeriodStart, PeriodEnd: runs[p.RunID].PeriodEnd,
+      basic: num_(p.BasicPay, 0) - num_(p.AbsenceDeduction, 0) - num_(p.TardinessDeduction, 0) };
+  }), 'EmpID');
+  return { att: att, adj: adj, finals: finals, hol: holidays_() };
+}
+
+function slipRegular_(e, start, end, ctx) {
+  var c = compAsOf_(e, end);
+  if (!c) return { skip: 'No History row effective on or before ' + end };
+  var rate = num_(c.BasicRate, NaN);
+  if (isNaN(rate) || rate <= 0) return { skip: 'BasicRate is blank or invalid in History' };
+  var W = [], daily = dailyRate_(c), hourly = daily / SN_('HoursPerDay'), perMin = hourly / 60;
+  var ws = maxS_(start, e.HireDate), we = minS_(end, e.SeparationDate || end);
+  var full = ws === start && we === end;
+  var wd = workdays_(e), hol = ctx.hol, att = ctx.att[e.EmpID] || {}, lv = leaveDates_(e, ws, we);
+  var hasAtt = Object.keys(att).some(function (d) { return d >= ws && d <= we; });
+  var k = { sched: 0, schedFull: 0, worked: 0, paidLeave: 0, unpaid: 0, absent: 0, regWorked: 0, regOff: 0, specWorked: 0, restWorked: 0, late: 0, ut: 0, ot: 0 };
+  dayList_(start, end).forEach(function (d) { if (wd[dow_(d)]) k.schedFull++; });
+  dayList_(ws, we).forEach(function (d) {
+    var a = att[d], present = !!(a && a.TimeIn), h = hol[d], l = lv[d];
+    if (a) k.ot += num_(a.OTHours, 0);
+    if (!wd[dow_(d)]) { if (present) { k.restWorked++; } return; }
+    k.sched++;
+    if (h) { if (present) h.Type === 'Regular' ? k.regWorked++ : k.specWorked++; else if (h.Type === 'Regular') k.regOff++; return; }
+    if (present) {
+      k.worked++;
+      if (!l) { k.late += num_(a.LateMins, 0); k.ut += num_(a.UndertimeMins, 0); }
+      else if (l.frac < 1 && l.paid) k.paidLeave += l.frac;
+    } else if (l) {
+      if (l.paid) k.paidLeave += l.frac; else k.unpaid += l.frac;
+      if (l.frac < 1 && hasAtt) k.absent += 1 - l.frac;
+    } else if (hasAtt) k.absent++;
+  });
+  if (k.restWorked) W.push(k.restWorked + ' rest-day(s) worked, paid at 130%');
+
+  var RP = SN_('RegularHolidayPremium'), SP = SN_('SpecialHolidayPremium'), RDP = SN_('RestDayPremium');
+  var basic, absence = 0, holidayPay;
+  if (c.PayType === 'Daily') {
+    basic = (k.worked + k.paidLeave) * daily;
+    holidayPay = k.regOff * daily + k.regWorked * daily * (1 + RP) + k.specWorked * daily * (1 + SP);
+    if (!hasAtt) W.push('No attendance in period: daily pay is zero');
+  } else {
+    basic = full ? rate / 2 : daily * k.sched;
+    absence = (hasAtt ? k.absent : 0) * daily + k.unpaid * daily;
+    holidayPay = k.regWorked * daily * RP + k.specWorked * daily * SP;
+    if (!hasAtt) W.push('No attendance in period: no absence or tardiness deductions applied');
+    if (!full) W.push('Partial period (' + ws + ' to ' + we + '): basic prorated by scheduled days');
+  }
+  var tardy = hasAtt ? (k.late + k.ut) * perMin : 0;
+  var otPay = k.ot * hourly * SN_('OTMultiplier');
+  var restPay = k.restWorked * daily * (1 + RDP);
+  var alw = num_(c.Allowance, 0);
+  var allowance = c.PayType === 'Daily' ? alw * (k.worked + k.regWorked + k.specWorked + k.restWorked)
+    : alw / 2 * (full ? 1 : (k.schedFull ? k.sched / k.schedFull : 0));
+
+  var lines = [], earnT = 0, earnN = 0, ded = 0;
+  (ctx.adj[e.EmpID] || []).forEach(function (p) {
+    var amt = num_(p.Amount, NaN);
+    if (isNaN(amt)) { W.push('Ignored PayAdjustment with blank/invalid Amount: ' + (p.Description || '')); return; }
+    var kind = /^ded/i.test(p.Kind) ? 'Deduction' : 'Earning', taxable = kind === 'Earning' && yes_(p.Taxable);
+    lines.push({ kind: kind, taxable: taxable, description: p.Description || kind, amount: r2_(amt) });
+    if (kind === 'Deduction') ded += amt; else if (taxable) earnT += amt; else earnN += amt;
+  });
+
+  var cutoff = +end.slice(8, 10) <= 15 ? 1 : 2;
+  var factor = /^second/i.test(S_('ContributionTiming')) ? (cutoff === 2 ? 1 : 0) : 0.5;
+  var gross = basic - absence - tardy + otPay + holidayPay + restPay + allowance + earnT + earnN;
+  var st = statutory_(monthlyBase_(c));
+  Object.keys(st).forEach(function (x) { st[x] = r2_(st[x] * factor); });
+  if (gross <= 0) { Object.keys(st).forEach(function (x) { st[x] = 0; }); W.push('No pay this period: contributions not deducted'); }
+  var eeTotal = st.SSS_EE + st.PhilHealth_EE + st.PagIBIG_EE;
+  var taxable = Math.max(0, basic - absence - tardy + otPay + holidayPay + restPay + earnT - eeTotal);
+  var tax = wtax_(taxable, 'SemiMonthly');
+  var net = gross - eeTotal - tax - ded;
+  if (net < 0) W.push('Net pay is negative: check deductions');
+
+  return {
+    EmpID: e.EmpID, Name: name_(e), Position: c.Position, Department: c.Department, PayType: c.PayType || 'Monthly',
+    Rate: rate, DailyRate: r2_(daily), DaysWorked: k.worked + k.regWorked + k.specWorked + k.restWorked, PaidLeaveDays: k.paidLeave,
+    AbsentDays: hasAtt ? k.absent + k.unpaid : k.unpaid, LateMins: k.late, UndertimeMins: k.ut, OTHours: k.ot,
+    BasicPay: r2_(basic), AbsenceDeduction: r2_(absence), TardinessDeduction: r2_(tardy), OvertimePay: r2_(otPay),
+    HolidayPay: r2_(holidayPay), RestDayPay: r2_(restPay), Allowance: r2_(allowance), OtherEarnings: r2_(earnT + earnN),
+    GrossPay: r2_(gross), SSS_EE: st.SSS_EE, PhilHealth_EE: st.PhilHealth_EE, PagIBIG_EE: st.PagIBIG_EE,
+    TaxableIncome: r2_(taxable), WithholdingTax: tax, OtherDeductions: r2_(ded), NetPay: r2_(net),
+    SSS_ER: st.SSS_ER, SSS_EC: st.SSS_EC, PhilHealth_ER: st.PhilHealth_ER, PagIBIG_ER: st.PagIBIG_ER,
+    Lines: lines, Warnings: W
+  };
+}
+
+function slip13th_(e, start, end, ctx) {
+  var total = 0, estMonths = 0, W = [];
+  var y = +start.slice(0, 4), m = +start.slice(5, 7), y1 = +end.slice(0, 4), m1 = +end.slice(5, 7);
+  var finals = ctx.finals[e.EmpID] || [];
+  while (y < y1 || (y === y1 && m <= m1)) {
+    var ms = y + '-' + pad2_(m) + '-01', me = monthEnd_(y, m);
+    var ws = maxS_(ms, e.HireDate, start), we = minS_(me, e.SeparationDate || me, end);
+    if (ws <= we) {
+      var covered = {};
+      finals.forEach(function (f) {
+        if (f.PeriodEnd >= ms && f.PeriodEnd <= me) { total += f.basic; dayList_(maxS_(f.PeriodStart, ms), minS_(f.PeriodEnd, me)).forEach(function (d) { covered[d] = 1; }); }
+      });
+      var gap = dayList_(ws, we).filter(function (d) { return !covered[d]; });
+      if (gap.length) {
+        var c = compAsOf_(e, gap[gap.length - 1]);
+        if (c && num_(c.BasicRate, 0) > 0) { total += monthlyBase_(c) * gap.length / dayList_(ms, me).length; estMonths += gap.length / dayList_(ms, me).length; }
+      }
+    }
+    m++; if (m > 12) { m = 1; y++; }
+  }
+  if (total <= 0) return { skip: 'No basic pay found for the period' };
+  if (estMonths > 0.01) W.push(r2_(estMonths) + ' month(s) estimated from rate history (no finalized payslips)');
+  var amt = r2_(total / 12), exempt = SN_('ThirteenthMonthExempt');
+  var taxablePart = r2_(Math.max(0, amt - exempt));
+  if (taxablePart > 0) W.push('₱' + taxablePart + ' is above the ₱' + exempt + ' exemption: settle at year-end annualization');
+  var c2 = compAsOf_(e, end) || e._hist[e._hist.length - 1] || {};
+  return {
+    EmpID: e.EmpID, Name: name_(e), Position: c2.Position || '', Department: c2.Department || '', PayType: c2.PayType || '',
+    Rate: num_(c2.BasicRate, ''), DailyRate: '', DaysWorked: '', PaidLeaveDays: '', AbsentDays: '', LateMins: '', UndertimeMins: '', OTHours: '',
+    BasicPay: 0, AbsenceDeduction: 0, TardinessDeduction: 0, OvertimePay: 0, HolidayPay: 0, RestDayPay: 0, Allowance: 0,
+    OtherEarnings: amt, GrossPay: amt, SSS_EE: 0, PhilHealth_EE: 0, PagIBIG_EE: 0, TaxableIncome: taxablePart, WithholdingTax: 0,
+    OtherDeductions: 0, NetPay: amt, SSS_ER: 0, SSS_EC: 0, PhilHealth_ER: 0, PagIBIG_ER: 0,
+    Lines: [{ kind: 'Earning', taxable: taxablePart > 0, description: '13th month pay (' + start + ' to ' + end + ')', amount: amt }],
+    Warnings: W
+  };
+}
+
+function computePayroll_(req, user) {
+  var type = req.type === '13th Month' ? '13th Month' : 'Regular';
+  var start = req.start, end = req.end, payDate = req.payDate || req.end;
+  if (!isIso_(start) || !isIso_(end) || !isIso_(payDate)) fail_('Enter valid period and pay dates.');
+  if (start > end) fail_('Period start is after period end.');
+  if (type === 'Regular' && dayList_(start, end).length > 16) fail_('A semi-monthly period can’t be longer than 16 days.');
+  var runId = (type === 'Regular' ? 'REG-' : '13M-') + end;
+  var existing = rows_('PayrollRuns').filter(function (r) { return r.RunID === runId; })[0];
+  if (existing && existing.Status === 'Final') fail_('Run ' + runId + ' is final. An Admin has to reopen it before recomputing.');
+  var ctx = payrollCtx_(start, end), slips = [], skipped = [];
+  people_().forEach(function (e) {
+    if (!e.HireDate) { skipped.push(e.EmpID + ' ' + name_(e) + ': no HireDate'); return; }
+    if (e.HireDate > end || (e.SeparationDate && e.SeparationDate < start)) return;
+    var s = type === 'Regular' ? slipRegular_(e, start, end, ctx) : slip13th_(e, start, end, ctx);
+    if (s.skip) skipped.push(e.EmpID + ' ' + name_(e) + ': ' + s.skip);
+    else { s.RunID = runId; slips.push(s); }
+  });
+  rewrite_('Payslips', function (p) { return p.RunID !== runId; }, slips.map(function (s) {
+    var o = {}; Object.keys(s).forEach(function (k) { o[k] = s[k]; });
+    o.Lines = JSON.stringify(s.Lines); o.Warnings = s.Warnings.join('; ');
+    return o;
+  }));
+  var run = { RunID: runId, Type: type, PeriodStart: start, PeriodEnd: end, PayDate: payDate, Status: 'Draft',
+    Headcount: slips.length, TotalGross: r2_(sum_(slips, function (s) { return s.GrossPay; })),
+    TotalNet: r2_(sum_(slips, function (s) { return s.NetPay; })), CreatedBy: user.empId, CreatedAt: now_(),
+    Notes: skipped.length ? 'Skipped: ' + skipped.join(' | ') : '' };
+  if (existing) update_('PayrollRuns', existing, run); else append_('PayrollRuns', [run]);
+  return payrollRegister_({ runId: runId });
+}
+
+function unpackSlip_(p) {
+  var o = clean_(p);
+  try { o.Lines = p.Lines ? JSON.parse(p.Lines) : []; } catch (x) { o.Lines = []; }
+  o.Warnings = p.Warnings ? String(p.Warnings).split('; ') : [];
+  return o;
+}
+
+function payrollRuns_() {
+  return rows_('PayrollRuns').map(clean_).sort(function (a, b) { return a.PeriodEnd < b.PeriodEnd ? 1 : -1; });
+}
+
+function payrollRegister_(req) {
+  var run = rows_('PayrollRuns').filter(function (r) { return r.RunID === req.runId; })[0];
+  if (!run) fail_('Payroll run not found.');
+  var slips = rows_('Payslips').filter(function (p) { return p.RunID === req.runId; }).map(unpackSlip_)
+    .sort(function (a, b) { return String(a.Department).localeCompare(String(b.Department)) || String(a.Name).localeCompare(String(b.Name)); });
+  var cols = ['BasicPay', 'AbsenceDeduction', 'TardinessDeduction', 'OvertimePay', 'HolidayPay', 'RestDayPay', 'Allowance', 'OtherEarnings',
+    'GrossPay', 'SSS_EE', 'PhilHealth_EE', 'PagIBIG_EE', 'WithholdingTax', 'OtherDeductions', 'NetPay', 'SSS_ER', 'SSS_EC', 'PhilHealth_ER', 'PagIBIG_ER'];
+  var totals = {}; cols.forEach(function (c) { totals[c] = r2_(sum_(slips, function (s) { return num_(s[c], 0); })); });
+  return { run: clean_(run), slips: slips, totals: totals, company: S_('CompanyName'),
+    skipped: run.Notes && /^Skipped: /.test(run.Notes) ? run.Notes.replace(/^Skipped: /, '').split(' | ') : [] };
+}
+
+function finalizePayroll_(req, user) {
+  var run = rows_('PayrollRuns').filter(function (r) { return r.RunID === req.runId; })[0];
+  if (!run) fail_('Payroll run not found.');
+  if (run.Status === 'Final') fail_('Already final.');
+  update_('PayrollRuns', run, { Status: 'Final', FinalizedBy: user.empId, FinalizedAt: now_() });
+  return true;
+}
+
+function reopenPayroll_(req, user) {
+  var run = rows_('PayrollRuns').filter(function (r) { return r.RunID === req.runId; })[0];
+  if (!run) fail_('Payroll run not found.');
+  update_('PayrollRuns', run, { Status: 'Draft', FinalizedBy: '', FinalizedAt: '' });
+  return true;
+}
+
+function payslips_(req, user) {
+  var id = target_(req, user, 'HR'), staff = isStaff_(user);
+  var runs = {}; rows_('PayrollRuns').forEach(function (r) { if (r.Status === 'Final' || staff) runs[r.RunID] = r; });
+  return rows_('Payslips').filter(function (p) { return p.EmpID === id && runs[p.RunID]; }).map(function (p) {
+    var r = runs[p.RunID];
+    return { RunID: p.RunID, Type: r.Type, PeriodStart: r.PeriodStart, PeriodEnd: r.PeriodEnd, PayDate: r.PayDate, Status: r.Status, GrossPay: p.GrossPay, NetPay: p.NetPay };
+  }).sort(function (a, b) { return a.PeriodEnd < b.PeriodEnd ? 1 : -1; });
+}
+
+function payslip_(req, user) {
+  var id = target_(req, user, 'HR');
+  var run = rows_('PayrollRuns').filter(function (r) { return r.RunID === req.runId; })[0];
+  if (!run || (run.Status !== 'Final' && !isStaff_(user))) fail_('Payslip not available.');
+  var p = rows_('Payslips').filter(function (x) { return x.RunID === req.runId && x.EmpID === id; })[0];
+  if (!p) fail_('Payslip not found.');
+  var e = emp_(id);
+  return { run: clean_(run), slip: unpackSlip_(p), company: S_('CompanyName'),
+    employee: { EmpID: e.EmpID, Name: name_(e), TIN: e.TIN, SSS: e.SSS, PhilHealth: e.PhilHealth, PagIBIG: e.PagIBIG } };
+}
+
+// ===========================================================================
+// EVALUATIONS
+// ===========================================================================
+
+function criteria_() {
+  return rows_('EvalCriteria').filter(function (c) { return c.Code; }).map(function (c) {
+    return { Code: c.Code, Criterion: c.Criterion, Description: c.Description, Weight: num_(c.Weight, 1) };
+  });
+}
+function evalCriteria_() { return criteria_(); }
+
+function ratingFor_(s) {
+  if (s === '' || s === null) return '';
+  return s >= 4.5 ? 'Outstanding' : s >= 3.5 ? 'Exceeds Expectations' : s >= 2.5 ? 'Meets Expectations' : s >= 1.5 ? 'Needs Improvement' : 'Unsatisfactory';
+}
+
+function evalFull_(ev) {
+  var o = clean_(ev), crit = criteria_(), sc = {};
+  rows_('EvalScores').forEach(function (s) { if (s.EvalID === ev.EvalID) sc[s.Code] = s; });
+  o.Scores = crit.map(function (c) { var s = sc[c.Code] || {}; return { Code: c.Code, Criterion: c.Criterion, Weight: c.Weight, Score: s.Score === undefined ? '' : s.Score, Comment: s.Comment || '' }; });
+  try { var e = emp_(ev.EmpID), s2 = summary_(e, false); o.Name = s2.Name; o.Position = s2.Position; o.Level = s2.Level; o.Department = s2.Department; } catch (x) { o.Name = ev.EmpID; }
+  return o;
+}
+
+function evals_(req, user) {
+  var id = target_(req, user, 'HR'), staff = isStaff_(user);
+  return rows_('Evaluations').filter(function (v) { return v.EmpID === id && (staff || v.Status === 'Final'); })
+    .map(evalFull_).sort(function (a, b) { return a.EvalDate < b.EvalDate ? 1 : -1; });
+}
+
+function saveEval_(req, user) {
+  var v = req.eval || {}, e = emp_(v.EmpID);
+  var status = v.Status === 'Final' ? 'Final' : 'Draft';
+  if (!v.Type) fail_('Pick an evaluation type.');
+  if (!isIso_(v.EvalDate)) fail_('Enter the evaluation date.');
+  var crit = criteria_(), scores = v.scores || {}, wSum = 0, sSum = 0;
+  crit.forEach(function (c) {
+    var s = scores[c.Code] ? scores[c.Code].score : '';
+    if (s === '' || s === null || s === undefined) { if (status === 'Final') fail_('Score every criterion before finalizing (' + c.Criterion + ').'); return; }
+    s = +s; if (!(s >= 1 && s <= 5)) fail_('Scores must be 1–5.');
+    wSum += c.Weight; sSum += c.Weight * s;
+  });
+  var overall = wSum ? r2_(sSum / wSum) : '';
+  var existing = v.EvalID ? rows_('Evaluations').filter(function (x) { return x.EvalID === v.EvalID; })[0] : null;
+  if (existing && existing.AcknowledgedAt) fail_('The employee already acknowledged this evaluation. It can’t be edited.');
+  var evalId = existing ? existing.EvalID : id_('EV');
+  var row = { EvalID: evalId, EmpID: e.EmpID, Type: v.Type, PeriodFrom: v.PeriodFrom || '', PeriodTo: v.PeriodTo || '',
+    Evaluator: v.Evaluator || user.name, EvalDate: v.EvalDate, OverallScore: overall, Rating: ratingFor_(overall),
+    Strengths: v.Strengths || '', Improvements: v.Improvements || '', Goals: v.Goals || '', Recommendation: v.Recommendation || '', Status: status };
+  if (existing) update_('Evaluations', existing, row); else append_('Evaluations', [row]);
+  rewrite_('EvalScores', function (s) { return s.EvalID !== evalId; }, crit.filter(function (c) { return scores[c.Code] && scores[c.Code].score !== ''; })
+    .map(function (c) { return { EvalID: evalId, Code: c.Code, Score: +scores[c.Code].score, Comment: scores[c.Code].comment || '' }; }));
+  return evalFull_(rows_('Evaluations').filter(function (x) { return x.EvalID === evalId; })[0]);
+}
+
+function acknowledgeEval_(req, user) {
+  var v = rows_('Evaluations').filter(function (x) { return x.EvalID === req.evalId; })[0];
+  if (!v || v.EmpID !== user.empId || v.Status !== 'Final') fail_('Evaluation not found.');
+  if (v.AcknowledgedAt) fail_('Already acknowledged.');
+  update_('Evaluations', v, { AcknowledgedAt: now_(), EmployeeComment: String(req.comment || '').slice(0, 1000) });
+  return true;
+}
+
+function evalReport_(req) {
+  var from = isIso_(req.from) ? req.from : '0000-01-01', to = isIso_(req.to) ? req.to : '9999-12-31';
+  var list = rows_('Evaluations').filter(function (v) {
+    return v.EvalDate >= from && v.EvalDate <= to && (!req.type || v.Type === req.type) && (req.includeDrafts || v.Status === 'Final');
+  }).map(evalFull_);
+  var bands = ['Outstanding', 'Exceeds Expectations', 'Meets Expectations', 'Needs Improvement', 'Unsatisfactory'];
+  var dist = bands.map(function (b) { return { Rating: b, Count: list.filter(function (v) { return v.Rating === b; }).length }; });
+  var crit = criteria_().map(function (c) {
+    var s = []; list.forEach(function (v) { v.Scores.forEach(function (x) { if (x.Code === c.Code && x.Score !== '') s.push(+x.Score); }); });
+    return { Code: c.Code, Criterion: c.Criterion, Average: s.length ? r2_(sum_(s) / s.length) : '' };
+  });
+  var byDept = groupBy_(list.filter(function (v) { return v.OverallScore !== ''; }), 'Department');
+  var depts = Object.keys(byDept).sort().map(function (d) {
+    return { Department: d || 'Unassigned', Count: byDept[d].length, Average: r2_(sum_(byDept[d], function (v) { return +v.OverallScore; }) / byDept[d].length) };
+  });
+  var levels = byLevel_(list.filter(function (v) { return v.OverallScore !== ''; })).map(function (g) {
+    return { Level: g.Label, Count: g.Items.length, Average: r2_(sum_(g.Items, function (v) { return +v.OverallScore; }) / g.Items.length) };
+  });
+  var types = {}; rows_('Evaluations').forEach(function (v) { if (v.Type) types[v.Type] = 1; });
+  return { levels: levels, rows: list.sort(function (a, b) { return (+b.OverallScore || 0) - (+a.OverallScore || 0); }), distribution: dist, criteria: crit, departments: depts,
+    types: Object.keys(types).sort(), from: req.from || '', to: req.to || '', company: S_('CompanyName') };
+}
+
+// ===========================================================================
+// TRAINING
+// ===========================================================================
+
+function courseMap_() { var m = {}; rows_('Courses').forEach(function (c) { if (c.CourseID) m[c.CourseID] = c; }); return m; }
+
+function trainingItem_(t, cm, today) {
+  var o = clean_(t), c = cm[t.CourseID] || {};
+  o.Title = c.Title || t.CourseID; o.Category = c.Category || ''; o.Provider = c.Provider || ''; o.DurationHours = c.DurationHours === undefined ? '' : c.DurationHours;
+  o.Overdue = ['Completed', 'Waived'].indexOf(t.Status) < 0 && isIso_(t.DueDate) && t.DueDate < today;
+  o.DisplayStatus = o.Overdue ? 'Overdue' : (t.Status || 'Assigned');
+  return o;
+}
+
+function training_(req, user) {
+  var id = target_(req, user, 'Training'), cm = courseMap_(), t = today_();
+  return rows_('TrainingPlan').filter(function (x) { return x.EmpID === id; }).map(function (x) { return trainingItem_(x, cm, t); })
+    .sort(function (a, b) { return (a.Status === 'Completed') - (b.Status === 'Completed') || (a.DueDate < b.DueDate ? -1 : 1); });
+}
+
+function courses_() { return rows_('Courses').filter(function (c) { return c.CourseID; }).map(clean_); }
+
+function trainingOverview_() {
+  var cm = courseMap_(), t = today_(), names = {};
+  people_().forEach(function (e) { names[e.EmpID] = summary_(e, false); });
+  var items = rows_('TrainingPlan').filter(function (x) { return x.EmpID; }).map(function (x) {
+    var o = trainingItem_(x, cm, t), s = names[x.EmpID] || {};
+    o.Name = s.Name || x.EmpID; o.Department = s.Department || ''; o.Active = !!s.Active; return o;
+  }).filter(function (o) { return o.Active; });
+  var byCourse = groupBy_(items, 'CourseID');
+  var courses = Object.keys(cm).map(function (id) {
+    var list = byCourse[id] || [];
+    return { CourseID: id, Title: cm[id].Title, Category: cm[id].Category, Assigned: list.length,
+      Completed: list.filter(function (i) { return i.Status === 'Completed'; }).length,
+      Overdue: list.filter(function (i) { return i.Overdue; }).length };
+  });
+  return { courses: courses, items: items.sort(function (a, b) { return (b.Overdue - a.Overdue) || (a.DueDate < b.DueDate ? -1 : 1); }) };
+}
+
+function assignTraining_(req, user) {
+  var c = courseMap_()[req.courseId];
+  if (!c) fail_('Course not found.');
+  var ids = (req.empIds || []).map(function (i) { return emp_(i).EmpID; });
+  if (!ids.length) fail_('Pick at least one employee.');
+  var t = today_(), due = isIso_(req.dueDate) ? req.dueDate : addDays_(t, num_(c.DefaultDueDays, 30));
+  var open = {}; rows_('TrainingPlan').forEach(function (x) { if (x.CourseID === c.CourseID && x.Status !== 'Waived') open[x.EmpID] = x.Status; });
+  var skipped = [], add = [];
+  ids.forEach(function (id) {
+    if (open[id]) { skipped.push(id + ' (' + open[id] + ')'); return; }
+    add.push({ ItemID: id_('TR'), EmpID: id, CourseID: c.CourseID, AssignedDate: t, DueDate: due, Status: 'Assigned', AssignedBy: user.empId });
+  });
+  append_('TrainingPlan', add);
+  return { assigned: add.length, skipped: skipped };
+}
+
+function assignRequired_(req, user) {
+  var e = emp_(req.empId), s = summary_(e, false), t = today_();
+  var have = {}; rows_('TrainingPlan').forEach(function (x) { if (x.EmpID === e.EmpID && x.Status !== 'Waived') have[x.CourseID] = 1; });
+  var add = [];
+  courses_().forEach(function (c) {
+    var reqFor = String(c.RequiredFor || '').split(',').map(function (x) { return x.trim().toLowerCase(); }).filter(Boolean);
+    var hit = reqFor.indexOf('all') >= 0 || reqFor.indexOf(String(s.Department).toLowerCase()) >= 0 || reqFor.indexOf(String(s.Position).toLowerCase()) >= 0 || reqFor.indexOf(String(s.Level).toLowerCase()) >= 0;
+    if (hit && !have[c.CourseID]) add.push({ ItemID: id_('TR'), EmpID: e.EmpID, CourseID: c.CourseID, AssignedDate: t,
+      DueDate: addDays_(maxS_(t, e.HireDate), num_(c.DefaultDueDays, 30)), Status: 'Assigned', AssignedBy: user.empId });
+  });
+  append_('TrainingPlan', add);
+  return { assigned: add.length };
+}
+
+function updateTraining_(req, user) {
+  var x = rows_('TrainingPlan').filter(function (i) { return i.ItemID === req.itemId; })[0];
+  if (!x) fail_('Training item not found.');
+  var ch = {}, f = req.fields || {};
+  if (f.Status !== undefined) {
+    if (['Assigned', 'In Progress', 'Completed', 'Waived'].indexOf(f.Status) < 0) fail_('Bad status.');
+    ch.Status = f.Status;
+    if (f.Status === 'Completed' && !isIso_(f.CompletedDate || x.CompletedDate)) ch.CompletedDate = today_();
+  }
+  if (f.CompletedDate !== undefined) { if (f.CompletedDate && !isIso_(f.CompletedDate)) fail_('Bad completion date.'); ch.CompletedDate = f.CompletedDate; }
+  if (f.DueDate !== undefined) { if (!isIso_(f.DueDate)) fail_('Bad due date.'); ch.DueDate = f.DueDate; }
+  ['Score', 'CertificateURL', 'Notes'].forEach(function (k) { if (f[k] !== undefined) ch[k] = f[k]; });
+  update_('TrainingPlan', x, ch);
+  return true;
+}
+
+// ===========================================================================
+// DASHBOARD
+// ===========================================================================
+
+function dashboard_(req, user) {
+  var t = today_(), soon = addDays_(t, 45), mo = t.slice(5, 7);
+  var all = people_(), act = all.filter(function (e) { return isActive_(e, t); });
+  var sums = act.map(function (e) { return summary_(e, false); });
+  var count = function (k) { var m = {}; sums.forEach(function (s) { var v = s[k] || 'Unassigned'; m[v] = (m[v] || 0) + 1; }); return Object.keys(m).sort().map(function (x) { return { Label: x, Count: m[x] }; }); };
+  var probMonths = SN_('ProbationMonths');
+  var evals = rows_('Evaluations');
+  var regularization = [], evalsDue = [];
+  act.forEach(function (e) {
+    if (!/probation/i.test(e.EmploymentStatus) || e.RegularizationDate) return;
+    var due = addMonths_(e.HireDate, probMonths);
+    if (due <= soon) regularization.push({ EmpID: e.EmpID, Name: name_(e), Due: due, Overdue: due < t });
+    [[3, '3rd'], [5, '5th']].forEach(function (p) {
+      var d = addMonths_(e.HireDate, p[0]);
+      var done = evals.some(function (v) { return v.EmpID === e.EmpID && String(v.Type).indexOf(p[1]) >= 0; });
+      if (!done && d <= addDays_(t, 14) && d >= addDays_(t, -30)) evalsDue.push({ EmpID: e.EmpID, Name: name_(e), Type: 'Probationary – ' + p[1] + ' Month', Due: d });
+    });
+  });
+  var lq = rows_('LeaveRequests');
+  var onLeave = lq.filter(function (r) { return r.Status === 'Approved' && r.StartDate <= t && r.EndDate >= t; }).map(function (r) {
+    var e = all.filter(function (p) { return p.EmpID === r.EmpID; })[0]; return { EmpID: r.EmpID, Name: e ? name_(e) : r.EmpID, LeaveCode: r.LeaveCode, Until: r.EndDate };
+  });
+  var cm = courseMap_(), actIds = {}; act.forEach(function (e) { actIds[e.EmpID] = name_(e); });
+  var overdue = rows_('TrainingPlan').filter(function (x) { return actIds[x.EmpID] && ['Completed', 'Waived'].indexOf(x.Status) < 0 && isIso_(x.DueDate) && x.DueDate < t; })
+    .map(function (x) { return { EmpID: x.EmpID, Name: actIds[x.EmpID], Title: (cm[x.CourseID] || {}).Title || x.CourseID, DueDate: x.DueDate }; });
+  return {
+    today: t, headcount: act.length, byDepartment: count('Department'),
+    byLevel: byLevel_(sums).map(function (g) { return { Label: g.Label, Count: g.Items.length }; }), byStatus: count('EmploymentStatus'),
+    pendingLeave: isStaff_(user) ? lq.filter(function (r) { return r.Status === 'Pending'; }).length : null,
+    onLeave: onLeave, regularization: regularization.sort(function (a, b) { return a.Due < b.Due ? -1 : 1; }),
+    evalsDue: evalsDue.sort(function (a, b) { return a.Due < b.Due ? -1 : 1; }),
+    trainingOverdue: overdue.sort(function (a, b) { return a.DueDate < b.DueDate ? -1 : 1; }),
+    birthdays: act.filter(function (e) { return isIso_(e.Birthdate) && e.Birthdate.slice(5, 7) === mo; })
+      .map(function (e) { return { Name: name_(e), Day: e.Birthdate.slice(5) }; }).sort(function (a, b) { return a.Day < b.Day ? -1 : 1; }),
+    anniversaries: act.filter(function (e) { return e.HireDate.slice(5, 7) === mo && e.HireDate.slice(0, 4) < t.slice(0, 4); })
+      .map(function (e) { return { Name: name_(e), Day: e.HireDate.slice(5), Years: +t.slice(0, 4) - +e.HireDate.slice(0, 4) }; }),
+    noPin: act.filter(function (e) { return !e.PinHash; }).length,
+    noDrive: act.filter(function (e) { return !e.DriveFolderURL; }).length
+  };
+}
+
+// ===========================================================================
+// DOCUMENTS (Google Drive, served through the API so employees need no Google account)
+// ===========================================================================
+
+function folderId_(url) { var m = String(url || '').match(/[-\w]{25,}/); return m ? m[0] : ''; }
+
+function docs_(req, user) {
+  var id = target_(req, user, 'HR'), e = emp_(id), staff = isStaff_(user);
+  var fid = folderId_(e.DriveFolderURL);
+  if (!fid) return { files: [], folderUrl: '', note: 'No Drive folder linked yet. HR adds it in Employees.DriveFolderURL.' };
+  var out = [], root;
+  try { root = DriveApp.getFolderById(fid); } catch (x) { fail_('The linked Drive folder can’t be opened. HR should check Employees.DriveFolderURL.'); }
+  (function walk(f, path, depth) {
+    var it = f.getFiles();
+    while (it.hasNext()) {
+      var x = it.next();
+      out.push({ id: x.getId(), name: x.getName(), folder: path || 'General', mime: x.getMimeType(),
+        updated: Utilities.formatDate(x.getLastUpdated(), TZ, 'yyyy-MM-dd'), size: x.getSize() });
+    }
+    if (depth >= 2) return;
+    var sf = f.getFolders();
+    while (sf.hasNext()) {
+      var s = sf.next(), nm = s.getName();
+      if (nm.charAt(0) === '_' && !staff) continue;
+      walk(s, path ? path + ' / ' + nm : nm, depth + 1);
+    }
+  })(root, '', 0);
+  out.sort(function (a, b) { return a.folder.localeCompare(b.folder) || a.name.localeCompare(b.name); });
+  return { files: out, folderUrl: staff ? e.DriveFolderURL : '' };
+}
+
+function inFolder_(file, rootId, staff) {
+  var queue = [], it = file.getParents();
+  while (it.hasNext()) queue.push({ f: it.next(), d: 0 });
+  while (queue.length) {
+    var q = queue.shift();
+    if (q.f.getId() === rootId) return true;
+    if (q.f.getName().charAt(0) === '_' && !staff) continue;
+    if (q.d < 3) { var p = q.f.getParents(); while (p.hasNext()) queue.push({ f: p.next(), d: q.d + 1 }); }
+  }
+  return false;
+}
+
+function doc_(req, user) {
+  var id = target_(req, user, 'HR'), e = emp_(id), fid = folderId_(e.DriveFolderURL);
+  if (!fid || !req.fileId) fail_('File not found.');
+  var file;
+  try { file = DriveApp.getFileById(req.fileId); } catch (x) { fail_('File not found.'); }
+  if (!inFolder_(file, fid, isStaff_(user))) fail_('File not found.');
+  var mime = file.getMimeType(), name = file.getName(), blob;
+  if (mime.indexOf('application/vnd.google-apps') === 0) { blob = file.getAs('application/pdf'); name += '.pdf'; }
+  else blob = file.getBlob();
+  var bytes = blob.getBytes();
+  if (bytes.length > 20 * 1024 * 1024) fail_('That file is over 20 MB. Ask HR for a copy.');
+  return { name: name, mime: blob.getContentType(), data: Utilities.base64Encode(bytes) };
+}
+
+// ===========================================================================
+// SHEET MENU & SETUP
+// ===========================================================================
+
+function onOpen() {
+  SpreadsheetApp.getUi().createMenu('HR System')
+    .addItem('Set up / repair tabs', 'setup')
+    .addItem('Set an employee’s PIN…', 'menuSetPin')
+    .addItem('Create missing Drive folders', 'createDriveFolders')
+    .addSeparator()
+    .addItem('Load demo data', 'seedDemo')
+    .addItem('Remove demo data', 'removeDemo')
+    .addToUi();
+}
+
+function setup() {
+  MEMO = {};
+  var ss = ss_();
+  Object.keys(SCHEMA).forEach(function (name) {
+    var sh = ss.getSheetByName(name) || ss.insertSheet(name);
+    var want = SCHEMA[name];
+    var have = sh.getLastColumn() ? sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(function (h) { return String(h).trim(); }) : [];
+    if (!have.filter(Boolean).length) { sh.getRange(1, 1, 1, want.length).setValues([want]); have = want.slice(); }
+    else {
+      var missing = want.filter(function (h) { return have.indexOf(h) < 0; });
+      if (missing.length) { sh.getRange(1, have.length + 1, 1, missing.length).setValues([missing]); have = have.concat(missing); }
+    }
+    var maxRows = Math.max(sh.getMaxRows(), 200);
+    if (sh.getMaxRows() < maxRows) sh.insertRowsAfter(sh.getMaxRows(), maxRows - sh.getMaxRows());
+    sh.setFrozenRows(1);
+    sh.getRange(1, 1, 1, have.length).setFontWeight('bold').setFontColor('#FFFFFF').setBackground('#1B4DA0');
+    have.forEach(function (h, i) {
+      var col = sh.getRange(2, i + 1, maxRows - 1, 1);
+      if (TEXT_COLS[h] || (name === 'Settings' && h === 'Value')) col.setNumberFormat('@');
+      var dd = (DROPDOWNS[name] || {})[h];
+      if (dd) col.setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(dd, true).setAllowInvalid(false).build());
+      if (/^(Basic|Total|Gross|Net|Amount|Allowance)|_(EE|ER|EC)$|Pay$|Deduction|Earnings|Tax$|TaxableIncome|^Rate$|DailyRate|^BaseTax$|^Over$/.test(h)) col.setNumberFormat('#,##0.00');
+    });
+    if (name === 'Employees') ['PinHash', 'PinSalt'].forEach(function (h) { var i = have.indexOf(h); if (i >= 0) sh.hideColumns(i + 1); });
+  });
+  seedDefaults_();
+  var s1 = ss.getSheetByName('Sheet1');
+  if (s1 && s1.getLastRow() === 0 && ss.getSheets().length > 1) ss.deleteSheet(s1);
+  MEMO = {};
+  try { SpreadsheetApp.getUi().alert('HR tabs are ready. Next: add employees, then HR System → Set an employee’s PIN.'); } catch (x) {}
+}
+
+function seedDefaults_() {
+  MEMO = {};
+  var have = {}; rows_('Settings').forEach(function (r) { have[r.Key] = 1; });
+  append_('Settings', SETTINGS_DEFAULTS.filter(function (d) { return !have[d[0]]; }).map(function (d) { return { Key: d[0], Value: String(d[1]), Notes: d[2] }; }));
+  if (!rows_('LeaveTypes').length) append_('LeaveTypes', [
+    { Code: 'VL', Name: 'Vacation Leave', Paid: 'Y', RequiresBalance: 'Y', AccrualPerMonth: 1.25, EligibleFrom: 'Regularization', CarryoverMax: 5, Notes: '15 days/yr. Covers the 5-day Service Incentive Leave.' },
+    { Code: 'SL', Name: 'Sick Leave', Paid: 'Y', RequiresBalance: 'Y', AccrualPerMonth: 1.25, EligibleFrom: 'Regularization', CarryoverMax: 5, Notes: '15 days/yr.' },
+    { Code: 'SPL', Name: 'Solo Parent Leave', Paid: 'Y', RequiresBalance: 'Y', AnnualGrant: 7, EligibleFrom: '6', CarryoverMax: 0, Notes: 'RA 11861. Needs Solo Parent ID on file.' },
+    { Code: 'PAT', Name: 'Paternity Leave', Paid: 'Y', RequiresBalance: 'Y', AnnualGrant: 7, EligibleFrom: 'Hire', CarryoverMax: 0, Notes: 'RA 8187. Per delivery, first 4 deliveries.' },
+    { Code: 'MAT', Name: 'Maternity Leave', Paid: 'Y', RequiresBalance: 'Y', AnnualGrant: 105, EligibleFrom: 'Hire', CarryoverMax: 0, Notes: 'RA 11210. SSS benefit; adjust per case.' },
+    { Code: 'LWOP', Name: 'Leave Without Pay', Paid: 'N', RequiresBalance: 'N', EligibleFrom: 'Hire', Notes: 'Deducted in payroll.' }
+  ]);
+  if (!rows_('TaxTable').length) append_('TaxTable', [
+    ['SemiMonthly', 0, 0, 0], ['SemiMonthly', 10417, 0, 0.15], ['SemiMonthly', 16667, 937.5, 0.20], ['SemiMonthly', 33333, 4270.70, 0.25],
+    ['SemiMonthly', 83333, 16770.70, 0.30], ['SemiMonthly', 333333, 91770.70, 0.35],
+    ['Monthly', 0, 0, 0], ['Monthly', 20833, 0, 0.15], ['Monthly', 33333, 1875, 0.20], ['Monthly', 66667, 8541.80, 0.25],
+    ['Monthly', 166667, 33541.80, 0.30], ['Monthly', 666667, 183541.80, 0.35]
+  ].map(function (r) { return { Frequency: r[0], Over: r[1], BaseTax: r[2], Rate: r[3] }; }));
+  if (!rows_('Holidays').length) append_('Holidays', [
+    ['2026-01-01', 'New Year’s Day', 'Regular'], ['2026-02-17', 'Chinese New Year', 'Special'], ['2026-03-20', 'Eid’l Fitr', 'Regular'],
+    ['2026-04-02', 'Maundy Thursday', 'Regular'], ['2026-04-03', 'Good Friday', 'Regular'], ['2026-04-04', 'Black Saturday', 'Special'],
+    ['2026-04-09', 'Araw ng Kagitingan', 'Regular'], ['2026-05-01', 'Labor Day', 'Regular'], ['2026-05-27', 'Eid’l Adha', 'Regular'],
+    ['2026-06-12', 'Independence Day', 'Regular'], ['2026-08-21', 'Ninoy Aquino Day', 'Special'], ['2026-08-31', 'National Heroes Day', 'Regular'],
+    ['2026-11-01', 'All Saints’ Day', 'Special'], ['2026-11-02', 'All Souls’ Day', 'Special'], ['2026-11-30', 'Bonifacio Day', 'Regular'],
+    ['2026-12-08', 'Immaculate Conception', 'Special'], ['2026-12-24', 'Christmas Eve', 'Special'], ['2026-12-25', 'Christmas Day', 'Regular'],
+    ['2026-12-30', 'Rizal Day', 'Regular'], ['2026-12-31', 'Last Day of the Year', 'Special'],
+    ['2027-01-01', 'New Year’s Day', 'Regular'], ['2027-02-06', 'Chinese New Year', 'Special'], ['2027-03-25', 'Maundy Thursday', 'Regular'],
+    ['2027-03-26', 'Good Friday', 'Regular'], ['2027-03-27', 'Black Saturday', 'Special'], ['2027-04-09', 'Araw ng Kagitingan', 'Regular'],
+    ['2027-05-01', 'Labor Day', 'Regular'], ['2027-06-12', 'Independence Day', 'Regular'], ['2027-08-21', 'Ninoy Aquino Day', 'Special'],
+    ['2027-08-30', 'National Heroes Day', 'Regular'], ['2027-11-01', 'All Saints’ Day', 'Special'], ['2027-11-02', 'All Souls’ Day', 'Special'],
+    ['2027-11-30', 'Bonifacio Day', 'Regular'], ['2027-12-08', 'Immaculate Conception', 'Special'], ['2027-12-24', 'Christmas Eve', 'Special'],
+    ['2027-12-25', 'Christmas Day', 'Regular'], ['2027-12-30', 'Rizal Day', 'Regular'], ['2027-12-31', 'Last Day of the Year', 'Special']
+  ].map(function (r) { return { Date: r[0], Name: r[1], Type: r[2] }; }));
+  if (!rows_('EvalCriteria').length) append_('EvalCriteria', [
+    ['JOB', 'Job Knowledge', 'Knows the products, processes and tools the role needs.', 1],
+    ['QUAL', 'Quality of Work', 'Accurate, complete, to standard the first time.', 1.5],
+    ['PROD', 'Productivity', 'Gets the expected volume done on time.', 1.5],
+    ['ATT', 'Attendance & Punctuality', 'Reports on time, follows schedule, files leave properly.', 1],
+    ['TEAM', 'Teamwork & Communication', 'Works well with co-workers, store partners and supervisors.', 1],
+    ['INIT', 'Initiative & Ownership', 'Spots problems and acts without being told.', 1],
+    ['CONDUCT', 'Conduct & Compliance', 'Follows company policy, safety and display standards.', 1]
+  ].map(function (r) { return { Code: r[0], Criterion: r[1], Description: r[2], Weight: r[3] }; }));
+  if (!rows_('Courses').length) append_('Courses', [
+    ['ORIENT', 'Company Orientation', 'Onboarding', 'HR', 4, 7, 'All'],
+    ['DPA', 'Data Privacy Act Basics', 'Compliance', 'HR', 2, 30, 'All'],
+    ['PRODKNOW', 'Product Knowledge: Core Range', 'Product', 'Sales', 6, 30, 'Sales,Merchandising'],
+    ['DISPLAY', 'Display & Planogram Standards', 'Skills', 'Sales', 4, 14, 'Merchandising'],
+    ['SAFETY', 'Warehouse Safety & Handling', 'Safety', 'Warehouse Lead', 4, 14, 'Warehouse'],
+    ['INVCOUNT', 'Cycle Count & Stock Accuracy', 'Skills', 'Inventory Lead', 3, 30, 'Inventory,Warehouse']
+  ].map(function (r) { return { CourseID: r[0], Title: r[1], Category: r[2], Provider: r[3], DurationHours: r[4], DefaultDueDays: r[5], RequiredFor: r[6] }; }));
+  MEMO = {};
+}
+
+function menuSetPin() {
+  var ui = SpreadsheetApp.getUi();
+  var a = ui.prompt('Set PIN', 'Employee ID:', ui.ButtonSet.OK_CANCEL);
+  if (a.getSelectedButton() !== ui.Button.OK) return;
+  MEMO = {};
+  var e = emp_(a.getResponseText());
+  var b = ui.prompt('Set PIN for ' + name_(e), '6-digit PIN (they’ll be asked to change it on first login):', ui.ButtonSet.OK_CANCEL);
+  if (b.getSelectedButton() !== ui.Button.OK) return;
+  var pin = b.getResponseText().trim();
+  validPin_(pin);
+  var salt = newSalt_();
+  update_('Employees', e, { PinHash: hashPin_(pin, salt), PinSalt: salt, PinMustChange: 'Y' });
+  ui.alert('PIN set for ' + name_(e) + '.');
+}
+
+function createDriveFolders() {
+  MEMO = {};
+  var rootId = S_('DriveRootFolderId');
+  if (!rootId) { SpreadsheetApp.getUi().alert('Add the DriveRootFolderId in the Settings tab first.'); return; }
+  var root = DriveApp.getFolderById(rootId), subs = String(S_('DocSubfolders')).split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+  var made = 0;
+  people_().forEach(function (e) {
+    if (e.DriveFolderURL || !e.EmpID) return;
+    var f = root.createFolder(e.EmpID + ' — ' + e.LastName + ', ' + e.FirstName);
+    subs.forEach(function (s) { f.createFolder(s); });
+    update_('Employees', e, { DriveFolderURL: f.getUrl() });
+    made++;
+  });
+  SpreadsheetApp.getUi().alert(made + ' folder(s) created.');
+}
+
+// ===========================================================================
+// DEMO DATA  (all IDs start with DEMO-; "Remove demo data" deletes them)
+// ===========================================================================
+
+function seedDemo() {
+  setup();
+  MEMO = {};
+  if (rows_('Employees').some(function (e) { return /^DEMO-/.test(e.EmpID); })) { try { SpreadsheetApp.getUi().alert('Demo data is already loaded.'); } catch (x) {} return; }
+  var E = [
+    ['DEMO-001', 'Andrea', 'Villanueva', 'Regular', '2022-03-01', '2022-09-01', 'Admin', '1990-12-14', 'HR & Recruitment Manager', 'HR', 'Davao Office', 'Monthly', 45000, 2000],
+    ['DEMO-002', 'Paolo', 'Santos', 'Regular', '2023-06-15', '2023-12-15', 'HR', '1996-04-02', 'HR Associate', 'HR', 'Davao Office', 'Monthly', 22000, 1000],
+    ['DEMO-003', 'Kristine', 'Dela Cruz', 'Regular', '2024-02-01', '2024-08-01', 'Training', '1997-12-03', 'Training Associate', 'HR', 'Davao Office', 'Monthly', 21000, 1000],
+    ['DEMO-004', 'Marco', 'Reyes', 'Regular', '2022-05-02', '2022-11-02', 'Employee', '1993-07-19', 'Sales Coordinator', 'Sales', 'Davao Office', 'Monthly', 26000, 1500],
+    ['DEMO-005', 'Jenny', 'Bautista', 'Regular', '2025-01-06', '2025-07-06', 'Employee', '2000-12-22', 'Store Merchandiser', 'Merchandising', 'Davao – Store 014', 'Daily', 520, 50],
+    ['DEMO-006', 'Rico', 'Mendoza', 'Probationary', '2026-07-01', '', 'Employee', '2002-03-11', 'Store Merchandiser', 'Merchandising', 'Tagum – Store 022', 'Daily', 520, 50],
+    ['DEMO-007', 'Arnel', 'Garcia', 'Regular', '2023-01-09', '2023-07-09', 'Employee', '1988-09-30', 'Warehouse Associate', 'Warehouse', 'Sasa Warehouse', 'Daily', 540, 0],
+    ['DEMO-008', 'Liza', 'Fernandez', 'Regular', '2024-10-01', '2025-04-01', 'Employee', '1999-12-08', 'Inventory Associate', 'Inventory', 'Sasa Warehouse', 'Monthly', 18500, 800],
+    ['DEMO-009', 'Grace', 'Lim', 'Regular', '2023-03-01', '2023-09-01', 'Employee', '1994-05-25', 'Accounting Associate', 'Accounting', 'Davao Office', 'Monthly', 24000, 1000]
+  ];
+  var pinSalt = newSalt_(), pinHash = hashPin_('246810', pinSalt);
+  append_('Employees', E.map(function (r, i) {
+    return { EmpID: r[0], FirstName: r[1], LastName: r[2], EmploymentStatus: r[3], HireDate: r[4], RegularizationDate: r[5], PortalRole: r[6],
+      Birthdate: r[7], Email: r[1].toLowerCase() + '@example.com', Mobile: '+63 917 000 00' + pad2_(i + 1), SupervisorID: i === 0 ? '' : (r[9] === 'Merchandising' ? 'DEMO-004' : 'DEMO-001'),
+      TIN: '000-000-00' + i + '-000', SSS: '00-0000000-' + i, PhilHealth: '00-000000000-' + i, PagIBIG: '0000-0000-000' + i,
+      WorkDays: r[9] === 'Merchandising' ? 'Mon,Tue,Wed,Thu,Fri,Sat' : '', PinHash: pinHash, PinSalt: pinSalt, PinMustChange: 'N' };
+  }));
+  var LV = { 'DEMO-001': 'Manager', 'DEMO-005': 'Merchandiser', 'DEMO-006': 'Merchandiser' };
+  var H = E.map(function (r) { return { EmpID: r[0], EffectiveDate: r[4], Position: r[8], Level: LV[r[0]] || 'Associate / Coordinator', Department: r[9], Location: r[10], PayType: r[11], BasicRate: r[12], Allowance: r[13], Reason: 'Hire' }; });
+  H.push({ EmpID: 'DEMO-004', EffectiveDate: '2022-05-02', Position: 'Sales Assistant', Level: 'Associate / Coordinator', Department: 'Sales', Location: 'Davao Office', PayType: 'Monthly', BasicRate: 18000, Allowance: 1000, Reason: 'Hire' });
+  H = H.filter(function (h) { return !(h.EmpID === 'DEMO-004' && h.Position === 'Sales Coordinator'); });
+  H.push({ EmpID: 'DEMO-004', EffectiveDate: '2023-07-01', Position: 'Sales Coordinator', Level: 'Associate / Coordinator', Department: 'Sales', Location: 'Davao Office', PayType: 'Monthly', BasicRate: 23000, Allowance: 1500, Reason: 'Promotion' });
+  H.push({ EmpID: 'DEMO-004', EffectiveDate: '2025-07-01', Position: 'Senior Sales Coordinator', Level: 'Senior', Department: 'Sales', Location: 'Davao Office', PayType: 'Monthly', BasicRate: 26000, Allowance: 1500, Reason: 'Promotion' });
+  H.push({ EmpID: 'DEMO-005', EffectiveDate: '2026-01-01', Position: 'Roving Merchandiser', Level: 'Roving Merchandiser', Department: 'Merchandising', Location: 'Davao – Stores 014, 022', PayType: 'Daily', BasicRate: 520, Allowance: 50, Reason: 'Promotion', Notes: 'Covers two stores' });
+  H.push({ EmpID: 'DEMO-007', EffectiveDate: '2025-01-06', Position: 'Warehouse Lead', Level: 'Lead', Department: 'Warehouse', Location: 'Sasa Warehouse', PayType: 'Daily', BasicRate: 560, Allowance: 0, Reason: 'Promotion' });
+  H.filter(function (h) { return h.EmpID === 'DEMO-005' && h.EffectiveDate === '2025-01-06'; })[0].BasicRate = 500;
+  append_('History', H);
+  var att = [];
+  dayList_('2026-11-16', '2026-11-30').forEach(function (d, k) {
+    E.forEach(function (r, i) {
+      if (dow_(d) === 'Sun') return;
+      if (r[0] === 'DEMO-004' && (d === '2026-11-20' || d === '2026-11-21')) return;
+      if (r[0] === 'DEMO-006' && d === '2026-11-24') return;
+      if (d === '2026-11-30' && r[0] !== 'DEMO-007') return;
+      var tin = ((i + k) % 7 === 0) ? '08:1' + (i % 9) : '07:5' + (i % 9), tout = ((i * 3 + k) % 11 === 0) ? '16:40' : '17:0' + (k % 9);
+      att.push({ EmpID: r[0], Date: d, TimeIn: tin, TimeOut: tout,
+        LateMins: Math.max(0, mins_(tin) - 480), UndertimeMins: Math.max(0, 1020 - mins_(tout)),
+        OTHours: r[0] === 'DEMO-007' && (k % 3 === 0) ? 2 : '', Remarks: '', Source: 'Demo' });
+    });
+  });
+  append_('Attendance', att);
+  append_('LeaveAdjustments', [
+    { EmpID: 'DEMO-004', LeaveCode: 'VL', Date: '2026-01-01', Days: 5, Reason: 'Carryover from 2025 (pre-system)', EnteredBy: 'DEMO-001' },
+    { EmpID: 'DEMO-007', LeaveCode: 'SL', Date: '2026-01-01', Days: 3, Reason: 'Carryover from 2025 (pre-system)', EnteredBy: 'DEMO-001' }
+  ]);
+  append_('LeaveRequests', [
+    { ReqID: 'DEMO-LV1', EmpID: 'DEMO-004', LeaveCode: 'VL', StartDate: '2026-11-20', EndDate: '2026-11-21', HalfDay: 'N', Days: 2, Reason: 'Family event in Cotabato', Status: 'Approved', FiledAt: '2026-11-10 09:12', DecidedBy: 'DEMO-001', DecidedAt: '2026-11-11 10:00' },
+    { ReqID: 'DEMO-LV2', EmpID: 'DEMO-005', LeaveCode: 'SL', StartDate: '2026-12-03', EndDate: '2026-12-03', HalfDay: 'N', Days: 1, Reason: 'Dental procedure', Status: 'Pending', FiledAt: '2026-11-28 18:40' },
+    { ReqID: 'DEMO-LV3', EmpID: 'DEMO-008', LeaveCode: 'VL', StartDate: '2026-12-22', EndDate: '2026-12-23', HalfDay: 'N', Days: 2, Reason: 'Christmas travel to Bukidnon', Status: 'Pending', FiledAt: '2026-11-29 08:05' },
+    { ReqID: 'DEMO-LV4', EmpID: 'DEMO-009', LeaveCode: 'SL', StartDate: '2026-10-14', EndDate: '2026-10-15', HalfDay: 'N', Days: 2, Reason: 'Flu', Status: 'Approved', FiledAt: '2026-10-16 08:00', DecidedBy: 'DEMO-002', DecidedAt: '2026-10-16 09:30' }
+  ]);
+  append_('PayAdjustments', [
+    { EmpID: 'DEMO-007', Kind: 'Deduction', Taxable: 'N', Amount: 1000, Description: 'SSS salary loan', From: '2026-10-01', To: '2027-03-31', EnteredBy: 'DEMO-002' },
+    { EmpID: 'DEMO-005', Kind: 'Earning', Taxable: 'Y', Amount: 1500, Description: 'Display compliance incentive', From: '2026-11-30', EnteredBy: 'DEMO-002' }
+  ]);
+  append_('TrainingPlan', [
+    { ItemID: 'DEMO-TR1', EmpID: 'DEMO-006', CourseID: 'ORIENT', AssignedDate: '2026-07-01', DueDate: '2026-07-08', Status: 'Completed', CompletedDate: '2026-07-03', Score: 92, AssignedBy: 'DEMO-003' },
+    { ItemID: 'DEMO-TR2', EmpID: 'DEMO-006', CourseID: 'DISPLAY', AssignedDate: '2026-07-01', DueDate: '2026-07-15', Status: 'Completed', CompletedDate: '2026-07-14', Score: 88, AssignedBy: 'DEMO-003' },
+    { ItemID: 'DEMO-TR3', EmpID: 'DEMO-006', CourseID: 'PRODKNOW', AssignedDate: '2026-07-01', DueDate: '2026-11-15', Status: 'In Progress', AssignedBy: 'DEMO-003' },
+    { ItemID: 'DEMO-TR4', EmpID: 'DEMO-005', CourseID: 'PRODKNOW', AssignedDate: '2026-11-01', DueDate: '2026-12-15', Status: 'Assigned', AssignedBy: 'DEMO-003' },
+    { ItemID: 'DEMO-TR5', EmpID: 'DEMO-007', CourseID: 'SAFETY', AssignedDate: '2026-10-01', DueDate: '2026-10-31', Status: 'Assigned', AssignedBy: 'DEMO-003' },
+    { ItemID: 'DEMO-TR6', EmpID: 'DEMO-008', CourseID: 'INVCOUNT', AssignedDate: '2026-09-01', DueDate: '2026-10-01', Status: 'Completed', CompletedDate: '2026-09-20', Score: 95, AssignedBy: 'DEMO-003' },
+    { ItemID: 'DEMO-TR7', EmpID: 'DEMO-004', CourseID: 'DPA', AssignedDate: '2026-11-15', DueDate: '2026-12-15', Status: 'Assigned', AssignedBy: 'DEMO-003' }
+  ]);
+  var codes = ['JOB', 'QUAL', 'PROD', 'ATT', 'TEAM', 'INIT', 'CONDUCT'], weights = [1, 1.5, 1.5, 1, 1, 1, 1];
+  var sc = { 'DEMO-EV1': [4, 4, 5, 4, 4, 4, 4], 'DEMO-EV2': [3, 3, 3, 4, 4, 3, 4] }, srows = [], overall = {};
+  Object.keys(sc).forEach(function (id) {
+    sc[id].forEach(function (s, i) { srows.push({ EvalID: id, Code: codes[i], Score: s, Comment: '' }); });
+    overall[id] = r2_(sum_(sc[id].map(function (s, i) { return s * weights[i]; })) / sum_(weights));
+  });
+  append_('Evaluations', [
+    { EvalID: 'DEMO-EV1', EmpID: 'DEMO-005', Type: 'Annual', PeriodFrom: '2025-01-06', PeriodTo: '2025-12-31', Evaluator: 'Marco Reyes', EvalDate: '2026-01-15', OverallScore: overall['DEMO-EV1'], Rating: ratingFor_(overall['DEMO-EV1']),
+      Strengths: 'Store 014 displays are consistently audit-ready. Strong rapport with the store’s department head.', Improvements: 'Submit weekly stock photos on time.', Goals: 'Zero late photo reports per quarter.', Recommendation: 'Merit increase', Status: 'Final', AcknowledgedAt: '2026-01-18 17:02', EmployeeComment: 'Salamat po. Will improve on reports.' },
+    { EvalID: 'DEMO-EV2', EmpID: 'DEMO-006', Type: 'Probationary – 3rd Month', PeriodFrom: '2026-07-01', PeriodTo: '2026-09-30', Evaluator: 'Marco Reyes', EvalDate: '2026-10-02', OverallScore: overall['DEMO-EV2'], Rating: ratingFor_(overall['DEMO-EV2']),
+      Strengths: 'Reliable attendance. Learns planograms quickly.', Improvements: 'Product knowledge on power tools.', Goals: 'Finish Product Knowledge course.', Recommendation: 'Continue probation', Status: 'Final' }
+  ]);
+  append_('EvalScores', srows);
+  MEMO = {};
+  try { SpreadsheetApp.getUi().alert('Demo loaded. Log in as DEMO-001 (Admin) with PIN 246810.'); } catch (x) {}
+}
+
+function removeDemo() {
+  MEMO = {};
+  var isDemo = function (v) { return /^DEMO-/.test(String(v || '')); };
+  var demoEvals = {}; rows_('Evaluations').forEach(function (v) { if (isDemo(v.EmpID)) demoEvals[v.EvalID] = 1; });
+  ['Employees', 'History', 'LeaveRequests', 'LeaveAdjustments', 'Attendance', 'PayAdjustments', 'Payslips', 'TrainingPlan', 'Evaluations']
+    .forEach(function (t) { rewrite_(t, function (r) { return !isDemo(r.EmpID); }, []); });
+  rewrite_('EvalScores', function (r) { return !demoEvals[r.EvalID]; }, []);
+  var live = {}; rows_('Payslips').forEach(function (p) { live[p.RunID] = 1; });
+  rewrite_('PayrollRuns', function (r) { return live[r.RunID]; }, []);
+  MEMO = {};
+  try { SpreadsheetApp.getUi().alert('Demo data removed.'); } catch (x) {}
+}
