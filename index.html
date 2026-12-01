@@ -525,7 +525,7 @@ a.cal-i:hover{background:var(--b50);text-decoration:none}
 
 /* ===== Dark mode (screen only, so printouts stay light) ===== */
 .theme-btn{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0}
-.theme-btn svg{width:16px;height:16px}
+.theme-btn svg,.side-btn[data-act=acct] svg{width:16px;height:16px;display:block}
 @media screen{
 html[data-theme=dark]{color-scheme:dark;--surface:#232323;--page:#1a1a1a;--carbon:#d4d4d4;--muted:#a3a3a3;--grey500:#8a8a8a;--grey300:#4a4a4a;--silver:#2e2e2e;--mist:#2a2a2a;
   --b50:#1e2531;--sky:#1e2531;--sage:#1b2b21;--g50:#1b2b21;--y50:#3a3320;--red50:#3a2323;--num:#ededed;--accent-hi:#1A713E;
@@ -588,7 +588,7 @@ html[data-theme=dark] ::-webkit-scrollbar{background:#1a1a1a}html[data-theme=dar
 }
 
 .side-foot .me{flex:1 1 100%}
-.side-foot .theme-btn{margin-left:auto}
+.side-foot [data-act=acct]{margin-left:auto}
 .flags summary{color:var(--blue)}
 .seg{flex-wrap:wrap;max-width:100%}
 @media(max-width:400px){.seg button{padding:8px 12px}}
@@ -757,9 +757,9 @@ html[data-theme=dark] .rp-ic{background:#1e2531;color:#9fb6e0}html[data-theme=da
 
 /* Dashboard areas: one colour per subject across tiles, to-dos, calendar and cards */
 .ar-people{--ac:#22A749;--act:#1A713E}.ar-leave{--ac:#1B4DA0;--act:#1B4DA0}.ar-stores{--ac:#1E7A74;--act:#17625D}.ar-pay{--ac:#FFC62E;--act:#8A5A00}
-.ar-rec{--ac:#D63C34;--act:#A52A24}.ar-hol{--ac:#8A8A8A;--act:#6E6E6E}.ar-misc{--ac:#BBBBBB;--act:#6E6E6E}
+.ar-rec{--ac:#D63C34;--act:#A52A24}.ar-hol{--ac:#E8A400;--act:#8A5A00}.ar-cal{--ac:#1E7A74;--act:#17625D}.ar-misc{--ac:#BBBBBB;--act:#6E6E6E}
 html[data-theme=dark] .ar-people{--act:#7fd39a}html[data-theme=dark] .ar-leave{--ac:#4f7fd6;--act:#9fb6e0}html[data-theme=dark] .ar-stores{--ac:#2aa39b;--act:#7fd1ca}
-html[data-theme=dark] .ar-pay{--act:#ffd76a}html[data-theme=dark] .ar-rec{--act:#f08a84}html[data-theme=dark] .ar-hol,html[data-theme=dark] .ar-misc{--act:#a3a3a3}
+html[data-theme=dark] .ar-pay{--act:#ffd76a}html[data-theme=dark] .ar-hol{--ac:#FFC62E;--act:#ffd76a}html[data-theme=dark] .ar-cal{--ac:#2aa39b;--act:#7fd1ca}html[data-theme=dark] .ar-rec{--act:#f08a84}html[data-theme=dark] .ar-hol,html[data-theme=dark] .ar-misc{--act:#a3a3a3}
 .pulse{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));background:var(--surface);border-radius:16px;box-shadow:var(--shadow);overflow:hidden}
 .pulse-t{display:flex;flex-direction:column;gap:2px;padding:20px 22px 18px;color:var(--carbon);position:relative;border-left:1px solid var(--silver);transition:background .2s var(--ease)}
 .pulse-t:first-child{border-left:0}.pulse-t:hover{background:var(--mist);text-decoration:none}
@@ -772,7 +772,10 @@ html[data-theme=dark] .ar-pay{--act:#ffd76a}html[data-theme=dark] .ar-rec{--act:
 .flags>li .eyebrow{color:var(--act)}
 .adot{width:9px;height:9px;border-radius:50%;background:var(--ac);flex:none;display:inline-block}
 .cal-i .adot{margin-top:6px}.cal-i .grow{min-width:0}
-#calF button{display:inline-flex;align-items:center;gap:6px}
+#calF button{display:inline-flex;align-items:center;gap:7px;padding:8px 14px;font-size:13px;transition:background .15s,color .15s}
+#calF button[class*=ar-]{background:color-mix(in srgb,var(--ac) 13%,var(--surface));color:var(--act)}
+#calF button[class*=ar-].on{background:var(--ac);color:#fff}#calF button.ar-hol.on{color:var(--ink)}
+#calF button[class*=ar-].on .adot{background:#fff}#calF button.ar-hol.on .adot{background:var(--ink)}
 .snap{align-items:start}.snap .card{position:relative;overflow:hidden}
 .snap .card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--ac)}
 .snap .card>.eyebrow{color:var(--act)}
@@ -879,7 +882,7 @@ body[data-page="team"] .hero .sub{font-size:17px;color:#c9d6ec}
 a.ev:hover{text-decoration:none;transform:translateX(2px)}
 .ev[hidden]{display:none}
 .ev-i{width:28px;height:28px;border-radius:9px;display:grid;place-items:center;background:var(--ac);color:#fff;flex:none}.ev-i svg{width:16px;height:16px}
-.ev.ar-pay .ev-i{color:var(--ink)}
+.ev.ar-pay .ev-i,.ev.ar-hol .ev-i{color:var(--ink)}
 .ev b{display:block;font:700 13.5px/1.3 var(--mont)}.ev small{display:block;font-size:12px;color:var(--muted);line-height:1.35;margin-top:1px}
 .day.now .ev{background:rgba(255,255,255,.09);color:#fff}.day.now .ev small{color:#b9c8e6}
 .day-empty{margin:auto 0;font-size:13px;color:var(--muted);text-align:center}.day.now .day-empty{color:#b9c8e6}
@@ -891,6 +894,79 @@ html[data-theme=dark] .dx-clear{background:linear-gradient(135deg,#1b2b21,#1e253
 html[data-theme=dark] .day header b{color:#9fb6e0}html[data-theme=dark] .day.now header b{color:#fff}
 html[data-theme=dark] .rib-nav{background:#232323;border-color:#3a3a3a;color:#d4d4d4}
 @media (prefers-reduced-motion:reduce){.dx-card{animation:none}}
+
+/* ===== Bold layer: the Today language across the whole site ===== */
+.title{font-size:clamp(36px,5.6vw,64px);letter-spacing:-.035em;line-height:1.02}
+.hero .sub{font-size:17px;color:#c9d6ec}
+.card{border-radius:22px;padding:28px;box-shadow:0 14px 40px rgba(16,33,59,.09)}
+.card.lead::before{height:5px}
+.h2{font-size:clamp(24px,2.6vw,30px);letter-spacing:-.025em;line-height:1.12}
+.callout{border-radius:18px;padding:18px 22px}
+.btn{border-radius:999px;padding:12px 22px}
+.btn.sm{padding:9px 16px}
+.list li{padding:14px 0}
+/* Tables: light, editorial header instead of a solid bar */
+th{background:none;color:var(--muted);font:700 11px/1.3 var(--mont);letter-spacing:.08em;border-bottom:2px solid var(--silver);padding:12px 10px}
+th:first-child,th:last-child{border-radius:0}
+td{padding:14px 12px}
+tbody tr.click{cursor:pointer}tbody tr.click td:first-child b{transition:color .15s}tbody tr.click:hover td:first-child b{color:var(--blue)}
+/* Section tabs: one bold segmented bar */
+.subtabs{display:inline-flex;max-width:100%;overflow-x:auto;flex-wrap:nowrap;gap:4px;padding:6px;background:var(--surface);border-radius:999px;box-shadow:0 10px 30px rgba(16,33,59,.08);scrollbar-width:none}
+.subtabs::-webkit-scrollbar{display:none}
+.subtabs a{box-shadow:none;background:none;padding:9px 14px;font-size:13px;white-space:nowrap;color:var(--muted)}
+.grid.g2{align-items:start}
+.subtabs a:hover{color:var(--carbon);background:var(--mist)}
+.subtabs a.on{background:var(--blue);color:#fff;box-shadow:0 6px 16px rgba(27,77,160,.3)}
+.subtabs .back{color:var(--blue)}
+/* Number cards: any row of stat cards becomes one elevated strip, each tile with its own colour bar */
+.grid:has(> .card.stat){gap:0;background:var(--surface);border-radius:22px;box-shadow:0 22px 56px rgba(16,33,59,.16);overflow:hidden}
+.grid:has(> .card.stat)>.card{border-radius:0;box-shadow:none;background:none;border-left:1px solid var(--silver);padding:24px 24px 22px}
+.grid:has(> .card.stat)>.card:first-child{border-left:0}
+.grid:has(> .card.stat)>.card::before{content:"";position:absolute;inset:0 0 auto 0;height:5px;background:var(--tc,var(--blue))}
+.grid:has(> .card.stat)>.card:nth-child(4n+1){--tc:#22A749}.grid:has(> .card.stat)>.card:nth-child(4n+2){--tc:#1E7A74}
+.grid:has(> .card.stat)>.card:nth-child(4n+3){--tc:#1B4DA0}.grid:has(> .card.stat)>.card:nth-child(4n+4){--tc:#FFC62E}
+.grid:has(> .card.stat)>.card.click:hover{background:var(--mist)}
+.stat .num{font-size:clamp(34px,20cqi,52px);letter-spacing:-.035em}
+.stat .eyebrow{margin-top:14px}
+/* …and when a page opens with one, it rides up onto the header like Today */
+body:has(#main>.stack>.grid:first-child>.card.stat) .hero .in{padding-bottom:124px}
+#main>.stack>.grid:first-child:has(>.card.stat){margin-top:-116px;position:relative;z-index:2}
+@media (max-width:640px){
+  .grid:has(> .card.stat){grid-template-columns:1fr 1fr}
+  .grid:has(> .card.stat)>.card{border-left:0;border-top:1px solid var(--silver);padding:18px}
+  .grid:has(> .card.stat)>.card:nth-child(-n+2){border-top:0}
+  .grid:has(> .card.stat)>.card:nth-child(even){border-left:1px solid var(--silver)}
+  body:has(#main>.stack>.grid:first-child>.card.stat) .hero .in{padding-bottom:100px}
+  #main>.stack>.grid:first-child:has(>.card.stat){margin-top:-92px}
+  .card{padding:22px;border-radius:20px}
+}
+html[data-theme=dark] .grid:has(> .card.stat){box-shadow:0 22px 56px rgba(0,0,0,.5)}
+html[data-theme=dark] th{color:#a3a3a3;border-color:#3a3a3a}
+html[data-theme=dark] .subtabs{background:#232323;box-shadow:0 10px 30px rgba(0,0,0,.4)}html[data-theme=dark] .subtabs a{color:#a3a3a3}html[data-theme=dark] .subtabs a:hover{background:#2e2e2e;color:#fff}html[data-theme=dark] .subtabs a.on{background:#1B4DA0;color:#fff}
+@media print{.grid:has(> .card.stat){box-shadow:none}}
+
+/* ===== Motion: things answer the pointer ===== */
+@media (hover:hover) and (prefers-reduced-motion:no-preference){
+  .card,.dx-card,.day,.pulse-t,.grid:has(> .card.stat)>.card,.rp-row,.pt-r,.ev,.list li,tbody tr,.btn,.dx-go,.rib-nav,#nav a,.subtabs a,.chips button,.pt-brands button,.gs-hit{transition:transform .28s cubic-bezier(.2,.8,.2,1),box-shadow .28s cubic-bezier(.2,.8,.2,1),background-color .2s,color .2s,border-color .2s}
+  .card.click:hover,[data-href].card:hover{transform:translateY(-4px);box-shadow:0 24px 54px rgba(16,33,59,.16)}
+  .dx-card:hover{transform:translateY(-5px) rotate(-.25deg);box-shadow:0 28px 60px rgba(16,33,59,.22)}
+  .dx-grid.big .dx-card:hover{box-shadow:0 30px 64px rgba(16,33,59,.4)}
+  .dx-card:hover .dx-n{transform:scale(1.06)}.dx-n{display:inline-block;transform-origin:left bottom;transition:transform .35s cubic-bezier(.2,.8,.2,1)}
+  .day:hover{transform:translateY(-5px);box-shadow:0 22px 48px rgba(16,33,59,.16)}
+  .ev:hover{transform:translateX(3px)}.ev:hover .ev-i{transform:rotate(-8deg) scale(1.08)}.ev-i{transition:transform .25s cubic-bezier(.2,.8,.2,1)}
+  .pulse-t:hover b,.grid:has(> .card.stat)>.card:hover .num{transform:translateY(-3px)}.pulse-t b,.stat .num{display:inline-block;transition:transform .3s cubic-bezier(.2,.8,.2,1)}
+  .pulse-t:hover::before,.grid:has(> .card.stat)>.card:hover::before{height:8px}.pulse-t::before,.grid:has(> .card.stat)>.card::before{transition:height .25s}
+  .list li.click:hover,.rp-row:hover{transform:translateX(4px)}
+  tbody tr.click:hover td:first-child{box-shadow:inset 3px 0 0 var(--blue)}
+  .btn:hover{transform:translateY(-2px);box-shadow:0 10px 22px rgba(27,77,160,.28)}.btn.sec:hover{box-shadow:inset 0 0 0 1.5px var(--accent),0 10px 22px rgba(27,77,160,.14)}
+  .btn:active,.dx-go:active{transform:translateY(0) scale(.97)}
+  .dx-go:hover{transform:translateX(3px)}
+  #nav a:hover{transform:translateX(3px)}
+  .rib-nav:hover{transform:scale(1.08)}
+  .chips button:hover,.pt-brands button:hover{transform:translateY(-2px)}
+  .pt-r:hover{transform:translateX(3px)}
+  .pf-tile:hover,.fact:hover{transform:translateY(-3px)}
+}
 </style>
 </head>
 <body>
@@ -924,7 +1000,7 @@ html[data-theme=dark] .rib-nav{background:#232323;border-color:#3a3a3a;color:#d4
     <a class="brand" href="#/home"><img alt="Acacia Home Builders" src="data:image/png;base64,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"><span class="eyebrow">Acacia Home Builders</span><span class="brand-name">People Hub</span></a>
     <button class="side-search" data-act="search" type="button"><span>Search</span><kbd>⌘K</kbd></button>
     <nav class="nav" id="nav"></nav>
-    <div class="side-foot"><a class="me" href="#/profile"><span id="whoAv"></span><span class="me-t"><b id="whoName"></b><small id="whoRole"></small></span></a><button class="side-btn theme-btn" data-act="theme" type="button" id="themeBtn"></button><button class="side-btn" data-act="logout" type="button">Log out</button></div>
+    <div class="side-foot"><a class="me" href="#/profile"><span id="whoAv"></span><span class="me-t"><b id="whoName"></b><small id="whoRole"></small></span></a><button class="side-btn" data-act="acct" type="button" aria-label="Account settings" title="Account settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button><button class="side-btn theme-btn" data-act="theme" type="button" id="themeBtn"></button><button class="side-btn" data-act="logout" type="button">Log out</button></div>
   </aside>
   <div class="scrim" data-act="closeNav"></div>
   <div class="col">
@@ -1284,13 +1360,13 @@ const SECTIONS = [
   [['team', 'Today', 'Training']],
   [['profile', 'Profile'], ['documents', 'Documents']],
   [['leave', 'Leave'], ['attendance', 'Attendance']],
-  [['training', 'Training'], ['reviews', 'Reviews']],
+  [['reviews', 'Reviews']],
   [['team/people', 'Directory', 'Training'], ['team/org', 'Org chart', 'Training'], ['team/checklists', 'Onboarding', 'HR'], ['team/records', 'Records', 'HR'], ['team/cases', 'Cases', 'Manager']],
   [['team/leave', 'Approvals', 'HR'], ['team/attendance', 'Attendance upload', 'HR']],
   [['team/payroll', 'Payroll runs', 'Manager'], ['team/govt', 'Government & tax', 'Manager']],
-  [['team/product', 'Product training', 'Training'], ['team/training', 'Staff courses', 'Training'], ['team/reviews', 'Reviews', 'Manager']]];
+  [['team/product', 'Product training', 'Training'], ['team/reviews', 'Reviews', 'Manager']]];
 /* For staff, all personal pages sit under one "My HR" item, with tabs. */
-const PERSONAL = [['home', 'Home'], ['leave', 'Leave'], ['attendance', 'Attendance'], ['payslips', 'Payslips'], ['training', 'Training'], ['reviews', 'Reviews'], ['profile', 'Profile'], ['documents', 'Documents']];
+const PERSONAL = [['profile', 'Home'], ['leave', 'Leave'], ['attendance', 'Attendance'], ['payslips', 'Payslips'], ['reviews', 'Reviews'], ['documents', 'Documents']];
 const BADGE = {};
 function setBadge(k, n) { if ((BADGE[k] || 0) === (n || 0)) return; BADGE[k] = n || 0; const a = $(`#nav a[data-k="${k}"]`); if (!a) return; let b = $('.nbadge', a); if (!n) { if (b) b.remove(); return; } if (!b) { b = document.createElement('i'); b.className = 'nbadge'; a.appendChild(b); } b.textContent = n; }
 const staffNav = () => isStaff('Training');
@@ -1302,10 +1378,10 @@ function navLists() {
   const sup = S.user && S.user.isSupervisor;
   if (staffNav()) {
     const work = WORK.filter(t => { const sec = sectionOf(t[0]); return sec ? sec.some(canSee) : isStaff(t[2]); }).map(t => [t[0], t[1], t[3]]);
-    return { work, me: [['home', 'My HR', 'me']].concat(sup ? [['myteam', 'My team', 'team']] : []) };
+    return { work, me: [['profile', 'My HR', 'me']].concat(sup ? [['myteam', 'My team', 'team']] : []) };
   }
-  return { work: [], me: [['home', T('Home'), 'home'], ['leave', T(attOn() ? 'Leave & attendance' : 'Leave'), 'leave'], ['payslips', T('Payslips'), 'pay'],
-    ['training', T('Training & reviews'), 'grow'], ['profile', T('Profile'), 'me']].concat(sup ? [['myteam', T('My team'), 'team']] : []) };
+  return { work: [], me: [['home', T('Home'), 'home'], ['profile', T('Profile'), 'me'], ['leave', T(attOn() ? 'Leave & attendance' : 'Leave'), 'leave'], ['payslips', T('Payslips'), 'pay'],
+    ['reviews', T('Reviews'), 'perf']].concat(sup ? [['myteam', T('My team'), 'team']] : []) };
 }
 const meTabs = () => navLists().me.map(([k, l]) => [k, l]);
 function sectionTabs(path) {
@@ -1558,6 +1634,7 @@ document.addEventListener('submit', e => { const f = e.target; if (f.dataset.for
    MY HR
    ===================================================================== */
 on(/^home$/, async () => {
+  if (staffNav()) { location.replace('#/profile'); return ''; } // staff: My HR opens on their profile
   hero(T(greeting()), `Hi, ${S.user.firstName || S.user.name}.`, [S.user.position, S.user.department].filter(Boolean).join(' · '));
   const h = await api('home'), lv = h.leave, ps = h.payslips, tr = h.training;
   const sup = h.teamPending !== null;
@@ -1568,21 +1645,18 @@ on(/^home$/, async () => {
   const pending = lv.requests.filter(r => r.Status === 'Pending');
   const card = installCard(true);
   return `
-  ${(h.feedback || []).length ? `<div class="callout row"><span><b>${h.feedback.length === 1 ? esc(h.feedback[0].Name) + ' — ' + T('your feedback was requested') : h.feedback.length + ' ' + T('colleagues need your feedback')}</b> ${T('Takes about 3 minutes. Your name stays hidden from them.')}</span><span class="sp"></span><a class="btn sm" href="${h.feedback.length === 1 ? '#/feedback/' + esc(h.feedback[0].PeerID) : '#/reviews'}">${T('Give feedback')}</a></div>` : ''}
-  ${sup && h.teamPending ? `<div class="callout row"><span><b>${h.teamPending} ${T(h.teamPending === 1 ? 'leave request is waiting for you' : 'leave requests are waiting for you')}</b> ${T('from your team.')}</span><span class="sp"></span><a class="btn sm" href="#/myteam">${T('Review now')}</a></div>` : ''}
   <div class="grid g3">
-    ${main.map((b, i) => `<div class="card ${i === 0 ? 'lead' : ''} stat"><div class="num">${b.Eligible ? cnt(b.Available) : '—'}<small>${b.Eligible ? T('days') : ''}</small></div><div class="eyebrow">${esc(b.Name)}</div><div class="meta">${b.Eligible ? `${num(b.Used)} ${T('used this year')}${b.Pending ? ` · ${num(b.Pending)} pending` : ''}` : (b.EligibleOn ? T('Starts') + ' ' + fd(b.EligibleOn) : T('Starts after regularization'))}</div></div>`).join('')}
+    ${main.map((b, i) => `<div class="card ${i === 0 ? 'lead' : ''} stat click" data-href="#/leave"><div class="num">${b.Eligible ? cnt(b.Available) : '—'}<small>${b.Eligible ? T('days') : ''}</small></div><div class="eyebrow">${esc(b.Name)}</div><div class="meta">${b.Eligible ? `${num(b.Used)} ${T('used this year')}${b.Pending ? ` · ${num(b.Pending)} pending` : ''}` : (b.EligibleOn ? T('Starts') + ' ' + fd(b.EligibleOn) : T('Starts after regularization'))}</div></div>`).join('')}
     <div class="card stat click" data-href="${latest ? '#/payslip/' + esc(latest.RunID) : '#/payslips'}"><div class="num m">${latest ? cnt(latest.NetPay, 'money') : '—'}</div><div class="eyebrow">${T('Latest net pay')}</div><div class="meta">${latest ? T('Paid') + ' ' + fd(latest.PayDate) : T('No payslips yet')}</div></div>
   </div>
-  <div class="row"><a class="btn" href="#/leave">${T('File leave')}</a>${attOn() ? `<a class="btn sec" href="#/attendance">${T('My attendance')}</a>` : ''}</div>
+  ${(h.feedback || []).length ? `<div class="callout row"><span><b>${h.feedback.length === 1 ? esc(h.feedback[0].Name) + ' — ' + T('your feedback was requested') : h.feedback.length + ' ' + T('colleagues need your feedback')}</b> ${T('Takes about 3 minutes. Your name stays hidden from them.')}</span><span class="sp"></span><a class="btn sm" href="${h.feedback.length === 1 ? '#/feedback/' + esc(h.feedback[0].PeerID) : '#/reviews'}">${T('Give feedback')}</a></div>` : ''}
+  ${sup && h.teamPending ? `<div class="callout row"><span><b>${h.teamPending} ${T(h.teamPending === 1 ? 'leave request is waiting for you' : 'leave requests are waiting for you')}</b> ${T('from your team.')}</span><span class="sp"></span><a class="btn sm" href="#/myteam">${T('Review now')}</a></div>` : ''}
+
   ${h.tasks.length || h.stores.length ? `<div class="grid g2">
     ${h.tasks.length ? `<div class="card lead"><div class="eyebrow">${T('To-do')}</div><h2 class="h2">${T('Things HR needs from you')}</h2><ul class="list">${h.tasks.map(t => taskItem(t, true)).join('')}</ul></div>` : ''}
     ${h.stores.length ? `<div class="card"><div class="eyebrow">${T('This week')}</div><h2 class="h2">${T('My stores')}</h2><ul class="list">${h.stores.map(s => `<li><div class="grow"><b>${esc(s.StoreName)}</b><span class="meta">${esc(s.Region || '')}</span></div><span class="days-mini">${dayDots(s.Days)}</span></li>`).join('')}</ul></div>` : ''}
   </div>` : ''}
-  <div class="grid g2">
-    <div class="card"><div class="eyebrow">Training</div><h2 class="h2">${T('Up next')}</h2>
-      ${open.length ? `<ul class="list">${open.map(t => `<li><div class="grow"><b>${esc(t.Title)}</b><span class="meta">Due ${fd(t.DueDate)}</span></div>${pill(t.DisplayStatus)}</li>`).join('')}</ul>` : nothing(T('You’re all caught up.'), T('New courses from HR show up here with their due dates.'))}
-    </div>
+  <div>
     <div class="card"><div class="eyebrow">Leave</div><h2 class="h2">${T('Requests & holidays')}</h2>
       ${pending.length || lv.holidays.length ? `<ul class="list">${pending.map(r => `<li><div class="grow"><b>${esc(r.TypeName)} · ${num(r.Days)} ${T(r.Days == 1 ? 'day' : 'days')}</b><span class="meta">${fd(r.StartDate)}${r.EndDate !== r.StartDate ? ' – ' + fd(r.EndDate) : ''}</span></div>${pill('Pending')}</li>`).join('')}
       ${lv.holidays.slice(0, 4).map(h => `<li><div class="grow"><b>${esc(h.Name)}</b><span class="meta">${fd(h.Date)}</span></div>${pill(h.Type === 'Regular' ? 'Regular holiday' : 'Special day', 'info')}</li>`).join('')}</ul>` : nothing(T('Nothing pending'), T('Requests you file and coming holidays show up here.'), `<a class="btn sec sm" href="#/leave">${T('File leave')}</a>`)}
@@ -1812,7 +1886,7 @@ async function docsView(empId) {
 }
 
 
-on(/^profile$/, async () => { hero('My HR', 'Profile'); return profileView(); });
+on(/^profile$/, async () => { hero('My HR', staffNav() ? `Hi, ${S.user.firstName || S.user.name}.` : 'Profile'); return profileView(); });
 const CAM = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
 const FIELD_GROUPS = [
   ['Contact', [['Email', 'Email', 'email'], ['Mobile', 'Mobile', 'tel'], ['Address', 'Address'], ['Birthdate', 'Birthdate', 'date']]],
@@ -1897,11 +1971,7 @@ async function profileView(empId) {
     <aside class="pf-side">
       ${show ? `<div class="card pf-details"><div class="pf-done">${ring}<div><b>${pct}%</b><span>${pct === 100 ? T('Details complete') : `${PERSONAL_FIELDS.length - filled} ${T('details missing')}`}</span></div></div>${groups}</div>` : ''}
       ${account}
-      ${!empId ? `<div class="card pf-settings"><div class="eyebrow">${T('Settings')}</div>
-        <div class="pf-set"><div><b>${T('Password')}</b><span>${T('Forgot it later? Use “Forgot your password?” on the log-in page.')}</span></div><button class="btn sec sm" data-act="changePassword">${T('Change')}</button></div>
-        <div class="pf-set"><div><b>${T('Language')}</b><span>${T('Choose how People Hub talks to you.')}</span></div><div class="seg" role="group"><button class="${LANG === 'en' ? 'on' : ''}" data-act="lang" data-l="en">English</button><button class="${LANG === 'tl' ? 'on' : ''}" data-act="lang" data-l="tl">Taglish</button></div></div>
-        <div class="pf-set"><div><b>${T('Appearance')}</b><span>${T('Auto follows your phone or computer setting.')}</span></div><div class="seg" role="group">${[['', 'Auto'], ['light', T('Light')], ['dark', T('Dark')]].map(([v, l]) => `<button class="${themePref() === v ? 'on' : ''}" data-act="themeSet" data-v="${v}">${l}</button>`).join('')}</div></div></div>
-        ${installCard(false)}` : ''}
+
     </aside>
   </div></div>`;
 }
@@ -1914,7 +1984,11 @@ ACT.resetPw = async a => {
   PEOPLE = null;
 };
 ACT.assignReq = async a => { const r = await api('assignRequired', { empId: a.dataset.emp }); toast(r.assigned ? `${r.assigned} required course(s) assigned.` : 'Already has every required course.'); route(); };
-ACT.lang = a => { try { localStorage.setItem('acaciaLang', a.dataset.l); } catch (e) { } setLang(); buildNav(); route(); toast(LANG === 'tl' ? 'Taglish na tayo.' : 'Switched to English.'); };
+ACT.acct = () => modal(`<div class="eyebrow">${esc(S.user.name)}</div><h2 class="h2">${T('Account')}</h2>
+  <div class="pf-set"><div><b>${T('Password')}</b><span>${T('Forgot it later? Use “Forgot your password?” on the log-in page.')}</span></div><button class="btn sec sm" data-act="changePassword">${T('Change password')}</button></div>
+  <div class="pf-set"><div><b>${T('Language')}</b><span>${T('Choose how People Hub talks to you.')}</span></div><div class="seg" role="group"><button class="${LANG === 'en' ? 'on' : ''}" data-act="lang" data-l="en">English</button><button class="${LANG === 'tl' ? 'on' : ''}" data-act="lang" data-l="tl">Taglish</button></div></div>
+  <div class="row"><span class="sp"></span><button class="btn sec" onclick="closeModal()">${T('Close')}</button></div>`);
+ACT.lang = a => { closeModal(); try { localStorage.setItem('acaciaLang', a.dataset.l); } catch (e) { } setLang(); buildNav(); route(); toast(LANG === 'tl' ? 'Taglish na tayo.' : 'Switched to English.'); };
 ACT.editGroup = async a => {
   const { p, empId } = PROFILE, e = p.employee, ed = e.Editable || [];
   const grp = FIELD_GROUPS.find(g => g[0] === a.dataset.g); if (!grp) return;
@@ -2023,8 +2097,8 @@ const SEV = { high: ['Do today', 'bad'], med: ['This week', 'warn'], low: ['When
 /* One colour per area, used by every block on the dashboard so a flag, a date and a number about the same thing read as related. */
 const AREA = { People: 'people', Hiring: 'people', Training: 'people', Leave: 'leave', Stores: 'stores', Payroll: 'pay', Records: 'rec', Cases: 'rec', Setup: 'misc' };
 const KIND_AREA = { Birthday: 'people', Anniversary: 'people', Start: 'people', 'Last day': 'people', Regularization: 'people', Review: 'people', Training: 'people',
-  Leave: 'leave', 'On leave': 'leave', Expires: 'rec', 'Contract ends': 'rec', Case: 'rec', Holiday: 'hol', Open: 'hol', Calendar: 'misc' };
-const AREA_NAME = { people: 'People', leave: 'Leave', stores: 'Stores', pay: 'Payroll', rec: 'Records', hol: 'Holidays', misc: 'Other' };
+  Leave: 'leave', 'On leave': 'leave', Expires: 'rec', 'Contract ends': 'rec', Case: 'rec', Holiday: 'hol', Open: 'hol', Calendar: 'cal' };
+const AREA_NAME = { people: 'People', leave: 'Leave', stores: 'Stores', pay: 'Payroll', rec: 'Records', hol: 'Holidays', cal: 'Company calendar', misc: 'Other' };
 const KIND_ICON = {};
 on(/^team\/overview$/, async () => { location.replace('#/team'); return ''; });
 const GLYPH = {
@@ -2078,7 +2152,7 @@ on(/^team$/, async () => {
     ${tile('people', '#/team/people', cnt(o.headcount, 'int'), 'Acacia staff', o.agency ? `+ ${o.agency} agency merchandisers` : '')}
     ${cv ? tile('stores', '#/team/stores', `${cnt(cv.staffed, 'int')}<small>/${cv.stores}</small>`, 'Stores staffed', [cv.empty.length ? cv.empty.length + ' with no one' : '', cv.uncovered ? cv.uncovered + ' short of people' : ''].filter(Boolean).join(' · ') || 'Every store staffed') : ''}
     ${tile('leave', '#/team/leave', cnt(o.pendingLeave || 0, 'int'), 'Leave to approve', o.onLeave.length ? `${o.onLeave.length} out today` : 'Everyone’s in')}
-    ${tile('people', '#/team/training', cnt(o.trainingOverdue.length, 'int'), 'Overdue training', o.regularization.length ? `${o.regularization.length} regularization${o.regularization.length === 1 ? '' : 's'} due` : '')}
+    ${tile('people', '#/team/people', cnt(o.regularization.length, 'int'), 'Regularizations due', 'Next 45 days')}
     ${tile('rec', '#/team/records', cnt(o.expiring.length, 'int'), 'Records to renew', mgr && o.openCases ? `${o.openCases} open case${o.openCases === 1 ? '' : 's'}` : '')}
   </div>
   ${!d.flags.length ? `<div class="dx-clear"><span>${I('<path d="M20 6 9 17l-5-5"/>')}</span><div><b>Nothing needs you right now.</b><p>No approvals, coverage gaps, expiring records or overdue tasks. The calendar below is what’s coming.</p></div></div>` : ''}
@@ -2176,7 +2250,7 @@ function filterPeople(list) {
   fitTables($('#pl'));
 }
 
-const PTABS = [['', 'Overview', 'Training'], ['leave', 'Leave', 'HR'], ['attendance', 'Attendance', 'HR'], ['pay', 'Payslips', 'Manager'], ['reviews', 'Reviews', 'Manager'], ['training', 'Training', 'Training'], ['product', 'Product training', 'Training'],
+const PTABS = [['', 'Overview', 'Training'], ['leave', 'Leave', 'HR'], ['attendance', 'Attendance', 'HR'], ['pay', 'Payslips', 'Manager'], ['reviews', 'Reviews', 'Manager'], ['product', 'Product training', 'Training'],
   ['checklist', 'Onboarding', 'HR'], ['records', 'Records', 'HR'], ['cases', 'Cases', 'Manager'], ['docs', 'Documents', 'HR']];
 on(/^team\/person\/([^/]+)(?:\/([a-z]+))?$/, async (id, tab = '') => {
   const list = await people();
@@ -2555,7 +2629,6 @@ const REPORTS = [
     ['attendance', 'Attendance summary', 'Days present, absences, lates, undertime and OT per person.', 'HR', 'range']]],
   ['Growth', 'grow', [
     ['product', 'Product training', 'Every merchandiser × brand × module: best score, result, date and tries.', 'Training', ''],
-    ['training', 'Staff courses', 'Every assignment with due date, status, completion and score.', 'Training', ''],
     ['reviews', 'Performance reviews', 'Scores, ratings and recommendations for reviews dated in the period.', 'Manager', 'range']]],
   ['Records and compliance', 'records', [
     ['expiring', 'Expiring records', 'Clearances, medicals and contracts that are expired, expiring or missing.', 'HR', ''],
@@ -2797,7 +2870,7 @@ on(/^myteam$/, async () => {
 });
 on(/^myteam\/([^/]+)\/review\/(new|edit)(?:\/([^/]+))?$/, async (id, mode, evalId) => evalEditor('lead', mode, id, evalId || null, ''));
 on(/^myteam\/product$/, async () => { hero('My HR', T('Product training'), T('Your merchandisers’ progress, module by module.')); return `<div class="row"><a class="link" href="#/myteam">← ${T('My team')}</a></div>` + await productMatrixView('myteam'); });
-const MTABS = [['', 'Overview'], ['leave', 'Leave'], ['attendance', 'Attendance'], ['training', 'Training'], ['product', 'Product training'], ['reviews', 'Reviews']];
+const MTABS = [['', 'Overview'], ['leave', 'Leave'], ['attendance', 'Attendance'], ['product', 'Product training'], ['reviews', 'Reviews']];
 on(/^myteam\/([^/]+)(?:\/([a-z]+))?(?:\/([^/]+))?$/, async (id, tab = '', evalId) => {
   const d = await api('myTeam'), p = d.people.find(x => x.EmpID === id);
   if (!p) throw new Error('That person isn’t in your team.');

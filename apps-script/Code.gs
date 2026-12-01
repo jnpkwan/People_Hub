@@ -2616,11 +2616,7 @@ function inbox_(req, user) {
     });
     rows_('LeaveRequests').forEach(function (r) { if (r.Status === 'Approved' && nm[r.EmpID] && r.EndDate >= t) C(r.StartDate < t ? t : r.StartDate, 'Leave', nm[r.EmpID] + ' on leave', r.LeaveCode + ' until ' + fmt(r.EndDate), '#/team/leave'); });
   }
-  // ---- Training (Training role and up)
-  var cm = courseMap_(), trOver = rows_('TrainingPlan').filter(function (x) { return nm[x.EmpID] && isActive_(emp_(x.EmpID), t) && ['Completed', 'Waived'].indexOf(x.Status) < 0 && isIso_(x.DueDate) && x.DueDate < t; });
-  if (trOver.length) F('med', 'Training', plural(trOver.length, 'training assignment') + ' overdue', '', '#/team/training', 'Open', trOver.map(function (x) { return nm[x.EmpID] + ' · ' + ((cm[x.CourseID] || {}).Title || x.CourseID); }));
-  var trSoon = {}; rows_('TrainingPlan').forEach(function (x) { if (nm[x.EmpID] && ['Completed', 'Waived'].indexOf(x.Status) < 0 && isIso_(x.DueDate) && x.DueDate >= t && x.DueDate <= wk) (trSoon[x.DueDate] = trSoon[x.DueDate] || []).push(nm[x.EmpID]); });
-  Object.keys(trSoon).forEach(function (k) { C(k, 'Training', plural(trSoon[k].length, 'training') + ' due', trSoon[k].slice(0, 4).join(', '), '#/team/training'); });
+  // Staff courses are retired from the workspace; product training lives on its own page.
   // ---- Holidays, birthdays, anniversaries
   var hol = allHolidays_(); Object.keys(hol).forEach(function (k) { var h = hol[k];
     if (h.Observed) C(k, 'Holiday', h.Name, h.Type === 'Regular' ? 'Regular holiday · double pay if worked' : 'Special non-working day', '');
