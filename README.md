@@ -1,4 +1,4 @@
-# Acacia People Portal — setup
+# Acacia People Hub — setup
 
 Two files run the whole thing:
 
@@ -43,6 +43,20 @@ Then:
 - **HR System → Set an employee’s password…** for yourself (PortalRole = Admin). The Employee ID is the username. Passwords: 8+ characters, at least one letter and one number, no spaces, can’t contain the Employee ID.
 - Everyone else: Portal → Team → People → person → **Issue password**. The portal shows a one-time temporary password; they choose their own on first login.
 - **HR System → Create missing Drive folders** makes `EmpID — Last, First` with Onboarding / Memos / Contracts / Offboarding / _HR Only. Employees download through the portal (no Google account needed). Folders starting with `_` are hidden from them.
+
+## Daily backup
+
+In the Sheet: **HR System → Turn on daily backup (keeps 30 days)**. Every night around 2 AM a full copy of the Sheet goes to a “People Hub backups” folder next to it; copies older than 30 days are deleted. **Back up now** makes an extra copy any time. The Team dashboard shows the last backup. To restore, open a backup copy and copy the tabs you need back.
+
+## Everyday data entry (no Sheet editing needed)
+
+- **Employees update their own** contact details, emergency contact, government IDs and bank from Profile → Edit, and upload a headshot.
+- **HR** adds new hires (Team → People → Add employee), edits employment details, and records promotions, transfers and raises (person → Record a change).
+- Every change lands in the **ChangeLog** tab: who, what, before and after.
+
+## Reports
+
+Team → Reports downloads Excel files: directory, headcount, role and pay history, leave balances, leave requests, attendance summary, training status, reviews, and the change log. Numbers stay numbers, IDs and phone numbers stay text, so nothing turns into scientific notation.
 
 ## Who sees what
 

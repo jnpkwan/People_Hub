@@ -46,13 +46,15 @@ var SCHEMA = {
   Courses: ['CourseID', 'Title', 'Category', 'Provider', 'DurationHours', 'DefaultDueDays', 'RequiredFor', 'Notes'],
   TrainingPlan: ['ItemID', 'EmpID', 'CourseID', 'AssignedDate', 'DueDate', 'Status', 'CompletedDate', 'Score', 'CertificateURL', 'Notes', 'AssignedBy'],
   TaxTable: ['Frequency', 'Over', 'BaseTax', 'Rate'],
-  Settings: ['Key', 'Value', 'Notes']
+  Settings: ['Key', 'Value', 'Notes'],
+  Photos: ['EmpID', 'Thumb', 'Photo', 'UpdatedAt', 'UpdatedBy'],
+  ChangeLog: ['ChangedAt', 'EmpID', 'Field', 'OldValue', 'NewValue', 'ChangedBy']
 };
 
 // Columns kept as plain text so Sheets never turns "0012" into 12, an SSS number into 1.2E+10, or "08:00" into a time.
 var TEXT_COLS = { EmpID: 1, ReqID: 1, RunID: 1, EvalID: 1, ItemID: 1, CourseID: 1, Code: 1, LeaveCode: 1, SupervisorID: 1,
   TIN: 1, SSS: 1, PhilHealth: 1, PagIBIG: 1, BankAccount: 1, Mobile: 1, EmergencyPhone: 1, TimeIn: 1, TimeOut: 1,
-  ShiftStart: 1, ShiftEnd: 1, WorkDays: 1, PasswordHash: 1, PasswordSalt: 1, Lines: 1 };
+  ShiftStart: 1, ShiftEnd: 1, WorkDays: 1, PasswordHash: 1, PasswordSalt: 1, Lines: 1, Thumb: 1, Photo: 1 };
 var TIME_COLS = { TimeIn: 1, TimeOut: 1, ShiftStart: 1, ShiftEnd: 1 };
 
 var DROPDOWNS = {
@@ -103,7 +105,9 @@ var SETTINGS_DEFAULTS = [
   ['LeaveGoLive', '2026-01-01', 'Leave is accrued from this date. Enter balances carried in from before it as LeaveAdjustments dated on this date.'],
   ['DriveRootFolderId', '', 'Folder holding one subfolder per employee. Paste the ID from the folder’s URL.'],
   ['DocSubfolders', 'Onboarding,Memos,Contracts,Offboarding,_HR Only', 'Made inside each employee folder. Folders starting with _ are hidden from the employee.'],
-  ['SessionHours', '6', 'Login length. Max 6.']
+  ['SessionHours', '6', 'Login length. Max 6.'],
+  ['BackupFolderId', '', 'Filled in by HR System → Turn on daily backup.'],
+  ['LastBackup', '', 'Written by the nightly backup.']
 ];
 
 // ===========================================================================
@@ -186,7 +190,13 @@ var ACTIONS = {
   updateTraining: A_(updateTraining_, { role: 'Training', write: true }),
 
   docs: A_(docs_),
-  doc: A_(doc_)
+  doc: A_(doc_),
+  uploadPhoto: A_(uploadPhoto_, { write: true }),
+  updateProfile: A_(updateProfile_, { write: true }),
+  addEmployee: A_(addEmployee_, { role: 'HR', write: true }),
+  addHistory: A_(addHistory_, { role: 'HR', write: true }),
+  report: A_(report_, { role: 'Training' }),
+  removePhoto: A_(removePhoto_, { write: true })
 };
 
 // ===========================================================================
@@ -354,7 +364,7 @@ function normDate_(v) {
 
 function people_() {
   return memo_('people', function () {
-    var hist = groupBy_(rows_('History').filter(function (h) { return h.EmpID && isIso_(h.EffectiveDate); }), 'EmpID');
+    var hist = groupBy_(rows_('History').filter(function (h) { return h.EmpID && (isIso_(h.EffectiveDate) || h.EffectiveDate === ''); }), 'EmpID');
     Object.keys(hist).forEach(function (k) { hist[k].sort(function (a, b) { return a.EffectiveDate < b.EffectiveDate ? -1 : 1; }); });
     return rows_('Employees').filter(function (e) { return e.EmpID; }).map(function (e) {
       e._hist = hist[e.EmpID] || [];
@@ -375,7 +385,7 @@ function compAsOf_(e, date) {
   e._hist.forEach(function (h) { if (h.EffectiveDate <= date) c = h; });
   return c;
 }
-function isActive_(e, date) { return !!e.HireDate && e.HireDate <= date && (!e.SeparationDate || e.SeparationDate >= date); }
+function isActive_(e, date) { return (!e.HireDate || e.HireDate <= date) && (!e.SeparationDate || e.SeparationDate >= date); }
 function name_(e) { return [e.FirstName, e.LastName].filter(Boolean).join(' '); }
 function role_(e) { return ROLE_RANK[e.PortalRole] ? e.PortalRole : 'Employee'; }
 function workdays_(e) {
@@ -444,7 +454,7 @@ function session_(token) {
 
 function userInfo_(e) {
   var s = summary_(e, false);
-  return { empId: e.EmpID, name: s.Name, firstName: e.FirstName, role: role_(e), position: s.Position, level: s.Level, department: s.Department };
+  return { empId: e.EmpID, name: s.Name, firstName: e.FirstName, role: role_(e), position: s.Position, level: s.Level, department: s.Department, thumb: thumbs_()[e.EmpID.toUpperCase()] || '' };
 }
 
 function login_(req) {
@@ -528,12 +538,17 @@ function profile_(req, user) {
     if (seePay) { o.PayType = h.PayType; o.BasicRate = h.BasicRate; o.Allowance = h.Allowance; }
     return o;
   }).reverse();
+  base.Photo = photo_(e.EmpID);
+  base.CanEditPhoto = self || hr;
+  base.Editable = hr ? HR_FIELDS.concat(user.role === 'Admin' ? ['PortalRole'] : []) : (self ? SELF_FIELDS : []);
+  if (hr) { base.MiddleName = e.MiddleName; base.SupervisorID = e.SupervisorID; }
   return { employee: base, history: history, canSeePay: seePay };
 }
 
 function employees_(req, user) {
   var withPay = isStaff_(user, 'HR');
-  return people_().map(function (e) { return summary_(e, withPay); })
+  var th = thumbs_();
+  return people_().map(function (e) { var o = summary_(e, withPay); o.Thumb = th[e.EmpID.toUpperCase()] || ''; return o; })
     .sort(function (a, b) { return (b.Active - a.Active) || levelRank_(a.Level) - levelRank_(b.Level) || String(a.LastName).localeCompare(String(b.LastName)); });
 }
 
@@ -1235,7 +1250,7 @@ function dashboard_(req, user) {
   var evals = rows_('Evaluations');
   var regularization = [], evalsDue = [];
   act.forEach(function (e) {
-    if (!/probation/i.test(e.EmploymentStatus) || e.RegularizationDate) return;
+    if (!e.HireDate || !/probation/i.test(e.EmploymentStatus) || e.RegularizationDate) return;
     var due = addMonths_(e.HireDate, probMonths);
     if (due <= soon) regularization.push({ EmpID: e.EmpID, Name: name_(e), Due: due, Overdue: due < t });
     [[3, '3rd'], [5, '5th']].forEach(function (p) {
@@ -1260,11 +1275,230 @@ function dashboard_(req, user) {
     trainingOverdue: overdue.sort(function (a, b) { return a.DueDate < b.DueDate ? -1 : 1; }),
     birthdays: act.filter(function (e) { return isIso_(e.Birthdate) && e.Birthdate.slice(5, 7) === mo; })
       .map(function (e) { return { Name: name_(e), Day: e.Birthdate.slice(5) }; }).sort(function (a, b) { return a.Day < b.Day ? -1 : 1; }),
-    anniversaries: act.filter(function (e) { return e.HireDate.slice(5, 7) === mo && e.HireDate.slice(0, 4) < t.slice(0, 4); })
+    anniversaries: act.filter(function (e) { return isIso_(e.HireDate) && e.HireDate.slice(5, 7) === mo && e.HireDate.slice(0, 4) < t.slice(0, 4); })
       .map(function (e) { return { Name: name_(e), Day: e.HireDate.slice(5), Years: +t.slice(0, 4) - +e.HireDate.slice(0, 4) }; }),
     noPassword: act.filter(function (e) { return !e.PasswordHash; }).length,
-    noDrive: act.filter(function (e) { return !e.DriveFolderURL; }).length
+    noDrive: act.filter(function (e) { return !e.DriveFolderURL; }).length,
+    lastBackup: isStaff_(user) ? S_('LastBackup') : null
   };
+}
+
+// ===========================================================================
+// SELF-SERVICE & HR DATA ENTRY (every change is written to ChangeLog)
+// ===========================================================================
+
+var SELF_FIELDS = ['Email', 'Mobile', 'Birthdate', 'Address', 'EmergencyContact', 'EmergencyPhone', 'TIN', 'SSS', 'PhilHealth', 'PagIBIG', 'BankName', 'BankAccount'];
+var HR_FIELDS = SELF_FIELDS.concat(['FirstName', 'MiddleName', 'LastName', 'EmploymentStatus', 'HireDate', 'RegularizationDate', 'SeparationDate',
+  'SeparationReason', 'SupervisorID', 'WorkDays', 'ShiftStart', 'ShiftEnd', 'DriveFolderURL', 'Notes']);
+var DATE_FIELDS = { Birthdate: 1, HireDate: 1, RegularizationDate: 1, SeparationDate: 1, EffectiveDate: 1 };
+
+function cleanField_(k, v) {
+  v = v === null || v === undefined ? '' : String(v).trim();
+  if (v.length > 300) fail_(k + ' is too long.');
+  if (DATE_FIELDS[k] && v && !isIso_(v)) fail_(k + ' must be a valid date.');
+  if ((k === 'ShiftStart' || k === 'ShiftEnd') && v) { var t = normTime_(v); if (!t) fail_(k + ' must be a time like 08:00.'); v = t; }
+  if (k === 'Email' && v && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) fail_('Email doesn’t look right.');
+  if (k === 'SupervisorID' && v) v = emp_(v).EmpID;
+  if (k === 'EmploymentStatus' && v && DROPDOWNS.Employees.EmploymentStatus.indexOf(v) < 0) fail_('Pick an employment status from the list.');
+  if (k === 'PortalRole' && v && DROPDOWNS.Employees.PortalRole.indexOf(v) < 0) fail_('Unknown portal role.');
+  return v;
+}
+
+function logChanges_(empId, before, after, by) {
+  var rows = [];
+  Object.keys(after).forEach(function (k) {
+    var o = before[k] === undefined ? '' : String(before[k]), n = String(after[k]);
+    if (o !== n) rows.push({ ChangedAt: now_(), EmpID: empId, Field: k, OldValue: o, NewValue: n, ChangedBy: by });
+  });
+  if (rows.length) append_('ChangeLog', rows);
+  return rows.length;
+}
+
+function updateProfile_(req, user) {
+  var id = target_(req, user, 'HR'), e = emp_(id), f = req.fields || {};
+  var allowed = isStaff_(user) ? HR_FIELDS.slice() : SELF_FIELDS.slice();
+  if (user.role === 'Admin') allowed.push('PortalRole');
+  if (f.SupervisorID && String(f.SupervisorID).toUpperCase() === e.EmpID.toUpperCase()) fail_('Someone can’t report to themselves.');
+  var ch = {};
+  Object.keys(f).forEach(function (k) {
+    if (allowed.indexOf(k) < 0) fail_('You can’t change ' + k + '. Ask HR.');
+    ch[k] = cleanField_(k, f[k]);
+  });
+  if (!Object.keys(ch).length) fail_('Nothing to save.');
+  var n = logChanges_(e.EmpID, e, ch, user.empId);
+  if (n) update_('Employees', e, ch);
+  return { changed: n };
+}
+
+function nextId_(first, last) {
+  var base = (String(first).split(/\s+/)[0] + String(last).replace(/\s+/g, '')).toLowerCase().replace(/[^a-z0-9]/g, '') || 'emp';
+  var taken = {}; people_().forEach(function (p) { taken[p.EmpID.toLowerCase()] = 1; });
+  var id = base, i = 2;
+  while (taken[id]) id = base + (i++);
+  return id;
+}
+
+function histRow_(id, h) {
+  var o = { EmpID: id };
+  ['EffectiveDate', 'Position', 'Level', 'Department', 'Location', 'PayType', 'BasicRate', 'Allowance', 'Reason', 'Notes'].forEach(function (k) {
+    var v = h[k] === undefined || h[k] === null ? '' : String(h[k]).trim();
+    if (k === 'EffectiveDate' && v && !isIso_(v)) fail_('Effective date must be a valid date.');
+    if (k === 'Level' && v && LEVELS.indexOf(v) < 0) fail_('Pick a level from the list.');
+    if (k === 'PayType' && v && ['Monthly', 'Daily'].indexOf(v) < 0) fail_('Pay type is Monthly or Daily.');
+    if ((k === 'BasicRate' || k === 'Allowance') && v !== '') { var n = num_(v, NaN); if (isNaN(n) || n < 0) fail_(k + ' must be a number.'); v = n; }
+    o[k] = v;
+  });
+  if (!o.Position) fail_('Enter the position.');
+  return o;
+}
+
+function addEmployee_(req, user) {
+  var f = req.fields || {}, h = req.history || {};
+  if (!String(f.FirstName || '').trim() || !String(f.LastName || '').trim()) fail_('First and last name are required.');
+  var id = String(f.EmpID || '').trim() || nextId_(f.FirstName, f.LastName);
+  if (!/^[A-Za-z0-9._-]{2,40}$/.test(id)) fail_('Employee ID can use letters, numbers, dot, dash or underscore.');
+  if (people_().some(function (p) { return p.EmpID.toLowerCase() === id.toLowerCase(); })) fail_('Employee ID ' + id + ' is already taken.');
+  var row = { EmpID: id, PortalRole: 'Employee', MustChangePassword: 'Y' };
+  HR_FIELDS.forEach(function (k) { if (f[k] !== undefined && f[k] !== '') row[k] = cleanField_(k, f[k]); });
+  if (user.role === 'Admin' && f.PortalRole) row.PortalRole = cleanField_('PortalRole', f.PortalRole);
+  var hist = histRow_(id, h);
+  if (!hist.EffectiveDate && row.HireDate) hist.EffectiveDate = row.HireDate;
+  if (!hist.Reason) hist.Reason = 'Hire';
+  append_('Employees', [row]);
+  append_('History', [hist]);
+  append_('ChangeLog', [{ ChangedAt: now_(), EmpID: id, Field: 'Created', OldValue: '', NewValue: name_(row), ChangedBy: user.empId }]);
+  return { empId: id };
+}
+
+function addHistory_(req, user) {
+  var e = emp_(req.empId), h = histRow_(e.EmpID, req.history || {});
+  if (!h.EffectiveDate) fail_('Enter the effective date.');
+  if (!h.Reason) fail_('Pick a reason.');
+  append_('History', [h]);
+  append_('ChangeLog', [{ ChangedAt: now_(), EmpID: e.EmpID, Field: 'History', OldValue: '', NewValue: h.EffectiveDate + ' ' + h.Reason + ': ' + h.Position, ChangedBy: user.empId }]);
+  return true;
+}
+
+// ===========================================================================
+// REPORTS (rows + typed columns; the portal turns them into .xlsx)
+// ===========================================================================
+
+function report_(req, user) {
+  var type = req.type, t = today_(), hr = isStaff_(user);
+  if (!hr && type !== 'training') fail_('You don’t have access to that report.');
+  var C = function (k, l, ty) { return { k: k, l: l, t: ty || 'text' }; };
+  var act = people_().filter(function (e) { return req.includeSeparated || isActive_(e, t); });
+  var from = isIso_(req.from) ? req.from : t.slice(0, 8) + '01', to = isIso_(req.to) ? req.to : t;
+  var out;
+  if (type === 'directory') {
+    out = { title: 'Employee directory', columns: [C('EmpID', 'Employee ID'), C('LastName', 'Last name'), C('FirstName', 'First name'), C('MiddleName', 'Middle'),
+      C('Position', 'Position'), C('Level', 'Level'), C('Department', 'Department'), C('Location', 'Location'), C('EmploymentStatus', 'Status'),
+      C('HireDate', 'Hired', 'date'), C('RegularizationDate', 'Regularized', 'date'), C('SeparationDate', 'Separated', 'date'), C('Tenure', 'Tenure'), C('Supervisor', 'Supervisor'),
+      C('Email', 'Email'), C('Mobile', 'Mobile'), C('Birthdate', 'Birthdate', 'date'), C('Address', 'Address'), C('EmergencyContact', 'Emergency contact'), C('EmergencyPhone', 'Emergency phone'),
+      C('TIN', 'TIN'), C('SSS', 'SSS'), C('PhilHealth', 'PhilHealth'), C('PagIBIG', 'Pag-IBIG'), C('BankName', 'Bank'), C('BankAccount', 'Bank account'),
+      C('PayType', 'Pay type'), C('BasicRate', 'Basic rate', 'money'), C('Allowance', 'Allowance', 'money'), C('PortalRole', 'Portal role')],
+      rows: act.map(function (e) { var s = summary_(e, true); ['MiddleName', 'Birthdate', 'Address', 'EmergencyContact', 'EmergencyPhone', 'TIN', 'SSS', 'PhilHealth', 'PagIBIG', 'BankName', 'BankAccount'].forEach(function (k) { s[k] = e[k]; }); return s; }) };
+  } else if (type === 'headcount') {
+    var m = {};
+    act.forEach(function (e) { var s = summary_(e, false), k = (s.Department || 'Unassigned') + '|' + (s.Level || 'Unassigned'); m[k] = (m[k] || 0) + 1; });
+    out = { title: 'Headcount by department and level', columns: [C('Department', 'Department'), C('Level', 'Level'), C('Count', 'Headcount', 'num')],
+      rows: Object.keys(m).sort().map(function (k) { var p = k.split('|'); return { Department: p[0], Level: p[1], Count: m[k] }; }) };
+  } else if (type === 'history') {
+    var names = {}; people_().forEach(function (e) { names[e.EmpID] = name_(e); });
+    out = { title: 'Role and pay history', columns: [C('EmpID', 'Employee ID'), C('Name', 'Name'), C('EffectiveDate', 'Effective', 'date'), C('Reason', 'Reason'), C('Position', 'Position'), C('Level', 'Level'),
+      C('Department', 'Department'), C('Location', 'Location'), C('PayType', 'Pay type'), C('BasicRate', 'Basic rate', 'money'), C('Allowance', 'Allowance', 'money'), C('Notes', 'Notes')],
+      rows: rows_('History').filter(function (h) { return h.EmpID; }).map(function (h) { var o = clean_(h); o.Name = names[h.EmpID] || ''; return o; })
+        .sort(function (a, b) { return a.Name.localeCompare(b.Name) || (a.EffectiveDate < b.EffectiveDate ? -1 : 1); }) };
+  } else if (type === 'leaveBalances') {
+    var rowsLB = [];
+    act.forEach(function (e) { var s = summary_(e, false); balances_(e, t).forEach(function (b) { if (b.RequiresBalance) rowsLB.push({ EmpID: e.EmpID, Name: s.Name, Department: s.Department, Leave: b.Name,
+      Eligible: b.Eligible ? 'Yes' : (b.EligibleOn ? 'From ' + b.EligibleOn : 'After regularization'), CarriedIn: b.Opening + b.Adjustments, Earned: b.Earned, Used: b.Used, Pending: b.Pending, Available: b.Available }); }); });
+    out = { title: 'Leave balances as of ' + t, columns: [C('EmpID', 'Employee ID'), C('Name', 'Name'), C('Department', 'Department'), C('Leave', 'Leave type'), C('Eligible', 'Eligible'),
+      C('CarriedIn', 'Carried in', 'num'), C('Earned', 'Earned', 'num'), C('Used', 'Used', 'num'), C('Pending', 'Pending', 'num'), C('Available', 'Available', 'num')], rows: rowsLB };
+  } else if (type === 'leaveRequests') {
+    var types = {}; leaveTypes_().forEach(function (x) { types[x.Code] = x.Name; });
+    var nm = {}; people_().forEach(function (e) { nm[e.EmpID] = name_(e); });
+    out = { title: 'Leave requests ' + from + ' to ' + to, columns: [C('EmpID', 'Employee ID'), C('Name', 'Name'), C('Type', 'Leave type'), C('StartDate', 'From', 'date'), C('EndDate', 'To', 'date'),
+      C('Days', 'Days', 'num'), C('Reason', 'Reason'), C('Status', 'Status'), C('FiledAt', 'Filed'), C('DecidedBy', 'Decided by'), C('DecidedAt', 'Decided'), C('DecisionNote', 'Note')],
+      rows: rows_('LeaveRequests').filter(function (r) { return r.StartDate <= to && (r.EndDate || r.StartDate) >= from; })
+        .map(function (r) { var o = clean_(r); o.Name = nm[r.EmpID] || ''; o.Type = types[r.LeaveCode] || r.LeaveCode; return o; }) };
+  } else if (type === 'attendance') {
+    out = { title: 'Attendance summary ' + from + ' to ' + to, columns: [C('EmpID', 'Employee ID'), C('Name', 'Name'), C('Department', 'Department'), C('Present', 'Days present', 'num'),
+      C('Absent', 'Absences', 'num'), C('Leave', 'Days on leave', 'num'), C('Late', 'Days late', 'num'), C('LateMins', 'Late minutes', 'num'), C('UndertimeMins', 'Undertime minutes', 'num'), C('OTHours', 'OT hours', 'num')],
+      rows: act.map(function (e) { var a = attendance_({ empId: e.EmpID, from: from, to: to }, { empId: e.EmpID, role: 'Admin' }).summary, s = summary_(e, false);
+        return { EmpID: e.EmpID, Name: s.Name, Department: s.Department, Present: a.present, Absent: a.absent, Leave: a.leave, Late: a.late, LateMins: a.lateMins, UndertimeMins: a.undertimeMins, OTHours: a.otHours }; }) };
+  } else if (type === 'training') {
+    var o2 = trainingOverview_();
+    out = { title: 'Training status', columns: [C('Name', 'Employee'), C('Department', 'Department'), C('Title', 'Course'), C('Category', 'Category'), C('AssignedDate', 'Assigned', 'date'),
+      C('DueDate', 'Due', 'date'), C('DisplayStatus', 'Status'), C('CompletedDate', 'Completed', 'date'), C('Score', 'Score', 'num'), C('CertificateURL', 'Certificate')], rows: o2.items };
+  } else if (type === 'reviews') {
+    var r2 = evalReport_({ from: req.from, to: req.to, includeDrafts: true });
+    out = { title: 'Performance reviews', columns: [C('Name', 'Employee'), C('Position', 'Position'), C('Level', 'Level'), C('Department', 'Department'), C('Type', 'Review'),
+      C('PeriodFrom', 'Period from', 'date'), C('PeriodTo', 'Period to', 'date'), C('EvalDate', 'Reviewed', 'date'), C('Evaluator', 'Evaluator'), C('OverallScore', 'Score', 'num'), C('Rating', 'Rating'),
+      C('Recommendation', 'Recommendation'), C('Status', 'Status'), C('AcknowledgedAt', 'Acknowledged')], rows: r2.rows };
+  } else if (type === 'changes') {
+    out = { title: 'Profile change log', columns: [C('ChangedAt', 'When'), C('EmpID', 'Employee ID'), C('Field', 'Field'), C('OldValue', 'Was'), C('NewValue', 'Now'), C('ChangedBy', 'Changed by')],
+      rows: rows_('ChangeLog').map(clean_).reverse() };
+  } else fail_('Unknown report.');
+  out.columns.forEach(function (c) { out.rows.forEach(function (r) { if (r[c.k] === undefined) r[c.k] = ''; }); });
+  out.company = S_('CompanyName'); out.generated = now_();
+  return out;
+}
+
+// ===========================================================================
+// HEADSHOTS (small JPEGs kept in the Photos tab: Thumb ~96px, Photo ~320px)
+// ===========================================================================
+
+function photoSheet_() {
+  var sh = ss_().getSheetByName('Photos');
+  if (!sh) fail_('Missing tab “Photos”. Run HR System → Set up / repair tabs.');
+  return sh;
+}
+function photoHeaders_(sh) { return sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(function (h) { return String(h).trim(); }); }
+
+function thumbs_() {
+  return memo_('thumbs', function () {
+    var m = {}, sh = ss_().getSheetByName('Photos');
+    if (!sh || sh.getLastRow() < 2) return m;
+    var h = photoHeaders_(sh), ci = h.indexOf('EmpID'), ti = h.indexOf('Thumb');
+    if (ci < 0 || ti < 0) return m;
+    sh.getRange(2, 1, sh.getLastRow() - 1, Math.max(ci, ti) + 1).getValues().forEach(function (r) {
+      if (r[ci]) m[String(r[ci]).trim().toUpperCase()] = String(r[ti] || '');
+    });
+    return m;
+  });
+}
+
+function photoRow_(empId) {
+  var sh = ss_().getSheetByName('Photos');
+  if (!sh || sh.getLastRow() < 2) return null;
+  var h = photoHeaders_(sh), ci = h.indexOf('EmpID');
+  var hit = sh.getRange(2, ci + 1, sh.getLastRow() - 1, 1).createTextFinder(empId).matchEntireCell(true).matchCase(false).findNext();
+  if (!hit) return null;
+  var vals = sh.getRange(hit.getRow(), 1, 1, h.length).getValues()[0], o = { _row: hit.getRow() };
+  h.forEach(function (k, i) { o[k] = vals[i]; });
+  return o;
+}
+function photo_(empId) { var r = photoRow_(empId); return r ? String(r.Photo || '') : ''; }
+
+function uploadPhoto_(req, user) {
+  var id = target_(req, user, 'HR');
+  var img = function (s, max) { return typeof s === 'string' && s.length < max && /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(s); };
+  if (!img(req.photo, 49000) || !img(req.thumb, 12000)) fail_('That photo couldn’t be saved. Try a different image.');
+  var sh = photoSheet_(), h = photoHeaders_(sh), r = photoRow_(id);
+  var o = { EmpID: id, Thumb: req.thumb, Photo: req.photo, UpdatedAt: now_(), UpdatedBy: user.empId };
+  var row = h.map(function (k) { return o[k] === undefined ? '' : o[k]; });
+  if (r) sh.getRange(r._row, 1, 1, h.length).setValues([row]);
+  else sh.getRange(sh.getLastRow() + 1, 1, 1, h.length).setValues([row]);
+  delete MEMO.thumbs;
+  return { thumb: req.thumb };
+}
+
+function removePhoto_(req, user) {
+  var id = target_(req, user, 'HR'), r = photoRow_(id);
+  if (r) { var sh = photoSheet_(); sh.getRange(r._row, 1, 1, sh.getLastColumn()).clearContent(); }
+  delete MEMO.thumbs;
+  return true;
 }
 
 // ===========================================================================
@@ -1333,6 +1567,8 @@ function onOpen() {
     .addItem('Set up / repair tabs', 'setup')
     .addItem('Set an employee’s password…', 'menuSetPassword')
     .addItem('Create missing Drive folders', 'createDriveFolders')
+    .addItem('Turn on daily backup (keeps 30 days)', 'turnOnDailyBackup')
+    .addItem('Back up now', 'dailyBackup')
     .addSeparator()
     .addItem('Load demo data', 'seedDemo')
     .addItem('Remove demo data', 'removeDemo')
@@ -1441,6 +1677,46 @@ function menuSetPassword() {
   validPassword_(pw, e.EmpID, role_(e));
   setPassword_(e, pw, !admin);
   ui.alert('Password set for ' + name_(e) + '.' + (admin ? '' : ' They’ll be asked to change it when they first log in.'));
+}
+
+// ===========================================================================
+// DAILY BACKUP: a full copy of this Sheet every night, last 30 days kept
+// ===========================================================================
+
+function setSetting_(k, v) {
+  var r = rows_('Settings').filter(function (x) { return x.Key === k; })[0];
+  if (r) update_('Settings', r, { Value: v }); else append_('Settings', [{ Key: k, Value: v, Notes: '' }]);
+}
+
+function backupFolder_(file) {
+  var id = S_('BackupFolderId');
+  if (id) { try { return DriveApp.getFolderById(id); } catch (x) {} }
+  var parents = file.getParents(), parent = parents.hasNext() ? parents.next() : DriveApp.getRootFolder();
+  var f = parent.createFolder(file.getName() + ' backups');
+  setSetting_('BackupFolderId', f.getId());
+  return f;
+}
+
+function dailyBackup() {
+  MEMO = {};
+  var file = DriveApp.getFileById(ss_().getId()), folder = backupFolder_(file);
+  var stamp = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HHmm');
+  file.makeCopy(file.getName() + ' — backup ' + stamp, folder);
+  var cutoff = new Date(Date.now() - 30 * 24 * 3600 * 1000), it = folder.getFiles(), removed = 0;
+  while (it.hasNext()) {
+    var f = it.next();
+    if (f.getName().indexOf(' — backup ') >= 0 && f.getDateCreated() < cutoff) { f.setTrashed(true); removed++; }
+  }
+  MEMO = {};
+  setSetting_('LastBackup', stamp + (removed ? ' · removed ' + removed + ' older than 30 days' : ''));
+}
+
+function turnOnDailyBackup() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'dailyBackup') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('dailyBackup').timeBased().everyDays(1).atHour(2).inTimezone(TZ).create();
+  dailyBackup();
+  SpreadsheetApp.getUi().alert('Daily backup is on. Every night around 2 AM a full copy of this Sheet goes to the “' +
+    ss_().getName() + ' backups” folder next to it. Copies older than 30 days are deleted. The first copy was just made.');
 }
 
 function createDriveFolders() {
@@ -1556,6 +1832,7 @@ function removeDemo() {
   ['Employees', 'History', 'LeaveRequests', 'LeaveAdjustments', 'Attendance', 'PayAdjustments', 'Payslips', 'TrainingPlan', 'Evaluations']
     .forEach(function (t) { rewrite_(t, function (r) { return !isDemo(r.EmpID); }, []); });
   rewrite_('EvalScores', function (r) { return !demoEvals[r.EvalID]; }, []);
+  rewrite_('Photos', function (r) { return !isDemo(r.EmpID); }, []);
   var live = {}; rows_('Payslips').forEach(function (p) { live[p.RunID] = 1; });
   rewrite_('PayrollRuns', function (r) { return live[r.RunID]; }, []);
   MEMO = {};
