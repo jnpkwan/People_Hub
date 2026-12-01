@@ -303,6 +303,9 @@ nav.tabs a{border-bottom:0!important;padding-bottom:16px}
 .av-xl{width:132px;height:132px;font-size:42px;box-shadow:0 0 0 4px var(--white),var(--shadow)}
 .whocell{display:flex;align-items:center;gap:12px;min-width:0}
 .card.wcard{box-shadow:inset 4px 0 0 var(--red),var(--shadow)}.card.wcard .eyebrow{color:var(--red700)}
+.ye-bar{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px;margin:18px 0 8px}.ye-bar .field{margin:0;min-width:220px}
+.ye td,.ye th{white-space:nowrap}.ye .ye-g{box-shadow:inset 1px 0 0 var(--silver)}.tw.scroll{overflow-x:auto}.ye th,.ye td{padding-left:8px;padding-right:8px}.ye td:first-child{white-space:normal;min-width:150px}.ye .ye-in{width:62px;padding:6px 7px;text-align:right;font-variant-numeric:tabular-nums}
+.ye-warn{color:var(--red700);font-size:14px;font-weight:600}.ye td.bad{color:var(--red);font-weight:700}.ye thead tr:first-child th{border-bottom:0}
 .co-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:12px;margin-top:16px}
 .co-t{display:flex;align-items:center;gap:12px;text-align:left;padding:14px 16px;border:1px solid var(--silver);border-radius:14px;background:var(--surface);color:inherit;font:inherit;cursor:pointer;transition:border-color .2s,box-shadow .2s,transform .2s}
 .co-t:hover{border-color:var(--b300);box-shadow:var(--shadow);transform:translateY(-2px)}
@@ -982,6 +985,22 @@ html[data-theme=dark] .subtabs{background:#232323;box-shadow:0 10px 30px rgba(0,
 .pick-g .chips button{padding:7px 12px;font-size:12.5px;background:var(--mist);color:var(--carbon)}.pick-g .chips button:hover{background:var(--b50);color:var(--blue)}
 .pick-list{margin-top:12px;max-height:260px;overflow:auto;border:1.5px solid var(--silver);border-radius:14px;padding:6px 14px}.pick-list .check{padding:6px 0}
 html[data-theme=dark] .pick-g .chips button{background:#2e2e2e;color:#d4d4d4}
+/* Hover highlights: one green shade across the site */
+tbody tr.click:hover td,.pt tbody tr.click:hover td,.gs-hit:hover,.gs-hit.on,.org-p:hover,a.cal-i:hover,.pf-edit:hover,.pf-add:hover,.pp:hover,.pulse-t:hover,.subtabs a:not(.on):hover,.grid:has(> .card.stat)>.card.click:hover,.pick-g .chips button:hover,.btn.sec:hover,.co-t:hover{background:var(--g50)}
+.subtabs a:not(.on):hover,.pf-edit:hover,.pick-g .chips button:hover{color:var(--g800)}
+.btn.sec:hover{color:var(--g800);box-shadow:inset 0 0 0 1.5px var(--green),0 10px 22px rgba(34,167,73,.16)}
+tbody tr.click:hover td:first-child b{color:var(--g700)}
+tbody tr.click:hover td:first-child{box-shadow:inset 3px 0 0 var(--green)}
+.co-t:hover{border-color:var(--g300)}.rib-nav:hover{border-color:var(--green);color:var(--g700)}
+.nav a:hover,.me:hover{background:rgba(34,167,73,.16)}
+html[data-theme=dark] tbody tr.click:hover td,html[data-theme=dark] .subtabs a:not(.on):hover,html[data-theme=dark] .pf-edit:hover,html[data-theme=dark] .pf-add:hover,html[data-theme=dark] .btn.sec:hover{background:var(--g50);color:#bfe8cb}
+html[data-theme=dark] .nav a:hover{background:rgba(34,167,73,.18)}
+/* Training grid: the header rides down with the page (set by ptPin) */
+.pt thead th,.pt thead td{transform:translateY(var(--pty,0px));will-change:transform}
+.pt thead th,.pt thead td{background:var(--surface)}.pt thead .pt-sum td{background:var(--mist)}
+.ye td{vertical-align:middle}
+.callout.ep-open{background:var(--g50)}.card .callout.ep-open,.card .callout.w{margin-top:14px}
+.pt thead .pt-p{z-index:4}
 </style>
 </head>
 <body>
@@ -1213,6 +1232,13 @@ function countUp(root) {
     requestAnimationFrame(step);
   });
 }
+/* Pin the training grid's header while the page scrolls (sticky can't, because the grid scrolls sideways). */
+function ptPin() {
+  const t = $('#ptM table'); if (!t || !t.tHead) return;
+  const tb = $('.topbar'), top = tb && getComputedStyle(tb).display !== 'none' ? tb.offsetHeight : 0, r = t.getBoundingClientRect();
+  t.style.setProperty('--pty', Math.max(0, Math.min(top - r.top, r.height - t.tHead.offsetHeight)) + 'px');
+}
+window.addEventListener('scroll', () => requestAnimationFrame(ptPin), { passive: true });
 function fitTables(root = document) {
   $$('.tw', root).forEach(tw => {
     const t = $('table', tw); if (!t) return;
@@ -1221,6 +1247,7 @@ function fitTables(root = document) {
       $$('tbody tr, tfoot tr', t).forEach(tr => Array.from(tr.children).forEach((td, i) => { if (!td.hasAttribute('data-label')) td.setAttribute('data-label', heads[i] || ''); }));
       t.dataset.lab = 1;
     }
+    if (tw.classList.contains('scroll')) return; // wide editing grids scroll sideways instead of stacking
     tw.classList.remove('stack');
     if (t.scrollWidth > tw.clientWidth + 1) tw.classList.add('stack');
   });
@@ -1393,7 +1420,7 @@ const SECTIONS = [
   [['leave', 'Leave'], ['attendance', 'Attendance']],
   [['reviews', 'Evaluations']],
   [['team/people', 'Directory', 'Training'], ['team/org', 'Org chart', 'Training'], ['team/checklists', 'Onboarding', 'HR'], ['team/records', 'Records', 'HR'], ['team/cases', 'Cases', 'Manager']],
-  [['team/leave', 'Approvals', 'HR'], ['team/attendance', 'Attendance upload', 'HR']],
+  [['team/leave', 'Approvals', 'HR'], ['team/attendance', 'Attendance upload', 'HR'], ['team/yearend', 'Year-end', 'Manager']],
   [['team/payroll', 'Payroll runs', 'Manager'], ['team/govt', 'Government & tax', 'Manager']],
   [['team/product', 'Product training', 'Training'], ['team/product/modules', 'Modules', 'Training'], ['team/reviews', 'Evaluations', 'Manager']]];
 const BADGE = {};
@@ -2511,11 +2538,64 @@ on(/^team\/run\/([^/]+)$/, async runId => {
     R.slips, { href: r => `#/team/slip/${runId}/${r.EmpID}`, foot: `<td>Total</td><td class="r">${amt(t.BasicPay)}</td><td class="r">${amt(-(t.AbsenceDeduction + t.TardinessDeduction))}</td><td class="r">${amt(t.OvertimePay + t.HolidayPay + t.RestDayPay)}</td><td class="r">${amt(t.OtherEarnings + t.Allowance)}</td><td class="r">${amt(t.GrossPay)}</td><td class="r">${amt(t.SSS_EE + t.PhilHealth_EE + t.PagIBIG_EE)}</td><td class="r">${amt(t.WithholdingTax)}</td><td class="r">${amt(t.OtherDeductions)}</td><td class="r">${amt(t.NetPay)}</td>` })}</div>`;
 });
 
+/* ----- Year-end leave: carry over, pay out, or lapse (Managers and Admins) ----- */
+on(/^team\/yearend$/, async () => {
+  const q = new URLSearchParams(location.hash.split('?')[1] || ''), now = +todayISO().slice(0, 4);
+  const y = +q.get('y') || (+todayISO().slice(5, 7) <= 2 ? now - 1 : now);
+  hero('Leave', 'Year-end', 'What happens to unused leave: carry it into next year, pay it out, or let it lapse.');
+  const d = await api('yearEnd', { year: y }), T_ = d.types.filter(t => d.people.some(p => p.rows[t.Code]));
+  const years = [now - 1, now].filter((v, i, a) => a.indexOf(v) === i);
+  if (!d.people.length) return `<div class="card lead">${nothing('No one has leave to settle', `No regular employee has a ${y} leave balance yet.`)}</div>`;
+  const rule = t => t.Carry === null ? 'no limit' : `up to ${num(t.Carry)} day${t.Carry === 1 ? '' : 's'}`;
+  const inp = (p, t, k, v, off) => `<input class="input ye-in" type="number" min="0" step="0.5" inputmode="decimal" data-e="${esc(p.EmpID)}" data-c="${t.Code}" data-k="${k}" value="${v}" ${off ? 'disabled title="Already paid in a finalized payroll"' : ''}>`;
+  const total = () => {
+    let carry = 0, pay = 0, lapse = 0, amt = 0, bad = 0;
+    d.people.forEach(p => { let pa = 0; T_.forEach(t => { const r = p.rows[t.Code]; if (!r) return;
+      const c = +$(`.ye-in[data-e="${p.EmpID}"][data-c="${t.Code}"][data-k="c"]`).value || 0, o = +$(`.ye-in[data-e="${p.EmpID}"][data-c="${t.Code}"][data-k="p"]`).value || 0;
+      const l = Math.round((r.Balance - c - o) * 100) / 100, cell = $(`#yl-${CSS.escape(p.EmpID)}-${t.Code}`);
+      cell.textContent = num(l); cell.classList.toggle('bad', l < 0); if (l < 0) bad++;
+      carry += c; pay += o; lapse += Math.max(0, l); pa += o * (p.Daily || 0); });
+      amt += pa; const a = $(`#ya-${CSS.escape(p.EmpID)}`); if (a) a.textContent = pa ? money(pa) : '—'; });
+    $('#yeCarry').textContent = num(carry); $('#yePay').textContent = num(pay); $('#yeLapse').textContent = num(lapse); $('#yeAmt').textContent = money(amt);
+    $('#yeSave').disabled = !!bad; $('#yeBad').hidden = !bad;
+  };
+  ACT.yeRest = () => { $$('.ye-in[data-k="p"]:not(:disabled)').forEach(el => { const p = d.people.find(x => x.EmpID === el.dataset.e), r = p.rows[el.dataset.c];
+    const c = +$(`.ye-in[data-e="${el.dataset.e}"][data-c="${el.dataset.c}"][data-k="c"]`).value || 0; el.value = Math.max(0, Math.round((r.Balance - c) * 100) / 100); }); total(); };
+  ACT.yeSave = async b => {
+    const rows = []; d.people.forEach(p => T_.forEach(t => { if (!p.rows[t.Code]) return;
+      const v = k => +$(`.ye-in[data-e="${p.EmpID}"][data-c="${t.Code}"][data-k="${k}"]`).value || 0;
+      rows.push({ EmpID: p.EmpID, LeaveCode: t.Code, CarryOver: v('c'), PayOut: v('p') }); }));
+    const r = await api('saveYearEnd', { year: y, payDate: $('#yeDate').value, rows });
+    burst(b); toast(`Saved for ${d.people.length} ${d.people.length === 1 ? 'person' : 'people'}${r.paidOut ? ` · ${money(r.amount)} added to the ${fd($('#yeDate').value)} payroll` : ''}.`); route();
+  };
+  after(() => { $$('.ye-in').forEach(el => el.addEventListener('input', total)); total(); });
+  return `
+  <div class="grid g4">
+    <div class="card lead stat"><div class="num" id="yeCarry">0</div><div class="eyebrow">Days carried into ${y + 1}</div></div>
+    <div class="card stat"><div class="num" id="yePay">0</div><div class="eyebrow">Days paid out</div><div class="meta" id="yeAmt">₱0.00</div></div>
+    <div class="card stat"><div class="num" id="yeLapse">0</div><div class="eyebrow">Days that lapse</div></div>
+    <div class="card stat"><div class="num">${cnt(d.people.length, 'int')}</div><div class="eyebrow">People</div><div class="meta">${d.decided ? 'Saved' : 'Not saved yet'}</div></div>
+  </div>
+  <div class="card">
+    <div class="row ye-top"><div><div class="eyebrow">${T_.map(t => `${esc(t.Name)}: carry ${rule(t)}`).join(' · ')}</div><h2 class="h2">${y} unused leave</h2></div><span class="sp"></span>
+      ${years.length > 1 ? `<div class="subtabs">${years.map(v => `<a href="#/team/yearend?y=${v}" class="${v === y ? 'on' : ''}">${v}</a>`).join('')}</div>` : ''}</div>
+    <p class="meta">Balances are as of Dec 31, ${y}, after approved leave. Whatever isn’t carried over or paid out lapses. The first 10 days of Vacation Leave paid out are tax-exempt; the rest is taxable.</p>
+    <div class="ye-bar"><label class="field"><span>Pay out with the payroll covering</span><input type="date" id="yeDate" value="${esc(d.payDate)}"></label>
+      <button class="btn sec sm" data-act="yeRest" type="button">Pay out the rest</button><span class="sp"></span>
+      <span class="ye-warn" id="yeBad" hidden>Some rows add up to more than the days left.</span><button class="btn" id="yeSave" data-act="yeSave" type="button">Save decisions</button></div>
+    <div class="tw scroll"><table class="ye"><thead><tr><th rowspan="2">Person</th>${T_.map(t => `<th colspan="4" class="ye-g">${esc(t.Name)}</th>`).join('')}<th rowspan="2" class="r">Payout</th></tr>
+      <tr>${T_.map(() => '<th class="r ye-g">Left</th><th class="r">Carry</th><th class="r">Pay out</th><th class="r">Lapses</th>').join('')}</tr></thead>
+      <tbody>${d.people.map(p => `<tr><td><b>${esc(p.Name)}</b><div class="meta">${esc([p.Position, p.Department].filter(Boolean).join(' · '))}</div></td>
+        ${T_.map(t => { const r = p.rows[t.Code]; return r ? `<td class="r ye-g"><b>${num(r.Balance)}</b></td><td class="r">${inp(p, t, 'c', r.CarryOver)}</td><td class="r">${inp(p, t, 'p', r.PayOut, r.Locked)}</td><td class="r meta" id="yl-${esc(p.EmpID)}-${t.Code}"></td>`
+          : '<td class="r ye-g meta" colspan="4">Not eligible</td>'; }).join('')}
+        <td class="r" id="ya-${esc(p.EmpID)}">—</td></tr>`).join('')}</tbody></table></div>
+  </div>`;
+});
 /* ----- Reviews ----- */
 on(/^team\/reviews$/, async () => {
   hero('Team', 'Performance evaluations');
   const q = new URLSearchParams(location.hash.split('?')[1] || '');
-  const R = await api('evalReport', { type: q.get('type') || '', from: q.get('from') || '', to: q.get('to') || '', includeDrafts: q.get('drafts') === '1' });
+  const [R, W] = await Promise.all([api('evalReport', { type: q.get('type') || '', from: q.get('from') || '', to: q.get('to') || '', includeDrafts: q.get('drafts') === '1' }), api('evalPeriods')]);
   const report = () => `<div class="card lead"><div class="eyebrow">${esc(R.company)}</div><h2 class="h2">Performance evaluation report</h2><p class="meta">${esc(q.get('type') || 'All evaluation types')} · ${R.from ? fd(R.from) : 'All dates'} – ${R.to ? fd(R.to) : 'today'} · ${R.rows.length} evaluation(s)</p></div>
     <div class="grid g2"><div class="card"><div class="eyebrow">Distribution</div><h2 class="h2">Ratings</h2><div style="margin-top:16px">${bars(R.distribution.map(x => ({ l: x.Rating, v: x.Count })))}</div></div>
     <div class="card"><div class="eyebrow">Average score (1–5)</div><h2 class="h2">By criterion</h2><div style="margin-top:16px">${bars(R.criteria.map(x => ({ l: x.Criterion, v: x.Average })), v => blank(v) ? '—' : num(v))}</div></div></div>
@@ -2527,8 +2607,32 @@ on(/^team\/reviews$/, async () => {
   return `<form class="card row noprint" data-form="evalFilter"><select class="input" name="type" style="flex:1;min-width:160px"><option value="">All evaluation types</option>${R.types.map(t => `<option ${t === q.get('type') ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>
     <input class="input" type="date" name="from" value="${esc(q.get('from') || '')}" style="width:auto"><input class="input" type="date" name="to" value="${esc(q.get('to') || '')}" style="width:auto">
     <label class="check"><input type="checkbox" name="drafts" value="1" ${q.get('drafts') === '1' ? 'checked' : ''}> Drafts</label><button class="btn sec sm">Filter</button><span class="sp"></span>
-    <button type="button" class="btn sec sm" data-act="printReport">Print report</button><a class="btn sm" href="#/team/review/new">New evaluation</a></form>${report()}`;
+    <button type="button" class="btn sec sm" data-act="printReport">Print report</button><a class="btn sm" href="#/team/review/new">New evaluation</a></form>${periodsCard(W)}${report()}`;
 });
+/* Evaluation periods: Admins open and lock them; everyone else sees whether evaluations are open. */
+const PSTATE = { Open: 'ok', Upcoming: 'info', Closed: '', Locked: 'bad' };
+const isProb = t => /^probation/i.test(t || '');
+const windowNote = W => W.open ? `<div class="callout ep-open"><b>${esc(W.open.Name)} is open</b> until ${fd(W.open.Closes)}. Evaluations, scores and peer feedback can be written until then.</div>`
+  : `<div class="callout w"><b>Evaluations are closed.</b> ${W.next ? `${esc(W.next.Name)} opens ${fd(W.next.Opens)}.` : 'An Admin opens the next period.'} Probation evaluations can still be written.</div>`;
+function periodsCard(W) {
+  if (!W.canEdit) return windowNote(W);
+  const edit = (p = {}) => formModal(`<div class="eyebrow">Evaluation period</div><h2 class="h2">${p.PeriodID ? 'Edit period' : 'Open a period'}</h2><form id="mForm" class="form">
+      <label class="field"><span>Name</span><input name="Name" value="${esc(p.Name || '')}" required placeholder="e.g. ${todayISO().slice(0, 4)} Annual"></label>
+      <div class="grid g2" style="gap:16px"><label class="field"><span>Opens</span><input type="date" name="Opens" value="${esc(p.Opens || todayISO())}" required></label>
+      <label class="field"><span>Closes</span><input type="date" name="Closes" value="${esc(p.Closes || '')}" required></label></div>
+      <label class="field"><span>Notes</span><input name="Notes" value="${esc(p.Notes || '')}" placeholder="Optional"></label>${mFoot('Save')}</form>`,
+    async (d, b) => { await api('saveEvalPeriod', { period: Object.assign({ PeriodID: p.PeriodID || '' }, d) }); closeModal(); burst(b); toast('Saved.'); route(); });
+  ACT.epNew = () => edit();
+  ACT.epEdit = a => edit(W.periods.find(x => x.PeriodID === a.dataset.id));
+  ACT.epLock = async a => { const p = W.periods.find(x => x.PeriodID === a.dataset.id), lock = p.Locked !== 'Y';
+    if (lock && !await confirmBox(`Lock ${esc(p.Name)}?`, 'No one can write, score or give peer feedback until you reopen it. Probation evaluations stay open.', 'Lock', true)) return;
+    await api('saveEvalPeriod', { period: { PeriodID: p.PeriodID }, lock }); burst(a); toast(lock ? 'Locked.' : 'Reopened.'); route(); };
+  return `<div class="card"><div class="row"><div><div class="eyebrow">Only Admins change these</div><h2 class="h2">Evaluation periods</h2></div><span class="sp"></span><button class="btn sm" data-act="epNew" type="button">Open a period</button></div>
+    ${windowNote(W)}
+    ${W.periods.length ? tbl([{ k: 'Name', l: 'Period', f: (v, r) => `<b>${esc(v)}</b>${r.Notes ? `<div class="meta">${esc(r.Notes)}</div>` : ''}` }, { k: 'Opens', l: 'Opens', f: fd }, { k: 'Closes', l: 'Closes', f: fd },
+      { k: 'State', l: 'Status', f: v => pill(v, PSTATE[v]) },
+      { k: 'PeriodID', l: '', f: (v, r) => `<button class="link" data-act="epEdit" data-id="${esc(v)}">Edit</button> · <button class="link" data-act="epLock" data-id="${esc(v)}">${r.Locked === 'Y' ? 'Reopen' : 'Lock'}</button>` }], W.periods) : ''}</div>`;
+}
 FORM.evalFilter = (f, d) => { location.hash = '#/team/reviews?' + new URLSearchParams({ type: d.type || '', from: d.from || '', to: d.to || '', drafts: d.drafts || '' }).toString(); };
 const EVAL_TYPES = ['Probationary – 3rd Month', 'Probationary – 5th Month', 'Midyear', 'Annual', 'Special'];
 const RECS = ['Regularize', 'Extend probation', 'Merit increase', 'Promotion', 'Maintain', 'Performance improvement plan', 'End employment'];
@@ -2536,7 +2640,7 @@ const RECS = ['Regularize', 'Extend probation', 'Merit increase', 'Promotion', '
 on(/^team\/review\/(new|edit)(?:\/([^/]+))?(?:\/([^/]+))?$/, async (mode, a, b) => evalEditor('team', mode, mode === 'new' ? a : b, mode === 'edit' ? a : null, mode === 'new' ? b : ''));
 async function evalEditor(ctx, mode, empId, evalId, presetType) {
   const lead = ctx === 'lead';
-  const [crit, plist] = await Promise.all([api('evalCriteria'), lead ? api('myTeam').then(d => d.people.filter(p => p.Depth === 1)) : people()]);
+  const [crit, plist, W] = await Promise.all([api('evalCriteria'), lead ? api('myTeam').then(d => d.people.filter(p => p.Depth === 1)) : people(), api('evalPeriods')]);
   let ev = { EmpID: empId || '', Type: presetType || '', EvalDate: todayISO(), Evaluator: S.user.name, Scores: [] };
   if (mode === 'edit') { ev = (await api('evals', { empId })).find(x => x.EvalID === evalId); if (!ev) throw new Error('Evaluation not found.'); }
   const sc = {}; (ev.Scores || []).forEach(x => sc[x.Code] = x);
@@ -2553,12 +2657,14 @@ async function evalEditor(ctx, mode, empId, evalId, presetType) {
   if (ev.AcknowledgedAt) return `<div class="row"><a class="link" href="${back}">← Evaluations</a></div>${state}${evalDetail(ev)}${peerSection(ev, true)}`;
   const opt = (arr, v) => arr.map(x => `<option ${x === v ? 'selected' : ''}>${esc(x)}</option>`).join('');
   const choices = lead ? plist : plist.filter(p => p.Active || p.EmpID === ev.EmpID);
+  const types = W.open ? EVAL_TYPES : EVAL_TYPES.filter(isProb).concat(ev.Type && !isProb(ev.Type) ? [ev.Type] : []);
   return `<div class="row"><a class="link" href="${back}">← Evaluations</a></div>
+  ${W.open && !ev.EvalID ? '' : (!W.open || !isProb(ev.Type)) ? windowNote(W) : ''}
   ${state}
   <form class="stack" data-form="saveEval" data-id="${esc(ev.EvalID || '')}" data-ctx="${ctx}">
   <div class="card lead"><div class="eyebrow">Details</div><div class="grid g3" style="gap:16px;margin-top:8px">
     <label class="field"><span>Employee</span><select name="EmpID" required ${ev.EvalID ? 'disabled' : ''}><option value="">Choose…</option>${choices.map(p => `<option value="${esc(p.EmpID)}" ${p.EmpID === ev.EmpID ? 'selected' : ''}>${esc(p.Name)} · ${esc(p.Position || '')}</option>`).join('')}</select>${ev.EvalID ? `<input type="hidden" name="EmpID" value="${esc(ev.EmpID)}">` : ''}</label>
-    <label class="field"><span>Type</span><select name="Type" required><option value="">Choose…</option>${opt(EVAL_TYPES.includes(ev.Type) || !ev.Type ? EVAL_TYPES : EVAL_TYPES.concat(ev.Type), ev.Type)}</select></label>
+    <label class="field"><span>Type</span><select name="Type" required><option value="">Choose…</option>${opt(types.includes(ev.Type) || !ev.Type ? types : types.concat(ev.Type), ev.Type)}</select></label>
     <label class="field"><span>Evaluator</span><input name="Evaluator" value="${esc(ev.Evaluator)}" required></label>
     <label class="field"><span>Period from</span><input type="date" name="PeriodFrom" value="${esc(ev.PeriodFrom || '')}"></label>
     <label class="field"><span>Period to</span><input type="date" name="PeriodTo" value="${esc(ev.PeriodTo || '')}"></label>
@@ -2719,6 +2825,7 @@ async function productMatrixView(ctx) {
       <tbody>${rows.map(p => `<tr class="click" data-href="${lead ? '#/myteam/' : '#/team/person/'}${esc(p.EmpID)}/product"><td class="pt-p"><b>${esc(p.Name)}</b><span class="meta">${esc([p.Store, lead ? '' : p.Coordinator].filter(Boolean).join(' · '))}</span></td><td class="pt-g">${ptBar(p.Done, p.Total)}</td>${d.modules.map(m => `<td>${ptCell(p.Cells[m.ModuleID], d.passScore)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
       : nothing('No one matches', 'Clear the search or filters.');
     const tr = $('#ptM thead tr'); if (tr) $('#ptM table').style.setProperty('--pth', tr.offsetHeight + 'px');
+    ptPin();
   };
   after(() => { ['#ptQ', '#ptCo', '#ptSt'].forEach(s => { const el = $(s); if (el) el.oninput = draw; }); draw(); });
   const all = d.people.reduce((a, p) => a + p.Done, 0), tot = d.people.reduce((a, p) => a + p.Total, 0);

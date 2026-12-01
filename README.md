@@ -112,6 +112,16 @@ Settings → `UseAttendance` = **N** (default). Attendance pages are hidden and 
 
 VL, SL and Birthday Leave start at regularization. VL and SL are 5 days a year each, earned monthly: 5 ÷ 12 (0.42 day) for every full month after regularization, so a full year adds up to exactly 5. Change the rate in LeaveTypes → AccrualPerMonth. If Status = Regular but **RegularizationDate** is blank, the system assumes hire date + `ProbationMonths` (or today, if that's later). Today lists everyone on an assumed date; enter the real dates under Employment → Edit to be exact. Solo Parent, Paternity and Maternity Leave are hidden for now (Settings → `HiddenLeaveTypes` = `SPL,PAT,MAT`; write `None` to show them again). When shown, Maternity Leave appears only for employees with Sex = F and Paternity only for Sex = M (Employment → Edit); neither appears until Sex is set. The LeaveTypes `ForSex` column controls this. **Birthday Leave**: 1 day a year for regular staff, taken in the birthday month (checked when a birthdate is on file), no carry-over.
 
+## Year-end leave (Managers and Admins)
+
+Leave → **Year-end** lists every regular employee with their Vacation and Sick Leave balance as of Dec 31. For each one, type how many days **carry** into next year and how many are **paid out**; whatever's left **lapses**. Defaults follow LeaveTypes → CarryoverMax, with nothing paid out. **Pay out the rest** fills in payouts for everything not carried.
+
+Pick the payroll date the payouts go with (default Dec 30), then **Save decisions**. Payouts become PayAdjustments rows (days × daily rate as of Dec 31), labelled “Leave conversion <year> · VL/SL”. The first 10 days of Vacation Leave paid out are tax-exempt; Sick Leave and anything above that is taxable. Saving again replaces them, until the payroll they're in is finalized. After that, the payout is locked. Next year's opening balance uses the carry-over you entered instead of the CarryoverMax rule. Decisions live in the **LeaveYearEnd** tab. Today reminds you from Dec 10 if nothing's saved yet.
+
+## Evaluation periods
+
+Performance evaluations open and close on dates an Admin sets: Performance → Evaluations → **Open a period** (name, opens, closes). Outside an open period no one can write, score, ask for or give peer feedback; releasing and acknowledging still work. Admins can **Lock** a period early or **Reopen** it. Probation evaluations ignore periods because they follow each person's own dates. Today warns a week before a period closes and counts drafts still open. Periods live in the **EvalPeriods** tab.
+
 ## Old attendance
 
 **HR System → Archive old attendance (by year)** moves past years into `Attendance 2025`-style tabs. Reports and payslips still read them.
@@ -141,8 +151,8 @@ Portal access is set by **PortalRole** in Employees, not by job level. Rule of t
 | Supervisor (any role) | + My team: read-only leave, attendance, training and released evaluations of everyone below them; approve direct reports' leave |
 | Training | + directory (no pay), Today, assign/update training, reports without pay |
 | Associate | + leave approvals, stores, agency merchandisers, onboarding, records, documents, password resets. **No** pay, bank details, payslips, payroll, government & tax, performance reviews, discipline cases or change log |
-| Manager | + everything an associate can't see: pay and bank, payroll drafts, government & tax, evaluations (and releasing them), cases, pay reports |
-| Admin | + finalize/reopen payroll, change anyone's PortalRole, reset Manager/Admin passwords |
+| Manager | + everything an associate can't see: pay and bank, payroll drafts, government & tax, evaluations (and releasing them), cases, pay reports, year-end leave carry-over and payouts |
+| Admin | + finalize/reopen payroll, open and lock evaluation periods, change anyone's PortalRole, reset Manager/Admin passwords |
 
 ## Payroll, semi-monthly
 
