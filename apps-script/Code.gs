@@ -135,7 +135,11 @@ var SETTINGS_DEFAULTS = [
   ['LastBackup', '', 'Written by the nightly backup.'],
   ['LeaveLowDays', '1', 'Today flags people with this many leave days left or fewer (and anyone over their allocation).'],
   ['RemittanceDueDay', '10', 'Day of the month Today reminds you to remit SSS, PhilHealth, Pag-IBIG and file 1601-C for the month before. Match it to your actual due dates.'],
-  ['CalendarId', '', 'Optional. A Google Calendar ID (Calendar settings → Integrate calendar). Its next 30 days of events show on Today.']
+  ['CalendarId', '', 'Optional. Google Calendar IDs, comma-separated (Calendar settings → Integrate calendar → Calendar ID). Calendars from other Google accounts work once shared with the account that owns this Sheet (See all event details). Next 30 days show on Today.'],
+  ['NoEmailLevels', 'Merchandiser,Roving Merchandiser', 'Job levels that never get People Hub emails (comma-separated). They reset passwords through HR.'],
+  ['EmailSenderName', 'Acacia People Hub', 'Name shown as the sender of People Hub emails.'],
+  ['EmailFrom', '', 'Send People Hub emails from this address instead of the script owner’s. It must first be added in the owner’s Gmail: Settings → Accounts → Send mail as. Blank = owner’s address.'],
+  ['EmailReplyTo', '', 'Replies to People Hub emails go here, e.g. hr@yourcompany.com. Blank = the script owner’s address.']
 ];
 
 // ===========================================================================
@@ -372,7 +376,11 @@ function settings_() {
     return m;
   });
 }
-function S_(k) { var v = settings_()[k]; return v === undefined ? '' : v; }
+function S_(k) {
+  var v = settings_()[k];
+  if (v === undefined) { var d = SETTINGS_DEFAULTS.filter(function (x) { return x[0] === k; })[0]; return d ? d[1] : ''; } // new setting not added to the sheet yet
+  return v;
+}
 function SN_(k) {
   var raw = String(S_(k)).replace(/,/g, ''), pct = /%$/.test(raw);
   var n = parseFloat(raw);
@@ -1631,30 +1639,45 @@ function report_(req, user) {
 // ===========================================================================
 
 /** Sends one email. Returns 'sent', 'off', 'noemail', 'quota' or 'error'. Never throws. */
-function notify_(e, subject, html) {
+/** Why an email to this person can't go out ('' = it can). Checked before anything irreversible, like a password reset. */
+function mailBlock_(e) {
   try {
     if (/^n/i.test(S_('EmailNotifications'))) return 'off';
-    var to = String(e.Email || '').trim();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) return 'noemail';
+    var lv = String(summary_(e, false).Level || '').toLowerCase();
+    if (lv && String(S_('NoEmailLevels') || '').split(',').map(function (x) { return x.trim().toLowerCase(); }).indexOf(lv) >= 0) return 'level';
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(e.Email || '').trim())) return 'noemail';
     if (MailApp.getRemainingDailyQuota() < 1) return 'quota';
-    var link = S_('PortalURL');
-    MailApp.sendEmail({ to: to, subject: subject, name: 'Acacia People Hub',
+    return '';
+  } catch (x) { return 'error'; }
+}
+function notify_(e, subject, html) {
+  try {
+    var why = mailBlock_(e); if (why) return why;
+    var to = String(e.Email).trim(), link = S_('PortalURL'), reply = String(S_('EmailReplyTo') || '').trim();
+    var opt = { to: to, subject: subject, name: S_('EmailSenderName') || 'Acacia People Hub',
       htmlBody: '<div style="font-family:Arial,sans-serif;font-size:15px;color:#2C2C2C;line-height:1.55">' + html +
         (link ? '<br><br><a href="' + link + '" style="color:#1B4DA0;font-weight:bold">Open People Hub</a>' : '') +
-        '<br><br><span style="font-size:11px;letter-spacing:2px;color:#6E6E6E">ACACIA HOME BUILDERS CORPORATION</span></div>' });
+        '<br><br><span style="font-size:11px;letter-spacing:2px;color:#6E6E6E">ACACIA HOME BUILDERS CORPORATION</span></div>' };
+    if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(reply)) opt.replyTo = reply;
+    var from = String(S_('EmailFrom') || '').trim();
+    if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(from)) {
+      try { GmailApp.sendEmail(to, subject, '', { htmlBody: opt.htmlBody, from: from, name: opt.name, replyTo: opt.replyTo || from }); return 'sent'; }
+      catch (x) { /* alias not set up in Gmail yet: fall through so the email still goes out */ }
+    }
+    MailApp.sendEmail(opt);
     return 'sent';
   } catch (x) { return 'error'; }
 }
 
 function forgotPassword_(req) {
   var id = String(req.empId || '').trim().toUpperCase();
-  var generic = { message: 'If your account has an email on file, we sent a temporary password. No email on file? Ask HR to reset it.' };
+  var generic = { message: 'If your account can get email, we sent a temporary password. Merchandisers and anyone with no email on file: ask HR or your coordinator to reset it.' };
   if (!id) fail_('Enter your Employee ID.');
   var cache = CacheService.getScriptCache(), k = 'R:' + id, n = +(cache.get(k) || 0);
   if (n >= 3) fail_('Too many reset requests. Try again in an hour, or ask HR.');
   cache.put(k, String(n + 1), 3600);
   var e = people_().filter(function (p) { return p.EmpID.toUpperCase() === id; })[0];
-  if (!e || e.PortalRole === 'Disabled' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(e.Email || ''))) return generic;
+  if (!e || e.PortalRole === 'Disabled' || mailBlock_(e)) return generic; // never reset a password we can't deliver
   var pw = tempPassword_();
   var r = withLock_(function () { MEMO = {}; var fresh = emp_(e.EmpID); setPassword_(fresh, pw, true); return notify_(fresh, 'Your People Hub temporary password',
     'Hi ' + fresh.FirstName + ',<br><br>Someone asked to reset your People Hub password. Your temporary password is:<br><br><b style="font-size:20px;letter-spacing:2px">' + pw +
@@ -2104,13 +2127,15 @@ function inbox_(req, user) {
     });
   });
   // ---- Optional Google Calendar
-  var calId = S_('CalendarId'), calNote = '';
-  if (calId) {
-    try { var gc = CalendarApp.getCalendarById(calId);
-      if (!gc) calNote = 'Can’t open the calendar in Settings → CalendarId. Share it with the account that runs the script.';
-      else gc.getEvents(D_(t), D_(addDays_(horizon, 1))).slice(0, 60).forEach(function (ev) { C(Utilities.formatDate(ev.getStartTime(), TZ, 'yyyy-MM-dd'), 'Calendar', ev.getTitle(), ev.isAllDayEvent() ? 'All day' : Utilities.formatDate(ev.getStartTime(), TZ, 'h:mm a'), ''); });
-    } catch (x) { calNote = 'Google Calendar: ' + x.message; }
-  }
+  var calNote = [];
+  String(S_('CalendarId') || '').split(/[,\s]+/).filter(Boolean).forEach(function (cid) {
+    try { var gc = CalendarApp.getCalendarById(cid);
+      if (!gc) { calNote.push('Can’t open calendar ' + cid + '. In that account, share it with the account that owns the HR Sheet (See all event details).'); return; }
+      var label = gc.getName();
+      gc.getEvents(D_(t), D_(addDays_(horizon, 1))).slice(0, 60).forEach(function (ev) { C(Utilities.formatDate(ev.getStartTime(), TZ, 'yyyy-MM-dd'), 'Calendar', ev.getTitle(), (ev.isAllDayEvent() ? 'All day' : Utilities.formatDate(ev.getStartTime(), TZ, 'h:mm a')) + ' · ' + label, ''); });
+    } catch (x) { calNote.push('Calendar ' + cid + ': ' + x.message); }
+  });
+  calNote = calNote.join(' ');
   var rank = { high: 0, med: 1, low: 2 };
   flags.sort(function (a, b) { return rank[a.sev] - rank[b.sev]; });
   cal.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });

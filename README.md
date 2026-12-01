@@ -52,7 +52,7 @@ Team → **Today** is the first page HR sees. It lists everything that needs som
 
 It flags: leave waiting for approval (urgent if it starts within 2 days or was filed 3+ days ago) · people over or nearly out of leave (`LeaveLowDays`) · stores with no merchandiser, stores short today, short days this week, approved leave that leaves a store uncovered · merchandisers with no store or no coordinator · payroll not computed near cutoff, drafts not finalized, attendance not uploaded · 13th month (December) · remittance/1601-C reminder (`RemittanceDueDay`) · missing government IDs · regularizations and probation reviews due · draft or unacknowledged reviews · overdue onboarding tasks · expired/expiring records · cases ready for decision or missing an NTE · stale applicants and hires with no employee record · overdue training · people who can't log in yet.
 
-**Coming up** shows the next 30 days: pay days, remittance dates, 13th-month and BIR deadlines, holidays, birthdays, anniversaries, regularizations, review due dates, contract and record expiries, starts and last days, approved leave, hearings, training due dates. To add a Google Calendar, paste its ID into Settings → `CalendarId` and share the calendar with the script owner.
+**Coming up** shows the next 30 days: pay days, remittance dates, 13th-month and BIR deadlines, holidays, birthdays, anniversaries, regularizations, review due dates, contract and record expiries, starts and last days, approved leave, hearings, training due dates. **Calendars from any Google account:** in that account open Google Calendar → the calendar's **Settings and sharing → Share with specific people → add the email that owns the HR Sheet → See all event details**. Then copy **Integrate calendar → Calendar ID** into Settings → `CalendarId`. Several calendars: separate the IDs with commas. If one can't be opened, Today says which.
 
 ## Supervisors
 
@@ -72,11 +72,15 @@ Payroll → **Government & tax**: monthly SSS (R3), PhilHealth (RF1), Pag-IBIG (
 
 ## Email and password reset
 
-Leave decisions, payslip releases and password resets are emailed from the Google account that owns the script (consumer Gmail ≈ 100 emails/day). Turn off with Settings → `EmailNotifications` = N. **Forgot your password?** on the log-in page emails a temporary password; people with no email on file must ask HR.
+Leave decisions, payslip releases, leave filed (to the supervisor) and password resets are emailed. Turn all of it off with Settings → `EmailNotifications` = N.
+
+- **Merchandisers never get email.** Settings → `NoEmailLevels` (default `Merchandiser,Roving Merchandiser`). Their **Forgot your password?** doesn't reset anything; they ask their coordinator or HR, who uses **Reset password** on their profile.
+- **Sending from another address:** in the Gmail of the account that owns the Sheet, go to **Settings → Accounts and Import → Send mail as → Add another email address** and verify it. Then put that address in Settings → `EmailFrom`. If it isn't verified yet, emails still go out from the owner's address. `EmailSenderName` sets the display name; `EmailReplyTo` sets where replies go. Gmail's limit of about 100 emails a day still applies.
+- The first time you run **Set up / repair tabs** after this update, Google asks for permission to send email as you and read calendars. That's for the two features above.
 
 ## Language and theme
 
-Merchandisers and roving merchandisers see the employee pages in **Taglish** by default; anyone can switch in Profile → Language. **Dark mode** follows the phone/computer setting; switch with the moon button in the sidebar or Profile → Appearance.
+Merchandisers and roving merchandisers see the employee pages in **Taglish** by default; anyone can switch in Profile → Language. **Dark mode** uses the same neutral blacks as the Accounting hub and follows the phone/computer setting; switch with the moon button in the sidebar or Profile → Appearance. Printouts are always light.
 
 ## Speed
 
