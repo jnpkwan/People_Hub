@@ -136,6 +136,7 @@ var SETTINGS_DEFAULTS = [
   ['LeaveLowDays', '1', 'Today flags people with this many leave days left or fewer (and anyone over their allocation).'],
   ['RemittanceDueDay', '10', 'Day of the month Today reminds you to remit SSS, PhilHealth, Pag-IBIG and file 1601-C for the month before. Match it to your actual due dates.'],
   ['CalendarId', '', 'Optional. Google Calendar IDs, comma-separated (Calendar settings → Integrate calendar → Calendar ID). Calendars from other Google accounts work once shared with the account that owns this Sheet (See all event details). Next 30 days show on Today.'],
+  ['HiddenLeaveTypes', 'SPL,PAT,MAT', 'Leave type codes hidden everywhere (comma-separated). None = show every type in the LeaveTypes tab.'],
   ['UseAttendance', 'N', 'N = no attendance yet: payroll pays every scheduled workday, minus unpaid leave. Put OT and holiday work in PayAdjustments. Y = payroll uses uploaded fingerprint attendance (absences, lates, OT) and the portal shows attendance pages.'],
   ['NoLoginLevels', 'Merchandiser,Roving Merchandiser', 'Job levels that never log in (comma-separated; None = everyone can). Their records are kept by HR and their coordinator (supervisor), who can log their leave.'],
   ['NoEmailLevels', 'Merchandiser,Roving Merchandiser', 'Job levels that never get People Hub emails (comma-separated; None = no exceptions).'],
@@ -688,7 +689,8 @@ function holidays_() {
 
 var BIRTHDAY_LEAVE = { Code: 'BL', Name: 'Birthday Leave', Paid: 'Y', RequiresBalance: 'Y', AnnualGrant: 1, EligibleFrom: 'Regularization', CarryoverMax: 0, Notes: '1 day a year, taken in the birthday month (checked when a birthdate is on file). Doesn’t carry over.' };
 function leaveTypes_() {
-  return rows_('LeaveTypes').filter(function (t) { return t.Code; }).map(function (t) {
+  var hide = String(S_('HiddenLeaveTypes') || '').trim(), hidden = /^(none|-)$/i.test(hide) ? [] : hide.toUpperCase().split(/[,\s]+/);
+  return rows_('LeaveTypes').filter(function (t) { return t.Code && hidden.indexOf(String(t.Code).toUpperCase()) < 0; }).map(function (t) {
     return {
       Code: t.Code, Name: t.Name || t.Code, Paid: t.Paid === '' ? true : yes_(t.Paid),
       RequiresBalance: t.RequiresBalance === '' ? (t.Paid === '' || yes_(t.Paid)) : yes_(t.RequiresBalance),

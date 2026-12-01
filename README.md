@@ -104,7 +104,7 @@ Settings → `UseAttendance` = **N** (default). Attendance pages are hidden and 
 
 ## Regular employees and leave
 
-VL, SL and Birthday Leave start at regularization. If Status = Regular but **RegularizationDate** is blank, the system assumes hire date + `ProbationMonths` (or today, if that's later). Today lists everyone on an assumed date; enter the real dates under Employment → Edit to be exact. **Birthday Leave**: 1 day a year for regular staff, taken in the birthday month (checked when a birthdate is on file), no carry-over.
+VL, SL and Birthday Leave start at regularization. If Status = Regular but **RegularizationDate** is blank, the system assumes hire date + `ProbationMonths` (or today, if that's later). Today lists everyone on an assumed date; enter the real dates under Employment → Edit to be exact. Solo Parent, Paternity and Maternity Leave are hidden for now (Settings → `HiddenLeaveTypes` = `SPL,PAT,MAT`; write `None` to show them again). **Birthday Leave**: 1 day a year for regular staff, taken in the birthday month (checked when a birthdate is on file), no carry-over.
 
 ## Old attendance
 
