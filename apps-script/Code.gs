@@ -139,6 +139,7 @@ var SETTINGS_DEFAULTS = [
   ['EmailNotifications', 'Y', 'Y = email employees when leave is decided and payslips are released. N = off.'],
   ['CompanyTIN', '', 'Printed on BIR 2316 summaries.'],
   ['CompanyAddress', '20 Old Airport Road, Sasa, Davao City, Philippines 8000', 'Printed on BIR 2316 summaries.'],
+  ['Locations', 'Gensan Office, Davao Office, Davao Warehouse', 'Choices for Location on staff profiles. Comma-separated.'],
   ['ProductPassScore', '80', 'Product training: lowest score (out of 100) that counts as passed. A module can set its own PassScore.'],
   ['ExpiryWarningDays', '30', 'Documents expiring within this many days show on the dashboard.'],
   ['LastBackup', '', 'Written by the nightly backup.'],
@@ -347,6 +348,7 @@ function dropAllTabs_() { try { CacheService.getScriptCache().removeAll(ss_().ge
 function onEdit(e) { try { tabDrop_(e.range.getSheet().getName()); } catch (x) { } }
 
 /** A comma-separated list of job levels from Settings, lower-cased. 'None' = empty list. */
+function locations_() { return String(S_('Locations') || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean); }
 function levels_(key) { var v = String(S_(key) || '').trim(); if (/^(none|-)$/i.test(v)) return []; return v.split(',').map(function (x) { return x.trim().toLowerCase(); }).filter(Boolean); }
 function noLogin_(e) {
   if (e && e._agency) return true;
@@ -635,7 +637,7 @@ function session_(token) {
 function userInfo_(e) {
   var s = summary_(e, false);
   return { empId: e.EmpID, name: s.Name, firstName: e.FirstName, role: role_(e), position: s.Position, level: s.Level, department: s.Department, level: s.Level, thumb: thumbs_()[e.EmpID.toUpperCase()] || '',
-    isSupervisor: people_().some(function (p) { return p.SupervisorID === e.EmpID && isActive_(p, today_()); }), attendance: useAtt_() };
+    isSupervisor: people_().some(function (p) { return p.SupervisorID === e.EmpID && isActive_(p, today_()); }), attendance: useAtt_(), locations: locations_() };
 }
 
 function login_(req) {

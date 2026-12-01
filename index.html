@@ -1071,6 +1071,9 @@ function loadSaved() {
 }
 function dropSaved() { CACHE.clear(); META.clear(); STALE.clear(); PRE.clear(); GEN++; try { localStorage.removeItem(STORE_KEY); } catch (e) { } }
 const attOn = () => !!(S.user && S.user.attendance);
+const LOCS = () => (S.user && S.user.locations && S.user.locations.length ? S.user.locations : ['Gensan Office', 'Davao Office', 'Davao Warehouse']);
+/* Location picker: the company's sites, plus whatever is on file now if it isn't one of them. */
+const locSelect = (name, cur) => { const l = LOCS(), all = cur && !l.includes(cur) ? l.concat(cur) : l; return `<select name="${name}"><option value="">—</option>${all.map(x => `<option ${x === cur ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>`; };
 
 /* ---------- UI bits ---------- */
 let toastT;
@@ -1922,7 +1925,7 @@ ACT.editGroup = async a => {
   const roleHTML = roleEdit ? `<div class="grid g2" style="gap:16px"><label class="field"><span>Position</span><input name="r_Position" value="${esc(e.Position || '')}"></label>
     <label class="field"><span>Level</span><select name="r_Level"><option value="">—</option>${LEVELS.map(l => `<option ${l === e.Level ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
     <label class="field"><span>Department</span><input name="r_Department" list="edDept" value="${esc(e.Department || '')}"><datalist id="edDept">${depts.map(x => `<option value="${esc(x)}">`).join('')}</datalist></label>
-    <label class="field"><span>Location</span><input name="r_Location" value="${esc(e.Location || '')}" placeholder="Office, warehouse or store"></label></div>
+    <label class="field"><span>Location</span>${locSelect('r_Location', e.Location || '')}</label></div>
     <p class="meta" style="margin:0">This corrects their current role. For a promotion, transfer or raise, use Record a change so the history keeps both.</p>` : '';
   const sups = fields.some(f => f[2] === 'sup') ? (await people()).filter(x => x.Active && x.EmpID !== e.EmpID) : [];
   const input = ([k, l, t]) => {
@@ -1965,7 +1968,7 @@ function historyForm(title, who, cur, withReason) {
       <label class="field"><span>Position</span><input name="Position" value="${esc(cur.Position || '')}" required></label>
       <label class="field"><span>Level</span><select name="Level"><option value="">—</option>${opt(LEVELS, cur.Level)}</select></label>
       <label class="field"><span>Department</span><input name="Department" value="${esc(cur.Department || '')}"></label>
-      <label class="field"><span>Location / store</span><input name="Location" value="${esc(cur.Location || '')}"></label>
+      <label class="field"><span>Location</span>${locSelect('Location', cur.Location || '')}</label>
       <label class="field"><span>Pay type</span><select name="PayType"><option value="">—</option>${opt(['Monthly', 'Daily'], cur.PayType)}</select></label>
       <label class="field"><span>Basic rate (₱)</span><input name="BasicRate" inputmode="decimal" value="${esc(blank(cur.BasicRate) ? '' : cur.BasicRate)}"></label>
       <label class="field"><span>Allowance (₱)</span><input name="Allowance" inputmode="decimal" value="${esc(blank(cur.Allowance) ? '' : cur.Allowance)}"></label>
@@ -2146,7 +2149,7 @@ function addEmployeeModal(list, pre = {}, done) {
       <label class="field"><span>Position</span><input name="h_Position" value="${pv('h_Position')}" required></label>
       <label class="field"><span>Level</span><select name="h_Level"><option value="">—</option>${LEVELS.map(l => `<option>${l}</option>`).join('')}</select></label>
       <label class="field"><span>Department</span><input name="h_Department" list="deptList" value="${pv('h_Department')}"><datalist id="deptList">${[...new Set(list.map(p => p.Department).filter(Boolean))].map(d => `<option value="${esc(d)}">`).join('')}</datalist></label>
-      <label class="field"><span>Location / store</span><input name="h_Location" value="${pv('h_Location')}"></label>
+      <label class="field"><span>Location</span>${locSelect('h_Location', pre.h_Location || '')}</label>
       <label class="field"><span>Supervisor</span><select name="SupervisorID"><option value="">None</option>${sups.map(x => `<option value="${esc(x.EmpID)}">${esc(x.Name)} · ${esc(x.Position)}</option>`).join('')}</select></label>
       <label class="field"><span>Mobile</span><input name="Mobile" value="${pv('Mobile')}" inputmode="tel"></label>
       <label class="field"><span>Pay type</span><select name="h_PayType"><option>Monthly</option><option>Daily</option></select></label>
