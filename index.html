@@ -819,6 +819,78 @@ table.pt{border-collapse:separate;border-spacing:0;width:max-content;min-width:1
 @media (max-width:640px){.pt-r{flex-wrap:wrap}.pt-r .grow{flex:1 1 60%}.pt-r .pt-note{flex:1 1 100%;width:auto}.pt .pt-p{min-width:150px;max-width:160px;padding-left:12px}}
 html[data-theme=dark] .pt-brands button{background:#232323;border-color:#3a3a3a;color:#d4d4d4}html[data-theme=dark] .pt-brands button.on{background:#1B4DA0;color:#fff}
 html[data-theme=dark] .pt-m b,html[data-theme=dark] .pt-code{color:#9fb6e0}
+
+/* ===== Today: bold dashboard ===== */
+body[data-page="team"] .hero .in{padding-bottom:132px}
+body[data-page="team"] .hero .title{font-size:clamp(40px,6.4vw,76px);letter-spacing:-.035em;line-height:1}
+body[data-page="team"] .hero .sub{font-size:17px;color:#c9d6ec}
+.dash-pulse{margin-top:-128px;position:relative;z-index:2;box-shadow:0 24px 60px rgba(16,33,59,.22)}
+.dash-pulse .pulse-t b{font-size:44px}
+.dx-sec{display:flex;flex-direction:column;gap:16px}
+.dx-h{display:flex;align-items:baseline;gap:12px;margin:0;font:800 clamp(24px,3vw,32px)/1.1 var(--mont);letter-spacing:-.02em;color:var(--carbon)}
+.dx-h small{font:700 15px var(--mont);color:var(--muted);letter-spacing:0}
+.dx-dot{width:12px;height:12px;border-radius:50%;background:var(--grey300);align-self:center;flex:none}.dx-dot.bad{background:var(--red);box-shadow:0 0 0 6px rgba(214,60,52,.16)}.dx-dot.warn{background:var(--yellow);box-shadow:0 0 0 6px rgba(255,198,46,.2)}.dx-dot.info{background:var(--blue);box-shadow:0 0 0 6px rgba(27,77,160,.14)}
+.dx-hrow{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.dx-hrow .chips{margin:0}
+.dx-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px}
+.dx-grid.big{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
+.dx-card{position:relative;display:flex;flex-direction:column;gap:10px;padding:22px 24px 20px;border-radius:20px;background:var(--surface);box-shadow:var(--shadow);overflow:hidden;animation:up .5s calc(var(--i) * 60ms) var(--ease) both}
+.dx-card::before{content:"";position:absolute;inset:0 0 auto 0;height:5px;background:var(--ac)}
+.dx-grid.big .dx-card{background:var(--ink);color:#fff;box-shadow:0 18px 44px rgba(16,33,59,.28);padding:26px 26px 22px}
+.dx-grid.big .dx-card::before{height:100%;width:6px;inset:0 auto 0 0}
+.dx-grid.big .dx-card::after{content:"";position:absolute;right:-60px;top:-60px;width:200px;height:200px;border-radius:50%;background:radial-gradient(circle,var(--ac) 0%,transparent 70%);opacity:.28;pointer-events:none}
+.dx-top{display:flex;align-items:center;justify-content:space-between}
+.dx-area{display:inline-flex;align-items:center;gap:6px;font:700 11px/1 var(--mont);letter-spacing:.14em;text-transform:uppercase;color:var(--act)}.dx-area svg{width:15px;height:15px}
+.dx-grid.big .dx-area{color:color-mix(in srgb,var(--ac) 55%,#fff)}
+.dx-main{display:flex;align-items:flex-end;gap:14px;min-width:0}.dx-main h3{min-width:0;overflow-wrap:anywhere}
+.dx-n{font:800 clamp(52px,6vw,72px)/.86 var(--mont);letter-spacing:-.04em;color:var(--act);flex:none}
+.dx-grid.big .dx-n{color:#fff}
+.dx-ic{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;background:color-mix(in srgb,var(--ac) 16%,transparent);color:var(--act);flex:none}.dx-ic svg{width:26px;height:26px}
+.dx-grid.big .dx-ic{color:#fff;background:rgba(255,255,255,.1)}
+.dx-card h3{margin:0;font:700 18px/1.25 var(--mont);letter-spacing:-.01em;padding-bottom:4px}
+.dx-grid.big .dx-card h3{font-size:20px}
+.dx-card p{margin:0;font-size:14px;line-height:1.5;color:var(--muted)}.dx-grid.big .dx-card p{color:#aebbd2}
+.dx summary,.dx-card .dx summary{cursor:pointer;font:700 13px var(--mont);color:var(--blue);list-style:none}.dx summary::-webkit-details-marker{display:none}
+.dx summary::before{content:"+ "}.dx[open] summary::before{content:"– "}
+.dx-grid.big .dx summary{color:#9fc4ff}
+.dx ul{margin:8px 0 0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:6px}.dx li{font-size:13px;padding:4px 10px;border-radius:999px;background:var(--mist);color:var(--carbon)}
+.dx-grid.big .dx li{background:rgba(255,255,255,.1);color:#e6ecf7}
+.dx-go{margin-top:auto;align-self:flex-start;display:inline-flex;align-items:center;gap:8px;padding:10px 16px;border-radius:999px;background:var(--blue);color:#fff;font:700 13px var(--mont);letter-spacing:.06em;text-transform:uppercase;transition:gap .2s var(--ease),background .2s}
+.dx-go:hover{gap:12px;text-decoration:none;background:var(--accent-hi)}.dx-go svg{width:16px;height:16px}
+.dx-grid.big .dx-go{background:#fff;color:var(--ink)}.dx-grid.big .dx-go:hover{background:#e8eef9}
+.dx-rows{list-style:none;margin:0;padding:6px 20px;background:var(--surface);border-radius:18px;box-shadow:var(--shadow)}
+.dx-row{display:flex;align-items:center;gap:16px;padding:14px 0;border-bottom:1px solid var(--silver)}.dx-row:last-child{border-bottom:0}
+.dx-row .grow{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0}.dx-row b{font:700 15px/1.3 var(--mont)}
+.dx-rn{min-width:44px;height:44px;border-radius:12px;display:grid;place-items:center;font:800 18px var(--mont);color:var(--act);background:color-mix(in srgb,var(--ac) 14%,transparent);flex:none}
+.dx-clear{display:flex;gap:18px;align-items:center;padding:24px 28px;border-radius:20px;background:linear-gradient(135deg,#eaf7ee,#eaf0fa);}
+.dx-clear>span{width:52px;height:52px;border-radius:50%;background:var(--green);color:#fff;display:grid;place-items:center;flex:none}.dx-clear>span svg{width:26px;height:26px}
+.dx-clear b{font:800 20px var(--mont)}.dx-clear p{margin:4px 0 0;color:var(--muted)}
+/* Calendar ribbon */
+.rib{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(232px,1fr);gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px 2px 18px;scrollbar-width:thin}
+.day{scroll-snap-align:start;background:var(--surface);border-radius:20px;box-shadow:var(--shadow);padding:18px 16px 14px;display:flex;flex-direction:column;gap:8px;min-height:190px}
+.day[hidden]{display:none}
+.day header{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;column-gap:10px;align-items:end;padding:0 4px 10px;border-bottom:1px solid var(--silver);margin-bottom:2px}
+.day header b{grid-row:1/3;font:800 46px/.9 var(--mont);letter-spacing:-.04em;color:var(--blue)}
+.day .dw{font:700 12px/1 var(--mont);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.day .dm{font:700 15px/1.1 var(--mont);color:var(--carbon)}
+.day em{grid-column:1/-1;font:700 11px var(--mont);letter-spacing:.1em;text-transform:uppercase;color:var(--g700);font-style:normal;margin-top:8px}
+.day.now{background:linear-gradient(160deg,#1B4DA0,#10213B);color:#fff;box-shadow:0 18px 40px rgba(27,77,160,.35)}
+.day.now header{border-color:rgba(255,255,255,.18)}.day.now header b,.day.now .dm{color:#fff}.day.now .dw{color:#b9c8e6}.day.now em{color:#9be3b1}
+.ev{display:flex;gap:10px;align-items:flex-start;padding:8px;border-radius:12px;color:var(--carbon);background:color-mix(in srgb,var(--ac) 9%,transparent);transition:transform .15s var(--ease)}
+a.ev:hover{text-decoration:none;transform:translateX(2px)}
+.ev[hidden]{display:none}
+.ev-i{width:28px;height:28px;border-radius:9px;display:grid;place-items:center;background:var(--ac);color:#fff;flex:none}.ev-i svg{width:16px;height:16px}
+.ev.ar-pay .ev-i{color:var(--ink)}
+.ev b{display:block;font:700 13.5px/1.3 var(--mont)}.ev small{display:block;font-size:12px;color:var(--muted);line-height:1.35;margin-top:1px}
+.day.now .ev{background:rgba(255,255,255,.09);color:#fff}.day.now .ev small{color:#b9c8e6}
+.day-empty{margin:auto 0;font-size:13px;color:var(--muted);text-align:center}.day.now .day-empty{color:#b9c8e6}
+.rib-nav{width:38px;height:38px;border-radius:50%;border:1.5px solid var(--silver);background:var(--surface);color:var(--carbon);display:grid;place-items:center;cursor:pointer}.rib-nav svg{width:18px;height:18px}
+.rib-nav:hover{border-color:var(--blue);color:var(--blue)}
+@media (max-width:640px){body[data-page="team"] .hero .in{padding-bottom:110px}.dash-pulse{margin-top:-96px}.dx-grid,.dx-grid.big{grid-template-columns:1fr}.rib{grid-auto-columns:78%}.rib-nav{display:none}.dx-n{font-size:52px}}
+html[data-theme=dark] .dx-grid.big .dx-card{background:#0f1a2e}html[data-theme=dark] .dx summary{color:#9fc4ff}html[data-theme=dark] .dx li{background:#2e2e2e;color:#d4d4d4}
+html[data-theme=dark] .dx-clear{background:linear-gradient(135deg,#1b2b21,#1e2531)}
+html[data-theme=dark] .day header b{color:#9fb6e0}html[data-theme=dark] .day.now header b{color:#fff}
+html[data-theme=dark] .rib-nav{background:#232323;border-color:#3a3a3a;color:#d4d4d4}
+@media (prefers-reduced-motion:reduce){.dx-card{animation:none}}
 </style>
 </head>
 <body>
@@ -1426,6 +1498,7 @@ async function route() {
   const path = (location.hash.replace(/^#\/?/, '').split('?')[0] || (S.mode === 'team' ? 'team' : 'home')).replace(/\/$/, '');
   if (path.startsWith('team') && !isStaff('Training')) { location.hash = '#/home'; return; }
   if (!SILENT) tabs(path);
+  document.body.dataset.page = path.split('/').slice(0, 2).join('-');
   const main = $('#main'), seq = ++SEQ;
   PEND = null; AFTER = []; PAGE_KEYS = new Map();
   if (!main.dataset.ready) main.innerHTML = skeleton();
@@ -1951,42 +2024,69 @@ const KIND_AREA = { Birthday: 'people', Anniversary: 'people', Start: 'people', 
 const AREA_NAME = { people: 'People', leave: 'Leave', stores: 'Stores', pay: 'Payroll', rec: 'Records', hol: 'Holidays', misc: 'Other' };
 const KIND_ICON = {};
 on(/^team\/overview$/, async () => { location.replace('#/team'); return ''; });
+const GLYPH = {
+  cake: I('<path d="M4 21h16M5 21v-7a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v7"/><path d="M5 16c1.5 1 3 1 4.5 0s3-1 4.5 0 3 1 4.5 0"/><path d="M12 12V8M12 5.5c.8-.8.8-1.7 0-2.5-.8.8-.8 1.7 0 2.5z"/>'),
+  star: I('<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>'),
+  sun: I('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'),
+  away: I('<path d="M3 12h13M12 7l5 5-5 5"/><path d="M21 4v16"/>'),
+  door: I('<path d="M5 21V4a1 1 0 0 1 1-1h9l4 3v15"/><path d="M3 21h18M14 12h.01"/>'),
+  badge: I('<circle cx="12" cy="9" r="6"/><path d="m9 14-1.5 7L12 19l4.5 2L15 14"/>'),
+  cal: I('<rect x="3" y="4" width="18" height="17" rx="3"/><path d="M3 9h18M8 2v4M16 2v4"/>'),
+  alert: I('<path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17h.01"/>')
+};
+const KIND_GLYPH = { Birthday: 'cake', Anniversary: 'star', Holiday: 'sun', Open: 'sun', Leave: 'away', 'On leave': 'away', Start: 'door', 'Last day': 'door', Regularization: 'badge', Review: 'badge', Expires: 'alert', 'Contract ends': 'alert', Case: 'alert', Training: 'badge', Calendar: 'cal' };
+const AREA_ICON = { people: 'people', leave: 'leave', stores: 'store', pay: 'pay', rec: 'reports', misc: 'today' };
 on(/^team$/, async () => {
   const mgr = isStaff('Manager');
   const [d, o] = await Promise.all([api('inbox'), api('dashboard')]), t = d.today;
-  const dl = x => new Date(x + 'T00:00:00').toLocaleDateString('en-PH', { weekday: 'short', month: 'short', day: 'numeric' });
-  hero(greeting() + ', ' + (S.user.firstName || S.user.name), d.flags.length ? `${d.counts.total} thing${d.counts.total === 1 ? '' : 's'} need${d.counts.total === 1 ? 's' : ''} you` : 'Nothing needs you right now', dl(t) + (d.counts.high ? ` · ${d.counts.high} for today` : ''));
+  const td = new Date(t + 'T00:00:00');
+  hero(greeting() + ', ' + (S.user.firstName || S.user.name), d.flags.length ? `${d.counts.total} thing${d.counts.total === 1 ? '' : 's'} need${d.counts.total === 1 ? 's' : ''} you` : 'You’re all caught up',
+    td.toLocaleDateString('en-PH', { weekday: 'long', month: 'long', day: 'numeric' }) + (d.counts.high ? ` · ${d.counts.high} to handle today` : ''));
   const ar = a => AREA[a] || 'misc';
-  const flag = f => `<li class="flag ${f.sev} ar-${ar(f.area)}"><div class="grow"><div class="eyebrow">${esc(f.area)}</div><b>${esc(f.title)}</b>${f.detail ? `<span class="meta">${esc(f.detail)}</span>` : ''}
-      ${f.list.length ? `<details><summary>${f.list.length + f.more === 1 ? 'Show' : `Show ${f.list.length + f.more}`}</summary><ul>${f.list.map(x => `<li>${esc(x)}</li>`).join('')}${f.more ? `<li class="meta">and ${f.more} more</li>` : ''}</ul></details>` : ''}</div>
-      ${f.href ? `<a class="btn ${f.sev === 'high' ? '' : 'sec'} sm" href="${esc(f.href)}">${esc(f.action)}</a>` : ''}</li>`;
-  const groups = ['high', 'med', 'low'].map(sv => [sv, d.flags.filter(f => f.sev === sv)]).filter(g => g[1].length);
+  // A flag reads number-first: "11 stores with no merchandiser" → big 11, then the words.
+  const split = f => { const m = f.title.match(/^(\d+)\s+(.*)$/); return m ? [m[1], m[2]] : ['', f.title]; };
+  const more = f => f.list.length ? `<details class="dx"><summary>${f.list.length + f.more === 1 ? 'Who' : `See all ${f.list.length + f.more}`}</summary><ul>${f.list.map(x => `<li>${esc(x)}</li>`).join('')}${f.more ? `<li class="meta">and ${f.more} more</li>` : ''}</ul></details>` : '';
+  const card = (f, i) => { const [n, w] = split(f), a = ar(f.area);
+    return `<article class="dx-card ${f.sev} ar-${a}" style="--i:${i}"><div class="dx-top"><span class="dx-area">${ICON[AREA_ICON[a]] || ''}${esc(f.area)}</span></div>
+      <div class="dx-main">${n ? `<b class="dx-n">${n}</b>` : `<span class="dx-ic">${ICON[AREA_ICON[a]] || ''}</span>`}<h3>${esc(w.charAt(0).toUpperCase() + w.slice(1))}</h3></div>
+      ${f.detail ? `<p>${esc(f.detail)}</p>` : ''}${more(f)}
+      ${f.href ? `<a class="dx-go" href="${esc(f.href)}">${esc(f.action)}<span aria-hidden="true">${I('<path d="M5 12h14M13 6l6 6-6 6"/>')}</span></a>` : ''}</article>`; };
+  const row = f => { const [n, w] = split(f), a = ar(f.area);
+    return `<li class="dx-row ar-${a}"><span class="dx-rn">${n || '•'}</span><div class="grow"><b>${esc(w.charAt(0).toUpperCase() + w.slice(1))}</b>${f.detail ? `<span class="meta">${esc(f.detail)}</span>` : ''}${more(f)}</div>${f.href ? `<a class="btn sec sm" href="${esc(f.href)}">${esc(f.action)}</a>` : ''}</li>`; };
+  const hi = d.flags.filter(f => f.sev === 'high'), med = d.flags.filter(f => f.sev === 'med'), low = d.flags.filter(f => f.sev === 'low');
+  // Coming up: a ribbon of dated tiles, each event marked with its area colour and an icon.
   const cal = d.calendar.filter(c => !['Payroll', 'Remittance', 'BIR'].includes(c.kind));
   const byDate = {}; cal.forEach(c => (byDate[c.date] = byDate[c.date] || []).push(c));
-  const dates = Object.keys(byDate), areas = [...new Set(cal.map(c => KIND_AREA[c.kind] || 'misc'))];
-  after(() => { $$('#calF button').forEach(b => b.onclick = () => { $$('#calF button').forEach(x => x.classList.toggle('on', x === b)); const k = b.dataset.k; $$('#cal .cal-i').forEach(i => i.hidden = k && i.dataset.a !== k); $$('#cal .cal-d').forEach(g => g.hidden = !$$('.cal-i', g).some(i => !i.hidden)); }); });
-  const cv = o.coverage, li = (arr, f, empty) => arr.length ? `<ul class="list">${arr.map(f).join('')}</ul>` : `<p class="meta" style="margin:8px 0 0">${empty}</p>`;
+  if (!byDate[t]) byDate[t] = [];
+  const dates = Object.keys(byDate).sort(), areas = [...new Set(cal.map(c => KIND_AREA[c.kind] || 'misc'))];
+  const rel = k => { const n = Math.round((new Date(k + 'T00:00:00') - td) / 864e5); return n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : n < 7 ? 'In ' + n + ' days' : ''; };
+  const tileD = k => { const x = new Date(k + 'T00:00:00'), ev = byDate[k];
+    return `<section class="day${k === t ? ' now' : ''}" data-d="${k}"><header><span class="dw">${x.toLocaleDateString('en-PH', { weekday: 'short' })}</span><b>${x.getDate()}</b><span class="dm">${x.toLocaleDateString('en-PH', { month: 'short' })}</span>${rel(k) ? `<em>${rel(k)}</em>` : ''}</header>
+      ${ev.length ? ev.map(c => `<${c.href ? `a href="${esc(c.href)}"` : 'div'} class="ev ar-${KIND_AREA[c.kind] || 'misc'}" data-a="${KIND_AREA[c.kind] || 'misc'}"><span class="ev-i">${GLYPH[KIND_GLYPH[c.kind]] || GLYPH.cal}</span><span class="grow"><b>${esc(c.title)}</b>${c.detail ? `<small>${esc(c.detail)}</small>` : ''}</span></${c.href ? 'a' : 'div'}>`).join('') : '<p class="day-empty">Nothing on the calendar</p>'}</section>`; };
+  after(() => {
+    $$('#calF button').forEach(b => b.onclick = () => { $$('#calF button').forEach(x => x.classList.toggle('on', x === b)); const k = b.dataset.k; $$('#rib .ev').forEach(i => i.hidden = k && i.dataset.a !== k); $$('#rib .day').forEach(g => g.hidden = !g.classList.contains('now') && !$$('.ev', g).some(i => !i.hidden)); });
+    const r = $('#rib'), nav = dir => r.scrollBy({ left: dir * r.clientWidth * .8, behavior: reduced() ? 'auto' : 'smooth' });
+    if ($('#ribL')) { $('#ribL').onclick = () => nav(-1); $('#ribR').onclick = () => nav(1); }
+  });
+  const cv = o.coverage;
   const tile = (a, href, num, label, sub) => `<a class="pulse-t ar-${a}" href="${href}"><span class="pulse-a">${AREA_NAME[a]}</span><b>${num}</b><span class="pulse-l">${label}</span>${sub ? `<span class="meta">${sub}</span>` : ''}</a>`;
-  const people = o.byLevel.reduce((n, x) => n + x.Count, 0);
   return `
-  <div class="pulse">
-    ${tile('people', '#/team/people', cnt(o.headcount, 'int'), 'Acacia staff', o.agency ? `${o.agency} agency merchandisers` : '')}
+  <div class="pulse dash-pulse">
+    ${tile('people', '#/team/people', cnt(o.headcount, 'int'), 'Acacia staff', o.agency ? `+ ${o.agency} agency merchandisers` : '')}
     ${cv ? tile('stores', '#/team/stores', `${cnt(cv.staffed, 'int')}<small>/${cv.stores}</small>`, 'Stores staffed', [cv.empty.length ? cv.empty.length + ' with no one' : '', cv.uncovered ? cv.uncovered + ' short of people' : ''].filter(Boolean).join(' · ') || 'Every store staffed') : ''}
     ${tile('leave', '#/team/leave', cnt(o.pendingLeave || 0, 'int'), 'Leave to approve', o.onLeave.length ? `${o.onLeave.length} out today` : 'Everyone’s in')}
     ${tile('people', '#/team/training', cnt(o.trainingOverdue.length, 'int'), 'Overdue training', o.regularization.length ? `${o.regularization.length} regularization${o.regularization.length === 1 ? '' : 's'} due` : '')}
     ${tile('rec', '#/team/records', cnt(o.expiring.length, 'int'), 'Records to renew', mgr && o.openCases ? `${o.openCases} open case${o.openCases === 1 ? '' : 's'}` : '')}
   </div>
-  <div class="grid today">
-    <div class="card lead"><div class="row"><div><div class="eyebrow">Needs action</div><h2 class="h2">To do</h2></div><span class="sp"></span><span class="meta">Each item clears itself once it’s handled</span></div>
-      ${groups.length ? groups.map(([sv, list]) => `<div class="sevh">${pill(SEV[sv][0], SEV[sv][1])}<span class="meta">${list.length}</span></div><ul class="list flags">${list.map(flag).join('')}</ul>`).join('')
-        : nothing('All clear', 'No pending approvals, coverage gaps, expiring records or overdue tasks.')}</div>
-    <div class="card"><div class="eyebrow">Next 30 days</div><h2 class="h2">Coming up</h2>
+  ${!d.flags.length ? `<div class="dx-clear"><span>${I('<path d="M20 6 9 17l-5-5"/>')}</span><div><b>Nothing needs you right now.</b><p>No approvals, coverage gaps, expiring records or overdue tasks. The calendar below is what’s coming.</p></div></div>` : ''}
+  ${hi.length ? `<div class="dx-sec"><h2 class="dx-h"><span class="dx-dot bad"></span>Do today<small>${hi.length}</small></h2><div class="dx-grid big">${hi.map(card).join('')}</div></div>` : ''}
+  ${med.length ? `<div class="dx-sec"><h2 class="dx-h"><span class="dx-dot warn"></span>This week<small>${med.length}</small></h2><div class="dx-grid">${med.map(card).join('')}</div></div>` : ''}
+  <div class="dx-sec"><div class="dx-hrow"><h2 class="dx-h"><span class="dx-dot info"></span>Coming up<small>next 30 days</small></h2><span class="sp"></span>
       ${areas.length > 1 ? `<div class="chips" id="calF"><button class="on" data-k="">All</button>${areas.map(k => `<button data-k="${k}" class="ar-${k}"><i class="adot"></i>${AREA_NAME[k]}</button>`).join('')}</div>` : ''}
-      ${d.calendarNote ? `<p class="meta">${esc(d.calendarNote)}</p>` : ''}
-      <div id="cal">${dates.length ? dates.map((k, i) => `<div class="cal-d${i > 12 ? ' later' : ''}"><div class="cal-h${k === t ? ' now' : ''}">${k === t ? 'Today' : dl(k)}</div>${byDate[k].map(c => `<${c.href ? `a href="${esc(c.href)}"` : 'div'} class="cal-i ar-${KIND_AREA[c.kind] || 'misc'}" data-a="${KIND_AREA[c.kind] || 'misc'}"><i class="adot"></i><span class="grow"><b>${esc(c.title)}</b>${c.detail ? `<small>${esc(c.detail)}</small>` : ''}</span></${c.href ? 'a' : 'div'}>`).join('')}</div>`).join('')
-        : nothing('Nothing scheduled', 'Holidays, birthdays, leave, starts and regularizations show up here.')}</div>
-      ${dates.length > 13 ? '<button class="link" style="margin-top:12px" onclick="this.previousElementSibling.classList.add(\'all\');this.remove()">Show all 30 days</button>' : ''}</div>
-  </div>
+      <button class="rib-nav" id="ribL" aria-label="Earlier">${I('<path d="M15 6l-6 6 6 6"/>')}</button><button class="rib-nav" id="ribR" aria-label="Later">${I('<path d="M9 6l6 6-6 6"/>')}</button></div>
+    ${d.calendarNote ? `<p class="meta">${esc(d.calendarNote)}</p>` : ''}
+    <div class="rib" id="rib">${dates.map(tileD).join('')}</div></div>
+  ${low.length ? `<div class="dx-sec"><h2 class="dx-h"><span class="dx-dot"></span>When you can<small>${low.length}</small></h2><ul class="dx-rows">${low.map(row).join('')}</ul></div>` : ''}
   ${isStaff() && o.lastBackup !== null && !o.lastBackup ? `<div class="callout w"><b>No backup yet.</b> In the Sheet, run HR System → Turn on daily backup.</div>` : ''}`;
 });
 
