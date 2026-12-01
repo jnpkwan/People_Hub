@@ -26,12 +26,12 @@ var MEMO = {};
 var FAST = false, TAB_TTL = 300, TAB_CHUNK = 90000, TAB_MAX = 20, NO_TAB_CACHE = { Photos: 1 };
 
 var SCHEMA = {
-  Employees: ['EmpID', 'FirstName', 'MiddleName', 'LastName', 'Email', 'Mobile', 'Birthdate', 'Address',
+  Employees: ['EmpID', 'FirstName', 'MiddleName', 'LastName', 'Sex', 'Email', 'Mobile', 'Birthdate', 'Address',
     'EmploymentStatus', 'HireDate', 'RegularizationDate', 'SeparationDate', 'SeparationReason', 'SupervisorID',
     'PortalRole', 'WorkDays', 'ShiftStart', 'ShiftEnd', 'TIN', 'SSS', 'PhilHealth', 'PagIBIG', 'BankName',
     'BankAccount', 'EmergencyContact', 'EmergencyPhone', 'DriveFolderURL', 'Notes', 'PasswordHash', 'PasswordSalt', 'MustChangePassword'],
   History: ['EmpID', 'EffectiveDate', 'Position', 'Level', 'Department', 'Location', 'PayType', 'BasicRate', 'Allowance', 'Reason', 'Notes'],
-  LeaveTypes: ['Code', 'Name', 'Paid', 'RequiresBalance', 'AccrualPerMonth', 'AnnualGrant', 'EligibleFrom', 'CarryoverMax', 'Notes'],
+  LeaveTypes: ['Code', 'Name', 'Paid', 'RequiresBalance', 'AccrualPerMonth', 'AnnualGrant', 'EligibleFrom', 'CarryoverMax', 'ForSex', 'Notes'],
   LeaveRequests: ['ReqID', 'EmpID', 'LeaveCode', 'StartDate', 'EndDate', 'HalfDay', 'Days', 'Reason', 'Status', 'FiledAt', 'DecidedBy', 'DecidedAt', 'DecisionNote'],
   LeaveAdjustments: ['EmpID', 'LeaveCode', 'Date', 'Days', 'Reason', 'EnteredBy'],
   Holidays: ['Date', 'Name', 'Type'],
@@ -70,10 +70,10 @@ var TEXT_COLS = { StoreCode: 1, RosterID: 1, TaskID: 1, DocID: 1, OpeningID: 1, 
 var TIME_COLS = { TimeIn: 1, TimeOut: 1, ShiftStart: 1, ShiftEnd: 1 };
 
 var DROPDOWNS = {
-  Employees: { EmploymentStatus: ['Probationary', 'Regular', 'Contractual', 'Project', 'Resigned', 'Terminated', 'End of Contract'],
+  Employees: { Sex: ['F', 'M'], EmploymentStatus: ['Probationary', 'Regular', 'Contractual', 'Project', 'Resigned', 'Terminated', 'End of Contract'],
     PortalRole: ['Employee', 'Training', 'HR', 'Admin', 'Disabled'], MustChangePassword: ['Y', 'N'] },
   History: { Level: LEVELS, PayType: ['Monthly', 'Daily'], Reason: ['Hire', 'Regularization', 'Promotion', 'Merit Increase', 'Transfer', 'Adjustment', 'Demotion'] },
-  LeaveTypes: { Paid: ['Y', 'N'], RequiresBalance: ['Y', 'N'] },
+  LeaveTypes: { Paid: ['Y', 'N'], RequiresBalance: ['Y', 'N'], ForSex: ['F', 'M'] },
   LeaveRequests: { Status: ['Pending', 'Approved', 'Rejected', 'Cancelled'], HalfDay: ['Y', 'N'] },
   Holidays: { Type: ['Regular', 'Special'] },
   PayAdjustments: { Kind: ['Earning', 'Deduction'], Taxable: ['Y', 'N'] },
@@ -640,7 +640,7 @@ function profile_(req, user) {
   var seePay = self || hr;
   var base = summary_(e, seePay);
   if (self || hr) {
-    ['MiddleName', 'Birthdate', 'Address', 'TIN', 'SSS', 'PhilHealth', 'PagIBIG', 'BankName', 'BankAccount',
+    ['MiddleName', 'Sex', 'Birthdate', 'Address', 'TIN', 'SSS', 'PhilHealth', 'PagIBIG', 'BankName', 'BankAccount',
       'EmergencyContact', 'EmergencyPhone', 'WorkDays', 'ShiftStart', 'ShiftEnd', 'SeparationReason']
       .forEach(function (k) { base[k] = e[k] === undefined ? '' : e[k]; });
     base.WorkDays = e.WorkDays || S_('WorkDays');
@@ -695,7 +695,7 @@ function leaveTypes_() {
       Code: t.Code, Name: t.Name || t.Code, Paid: t.Paid === '' ? true : yes_(t.Paid),
       RequiresBalance: t.RequiresBalance === '' ? (t.Paid === '' || yes_(t.Paid)) : yes_(t.RequiresBalance),
       Accrual: num_(t.AccrualPerMonth, null), Grant: num_(t.AnnualGrant, null),
-      EligibleFrom: String(t.EligibleFrom || 'Hire'), Carry: num_(t.CarryoverMax, null), Notes: t.Notes
+      EligibleFrom: String(t.EligibleFrom || 'Hire'), Carry: num_(t.CarryoverMax, null), ForSex: String(t.ForSex || '').trim().toUpperCase().charAt(0), Notes: t.Notes
     };
   });
 }
@@ -749,7 +749,8 @@ function balances_(e, asOf) {
   var first = Math.max(e.HireDate ? +e.HireDate.slice(0, 4) : cur, goLive ? +goLive.slice(0, 4) : 0);
   adjs.forEach(function (a) { first = Math.min(first, +a.Date.slice(0, 4)); });
   first = Math.min(first, cur);
-  return leaveTypes_().map(function (t) {
+  var sex = String(e.Sex || '').trim().toUpperCase().charAt(0);
+  return leaveTypes_().filter(function (t) { return !t.ForSex || t.ForSex === sex; }).map(function (t) { // sex-specific leave only for that sex; hidden until Sex is set
     var elig = eligibleDate_(t, e), bal = 0, last = null;
     var accrueFrom = elig && goLive && elig < goLive ? goLive : elig;
     var mine = reqs.filter(function (r) { return r.LeaveCode === t.Code; });
@@ -795,6 +796,7 @@ function fileLeave_(req, user) {
   if (!byLead && id === user.empId && noLogin_(e)) fail_(NO_LOGIN_MSG);
   var code = String(req.code || ''), start = req.start, end = req.end || req.start, half = !!req.halfDay;
   var bal = balances_(e, today_()).filter(function (b) { return b.Code === code; })[0];
+  if (!bal) { var lt = leaveTypes_().filter(function (x) { return x.Code === code; })[0]; if (lt && lt.ForSex) fail_(lt.Name + (e.Sex ? ' doesn’t apply to this employee.' : ' needs the employee’s Sex on their profile first.')); }
   if (!bal) fail_('Unknown leave type.');
   if (!isIso_(start) || !isIso_(end)) fail_('Pick valid dates.');
   if (start > end) fail_('End date is before start date.');
@@ -1454,7 +1456,7 @@ function dashboard_(req, user) {
 // ===========================================================================
 
 var SELF_FIELDS = ['Email', 'Mobile', 'Birthdate', 'Address', 'EmergencyContact', 'EmergencyPhone', 'TIN', 'SSS', 'PhilHealth', 'PagIBIG', 'BankName', 'BankAccount'];
-var HR_FIELDS = SELF_FIELDS.concat(['FirstName', 'MiddleName', 'LastName', 'EmploymentStatus', 'HireDate', 'RegularizationDate', 'SeparationDate',
+var HR_FIELDS = SELF_FIELDS.concat(['FirstName', 'MiddleName', 'LastName', 'Sex', 'EmploymentStatus', 'HireDate', 'RegularizationDate', 'SeparationDate',
   'SeparationReason', 'SupervisorID', 'WorkDays', 'ShiftStart', 'ShiftEnd', 'DriveFolderURL', 'Notes']);
 var DATE_FIELDS = { Birthdate: 1, HireDate: 1, RegularizationDate: 1, SeparationDate: 1, EffectiveDate: 1 };
 
@@ -2417,12 +2419,13 @@ function seedDefaults_() {
     { Code: 'VL', Name: 'Vacation Leave', Paid: 'Y', RequiresBalance: 'Y', AccrualPerMonth: 1.25, EligibleFrom: 'Regularization', CarryoverMax: 5, Notes: '15 days/yr. Covers the 5-day Service Incentive Leave.' },
     { Code: 'SL', Name: 'Sick Leave', Paid: 'Y', RequiresBalance: 'Y', AccrualPerMonth: 1.25, EligibleFrom: 'Regularization', CarryoverMax: 5, Notes: '15 days/yr.' },
     { Code: 'SPL', Name: 'Solo Parent Leave', Paid: 'Y', RequiresBalance: 'Y', AnnualGrant: 7, EligibleFrom: '6', CarryoverMax: 0, Notes: 'RA 11861. Needs Solo Parent ID on file.' },
-    { Code: 'PAT', Name: 'Paternity Leave', Paid: 'Y', RequiresBalance: 'Y', AnnualGrant: 7, EligibleFrom: 'Hire', CarryoverMax: 0, Notes: 'RA 8187. Per delivery, first 4 deliveries.' },
-    { Code: 'MAT', Name: 'Maternity Leave', Paid: 'Y', RequiresBalance: 'Y', AnnualGrant: 105, EligibleFrom: 'Hire', CarryoverMax: 0, Notes: 'RA 11210. SSS benefit; adjust per case.' },
+    { Code: 'PAT', Name: 'Paternity Leave', Paid: 'Y', RequiresBalance: 'Y', AnnualGrant: 7, EligibleFrom: 'Hire', CarryoverMax: 0, ForSex: 'M', Notes: 'RA 8187. Per delivery, first 4 deliveries.' },
+    { Code: 'MAT', Name: 'Maternity Leave', Paid: 'Y', RequiresBalance: 'Y', AnnualGrant: 105, EligibleFrom: 'Hire', CarryoverMax: 0, ForSex: 'F', Notes: 'RA 11210. SSS benefit; adjust per case.' },
     BIRTHDAY_LEAVE,
     { Code: 'LWOP', Name: 'Leave Without Pay', Paid: 'N', RequiresBalance: 'N', EligibleFrom: 'Hire', Notes: 'Deducted in payroll.' }
   ]);
   else if (!rows_('LeaveTypes').some(function (t) { return t.Code === 'BL'; })) append_('LeaveTypes', [BIRTHDAY_LEAVE]);
+  rows_('LeaveTypes').forEach(function (t) { var f = { MAT: 'F', PAT: 'M' }[t.Code]; if (f && !t.ForSex) update_('LeaveTypes', t, { ForSex: f }); });
   if (!rows_('TaxTable').length) append_('TaxTable', [
     ['SemiMonthly', 0, 0, 0], ['SemiMonthly', 10417, 0, 0.15], ['SemiMonthly', 16667, 937.5, 0.20], ['SemiMonthly', 33333, 4270.70, 0.25],
     ['SemiMonthly', 83333, 16770.70, 0.30], ['SemiMonthly', 333333, 91770.70, 0.35],

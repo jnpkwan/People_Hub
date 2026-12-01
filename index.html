@@ -603,6 +603,22 @@ details.fold[open]>summary .h3::after{content:" ▴"}
 .nav a span{flex:1;min-width:0}
 .nav .nbadge{float:none;margin-left:auto}
 .nav-label{margin-top:10px;border-top:1px solid rgba(255,255,255,.1);padding-top:18px}
+
+#modal.gs-open{align-items:flex-start;padding-top:min(12vh,96px)}
+#modal.gs-open .card{max-width:600px;padding:12px}
+.gs .search-box{position:relative}
+.gs .search-box .input{border:0;font-size:18px;padding:14px 56px 14px 14px;background:transparent}
+.gs .search-box .input:focus{box-shadow:none}
+.gs .search-box kbd{position:absolute;right:14px;top:50%;transform:translateY(-50%);font:600 11px var(--os);color:var(--muted);border:1px solid var(--silver);border-radius:5px;padding:1px 6px}
+.gs .gs-list{border-top:1px solid var(--silver);margin-top:4px;padding-top:6px;max-height:min(60vh,440px)}
+.gs-g{font:700 10.5px/1.3 var(--mont);letter-spacing:.16em;text-transform:uppercase;color:var(--muted);padding:12px 12px 4px}
+.gs .gs-hit{display:flex;align-items:center;gap:12px;padding:9px 12px;min-height:40px}
+.gs .gs-hit .gs-i{display:flex;color:var(--muted)}.gs .gs-hit .gs-i svg{width:18px;height:18px}
+.gs .gs-hit.on .gs-i{color:var(--blue)}
+.gs .gs-hit .gs-t{font:600 14.5px var(--mont);color:var(--carbon);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gs .gs-hit .gs-w{margin-left:auto;font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-left:12px}
+html[data-theme=dark] .gs .gs-hit .gs-t{color:#ededed}
+html[data-theme=dark] .gs .gs-hit.on .gs-i{color:#8fb1ea}
 </style>
 </head>
 <body>
@@ -780,7 +796,7 @@ const attOn = () => !!(S.user && S.user.attendance);
 let toastT;
 function toast(msg, bad) { const t = $('#toast'); t.textContent = msg; t.className = 'on' + (bad ? ' bad' : ''); clearTimeout(toastT); toastT = setTimeout(() => t.className = '', bad ? 6000 : 3500); }
 function modal(html) { const m = $('#modal'); m.innerHTML = `<div class="card lead stack">${html}</div>`; m.classList.remove('hidden'); const f = $('input,textarea,select,button', m); if (f) f.focus(); }
-function closeModal() { $('#modal').classList.add('hidden'); $('#modal').innerHTML = ''; }
+function closeModal() { $('#modal').classList.add('hidden'); $('#modal').classList.remove('gs-open'); $('#modal').innerHTML = ''; }
 $('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
 function confirmBox(title, body, okLabel = 'Confirm', danger) {
@@ -1155,24 +1171,31 @@ document.addEventListener('keydown', e => {
   if ((e.metaKey || e.ctrlKey) && (e.key === 'k' || e.key === 'K') && S.token && !$('#app').classList.contains('hidden')) { e.preventDefault(); openSearch(); }
 });
 async function openSearch() {
-  const { work } = navLists(), seen = new Set(), pages = [];
-  const add = (k, l, meta) => { if (!seen.has(k)) { seen.add(k); pages.push({ href: '#/' + k, title: l, meta }); } };
-  (staffNav() ? PERSONAL.filter(canSee) : navLists().me).forEach(x => add(x[0], x[1], 'Personal'));
-  if (S.user.isSupervisor) add('myteam', 'My team', 'Personal');
-  SECTIONS.flat().filter(x => x[0].startsWith('team') && canSee(x)).forEach(x => add(x[0], x[1], 'Work'));
-  work.forEach(x => add(x[0], x[1], 'Work'));
-  modal(`<div class="eyebrow">Search</div><div class="search-box"><input class="input" id="gsQ" placeholder="${isStaff('Training') ? 'A person, a store or a page' : 'A page'}" autocomplete="off"></div><div class="gs-list" id="gsL"></div>`);
+  const seen = new Set(), pages = [];
+  const add = (k, title, where, icon, group) => { if (seen.has(k)) return; seen.add(k); pages.push({ href: '#/' + k, title, where, icon, group }); };
+  const { work, me } = navLists();
+  // Work pages: each sidebar item, then the tabs inside it, labelled with where they live.
+  work.forEach(([k, l, ic]) => { const sec = sectionOf(k); (sec ? sec.filter(canSee) : [[k, l]]).forEach((x, i) => add(x[0], i === 0 && !sec ? l : (sec && i === 0 ? l : x[1]), i === 0 ? '' : l, ic, 'Work')); });
+  if (staffNav()) { PERSONAL.filter(canSee).forEach(x => add(x[0], x[1], 'My HR', x[0] === 'home' ? 'me' : ({ leave: 'leave', payslips: 'pay', training: 'grow', reviews: 'perf', profile: 'me', documents: 'reports' }[x[0]] || 'me'), 'Personal')); }
+  else me.forEach(([k, l, ic]) => { const sec = sectionOf(k); (sec ? sec.filter(canSee) : [[k, l]]).forEach((x, i) => add(x[0], i === 0 ? l : T(x[1]), i === 0 ? '' : l, ic, 'Pages')); });
+  if (S.user.isSupervisor) add('myteam', T('My team'), '', 'team', staffNav() ? 'Personal' : 'Pages');
+  modal(`<div class="gs"><div class="search-box"><input class="input" id="gsQ" placeholder="${isStaff('Training') ? 'Search people or pages' : 'Search pages'}" autocomplete="off"><kbd>esc</kbd></div><div class="gs-list" id="gsL"></div></div>`);
+  $('#modal').classList.add('gs-open');
   let ppl = [];
   if (isStaff('Training')) { try { ppl = await people(); } catch (x) { } }
   let hits = [], cur = 0;
+  const row = (h, i) => `<button class="gs-hit ${i === cur ? 'on' : ''}" data-href="${esc(h.href)}" data-i="${i}" type="button">${h.html}</button>`;
   const draw = () => {
     const q = $('#gsQ') ? $('#gsQ').value.trim().toLowerCase() : '';
-    const pp = q ? ppl.filter(p => [p.Name, p.EmpID, p.Position, p.Department, p.Location, p.Level].join(' ').toLowerCase().includes(q)).slice(0, 8) : [];
-    const pg = pages.filter(p => !q || p.title.toLowerCase().includes(q));
-    hits = pp.map(p => ({ href: '#/team/person/' + p.EmpID, html: `${avatar(p.Name, p.Thumb, 'sm')}<span><b>${esc(p.Name)}</b><span class="meta">${esc([p.Position, p.Department, p.Location].filter(Boolean).join(' · '))}</span></span>${p.Active ? '' : pill('Separated', 'gs-kind')}` }))
-      .concat(pg.map(p => ({ href: p.href, html: `<span><b>${esc(p.title)}</b><span class="meta">${p.meta}</span></span>` })));
+    const pp = q ? ppl.filter(p => [p.Name, p.EmpID, p.Position, p.Department, p.Location, p.Level, p.Supervisor].join(' ').toLowerCase().includes(q)).slice(0, 6) : [];
+    const pg = pages.filter(p => !q || (p.title + ' ' + p.where).toLowerCase().includes(q));
+    hits = pp.map(p => ({ group: 'People', href: '#/team/person/' + p.EmpID, html: `${avatar(p.Name, p.Thumb, 'xs')}<span class="gs-t">${esc(p.Name)}</span><span class="gs-w">${esc([p.Position, p.Active ? '' : 'Separated'].filter(Boolean).join(' · '))}</span>` }))
+      .concat(pg.map(p => ({ group: p.group, href: p.href, html: `<span class="gs-i">${ICON[p.icon] || ''}</span><span class="gs-t">${esc(p.title)}</span><span class="gs-w">${esc(p.where)}</span>` })));
     cur = Math.min(cur, Math.max(0, hits.length - 1));
-    $('#gsL').innerHTML = hits.map((h, i) => `<button class="gs-hit ${i === cur ? 'on' : ''}" data-href="${esc(h.href)}" type="button">${h.html}</button>`).join('') || '<div class="empty">No matches.</div>';
+    let last = '', out = '';
+    hits.forEach((h, i) => { if (h.group !== last) { out += `<div class="gs-g">${esc(h.group)}</div>`; last = h.group; } out += row(h, i); });
+    $('#gsL').innerHTML = out || `<div class="empty">No matches for “${esc(q)}”.</div>`;
+    const on = $('#gsL .gs-hit.on'); if (on) on.scrollIntoView({ block: 'nearest' });
   };
   draw();
   const inp = $('#gsQ'); if (!inp) return;
@@ -1497,7 +1520,7 @@ const FIELD_GROUPS = [
   ['Government IDs', [['TIN', 'TIN'], ['SSS', 'SSS'], ['PhilHealth', 'PhilHealth'], ['PagIBIG', 'Pag-IBIG']]],
   ['Bank', [['BankName', 'Bank'], ['BankAccount', 'Account number']]],
   ['Name', [['FirstName', 'First name'], ['MiddleName', 'Middle'], ['LastName', 'Last name']]],
-  ['Employment', [['EmploymentStatus', 'Status', 'status'], ['SupervisorID', 'Supervisor', 'sup'], ['HireDate', 'Hired', 'date'], ['RegularizationDate', 'Regularized', 'date'],
+  ['Employment', [['EmploymentStatus', 'Status', 'status'], ['Sex', 'Sex', 'sex'], ['SupervisorID', 'Supervisor', 'sup'], ['HireDate', 'Hired', 'date'], ['RegularizationDate', 'Regularized', 'date'],
     ['SeparationDate', 'Separated', 'date'], ['SeparationReason', 'Separation reason'], ['PortalRole', 'Portal access', 'role']]],
   ['Schedule', [['WorkDays', 'Work days'], ['ShiftStart', 'Shift start', 'time'], ['ShiftEnd', 'Shift end', 'time']]],
   ['HR only', [['DriveFolderURL', 'Drive folder link', 'url'], ['Notes', 'Notes', 'area']]]];
@@ -1514,11 +1537,11 @@ async function profileView(empId) {
   <div class="idcard">
     <div class="top">
       <div class="photo-edit" id="photoBox">${avatar(e.Name, e.Photo, 'xl')}${e.CanEditPhoto ? `<label class="cam" title="Change photo">${CAM}<input type="file" accept="image/*" data-photo="${esc(empId || '')}" aria-label="Upload a headshot"></label>` : ''}</div>
-      <div class="who-t"><div class="eyebrow">${esc(e.Position || 'Employee')}</div><div class="h2">${esc(e.Name)}</div><div class="meta">${esc([e.EmpID, e.Level, e.Department, e.Location].filter(Boolean).join(' · '))}</div></div>
+      <div class="who-t"><div class="eyebrow">${esc(e.Position || 'Employee')}</div><div class="h2">${esc(e.Name)}</div><div class="meta">${esc([e.EmpID, e.Level, e.Department, e.Location].filter(Boolean).join(' · '))}</div>${can('FirstName') ? '<button class="link" data-act="editGroup" data-g="Name">Edit name</button>' : ''}</div>
       ${pill(e.EmploymentStatus)}
     </div>
     ${e.CanEditPhoto && e.Photo ? `<button class="link" style="margin-top:12px" data-act="removePhoto" data-emp="${esc(empId || '')}">Remove photo</button>` : ''}
-    <div style="margin-top:24px">${head('Employment', 'Employment')}${kv([['Level', e.Level], ['Hired', e.HireDate ? fd(e.HireDate) : ''], ['Tenure', e.Tenure], ['Regularized', e.RegularizationDate ? fd(e.RegularizationDate) : e.RegAssumed ? fd(e.RegAssumed).replace(/<[^>]+>/g, '') + ' (assumed)' : ''], ['Supervisor', e.Supervisor],
+    <div style="margin-top:24px">${head('Employment', 'Employment')}${kv([['Level', e.Level], ['Sex', e.Sex === undefined ? undefined : ({ F: 'Female', M: 'Male' }[e.Sex] || '')], ['Hired', e.HireDate ? fd(e.HireDate) : ''], ['Tenure', e.Tenure], ['Regularized', e.RegularizationDate ? fd(e.RegularizationDate) : e.RegAssumed ? fd(e.RegAssumed).replace(/<[^>]+>/g, '') + ' (assumed)' : ''], ['Supervisor', e.Supervisor],
       ['Schedule', e.WorkDays !== undefined ? `${e.WorkDays} · ${e.ShiftStart}–${e.ShiftEnd}` : undefined], ['Separated', e.SeparationDate ? fd(e.SeparationDate) + (e.SeparationReason ? ' · ' + e.SeparationReason : '') : undefined],
       ['Portal access', isStaff() ? e.PortalRole : undefined]])}</div>
   </div>
@@ -1549,6 +1572,7 @@ ACT.editGroup = async a => {
   const input = ([k, l, t]) => {
     const v = esc(val(k));
     if (t === 'status') return `<label class="field"><span>${l}</span><select name="${k}"><option value="">—</option>${STATUSES.map(x => `<option ${x === val(k) ? 'selected' : ''}>${x}</option>`).join('')}</select></label>`;
+    if (t === 'sex') return `<label class="field"><span>${l}</span><select name="${k}"><option value="">—</option>${[['F', 'Female'], ['M', 'Male']].map(([v, x]) => `<option value="${v}" ${v === val(k) ? 'selected' : ''}>${x}</option>`).join('')}</select></label>`;
     if (t === 'role') return `<label class="field"><span>${l}</span><select name="${k}">${['Employee', 'Training', 'HR', 'Admin', 'Disabled'].map(x => `<option ${x === val(k) ? 'selected' : ''}>${x}</option>`).join('')}</select></label>`;
     if (t === 'sup') return `<label class="field"><span>${l}</span><select name="${k}"><option value="">None</option>${sups.map(x => `<option value="${esc(x.EmpID)}" ${x.EmpID === e.SupervisorID ? 'selected' : ''}>${esc(x.Name)} · ${esc(x.Position)}</option>`).join('')}</select></label>`;
     if (t === 'area') return `<label class="field"><span>${l}</span><textarea name="${k}">${v}</textarea></label>`;
