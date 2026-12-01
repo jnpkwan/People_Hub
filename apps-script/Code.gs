@@ -1626,7 +1626,7 @@ function dashboard_(req, user) {
   var overdue = rows_('TrainingPlan').filter(function (x) { return actIds[x.EmpID] && ['Completed', 'Waived'].indexOf(x.Status) < 0 && isIso_(x.DueDate) && x.DueDate < t; })
     .map(function (x) { return { EmpID: x.EmpID, Name: actIds[x.EmpID], Title: (cm[x.CourseID] || {}).Title || x.CourseID, DueDate: x.DueDate }; });
   return {
-    today: t, headcount: act.length, agency: people_().filter(function (e) { return e._agency && isActive_(e, t); }).length, byDepartment: count('Department'),
+    today: t, product: user.role === 'Training' ? productPulse_() : null, headcount: act.length, agency: people_().filter(function (e) { return e._agency && isActive_(e, t); }).length, byDepartment: count('Department'),
     byLevel: byLevel_(sums).map(function (g) { return { Label: g.Label, Count: g.Items.length }; }), byStatus: count('EmploymentStatus'),
     pendingLeave: isStaff_(user) ? lq.filter(function (r) { return r.Status === 'Pending'; }).length : null,
     onLeave: onLeave, regularization: regularization.sort(function (a, b) { return a.Due < b.Due ? -1 : 1; }),
@@ -1785,6 +1785,20 @@ function addBrand_(req, user) {
   var cur = String(S_('ProductBrands') || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean); cur.push(b);
   setSetting_('ProductBrands', cur.join(', '));
   return { brand: b, brands: brandList_() };
+}
+/** Trainer's numbers: who hasn't started, who needs a retake, overall and per-brand progress. */
+function productPulse_() {
+  var t = today_(), c = curriculum_(false), best = bestScores_(), ppl = trainees_(t), leaves = 0, brands = {};
+  c.modules.forEach(function (m) { leaves += m.Leaves.length; });
+  var notStarted = [], retake = [], done = 0;
+  ppl.forEach(function (e) {
+    var b = best[e.EmpID] || {}, any = false, fail = false;
+    c.modules.forEach(function (m) { var g = brands[m.Brand] = brands[m.Brand] || { done: 0, total: 0 };
+      m.Leaves.forEach(function (l) { var x = b[l] || b[m.ModuleID]; g.total++; if (x) { any = true; if (x.Result === 'Not yet') fail = true; else { g.done++; done++; } } }); });
+    if (!any) notStarted.push(name_(e)); if (fail) retake.push(name_(e));
+  });
+  return { trainees: ppl.length, modules: c.modules.length, notStarted: notStarted, retake: retake, pct: leaves && ppl.length ? Math.round(done / (leaves * ppl.length) * 100) : 0,
+    brands: Object.keys(brands).sort().map(function (k) { var g = brands[k]; return { Brand: k, Pct: g.total ? Math.round(g.done / g.total * 100) : 0 }; }) };
 }
 function productModules_(req, user) {
   var c = curriculum_(true), best = bestScores_(), t = today_(), ids = {}; trainees_(t).forEach(function (e) { ids[e.EmpID] = 1; });
@@ -2634,6 +2648,14 @@ function inbox_(req, user) {
     rows_('LeaveRequests').forEach(function (r) { if (r.Status === 'Approved' && nm[r.EmpID] && r.EndDate >= t) C(r.StartDate < t ? t : r.StartDate, 'Leave', nm[r.EmpID] + ' on leave', r.LeaveCode + ' until ' + fmt(r.EndDate), '#/team/leave'); });
   }
   // Staff courses are retired from the workspace; product training lives on its own page.
+  if (user.role === 'Training') {
+    var pp = productPulse_();
+    if (!pp.modules) F('med', 'Training', 'No product modules yet', 'Add each brand’s modules so you can start recording scores.', '#/team/product/modules', 'Set up');
+    else {
+      if (pp.retake.length) F('med', 'Training', plural(pp.retake.length, 'merchandiser') + ' need a retake', 'Their best score on at least one module is below the pass mark.', '#/team/product', 'Open', pp.retake);
+      if (pp.notStarted.length) F('low', 'Training', plural(pp.notStarted.length, 'merchandiser') + ' haven’t started product training', '', '#/team/product/record', 'Record scores', pp.notStarted);
+    }
+  }
   // ---- Holidays, birthdays, anniversaries
   var hol = allHolidays_(); Object.keys(hol).forEach(function (k) { var h = hol[k];
     if (h.Observed) C(k, 'Holiday', h.Name, h.Type === 'Regular' ? 'Regular holiday · double pay if worked' : 'Special non-working day', '');
@@ -2652,7 +2674,15 @@ function inbox_(req, user) {
     try { var gc = CalendarApp.getCalendarById(cid);
       if (!gc) { calNote.push('Can’t open calendar ' + cid + '. In that account, share it with the account that owns the HR Sheet (See all event details).'); return; }
       var label = gc.getName();
-      gc.getEvents(D_(t), D_(addDays_(horizon, 1))).slice(0, 60).forEach(function (ev) { C(Utilities.formatDate(ev.getStartTime(), TZ, 'yyyy-MM-dd'), 'Calendar', ev.getTitle(), (ev.isAllDayEvent() ? 'All day' : Utilities.formatDate(ev.getStartTime(), TZ, 'h:mm a')) + ' · ' + label, ''); });
+      gc.getEvents(D_(t), D_(addDays_(horizon, 1))).slice(0, 60).forEach(function (ev) {
+        // An event that spans several days shows on each of them (all-day end dates are exclusive).
+        var allDay = ev.isAllDayEvent(), s0 = Utilities.formatDate(ev.getStartTime(), TZ, 'yyyy-MM-dd'), e0 = ev.getEndTime();
+        var last = allDay ? addDays_(Utilities.formatDate(e0, TZ, 'yyyy-MM-dd'), -1) : Utilities.formatDate(e0, TZ, 'yyyy-MM-dd');
+        if (last < s0) last = s0;
+        var days = dayList_(s0, last), when = allDay ? 'All day' : Utilities.formatDate(ev.getStartTime(), TZ, 'h:mm a');
+        days.forEach(function (d, n) { if (d < t || d > horizon) return;
+          C(d, 'Calendar', ev.getTitle(), (days.length > 1 ? 'Day ' + (n + 1) + ' of ' + days.length + ' · ' : '') + (n === 0 || allDay ? when : 'Continues') + ' · ' + label, ''); });
+      });
     } catch (x) { calNote.push('Calendar ' + cid + ': ' + x.message); }
   });
   calNote = calNote.join(' ');

@@ -2154,16 +2154,22 @@ on(/^team$/, async () => {
     if ($('#ribL')) { $('#ribL').onclick = () => nav(-1); $('#ribR').onclick = () => nav(1); }
   });
   const cv = o.coverage;
-  const tile = (a, href, num, label, sub) => `<a class="pulse-t ar-${a}" href="${href}"><span class="pulse-a">${AREA_NAME[a]}</span><b>${num}</b><span class="pulse-l">${label}</span>${sub ? `<span class="meta">${sub}</span>` : ''}</a>`;
+  const tile = (a, href, num, label, sub, tag) => `<a class="pulse-t ar-${a}" href="${href}"><span class="pulse-a">${tag || AREA_NAME[a]}</span><b>${num}</b><span class="pulse-l">${label}</span>${sub ? `<span class="meta">${sub}</span>` : ''}</a>`;
+  const pp = o.product; // trainers get training numbers, not HR ones
+  const pulse = pp ? `
+    ${tile('stores', '#/team/product', cnt(pp.trainees, 'int'), 'Merchandisers', pp.modules ? `${pp.modules} modules across ${pp.brands.length} brand${pp.brands.length === 1 ? '' : 's'}` : 'No modules yet', 'Trainees')}
+    ${tile('people', '#/team/product', `${cnt(pp.pct, 'int')}<small>%</small>`, 'Training done', pp.brands.map(b => `${esc(b.Brand)} ${b.Pct}%`).join(' · '), 'Progress')}
+    ${tile('leave', '#/team/product/record', cnt(pp.notStarted.length, 'int'), 'Not started', 'No scores yet', 'To start')}
+    ${tile('rec', '#/team/product', cnt(pp.retake.length, 'int'), 'Need a retake', 'Below the pass mark', 'Retakes')}` : null;
   return `
-  <div class="pulse dash-pulse">
+  <div class="pulse dash-pulse">${pulse || `
     ${tile('people', '#/team/people', cnt(o.headcount, 'int'), 'Acacia staff', o.agency ? `+ ${o.agency} agency merchandisers` : '')}
     ${cv ? tile('stores', '#/team/stores', `${cnt(cv.staffed, 'int')}<small>/${cv.stores}</small>`, 'Stores staffed', [cv.empty.length ? cv.empty.length + ' with no one' : '', cv.uncovered ? cv.uncovered + ' short of people' : ''].filter(Boolean).join(' · ') || 'Every store staffed') : ''}
     ${tile('leave', '#/team/leave', cnt(o.pendingLeave || 0, 'int'), 'Leave to approve', o.onLeave.length ? `${o.onLeave.length} out today` : 'Everyone’s in')}
     ${tile('people', '#/team/people', cnt(o.regularization.length, 'int'), 'Regularizations due', 'Next 45 days')}
-    ${tile('rec', '#/team/records', cnt(o.expiring.length, 'int'), 'Records to renew', mgr && o.openCases ? `${o.openCases} open case${o.openCases === 1 ? '' : 's'}` : '')}
+    ${tile('rec', '#/team/records', cnt(o.expiring.length, 'int'), 'Records to renew', mgr && o.openCases ? `${o.openCases} open case${o.openCases === 1 ? '' : 's'}` : '')}`}
   </div>
-  ${!d.flags.length ? `<div class="dx-clear"><span>${I('<path d="M20 6 9 17l-5-5"/>')}</span><div><b>Nothing needs you right now.</b><p>No approvals, coverage gaps, expiring records or overdue tasks. The calendar below is what’s coming.</p></div></div>` : ''}
+  ${!d.flags.length ? `<div class="dx-clear"><span>${I('<path d="M20 6 9 17l-5-5"/>')}</span><div><b>Nothing needs you right now.</b><p>${pp ? 'Everyone’s started and no one needs a retake. The calendar below is what’s coming.' : 'No approvals, coverage gaps, expiring records or overdue tasks. The calendar below is what’s coming.'}</p></div></div>` : ''}
   ${hi.length ? `<div class="dx-sec"><h2 class="dx-h"><span class="dx-dot bad"></span>Do today<small>${hi.length}</small></h2><div class="dx-grid big">${hi.map(card).join('')}</div></div>` : ''}
   ${med.length ? `<div class="dx-sec"><h2 class="dx-h"><span class="dx-dot warn"></span>This week<small>${med.length}</small></h2><div class="dx-grid">${med.map(card).join('')}</div></div>` : ''}
   <div class="dx-sec"><div class="dx-hrow"><h2 class="dx-h"><span class="dx-dot info"></span>Coming up<small>next 30 days</small></h2><span class="sp"></span>
