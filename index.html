@@ -302,6 +302,14 @@ nav.tabs a{border-bottom:0!important;padding-bottom:16px}
 .av-sm{width:40px;height:40px;font-size:13px}
 .av-xl{width:132px;height:132px;font-size:42px;box-shadow:0 0 0 4px var(--white),var(--shadow)}
 .whocell{display:flex;align-items:center;gap:12px;min-width:0}
+.card.wcard{box-shadow:inset 4px 0 0 var(--red),var(--shadow)}.card.wcard .eyebrow{color:var(--red700)}
+.co-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:12px;margin-top:16px}
+.co-t{display:flex;align-items:center;gap:12px;text-align:left;padding:14px 16px;border:1px solid var(--silver);border-radius:14px;background:var(--surface);color:inherit;font:inherit;cursor:pointer;transition:border-color .2s,box-shadow .2s,transform .2s}
+.co-t:hover{border-color:var(--b300);box-shadow:var(--shadow);transform:translateY(-2px)}
+.co-t:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.co-b{display:flex;flex-direction:column;min-width:0;gap:2px}.co-b b{font-family:var(--mont)}
+.co-n{margin-top:6px;font-size:14px}.co-n em{font:700 16px var(--mont);font-style:normal;color:var(--accent)}
+@media (prefers-reduced-motion:reduce){.co-t{transition:none}.co-t:hover{transform:none}}
 .whocell>div{min-width:0}
 .idcard{background:var(--surface);border-radius:16px;box-shadow:var(--shadow);padding:0 24px 24px;margin-top:56px;position:relative}
 .idcard .top{display:flex;gap:16px 24px;align-items:flex-end;flex-wrap:wrap}
@@ -1399,8 +1407,8 @@ function navLists() {
   const sup = S.user && S.user.isSupervisor;
   /* Every role gets the same personal pages in the same order; roles only add Work pages below. */
   const work = staffNav() ? WORK.filter(t => { const sec = sectionOf(t[0]); return sec ? sec.some(canSee) : isStaff(t[2]); }).map(t => [t[0], t[1], t[3]]) : [];
-  return { work, me: [['home', T('Home'), 'home'], ['profile', T('Profile'), 'me'], ['leave', T(attOn() ? 'Leave & attendance' : 'Leave'), 'leave'], ['payslips', T('Payslips'), 'pay'],
-    ['reviews', T('Reviews'), 'perf']].concat(sup ? [['myteam', T('My team'), 'team']] : []) };
+  return { work, me: [['home', T('Home'), 'home'], ['profile', T('My profile'), 'me'], ['leave', T(attOn() ? 'My leave & attendance' : 'My leave'), 'leave'], ['payslips', T('My payslips'), 'pay'],
+    ['reviews', T('My reviews'), 'perf']].concat(sup ? [['myteam', T('My team'), 'team']] : []) };
 }
 const meTabs = () => navLists().me.map(([k, l]) => [k, l]);
 function sectionTabs(path) {
@@ -1710,7 +1718,7 @@ function requestTable(reqs, canCancel, canRevoke) {
 }
 
 on(/^leave$/, async () => {
-  hero('My HR', 'Leave');
+  hero('My HR', 'My leave');
   const lv = await api('leave');
   const types = lv.balances.filter(b => !b.RequiresBalance || b.Eligible);
   const t = todayISO();
@@ -1762,7 +1770,7 @@ FORM.fileLeave = async (f, d, sub) => {
 ACT.cancelLeave = async a => { if (!await confirmBox(T('Cancel this request?'), T('You can file it again later.'), T('Cancel request'), true)) return; await api('cancelLeave', { reqId: a.dataset.id }); toast(T('Request cancelled.')); route(); };
 
 on(/^payslips$/, async () => {
-  hero('My HR', 'Payslips');
+  hero('My HR', 'My payslips');
   const ps = await api('payslips');
   return `<div class="card lead"><div class="eyebrow">${T('Semi-monthly')}</div><h2 class="h2">${T('All payslips')}</h2>
   ${tbl([{ k: 'PeriodStart', l: T('Period'), f: (v, r) => `<b>${fdShort(v)} – ${fd(r.PeriodEnd)}</b>${r.Type !== 'Regular' ? ' ' + pill(r.Type, 'info') : ''}` },
@@ -1849,7 +1857,7 @@ function statusSelect(r) { return `<select class="input" style="padding:6px 8px;
 ACT.trStatus = async sel => { try { await api('updateTraining', { itemId: sel.dataset.item, fields: { Status: sel.value } }); if (sel.value === 'Completed') burst(sel); toast('Training updated.'); } catch (e) { fail(e); route(); } };
 
 on(/^reviews$/, async () => {
-  hero('My HR', 'Reviews');
+  hero('My HR', 'My reviews');
   const [ev, fb] = await Promise.all([api('evals'), api('myFeedback')]), todo = fb.filter(r => r.Status === 'Requested' && !r.Locked);
   return `${todo.length ? `<div class="card lead"><div class="eyebrow">${T('Your answers are shared without your name')}</div><h2 class="h2">${T('Feedback you’ve been asked to give')}</h2>
     <ul class="list">${todo.map(r => `<li class="click" data-href="#/feedback/${esc(r.PeerID)}"><div class="grow"><b>${esc(r.Name)}</b><span class="meta">${esc([r.Position, r.Type].filter(Boolean).join(' · '))} · ${T('asked')} ${fd(r.RequestedAt)}</span></div><a class="btn sm" href="#/feedback/${esc(r.PeerID)}">${T('Give feedback')}</a></li>`).join('')}</ul></div>` : ''}
@@ -1902,7 +1910,7 @@ async function docsView(empId) {
 }
 
 
-on(/^profile$/, async () => { hero('My HR', 'Profile'); return profileView(); });
+on(/^profile$/, async () => { hero('My HR', 'My profile'); return profileView(); });
 const CAM = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
 const FIELD_GROUPS = [
   ['Contact', [['Email', 'Email', 'email'], ['Mobile', 'Mobile', 'tel'], ['Address', 'Address'], ['Birthdate', 'Birthdate', 'date']]],
@@ -2964,6 +2972,11 @@ on(/^team\/stores$/, async () => {
     <div class="card stat"><div class="num">${cnt(t.short || 0, 'int')}</div><div class="eyebrow">Short of people</div><div class="meta">Fewer than they need</div></div>
     <div class="card stat"><div class="num">${cnt(d.stores.filter(x => x.Active && !x.Coordinator).length, 'int')}</div><div class="eyebrow">No coordinator</div></div>
   </div>
+  ${d.unassigned.length ? `<div class="card wcard"><div class="row"><div><div class="eyebrow">Needs a store</div><h2 class="h2">${d.unassigned.length} merchandiser${d.unassigned.length === 1 ? '' : 's'} without a store</h2></div></div>
+    <ul class="list">${d.unassigned.map(p => `<li><div class="whocell">${avatar(p.Name, p.Thumb, 'sm')}<div><b>${esc(p.Name)}</b><div class="meta">${esc(p.Position)}</div></div></div><span class="sp"></span><button class="btn sec sm" data-act="rosterEdit" data-emp="${esc(p.EmpID)}">Assign</button></li>`).join('')}</ul></div>` : ''}
+  ${d.teams.length ? `<div class="card"><div class="eyebrow">Reporting lines</div><h2 class="h2">Coordinators</h2>
+    <div class="co-grid">${d.teams.map(g => `<button class="co-t" type="button" data-act="stCoord" data-id="${esc(g.EmpID)}">${avatar(g.Name, g.Thumb, 'sm')}<span class="co-b"><b>${esc(g.Name)}</b><span class="meta">${esc(g.Position || '')}</span><span class="co-n"><em>${g.Stores || 0}</em> store${g.Stores === 1 ? '' : 's'} <span class="meta">· ${g.People.length} merchandiser${g.People.length === 1 ? '' : 's'}</span></span></span></button>`).join('')}</div>
+    ${d.noSupervisor.length ? `<div class="callout w" style="margin-top:16px"><b>Merchandisers not under a coordinator:</b> ${d.noSupervisor.map(p => `<a href="#/team/person/${esc(p.EmpID)}">${esc(p.Name)}</a>`).join(', ')}</div>` : ''}</div>` : ''}
   <div class="card">
     <div class="row"><div><div class="eyebrow">Who’s assigned where</div><h2 class="h2">Coverage</h2></div><span class="sp"></span>
       <button class="btn sec sm" data-act="storeEdit">Add store</button><button class="btn sm" data-act="rosterEdit">Assign merchandiser</button></div>
@@ -2975,14 +2988,6 @@ on(/^team\/stores$/, async () => {
       <select class="input" name="state"><option value="">Any status</option>${[['gap', 'Needs merchandisers'], ['empty', 'No one assigned'], ['ok', 'Fully staffed'], ['off', 'Inactive']].map(([v, l]) => `<option value="${v}" ${F.state === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
     </form>
     <div id="stL"></div></div>
-  <div class="grid g2">
-    <div class="card"><div class="eyebrow">Reporting lines</div><h2 class="h2">Coordinators</h2>
-      ${d.teams.length ? `<ul class="list">${d.teams.map(g => `<li><div class="whocell grow">${avatar(g.Name, g.Thumb, 'sm')}<div><b>${esc(g.Name)}</b><div class="meta">${esc(g.Position || '')}</div></div></div>
-        <button class="link" data-act="stCoord" data-id="${esc(g.EmpID)}">${g.Stores || 0} store${g.Stores === 1 ? '' : 's'}</button><span class="meta">·</span><span class="meta">${g.People.length} merchandiser${g.People.length === 1 ? '' : 's'}</span></li>`).join('')}</ul>` : nothing('No coordinators yet', 'Pick a coordinator when you add or edit a store.')}
-      ${d.noSupervisor.length ? `<div class="callout w" style="margin-top:16px"><b>Merchandisers not under a coordinator:</b> ${d.noSupervisor.map(p => `<a href="#/team/person/${esc(p.EmpID)}">${esc(p.Name)}</a>`).join(', ')}</div>` : ''}</div>
-    <div class="card"><div class="eyebrow">Unassigned</div><h2 class="h2">Merchandisers without a store</h2>
-      ${d.unassigned.length ? `<ul class="list">${d.unassigned.map(p => `<li><div class="whocell">${avatar(p.Name, p.Thumb, 'sm')}<div><b>${esc(p.Name)}</b><div class="meta">${esc(p.Position)}</div></div></div><span class="sp"></span><button class="btn sec sm" data-act="rosterEdit" data-emp="${esc(p.EmpID)}">Assign</button></li>`).join('')}</ul>` : nothing('Everyone has a store', 'Merchandisers and roving staff without an assignment show up here.')}</div>
-  </div>
   ${d.roster.some(r => !/^AG-/.test(r.RosterID)) ? `<div class="card"><div class="eyebrow">Relievers and second stores</div><h2 class="h2">Extra assignments</h2>
     ${tbl([{ k: 'Name', l: 'Person', f: v => `<b>${esc(v)}</b>` }, { k: 'StoreName', l: 'Store' },
       { k: 'From', l: 'From', h: 1, f: fd }, { k: 'To', l: 'Until', f: v => v ? fd(v) : '<span class="meta">Ongoing</span>' },
