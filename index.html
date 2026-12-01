@@ -905,6 +905,7 @@ const READS = new Set(['home', 'leave', 'payslips', 'payslip', 'attendance', 'tr
 const CACHE = new Map(), META = new Map(), STALE = new Set(), clone = v => v === undefined ? v : JSON.parse(JSON.stringify(v));
 const keyOf = (a, p) => a + JSON.stringify(p || {});
 const FRESH_MS = 60000;
+let PAGE_KEYS = new Map(); // reads the current page made: a save asks the server to send these back fresh in the same request
 let USE_CACHE = false, HITS = [], SILENT = false, GEN = 0, SYNC_T, SAVE_T;
 function put(a, p, d) { const k = keyOf(a, p); CACHE.set(k, clone(d)); META.set(k, { a, p, at: Date.now() }); STALE.delete(k); saveSoon(); }
 function sideEffects(a, d) {
@@ -918,12 +919,18 @@ async function call(action, params, quiet) {
   if (!quiet) busy(true);
   const gen = GEN;
   try {
-    const res = await fetch(API_URL, { method: 'POST', body: JSON.stringify(Object.assign({ action, token: S.token }, params)) });
+    const write = !READS.has(action) && !['login', 'logout', 'bundle', 'forgotPassword'].includes(action);
+    const body = Object.assign({ action, token: S.token }, params);
+    if (write && PAGE_KEYS.size) body.then = [...PAGE_KEYS.values()].slice(0, 12);
+    const res = await fetch(API_URL, { method: 'POST', body: JSON.stringify(body) });
     if (!res.ok) throw new Error('Server error (' + res.status + '). Try again.');
     const j = await res.json();
     if (!j.ok) { if (j.auth) { signOut(true); } throw new Error(j.error || 'Something went wrong.'); }
     if (READS.has(action)) { if (gen === GEN) put(action, params, j.data); sideEffects(action, j.data); }
-    else if (!['login', 'logout', 'bundle', 'forgotPassword'].includes(action)) afterWrite();
+    else if (write) {
+      afterWrite();
+      if (j.then) Object.keys(j.then).forEach(k => { const m = PAGE_KEYS.get(k), x = j.then[k]; if (m && x && 'data' in x) { put(m[0], m[1], x.data); sideEffects(m[0], x.data); } });
+    }
     return j.data;
   } catch (e) {
     if (e instanceof TypeError) throw new Error('Can’t reach the server. Check your connection.');
@@ -932,6 +939,7 @@ async function call(action, params, quiet) {
 }
 async function api(action, params = {}) {
   const k = keyOf(action, params);
+  if (READS.has(action)) PAGE_KEYS.set(k, [action, params, k]);
   if (USE_CACHE && CACHE.has(k) && !STALE.has(k)) { HITS.push(k); return clone(CACHE.get(k)); }
   return call(action, params);
 }
@@ -949,7 +957,7 @@ async function bundle(list, quiet = true) {
 /* A change was saved: everything we hold might be out of date. */
 function afterWrite() {
   GEN++; CACHE.forEach((v, k) => STALE.add(k)); PEOPLE = null;
-  clearTimeout(SYNC_T); SYNC_T = setTimeout(syncStale, 600);
+  clearTimeout(SYNC_T); SYNC_T = setTimeout(syncStale, 2500); // the rest of the app catches up in the background
 }
 async function syncStale() {
   const list = [...STALE].map(k => META.get(k)).filter(Boolean).map(m => [m.a, m.p]);
@@ -1419,7 +1427,7 @@ async function route() {
   if (path.startsWith('team') && !isStaff('Training')) { location.hash = '#/home'; return; }
   if (!SILENT) tabs(path);
   const main = $('#main'), seq = ++SEQ;
-  PEND = null; AFTER = [];
+  PEND = null; AFTER = []; PAGE_KEYS = new Map();
   if (!main.dataset.ready) main.innerHTML = skeleton();
   for (const [re, fn] of ROUTES) {
     const m = path.match(re);
@@ -1788,7 +1796,7 @@ async function profileView(empId) {
     <div class="pf-id">
       <div class="photo-edit" id="photoBox">${avatar(e.Name, e.Photo, 'xl')}${e.CanEditPhoto ? `<label class="cam" title="Change photo">${CAM}<input type="file" accept="image/*" data-photo="${esc(empId || '')}" aria-label="Upload a headshot"></label>` : ''}</div>
       <div class="pf-who"><div class="eyebrow">${esc(e.Position || 'Employee')}</div>${empId ? '' : `<h2 class="pf-name">${esc(e.Name)}</h2>`}
-        <div class="pf-chips">${pill(e.EmploymentStatus)}${e.Level ? `<span class="chip">${esc(e.Level)}</span>` : ''}${e.Department ? `<span class="chip">${esc(e.Department)}</span>` : ''}${e.Location ? `<span class="chip">${esc(e.Location)}</span>` : ''}${e.NoLogin ? '<span class="chip">Records only</span>' : ''}</div>
+        <div class="pf-chips">${pill(e.EmploymentStatus)}${e.Level ? `<span class="chip">${esc(e.Level)}</span>` : ''}${e.Department && e.Department !== e.Level ? `<span class="chip">${esc(e.Department)}</span>` : ''}${e.Location ? `<span class="chip">${esc(e.Location)}</span>` : ''}${e.NoLogin ? '<span class="chip">Records only</span>' : ''}</div>
         <div class="pf-links"><span class="meta">${esc(e.EmpID)}</span>${can('FirstName') ? '<button class="link" data-act="editGroup" data-g="Name">Edit name</button>' : ''}${e.CanEditPhoto && e.Photo ? `<button class="link" data-act="removePhoto" data-emp="${esc(empId || '')}">Remove photo</button>` : ''}</div></div>
     </div>
     <div class="pf-facts">
@@ -1836,6 +1844,13 @@ ACT.editGroup = async a => {
   const grp = FIELD_GROUPS.find(g => g[0] === a.dataset.g); if (!grp) return;
   const fields = grp[1].filter(f => ed.includes(f[0]));
   const val = k => e[k] === undefined || e[k] === null ? '' : e[k];
+  const roleEdit = grp[0] === 'Employment' && isStaff() && !e.Agency;
+  const depts = roleEdit ? [...new Set((await people()).map(x => x.Department).filter(Boolean))].sort() : [];
+  const roleHTML = roleEdit ? `<div class="grid g2" style="gap:16px"><label class="field"><span>Position</span><input name="r_Position" value="${esc(e.Position || '')}"></label>
+    <label class="field"><span>Level</span><select name="r_Level"><option value="">—</option>${LEVELS.map(l => `<option ${l === e.Level ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+    <label class="field"><span>Department</span><input name="r_Department" list="edDept" value="${esc(e.Department || '')}"><datalist id="edDept">${depts.map(x => `<option value="${esc(x)}">`).join('')}</datalist></label>
+    <label class="field"><span>Location</span><input name="r_Location" value="${esc(e.Location || '')}" placeholder="Office, warehouse or store"></label></div>
+    <p class="meta" style="margin:0">This corrects their current role. For a promotion, transfer or raise, use Record a change so the history keeps both.</p>` : '';
   const sups = fields.some(f => f[2] === 'sup') ? (await people()).filter(x => x.Active && x.EmpID !== e.EmpID) : [];
   const input = ([k, l, t]) => {
     const v = esc(val(k));
@@ -1847,11 +1862,15 @@ ACT.editGroup = async a => {
     return `<label class="field"><span>${l}</span><input name="${k}" type="${t || 'text'}" value="${v}" ${t === 'tel' ? 'inputmode="tel"' : ''}></label>`;
   };
   modal(`<div class="eyebrow">${esc(e.Name)}</div><h2 class="h2">Edit ${esc(grp[0].toLowerCase())}</h2>
-    <form id="edForm" class="form">${fields.map(input).join('')}<div class="err hidden" id="edErr"></div>
+    <form id="edForm" class="form">${roleHTML}${fields.map(input).join('')}<div class="err hidden" id="edErr"></div>
     <div class="row"><span class="sp"></span><button type="button" class="btn sec" onclick="closeModal()">Cancel</button><button class="btn">Save</button></div></form>`);
   $('#edForm').onsubmit = async ev => {
     ev.preventDefault(); const d = formData(ev.target), b = ev.submitter;
-    try { const r = await api('updateProfile', { empId, fields: d }); closeModal(); burst(b); toast(r.changed ? 'Saved.' : 'No changes.'); PEOPLE = null; route(); }
+    const role = {}; Object.keys(d).forEach(k => { if (k.startsWith('r_')) { role[k.slice(2)] = d[k]; delete d[k]; } });
+    try { const changed = Object.keys(d).filter(k => String(d[k]) !== String(val(k)));
+      if (!changed.length && !roleEdit) { closeModal(); toast('No changes.'); return; }
+      const r = await api('updateProfile', Object.assign({ empId, fields: Object.fromEntries(changed.map(k => [k, d[k]])) }, roleEdit ? { role } : {}));
+      closeModal(); burst(b); toast(r.changed ? 'Saved.' : 'No changes.'); PEOPLE = null; route(); }
     catch (x) { const er = $('#edErr'); er.textContent = x.message; er.classList.remove('hidden'); }
   };
 };

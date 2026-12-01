@@ -170,11 +170,16 @@ function doPost(e) {
   try {
     var a = ACTIONS[req.action];
     if (!a) fail_('Unknown action: ' + req.action);
+    FAST = !a.pub; // reads come from the 5-minute tab cache; a write drops the tabs it touches, and update_ checks the row is still where the cache says
     var user = a.pub ? null : session_(req.token);
     if (a.role && ROLE_RANK[user.role] < ROLE_RANK[a.role]) fail_('You don’t have access to that.');
-    FAST = !a.write && !a.pub;
     var data = a.write ? withLock_(function () { return a.fn(req, user); }) : a.fn(req, user);
-    return json_({ ok: true, data: data });
+    var out = { ok: true, data: data };
+    if (a.write && req.then && req.then.length) { // the page's fresh data in the same round trip
+      Object.keys(MEMO).forEach(function (k) { if (k.indexOf('t:') !== 0) delete MEMO[k]; });
+      FAST = true; out.then = bundle_({ items: req.then.slice(0, 12) }, user);
+    }
+    return json_(out);
   } catch (err) {
     return json_({ ok: false, error: (err && err.message) || String(err), auth: !!(err && err.auth) });
   }
@@ -252,6 +257,7 @@ var ACTIONS = {
   deleteTrainingRec: A_(deleteTrainingRec_, { role: 'Training', write: true }),
   personProduct: A_(personProduct_),
   addHistory: A_(addHistory_, { role: 'Manager', write: true }),
+  fixRole: A_(fixRole_, { role: 'HR', write: true }),
   report: A_(report_, { role: 'Training' }),
   home: A_(home_),
   forgotPassword: A_(forgotPassword_, { pub: true }),
@@ -373,7 +379,16 @@ function append_(name, objs) {
 }
 
 function update_(name, row, changes) {
-  var t = tbl_(name);
+  var t = tbl_(name), key = t.headers[0];
+  if (row && key && row[key] !== undefined && row[key] !== '') { // the row number may come from the cache: make sure it still holds this record
+    var at = norm_(key, t.sh.getRange(row._row, 1, 1, 1).getValues()[0][0]);
+    if (String(at) !== String(row[key])) {
+      delete MEMO['t:' + name]; tabDrop_(name); var keep = FAST; FAST = false;
+      var fresh = tbl_(name).rows.filter(function (r) { return String(r[key]) === String(row[key]); })[0]; FAST = keep;
+      if (!fresh) fail_('That record changed while you were editing. Reload and try again.');
+      row._row = fresh._row; t = tbl_(name);
+    }
+  }
   Object.keys(changes).forEach(function (k) {
     var c = t.headers.indexOf(k);
     if (c < 0) fail_('Column “' + k + '” is missing from ' + name + '. Run setup.');
@@ -1673,8 +1688,10 @@ function updateProfile_(req, user) {
     ch[k] = cleanField_(k, f[k]);
   });
   if (ch.Birthdate === '' && /^--/.test(String(e.Birthdate || ''))) delete ch.Birthdate; // month-day only on file: an untouched date box doesn't wipe it
-  if (!Object.keys(ch).length) fail_('Nothing to save.');
-  var n = logChanges_(e.EmpID, e, ch, user.empId), started = 0;
+  var roleN = 0;
+  if (req.role && isStaff_(user)) roleN = fixRole_({ empId: e.EmpID, role: req.role }, user).changed;
+  if (!Object.keys(ch).length) { if (req.role) return { changed: roleN, offboarding: 0 }; fail_('Nothing to save.'); }
+  var n = logChanges_(e.EmpID, e, ch, user.empId) + roleN, started = 0;
   if (n) empUpdate_(e, ch);
   if (ch.SeparationDate && ch.SeparationDate !== e.SeparationDate) { MEMO = {}; started = makeChecklist_(emp_(e.EmpID), 'Offboarding', user); }
   return { changed: n, offboarding: started };
@@ -1837,6 +1854,24 @@ function personProduct_(req, user) {
           var subs = m.Subs.map(leaf), self = m.Subs.length ? null : leaf(m), list = subs.length ? subs : [self];
           return { ModuleID: m.ModuleID, Code: m.Code, Title: m.Title, Subs: subs, Self: self, Done: list.filter(function (x) { return x.Result === 'Passed' || x.Result === 'Attended'; }).length, Of: list.length };
         }) }; }), history: hist, canEdit: isStaff_(user, 'Training'), passScore: SN_('ProductPassScore') };
+}
+
+/** Correct the current position, level, department or location in place (no new History row, no pay). */
+function fixRole_(req, user) {
+  var e = emp_(req.empId), f = req.role || {};
+  if (e._agency) fail_('Edit agency merchandisers from their card.');
+  var ch = {}; ['Position', 'Level', 'Department', 'Location'].forEach(function (k) { if (f[k] !== undefined) ch[k] = String(f[k] || '').trim().slice(0, 120); });
+  if (ch.Level && LEVELS.indexOf(ch.Level) < 0) fail_('Pick a level from the list.');
+  var hist = rows_('History').filter(function (h) { return h.EmpID === e.EmpID; }).sort(function (a, b) { return a.EffectiveDate < b.EffectiveDate ? -1 : a.EffectiveDate > b.EffectiveDate ? 1 : a._row - b._row; });
+  var cur = hist[hist.length - 1];
+  if (cur) {
+    var diff = {}; Object.keys(ch).forEach(function (k) { if (String(cur[k] || '') !== ch[k]) diff[k] = ch[k]; });
+    if (!Object.keys(diff).length) return { changed: 0 };
+    logChanges_(e.EmpID, cur, diff, user.empId); update_('History', cur, diff); return { changed: Object.keys(diff).length };
+  }
+  append_('History', [Object.assign({ EmpID: e.EmpID, EffectiveDate: e.HireDate || '', Reason: 'Hire' }, ch)]);
+  logChanges_(e.EmpID, {}, ch, user.empId);
+  return { changed: Object.keys(ch).length };
 }
 
 /** Add or edit an agency merchandiser (Merchandisers tab). */
@@ -2051,10 +2086,33 @@ function mailBlock_(e) {
     return '';
   } catch (x) { return 'error'; }
 }
-function notify_(e, subject, html) {
+/** Email goes into an outbox that a 1-minute trigger sends, so saving never waits on Gmail. Password emails go right away. */
+function notify_(e, subject, html, now) {
   try {
     var why = mailBlock_(e); if (why) return why;
-    var to = String(e.Email).trim(), link = S_('PortalURL'), reply = String(S_('EmailReplyTo') || '').trim();
+    var props = PropertiesService.getScriptProperties();
+    if (!now && props.getProperty('OUTBOX_ON') === '1') {
+      props.setProperty('OB:' + Date.now() + ':' + Math.random().toString(36).slice(2, 7), JSON.stringify({ to: String(e.Email).trim(), subject: subject, html: html }));
+      return 'sent';
+    }
+    return sendNow_(String(e.Email).trim(), subject, html);
+  } catch (x) { return 'error'; }
+}
+function flushOutbox() {
+  var lock = LockService.getScriptLock(); if (!lock.tryLock(5000)) return;
+  try {
+    MEMO = {}; FAST = true;
+    var props = PropertiesService.getScriptProperties(), all = props.getProperties();
+    Object.keys(all).filter(function (k) { return k.indexOf('OB:') === 0; }).sort().slice(0, 60).forEach(function (k) {
+      try { var m = JSON.parse(all[k]); sendNow_(m.to, m.subject, m.html); } catch (x) { }
+      props.deleteProperty(k);
+    });
+  } finally { lock.releaseLock(); }
+}
+function sendNow_(to, subject, html) {
+  try {
+    var e = { Email: to };
+    to = String(e.Email).trim(); var link = S_('PortalURL'), reply = String(S_('EmailReplyTo') || '').trim();
     var opt = { to: to, subject: subject, name: S_('EmailSenderName') || 'Acacia People Hub',
       htmlBody: '<div style="font-family:Arial,sans-serif;font-size:15px;color:#2C2C2C;line-height:1.55">' + html +
         (link ? '<br><br><a href="' + link + '" style="color:#1B4DA0;font-weight:bold">Open People Hub</a>' : '') +
@@ -2082,7 +2140,7 @@ function forgotPassword_(req) {
   var pw = tempPassword_();
   var r = withLock_(function () { MEMO = {}; var fresh = emp_(e.EmpID); setPassword_(fresh, pw, true); return notify_(fresh, 'Your People Hub temporary password',
     'Hi ' + fresh.FirstName + ',<br><br>Someone asked to reset your People Hub password. Your temporary password is:<br><br><b style="font-size:20px;letter-spacing:2px">' + pw +
-    '</b><br><br>Log in with your Employee ID (<b>' + fresh.EmpID + '</b>) and this password. You’ll pick a new one right after. If you didn’t ask for this, tell HR.'); });
+    '</b><br><br>Log in with your Employee ID (<b>' + fresh.EmpID + '</b>) and this password. You’ll pick a new one right after. If you didn’t ask for this, tell HR.', true); });
   if (r !== 'sent') fail_('We couldn’t send the email right now. Ask HR to reset your password.');
   return generic;
 }
@@ -2790,6 +2848,10 @@ function setup() {
     if (name === 'Employees') ['PasswordHash', 'PasswordSalt'].forEach(function (h) { var i = have.indexOf(h); if (i >= 0) sh.hideColumns(i + 1); });
   });
   seedDefaults_();
+  try { // emails go out from an outbox every minute so saving never waits on Gmail
+    if (!ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'flushOutbox'; })) ScriptApp.newTrigger('flushOutbox').timeBased().everyMinutes(1).create();
+    PropertiesService.getScriptProperties().setProperty('OUTBOX_ON', '1');
+  } catch (x) { }
   var s1 = ss.getSheetByName('Sheet1');
   if (s1 && s1.getLastRow() === 0 && ss.getSheets().length > 1) ss.deleteSheet(s1);
   MEMO = {}; FAST = false; dropAllTabs_();
