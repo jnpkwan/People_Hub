@@ -136,7 +136,8 @@ var SETTINGS_DEFAULTS = [
   ['LeaveLowDays', '1', 'Today flags people with this many leave days left or fewer (and anyone over their allocation).'],
   ['RemittanceDueDay', '10', 'Day of the month Today reminds you to remit SSS, PhilHealth, Pag-IBIG and file 1601-C for the month before. Match it to your actual due dates.'],
   ['CalendarId', '', 'Optional. Google Calendar IDs, comma-separated (Calendar settings → Integrate calendar → Calendar ID). Calendars from other Google accounts work once shared with the account that owns this Sheet (See all event details). Next 30 days show on Today.'],
-  ['NoEmailLevels', 'Merchandiser,Roving Merchandiser', 'Job levels that never get People Hub emails (comma-separated). They reset passwords through HR.'],
+  ['NoLoginLevels', 'Merchandiser,Roving Merchandiser', 'Job levels that never log in (comma-separated; None = everyone can). Their records are kept by HR and their coordinator (supervisor), who can log their leave.'],
+  ['NoEmailLevels', 'Merchandiser,Roving Merchandiser', 'Job levels that never get People Hub emails (comma-separated; None = no exceptions).'],
   ['EmailSenderName', 'Acacia People Hub', 'Name shown as the sender of People Hub emails.'],
   ['EmailFrom', '', 'Send People Hub emails from this address instead of the script owner’s. It must first be added in the owner’s Gmail: Settings → Accounts → Send mail as. Blank = owner’s address.'],
   ['EmailReplyTo', '', 'Replies to People Hub emails go here, e.g. hr@yourcompany.com. Blank = the script owner’s address.']
@@ -315,6 +316,13 @@ function dropAllTabs_() { try { CacheService.getScriptCache().removeAll(ss_().ge
 /** Simple trigger: typing in the Sheet drops that tab's cached copy so the portal shows it right away. */
 function onEdit(e) { try { tabDrop_(e.range.getSheet().getName()); } catch (x) { } }
 
+/** A comma-separated list of job levels from Settings, lower-cased. 'None' = empty list. */
+function levels_(key) { var v = String(S_(key) || '').trim(); if (/^(none|-)$/i.test(v)) return []; return v.split(',').map(function (x) { return x.trim().toLowerCase(); }).filter(Boolean); }
+function noLogin_(e) {
+  try { var lv = String(summary_(e, false).Level || '').toLowerCase();
+    return !!lv && levels_('NoLoginLevels').indexOf(lv) >= 0; } catch (x) { return false; }
+}
+var NO_LOGIN_MSG = 'Merchandisers don’t log in to People Hub. Your coordinator and HR keep your records.';
 function uniq_(a) { var m = {}, o = []; a.forEach(function (x) { if (x && !m[x]) { m[x] = 1; o.push(x); } }); return o; }
 function rows_(name) { return tbl_(name).rows; }
 
@@ -501,6 +509,8 @@ function summary_(e, withPay) {
     SupervisorID: e.SupervisorID, Supervisor: sup ? name_(sup) : '', PortalRole: role_(e),
     Email: e.Email, Mobile: e.Mobile, HasPassword: !!e.PasswordHash, HasDrive: !!e.DriveFolderURL
   };
+  var lvl = String(o.Level || '').toLowerCase();
+  o.NoLogin = !!lvl && levels_('NoLoginLevels').indexOf(lvl) >= 0;
   if (withPay) { o.PayType = c.PayType || ''; o.BasicRate = c.BasicRate === undefined ? '' : c.BasicRate; o.Allowance = c.Allowance === undefined ? '' : c.Allowance; }
   return o;
 }
@@ -547,6 +557,7 @@ function session_(token) {
   var s = JSON.parse(raw), e;
   try { e = emp_(s.empId); } catch (x) { fail_('Account not found. Please log in again.', true); }
   if (e.PortalRole === 'Disabled') fail_('Portal access is disabled. Contact HR.', true);
+  if (noLogin_(e)) fail_(NO_LOGIN_MSG, true);
   return { empId: e.EmpID, role: role_(e), name: name_(e), token: token };
 }
 
@@ -565,6 +576,7 @@ function login_(req) {
   var ok = e && e.PasswordHash && e.PasswordSalt && hashPw_(pw, e.PasswordSalt) === e.PasswordHash;
   if (!ok) { cache.put(fk, String(fails + 1), 900); fail_('Employee ID or password is incorrect.'); }
   if (e.PortalRole === 'Disabled') fail_('Portal access is disabled. Contact HR.');
+  if (noLogin_(e)) fail_(NO_LOGIN_MSG);
   cache.remove(fk);
   var token = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
   var ttl = Math.min(21600, Math.max(900, Math.round(SN_('SessionHours') * 3600)));
@@ -607,6 +619,7 @@ function changePassword_(req, user) {
 
 function resetPassword_(req, user) {
   var e = emp_(req.empId);
+  if (noLogin_(e)) fail_(name_(e) + ' is at a level that doesn’t log in (Settings → NoLoginLevels), so there’s no password to issue.');
   if (ROLE_RANK[role_(e)] >= ROLE_RANK.HR && user.role !== 'Admin' && e.EmpID !== user.empId) fail_('Only an Admin can reset an HR or Admin password.');
   var pw = tempPassword_();
   setPassword_(e, pw, true);
@@ -755,7 +768,14 @@ function leave_(req, user) {
 }
 
 function fileLeave_(req, user) {
-  var id = target_(req, user, 'HR'), e = emp_(id);
+  var byLead = false, id;
+  if (req.empId && !isStaff_(user) && String(req.empId).toUpperCase() !== user.empId.toUpperCase()) {
+    var t0 = emp_(req.empId);
+    if (t0.SupervisorID !== user.empId) fail_('You can only log leave for people who report directly to you.');
+    id = t0.EmpID; byLead = true;
+  } else id = target_(req, user, 'HR');
+  var e = emp_(id);
+  if (!byLead && id === user.empId && noLogin_(e)) fail_(NO_LOGIN_MSG);
   var code = String(req.code || ''), start = req.start, end = req.end || req.start, half = !!req.halfDay;
   var bal = balances_(e, today_()).filter(function (b) { return b.Code === code; })[0];
   if (!bal) fail_('Unknown leave type.');
@@ -774,7 +794,10 @@ function fileLeave_(req, user) {
   }
   var row = { ReqID: id_('LV'), EmpID: id, LeaveCode: code, StartDate: start, EndDate: end, HalfDay: half ? 'Y' : 'N',
     Days: days, Reason: String(req.reason).trim().slice(0, 500), Status: 'Pending', FiledAt: now_() };
+  if (id !== user.empId) byLead = true; // HR or the coordinator logging it for someone: it's already their decision
+  if (byLead) { row.Status = 'Approved'; row.DecidedBy = user.empId; row.DecidedAt = now_(); row.DecisionNote = 'Logged and approved by ' + user.name; }
   append_('LeaveRequests', [row]);
+  if (byLead) return row;
   if (e.SupervisorID) { try { var sup = emp_(e.SupervisorID); notify_(sup, name_(e) + ' filed a leave', name_(e) + ' filed <b>' + row.Days + ' day/s</b> of ' + bal.Name + ' for ' + start + (end !== start ? ' to ' + end : '') + '.<br>Reason: ' + row.Reason.replace(/</g, '&lt;') + '<br><br>Approve or reject it in People Hub → My team.'); } catch (x) {} }
   return row;
 }
@@ -1392,7 +1415,7 @@ function dashboard_(req, user) {
       .map(function (e) { return { Name: name_(e), Day: e.Birthdate.slice(5) }; }).sort(function (a, b) { return a.Day < b.Day ? -1 : 1; }),
     anniversaries: act.filter(function (e) { return isIso_(e.HireDate) && e.HireDate.slice(5, 7) === mo && e.HireDate.slice(0, 4) < t.slice(0, 4); })
       .map(function (e) { return { Name: name_(e), Day: e.HireDate.slice(5), Years: +t.slice(0, 4) - +e.HireDate.slice(0, 4) }; }),
-    noPassword: act.filter(function (e) { return !e.PasswordHash; }).length,
+    noPassword: act.filter(function (e) { return !e.PasswordHash && !noLogin_(e); }).length,
     noDrive: act.filter(function (e) { return !e.DriveFolderURL; }).length,
     lastBackup: isStaff_(user) ? S_('LastBackup') : null,
     coverage: isStaff_(user) && rows_('Stores').length ? (function () { var c = stores_({}); return { uncovered: c.totals.uncovered, gaps: c.totals.gapsToday, empty: c.empty, noSupervisor: c.noSupervisor.length, unassigned: c.unassigned.length, list: c.stores.filter(function (x) { return x.Gap > 0; }).slice(0, 6) }; })() : null,
@@ -1490,7 +1513,7 @@ function addEmployee_(req, user) {
   append_('ChangeLog', [{ ChangedAt: now_(), EmpID: id, Field: 'Created', OldValue: '', NewValue: name_(row), ChangedBy: user.empId }]);
   MEMO = {};
   var made = makeChecklist_(emp_(id), 'Onboarding', user);
-  return { empId: id, tasks: made };
+  return { empId: id, tasks: made, noLogin: noLogin_(emp_(id)) };
 }
 
 function addHistory_(req, user) {
@@ -1644,7 +1667,7 @@ function mailBlock_(e) {
   try {
     if (/^n/i.test(S_('EmailNotifications'))) return 'off';
     var lv = String(summary_(e, false).Level || '').toLowerCase();
-    if (lv && String(S_('NoEmailLevels') || '').split(',').map(function (x) { return x.trim().toLowerCase(); }).indexOf(lv) >= 0) return 'level';
+    if (lv && levels_('NoEmailLevels').indexOf(lv) >= 0) return 'level';
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(e.Email || '').trim())) return 'noemail';
     if (MailApp.getRemainingDailyQuota() < 1) return 'quota';
     return '';
@@ -1677,7 +1700,7 @@ function forgotPassword_(req) {
   if (n >= 3) fail_('Too many reset requests. Try again in an hour, or ask HR.');
   cache.put(k, String(n + 1), 3600);
   var e = people_().filter(function (p) { return p.EmpID.toUpperCase() === id; })[0];
-  if (!e || e.PortalRole === 'Disabled' || mailBlock_(e)) return generic; // never reset a password we can't deliver
+  if (!e || e.PortalRole === 'Disabled' || noLogin_(e) || mailBlock_(e)) return generic; // never reset a password we can't deliver
   var pw = tempPassword_();
   var r = withLock_(function () { MEMO = {}; var fresh = emp_(e.EmpID); setPassword_(fresh, pw, true); return notify_(fresh, 'Your People Hub temporary password',
     'Hi ' + fresh.FirstName + ',<br><br>Someone asked to reset your People Hub password. Your temporary password is:<br><br><b style="font-size:20px;letter-spacing:2px">' + pw +
@@ -1820,14 +1843,16 @@ function endRoster_(req) {
 // ===========================================================================
 
 function makeChecklist_(e, type, user) {
-  var s = summary_(e, false), base = type === 'Onboarding' ? (e.HireDate || today_()) : (e.SeparationDate || today_());
+  var s = summary_(e, false), noLog = s.NoLogin, base = type === 'Onboarding' ? (e.HireDate || today_()) : (e.SeparationDate || today_());
   var have = {}; rows_('Tasks').forEach(function (x) { if (x.EmpID === e.EmpID && x.Type === type) have[x.Item] = 1; });
   var add = rows_('ChecklistItems').filter(function (c) {
     if (c.Type !== type || !c.Item || have[c.Item]) return false;
     var to = String(c.AppliesTo || 'All').split(',').map(function (x) { return x.trim().toLowerCase(); }).filter(Boolean);
     return !to.length || to.indexOf('all') >= 0 || to.indexOf(String(s.Department).toLowerCase()) >= 0 || to.indexOf(String(s.Level).toLowerCase()) >= 0;
   }).sort(function (a, b) { return num_(a.Order, 99) - num_(b.Order, 99); })
-    .map(function (c) { return { TaskID: id_('TK'), EmpID: e.EmpID, Type: type, Item: c.Item, Owner: c.Owner || 'HR', DueDate: addDays_(base, Math.round(num_(c.DueDays, 0))), Status: 'Open' }; });
+    .filter(function (c) { return !(noLog && /password|people hub access|headshot|in people hub/i.test(c.Item)); })
+    .map(function (c) { var own = c.Owner || 'HR'; if (noLog && own === 'Employee') own = 'HR';
+      return { TaskID: id_('TK'), EmpID: e.EmpID, Type: type, Item: c.Item, Owner: own, DueDate: addDays_(base, Math.round(num_(c.DueDays, 0))), Status: 'Open' }; });
   append_('Tasks', add);
   return add.length;
 }
@@ -2060,7 +2085,7 @@ function inbox_(req, user) {
     if (m === 12 && !runs.some(function (r) { return r.Type === '13th Month' && r.Status === 'Final' && r.PeriodStart.slice(0, 4) === String(y); }))
       F(d >= 15 ? 'high' : 'med', 'Payroll', '13th month pay due by Dec 24', 'No finalized 13th-month run for ' + y + ' yet. Compute it under Payroll → type 13th Month.', '#/team/payroll', 'Compute');
     var noIds = act.filter(function (e) { return !e.SSS || !e.PhilHealth || !e.PagIBIG || !e.TIN; });
-    if (noIds.length) F('low', 'Payroll', plural(noIds.length, 'person', 'people') + ' missing a government ID number', 'Remittance sheets flag them. Ask them to fill it in from their Profile.', '#/team/people', 'Open',
+    if (noIds.length) F('low', 'Payroll', plural(noIds.length, 'person', 'people') + ' missing a government ID number', 'Remittance sheets flag them. Office staff can fill it in from their Profile; HR enters it for merchandisers.', '#/team/people', 'Open',
       noIds.map(function (e) { return nm[e.EmpID] + ' · ' + ['SSS', 'PhilHealth', 'PagIBIG', 'TIN'].filter(function (k) { return !e[k]; }).join(', '); }));
     // ---- Probation & reviews
     var probMonths = SN_('ProbationMonths'), evals = rows_('Evaluations'), reg = [], evDue = [];
@@ -2096,7 +2121,7 @@ function inbox_(req, user) {
     var hired = rows_('Candidates').filter(function (c) { return c.CandID && c.Stage === 'Hired' && !c.EmpID; });
     if (hired.length) F('med', 'Hiring', plural(hired.length, 'hire') + ' without an employee record', 'Create the record to start onboarding.', '#/team/hiring', 'Create', hired.map(function (c) { return c.Name; }));
     // ---- Setup gaps
-    var noPw = act.filter(function (e) { return !e.PasswordHash; });
+    var noPw = act.filter(function (e) { return !e.PasswordHash && !noLogin_(e); });
     if (noPw.length) F('low', 'Setup', plural(noPw.length, 'person', 'people') + ' can’t log in yet', 'Issue a password from their profile.', '#/team/people', 'Open', noPw.map(function (e) { return nm[e.EmpID]; }));
     // ---- Calendar: pay dates, remittances, BIR, people moves, leave
     [15, 0].forEach(function (k) { for (var mm = 0; mm < 2; mm++) { var yy = m + mm > 12 ? y + 1 : y, mo = (m + mm - 1) % 12 + 1, dd = k ? yy + '-' + pad2_(mo) + '-15' : monthEnd_(yy, mo); C(dd, 'Payroll', 'Pay day', 'Cutoff ' + (k ? '1–15' : '16–end'), '#/team/payroll'); } });

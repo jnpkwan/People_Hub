@@ -867,7 +867,7 @@ $('#loginForm').addEventListener('submit', async ev => {
 
 $('#forgotBtn').addEventListener('click', () => {
   modal(`<div class="eyebrow">Password reset</div><h2 class="h2">Forgot your password?</h2>
-  <p>Enter your Employee ID. Office staff with an email on file get a temporary password by email.</p><p class="meta">Merchandisers: ask your coordinator or HR to reset it. Walang email para sa merchandisers; sa coordinator o HR magpa-reset.</p>
+  <p>Enter your Employee ID. If you have an email on file, we’ll send a temporary password there. No email on file? Ask HR to reset it.</p>
   <form id="fpForm" class="form"><label class="field"><span>Employee ID</span><input name="empId" autocapitalize="characters" autocomplete="username" required value="${esc($('#loginForm').empId.value)}"></label>
   <div class="err hidden" id="fpErr"></div><div class="row"><span class="sp"></span><button type="button" class="btn sec" onclick="closeModal()">Cancel</button><button class="btn">Send temporary password</button></div></form>`);
   $('#fpForm').onsubmit = async ev => {
@@ -1194,14 +1194,14 @@ function balanceTable(bal) {
     { k: 'Available', l: T('Available'), n: 1, f: (v, r) => !r.RequiresBalance ? '—' : r.Eligible ? `<b>${num(v)}</b>` : `<span class="meta">${r.EligibleOn ? T('From') + ' ' + fd(r.EligibleOn) : T('After regularization')}</span>` }
   ], bal);
 }
-function requestTable(reqs, canCancel) {
+function requestTable(reqs, canCancel, canRevoke) {
   return tbl([
     { k: 'TypeName', l: T('Type'), f: v => `<b>${esc(v)}</b>` },
     { k: 'StartDate', l: T('Dates'), f: (v, r) => fd(v) + (r.EndDate && r.EndDate !== v ? ' – ' + fd(r.EndDate) : '') + (r.HalfDay === 'Y' ? ' (half day)' : '') },
     { k: 'Days', l: T('Days'), n: 1, f: v => num(v) },
     { k: 'Reason', l: T('Reason'), h: 1 },
     { k: 'Status', l: 'Status', f: (v, r) => pill(v) + (r.DecisionNote ? `<div class="meta">${esc(r.DecisionNote)}</div>` : '') },
-    { k: 'ReqID', l: '', f: (v, r) => canCancel && r.Status === 'Pending' ? `<button class="link" data-act="cancelLeave" data-id="${esc(v)}">${T('Cancel')}</button>` : '' }
+    { k: 'ReqID', l: '', f: (v, r) => canCancel && r.Status === 'Pending' ? `<button class="link" data-act="cancelLeave" data-id="${esc(v)}">${T('Cancel')}</button>` : canRevoke && ['Pending', 'Approved'].includes(r.Status) && r.EndDate >= todayISO() ? `<button class="link" data-act="decide" data-d="Cancelled" data-id="${esc(v)}">Cancel</button>` : '' }
   ], reqs, { none: nothing(T('No leave requests yet'), canCancel ? T('File one above. Your supervisor or HR gets notified right away.') : 'Requests this person files show up here.') });
 }
 
@@ -1234,9 +1234,20 @@ on(/^leave$/, async () => {
   </div>
   <div class="card"><div class="eyebrow">History</div><h2 class="h2">${T('My requests')}</h2>${requestTable(lv.requests, true)}</div>`;
 });
+function logLeaveCard(lv, empId, name) {
+  const types = lv.balances.filter(b => !b.RequiresBalance || b.Eligible), t = todayISO();
+  return `<div class="card"><div class="eyebrow">For ${esc(name)}</div><h2 class="h2">Log leave</h2>
+    <p class="meta" style="margin:4px 0 16px">For when they call or text in. It’s saved as approved, with your name on it.</p>
+    <form class="form" data-form="fileLeave" data-emp="${esc(empId)}">
+      <div class="grid g4" style="gap:16px;align-items:start">
+      <label class="field"><span>Type</span><select name="code" required>${types.map(b => `<option value="${esc(b.Code)}">${esc(b.Name)}${b.RequiresBalance ? ` · ${num(b.Available)} left` : ''}</option>`).join('')}</select></label>
+      <label class="field"><span>From</span><input type="date" name="start" required value="${t}"></label><label class="field"><span>To</span><input type="date" name="end" required value="${t}"></label>
+      <label class="field"><span>Reason</span><input name="reason" required maxlength="500" placeholder="e.g. Fever, texted at 7 AM"></label></div>
+      <div class="row"><label class="check"><input type="checkbox" name="halfDay" value="1"> Half day</label><span class="sp"></span><button class="btn" type="submit">Log leave</button></div></form></div>`;
+}
 FORM.fileLeave = async (f, d, sub) => {
   const r = await api('fileLeave', { code: d.code, start: d.start, end: d.halfDay ? d.start : d.end, halfDay: !!d.halfDay, reason: d.reason, empId: f.dataset.emp || undefined });
-  burst(sub); toast(`${num(r.Days)} ${T(r.Days == 1 ? 'day' : 'days')} · ${T('Filed. Your supervisor or HR will review it.')}`); route();
+  burst(sub); toast(r.Status === 'Approved' ? `${num(r.Days)} day${r.Days == 1 ? '' : 's'} logged and approved.` : `${num(r.Days)} ${T(r.Days == 1 ? 'day' : 'days')} · ${T('Filed. Your supervisor or HR will review it.')}`); route();
 };
 ACT.cancelLeave = async a => { if (!await confirmBox(T('Cancel this request?'), T('You can file it again later.'), T('Cancel request'), true)) return; await api('cancelLeave', { reqId: a.dataset.id }); toast(T('Request cancelled.')); route(); };
 
@@ -1634,7 +1645,7 @@ function addEmployeeModal(list, pre = {}, done) {
     ev.preventDefault(); const d = formData(ev.target), b = ev.submitter, fields = {}, history = {};
     Object.keys(d).forEach(k => { if (k.startsWith('h_')) history[k.slice(2)] = d[k]; else if (d[k] !== '') fields[k] = d[k]; });
     if (pre.Email && !fields.Email) fields.Email = pre.Email;
-    try { const r = await api('addEmployee', { fields, history }); if (done) await done(r); closeModal(); burst(b); toast(`Added${r.tasks ? ` · ${r.tasks} onboarding tasks created` : ''}. Next: issue a password from their profile.`); PEOPLE = null; location.hash = '#/team/person/' + r.empId; }
+    try { const r = await api('addEmployee', { fields, history }); if (done) await done(r); closeModal(); burst(b); toast(`Added${r.tasks ? ` · ${r.tasks} onboarding tasks created` : ''}. ${r.noLogin ? 'Records only: they don’t log in. Set their coordinator as supervisor.' : 'Next: issue a password from their profile.'}`); PEOPLE = null; location.hash = '#/team/person/' + r.empId; }
     catch (x) { const er = $('#aeErr'); er.textContent = x.message; er.classList.remove('hidden'); }
   };
 }
@@ -1664,10 +1675,10 @@ on(/^team\/person\/([^/]+)(?:\/([a-z]+))?$/, async (id, tab = '') => {
       PEOPLE = null;
     };
     ACT.assignReq = async () => { const r = await api('assignRequired', { empId: id }); toast(r.assigned ? `${r.assigned} required course(s) assigned.` : 'Already has every required course.'); };
-    body = `<div class="row">${isStaff() ? `<button class="btn sec sm" data-act="resetPw">${p.HasPassword ? 'Reset password' : 'Issue password'}</button><a class="btn sec sm" href="#/team/review/new/${esc(id)}">New review</a>` : ''}<button class="btn sec sm" data-act="assignReq">Assign required training</button></div>` + await profileView(id);
+    body = `${p.NoLogin ? `<div class="callout">Records only. ${esc(p.Level || 'This level')} doesn’t log in to People Hub${p.Supervisor ? `; ${esc(p.Supervisor)} monitors them and can log their leave` : '. Set a supervisor (their coordinator) under Employment → Edit'}.</div>` : ''}<div class="row">${isStaff() && !p.NoLogin ? `<button class="btn sec sm" data-act="resetPw">${p.HasPassword ? 'Reset password' : 'Issue password'}</button><a class="btn sec sm" href="#/team/review/new/${esc(id)}">New review</a>` : ''}<button class="btn sec sm" data-act="assignReq">Assign required training</button></div>` + await profileView(id);
   } else if (tab === 'leave') {
     const lv = await api('leave', { empId: id });
-    body = `<div class="card lead"><div class="eyebrow">${new Date().getFullYear()}</div><h2 class="h2">Balances</h2>${balanceTable(lv.balances)}<p class="note" style="margin-top:16px">Opening balances and corrections: add a row in the LeaveAdjustments tab.</p></div><div class="card"><div class="eyebrow">History</div><h2 class="h2">Requests</h2>${requestTable(lv.requests, false)}</div>`;
+    body = `${logLeaveCard(lv, id, p.Name || id)}<div class="card lead"><div class="eyebrow">${new Date().getFullYear()}</div><h2 class="h2">Balances</h2>${balanceTable(lv.balances)}<p class="note" style="margin-top:16px">Opening balances and corrections: add a row in the LeaveAdjustments tab.</p></div><div class="card"><div class="eyebrow">History</div><h2 class="h2">Requests</h2>${requestTable(lv.requests, false, true)}</div>`;
   } else if (tab === 'attendance') body = await attendanceView(id);
   else if (tab === 'pay') {
     const ps = await api('payslips', { empId: id });
@@ -2060,7 +2071,7 @@ on(/^myteam$/, async () => {
     <div class="card stat"><div class="num">${cnt(d.people.reduce((a, p) => a + p.TrainingOverdue, 0), 'int')}</div><div class="eyebrow">${T('Overdue training')}</div></div></div>
   ${q.pending.length ? `<div class="card lead"><div class="eyebrow">${q.pending.length} ${T('waiting')}</div><h2 class="h2">${T('Leave to approve')}</h2><ul class="list">${q.pending.map(leaveItem).join('')}</ul></div>` : ''}
   ${d.tasks.length ? `<div class="card"><div class="eyebrow">${T('Onboarding and offboarding')}</div><h2 class="h2">${T('Your part')}</h2><ul class="list">${d.tasks.map(t => taskItem(Object.assign({}, t, { Item: t.Item + ' · ' + t.Name }), true)).join('')}</ul></div>` : ''}
-  <div class="card"><div class="row"><div><div class="eyebrow">${T('Tap a name for their leave, training and reviews')}</div><h2 class="h2">${T('Your people')}</h2></div><span class="sp"></span>
+  <div class="card"><div class="row"><div><div class="eyebrow">${T('Tap a name for their leave, training and reviews')}</div><h2 class="h2">${T('Your people')}</h2>${d.people.some(p => p.NoLogin && p.Depth === 1) ? '<p class="meta" style="margin:4px 0 0">Merchandisers don’t log in. When one calls in sick or asks for leave, open their Leave tab and log it.</p>' : ''}</div><span class="sp"></span>
     <input class="input" id="mtQ" placeholder="${esc(T('Search name or store'))}" style="width:auto;min-width:min(220px,100%)"></div><div id="mtL" style="margin-top:16px">${teamTable(d.people, href)}</div></div>
   ${q.recent.length ? `<div class="card"><div class="eyebrow">${T('Last 60 days')}</div><h2 class="h2">${T('Decided')}</h2>${decidedTable(q.recent)}</div>` : ''}
 `;
@@ -2073,7 +2084,8 @@ on(/^myteam\/([^/]+)(?:\/([a-z]+))?(?:\/([^/]+))?$/, async (id, tab = '', evalId
   const nav = `<div class="subtabs noprint"><a href="#/myteam" class="back">← ${T('My team')}</a>${MTABS.map(t => `<a href="#/myteam/${esc(id)}${t[0] ? '/' + t[0] : ''}" class="${t[0] === tab ? 'on' : ''}">${T(t[1])}</a>`).join('')}</div>`;
   let body = '';
   if (tab === '') body = await profileView(id);
-  else if (tab === 'leave') { const lv = await api('leave', { empId: id }); body = `<div class="card lead"><div class="eyebrow">${new Date().getFullYear()}</div><h2 class="h2">${T('Balances')}</h2>${balanceTable(lv.balances)}</div><div class="card"><div class="eyebrow">History</div><h2 class="h2">${T('Requests')}</h2>${requestTable(lv.requests, false)}</div>`; }
+  else if (tab === 'leave') { const lv = await api('leave', { empId: id }), direct = p.Depth === 1;
+    body = `${direct ? logLeaveCard(lv, id, p.Name) : ''}<div class="card lead"><div class="eyebrow">${new Date().getFullYear()}</div><h2 class="h2">${T('Balances')}</h2>${balanceTable(lv.balances)}</div><div class="card"><div class="eyebrow">History</div><h2 class="h2">${T('Requests')}</h2>${requestTable(lv.requests, false, direct)}</div>`; }
   else if (tab === 'attendance') body = await attendanceView(id);
   else if (tab === 'training') body = `<div class="card lead"><div class="eyebrow">Courses</div><h2 class="h2">${T('Training plan')}</h2>${trainingTable(await api('training', { empId: id }), false)}</div>`;
   else if (tab === 'reviews') {
