@@ -1407,7 +1407,7 @@ function navLists() {
   const sup = S.user && S.user.isSupervisor;
   /* Every role gets the same personal pages in the same order; roles only add Work pages below. */
   const work = staffNav() ? WORK.filter(t => { const sec = sectionOf(t[0]); return sec ? sec.some(canSee) : isStaff(t[2]); }).map(t => [t[0], t[1], t[3]]) : [];
-  return { work, me: [['home', T('Home'), 'home'], ['profile', T('My profile'), 'me'], ['leave', T(attOn() ? 'My leave & attendance' : 'My leave'), 'leave'], ['payslips', T('My payslips'), 'pay'],
+  return { work, me: [['home', T('Home'), 'home'], ['profile', T('My profile'), 'me'], ['leave', T(attOn() ? 'My leaves & attendance' : 'My leaves'), 'leave'], ['payslips', T('My payslips'), 'pay'],
     ['reviews', T('My reviews'), 'perf']].concat(sup ? [['myteam', T('My team'), 'team']] : []) };
 }
 const meTabs = () => navLists().me.map(([k, l]) => [k, l]);
@@ -1718,7 +1718,7 @@ function requestTable(reqs, canCancel, canRevoke) {
 }
 
 on(/^leave$/, async () => {
-  hero('My HR', 'My leave');
+  hero('My HR', 'My leaves');
   const lv = await api('leave');
   const types = lv.balances.filter(b => !b.RequiresBalance || b.Eligible);
   const t = todayISO();
