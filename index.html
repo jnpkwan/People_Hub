@@ -249,15 +249,15 @@ tfoot td{font:700 13px var(--mont);border-top:2px solid var(--blue);border-botto
       <div>
         <div class="eyebrow">People Portal</div>
         <h1 class="title" style="margin-top:12px">Your leave, pay and growth, in one place.</h1>
-        <p class="lead">Log in with your Employee ID and the 6-digit PIN from HR.</p>
+        <p class="lead">Log in with your Employee ID and password.</p>
       </div>
       <form id="loginForm" class="form" autocomplete="on">
         <div class="eyebrow">Log in</div>
         <label class="field"><span>Employee ID</span><input name="empId" autocomplete="username" autocapitalize="characters" required placeholder="e.g. AHB-0012"></label>
-        <label class="field"><span>PIN</span><input name="pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="current-password" required></label>
+        <label class="field"><span>Password</span><input name="password" type="password" autocomplete="current-password" required></label>
         <div id="loginErr" class="err hidden"></div>
         <button class="btn block" type="submit">Log in</button>
-        <p class="meta" style="margin:16px 0 0">Forgot your PIN? Ask HR to reset it.</p>
+        <p class="meta" style="margin:16px 0 0">Forgot your password? Ask HR to reset it.</p>
       </form>
     </div>
   </div>
@@ -383,29 +383,29 @@ $('#loginForm').addEventListener('submit', async ev => {
   ev.preventDefault(); const f = ev.target, b = $('button', f), err = $('#loginErr');
   err.classList.add('hidden'); b.disabled = true;
   try {
-    const d = await api('login', { empId: f.empId.value, pin: f.pin.value });
+    const d = await api('login', { empId: f.empId.value, password: f.password.value });
     S.token = d.token; S.user = d.user; S.mode = RANK[d.user.role] >= 2 ? 'team' : 'me'; persist();
-    f.pin.value = '';
-    if (d.mustChangePin) { startApp(); location.hash = '#/profile'; setTimeout(() => pinModal(true), 100); }
+    f.password.value = '';
+    if (d.mustChangePassword) { startApp(); location.hash = '#/profile'; setTimeout(() => pwModal(true), 100); }
     else { location.hash = S.mode === 'team' ? '#/team' : '#/home'; startApp(); }
   } catch (e) { err.textContent = e.message; err.classList.remove('hidden'); }
   finally { b.disabled = false; }
 });
 
-function pinModal(forced) {
-  modal(`<div class="eyebrow">${forced ? 'First login' : 'Security'}</div><h2 class="h2">${forced ? 'Set your own PIN' : 'Change PIN'}</h2>
-  ${forced ? '<p>HR gave you a temporary PIN. Pick a new 6-digit PIN only you know.</p>' : ''}
-  <form id="pinForm" class="form">
-    <label class="field"><span>Current PIN</span><input name="oldPin" type="password" inputmode="numeric" maxlength="6" required></label>
-    <label class="field"><span>New PIN</span><input name="newPin" type="password" inputmode="numeric" maxlength="6" required></label>
-    <label class="field"><span>Repeat new PIN</span><input name="newPin2" type="password" inputmode="numeric" maxlength="6" required></label>
-    <div class="err hidden" id="pinErr"></div>
-    <div class="row"><span class="sp"></span>${forced ? '' : '<button type="button" class="btn sec" onclick="closeModal()">Cancel</button>'}<button class="btn">Save PIN</button></div>
+function pwModal(forced) {
+  modal(`<div class="eyebrow">${forced ? 'First login' : 'Security'}</div><h2 class="h2">${forced ? 'Set your own password' : 'Change password'}</h2>
+  ${forced ? '<p>HR gave you a temporary password. Pick a new one only you know.</p>' : ''}
+  <form id="pwForm" class="form">
+    <label class="field"><span>Current password</span><input name="oldPassword" type="password" autocomplete="current-password" required></label>
+    <label class="field"><span>New password</span><input name="newPassword" type="password" autocomplete="new-password" minlength="8" required><div class="hint">At least 8 characters, with a letter and a number.</div></label>
+    <label class="field"><span>Repeat new password</span><input name="newPassword2" type="password" autocomplete="new-password" required></label>
+    <div class="err hidden" id="pwErr"></div>
+    <div class="row"><span class="sp"></span>${forced ? '' : '<button type="button" class="btn sec" onclick="closeModal()">Cancel</button>'}<button class="btn">Save password</button></div>
   </form>`);
-  $('#pinForm').onsubmit = async ev => {
-    ev.preventDefault(); const d = formData(ev.target), e = $('#pinErr');
-    if (d.newPin !== d.newPin2) { e.textContent = 'New PINs don’t match.'; e.classList.remove('hidden'); return; }
-    try { await api('changePin', { oldPin: d.oldPin, newPin: d.newPin }); closeModal(); toast('PIN updated.'); }
+  $('#pwForm').onsubmit = async ev => {
+    ev.preventDefault(); const d = formData(ev.target), e = $('#pwErr');
+    if (d.newPassword !== d.newPassword2) { e.textContent = 'New passwords don’t match.'; e.classList.remove('hidden'); return; }
+    try { await api('changePassword', { oldPassword: d.oldPassword, newPassword: d.newPassword }); closeModal(); toast('Password updated.'); }
     catch (x) { e.textContent = x.message; e.classList.remove('hidden'); }
   };
 }
@@ -460,7 +460,7 @@ document.addEventListener('click', e => {
   const a = e.target.closest('[data-act]'); if (a && ACT[a.dataset.act]) { e.preventDefault(); Promise.resolve(ACT[a.dataset.act](a, e)).catch(fail); }
 });
 document.addEventListener('submit', e => { const f = e.target; if (f.dataset.form && FORM[f.dataset.form]) { e.preventDefault(); const b = e.submitter || $('button[type=submit],button:not([type])', f); if (b) b.disabled = true; Promise.resolve(FORM[f.dataset.form](f, formData(f), e.submitter)).catch(fail).finally(() => { if (b) b.disabled = false; }); } });
-const ACT = { logout: () => signOut(), changePin: () => pinModal(false), print: () => window.print() };
+const ACT = { logout: () => signOut(), changePassword: () => pwModal(false), print: () => window.print() };
 const FORM = {};
 
 /* =====================================================================
@@ -686,7 +686,7 @@ async function profileView(empId) {
   <div class="card"><div class="eyebrow">Tenure</div><h2 class="h2">Role${p.canSeePay ? ' &amp; pay' : ''} history</h2>
     <ul class="timeline" style="margin-top:24px">${p.history.map(h => `<li><div class="eyebrow">${fd(h.EffectiveDate)}${h.Reason ? ' · ' + esc(h.Reason) : ''}</div><div class="h3" style="margin-top:4px">${esc(h.Position)}</div>
       <div class="meta">${esc([h.Level, h.Department, h.Location].filter(Boolean).join(' · '))}${p.canSeePay && !blank(h.BasicRate) ? ` · <b style="color:var(--carbon)">${money(h.BasicRate)}</b> / ${h.PayType === 'Daily' ? 'day' : 'month'}${+h.Allowance ? ' + ' + money(h.Allowance) + ' allowance' : ''}` : ''}</div>${h.Notes ? `<div class="note">${esc(h.Notes)}</div>` : ''}</li>`).join('') || '<li class="meta">No history recorded.</li>'}</ul></div>
-  ${!empId ? `<div class="card"><div class="row"><div><div class="eyebrow">Security</div><h2 class="h2">PIN</h2><p class="meta" style="margin:4px 0 0">Spot a wrong detail above? Message HR to correct it.</p></div><span class="sp"></span><button class="btn sec" data-act="changePin">Change PIN</button></div></div>` : ''}`;
+  ${!empId ? `<div class="card"><div class="row"><div><div class="eyebrow">Security</div><h2 class="h2">Password</h2><p class="meta" style="margin:4px 0 0">Spot a wrong detail above? Message HR to correct it.</p></div><span class="sp"></span><button class="btn sec" data-act="changePassword">Change password</button></div></div>` : ''}`;
 }
 
 /* =====================================================================
@@ -720,7 +720,7 @@ on(/^team$/, async () => {
     <div class="card"><div class="eyebrow">This month</div><h2 class="h2">Work anniversaries</h2>${li(d.anniversaries, r => `<li><div class="grow"><b>${esc(r.Name)}</b></div><span class="meta">${r.Years} yr · ${fdShort('2000-' + r.Day)}</span></li>`, 'None this month.')}</div>
   </div>
   ${d.trainingOverdue.length ? `<div class="card"><div class="eyebrow">Training</div><h2 class="h2">Overdue</h2>${tbl([{ k: 'Name', l: 'Employee', f: v => `<b>${esc(v)}</b>` }, { k: 'Title', l: 'Course' }, { k: 'DueDate', l: 'Was due', f: fd }], d.trainingOverdue, { href: r => '#/team/person/' + r.EmpID + '/training' })}</div>` : ''}
-  ${(d.noPin || d.noDrive) && isStaff() ? `<div class="callout w"><b>Setup gaps:</b> ${d.noPin ? `${d.noPin} active employee(s) have no PIN yet` : ''}${d.noPin && d.noDrive ? ' · ' : ''}${d.noDrive ? `${d.noDrive} have no Drive folder linked (Sheet menu: HR System → Create missing Drive folders)` : ''}.</div>` : ''}`;
+  ${(d.noPassword || d.noDrive) && isStaff() ? `<div class="callout w"><b>Setup gaps:</b> ${d.noPassword ? `${d.noPassword} active employee(s) have no password yet` : ''}${d.noPassword && d.noDrive ? ' · ' : ''}${d.noDrive ? `${d.noDrive} have no Drive folder linked (Sheet menu: HR System → Create missing Drive folders)` : ''}.</div>` : ''}`;
 });
 
 let PEOPLE = null;
@@ -759,14 +759,14 @@ on(/^team\/person\/([^/]+)(?:\/([a-z]+))?$/, async (id, tab = '') => {
   const nav = `<div class="subtabs noprint"><a href="#/team/people" style="box-shadow:none;background:none;padding-left:0">← People</a>${PTABS.filter(t => isStaff(t[2])).map(t => `<a href="#/team/person/${esc(id)}${t[0] ? '/' + t[0] : ''}" class="${t[0] === tab ? 'on' : ''}">${t[1]}</a>`).join('')}</div>`;
   let body = '';
   if (tab === '') {
-    ACT.resetPin = async () => {
-      if (!await confirmBox('Reset PIN?', `${esc(p.Name)} will get a temporary PIN and must change it on next login.`, 'Reset PIN')) return;
-      const r = await api('resetPin', { empId: id });
-      modal(`<div class="eyebrow">Temporary PIN</div><h2 class="h2">${esc(r.name)}</h2><div class="stat"><div class="num" style="letter-spacing:.2em">${esc(r.tempPin)}</div></div><p>Give this to the employee privately. It’s shown only once.</p><div class="row"><span class="sp"></span><button class="btn" onclick="closeModal()">Done</button></div>`);
+    ACT.resetPw = async () => {
+      if (!await confirmBox(p.HasPassword ? 'Reset password?' : 'Issue password?', `${esc(p.Name)} will get a temporary password and must change it on next login.`, p.HasPassword ? 'Reset password' : 'Issue password')) return;
+      const r = await api('resetPassword', { empId: id });
+      modal(`<div class="eyebrow">Temporary password</div><h2 class="h2">${esc(r.name)}</h2><div class="stat"><div class="num" style="font-size:36px;letter-spacing:.04em;user-select:all">${esc(r.tempPassword)}</div></div><p>Give this to the employee privately. It’s shown only once.</p><div class="row"><span class="sp"></span><button class="btn" onclick="closeModal()">Done</button></div>`);
       PEOPLE = null;
     };
     ACT.assignReq = async () => { const r = await api('assignRequired', { empId: id }); toast(r.assigned ? `${r.assigned} required course(s) assigned.` : 'Already has every required course.'); };
-    body = `<div class="row">${isStaff() ? `<button class="btn sec sm" data-act="resetPin">${p.HasPin ? 'Reset PIN' : 'Issue PIN'}</button><a class="btn sec sm" href="#/team/review/new/${esc(id)}">New review</a>` : ''}<button class="btn sec sm" data-act="assignReq">Assign required training</button></div>` + await profileView(id);
+    body = `<div class="row">${isStaff() ? `<button class="btn sec sm" data-act="resetPw">${p.HasPassword ? 'Reset password' : 'Issue password'}</button><a class="btn sec sm" href="#/team/review/new/${esc(id)}">New review</a>` : ''}<button class="btn sec sm" data-act="assignReq">Assign required training</button></div>` + await profileView(id);
   } else if (tab === 'leave') {
     const lv = await api('leave', { empId: id });
     body = `<div class="card lead"><div class="eyebrow">${new Date().getFullYear()}</div><h2 class="h2">Balances</h2>${balanceTable(lv.balances)}<p class="note" style="margin-top:16px">Opening balances and corrections: add a row in the LeaveAdjustments tab.</p></div><div class="card"><div class="eyebrow">History</div><h2 class="h2">Requests</h2>${requestTable(lv.requests, false)}</div>`;

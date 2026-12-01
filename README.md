@@ -11,7 +11,7 @@ Two files run the whole thing:
 2. **Extensions → Apps Script.** Delete the sample code and paste all of `Code.gs`. Save.
 3. **Project Settings (gear) → Time zone → (GMT+08:00) Manila.**
 4. Reload the Sheet. A **HR System** menu appears. Run **Set up / repair tabs** and authorize. All tabs, headers, dropdowns, 2026–2027 holidays, PH tax table, leave types, review criteria and a starter course catalog are created.
-5. Optional test drive: **HR System → Load demo data**, then log in as `DEMO-001` / `246810` (Admin) or `DEMO-005` / `246810` (merchandiser). Run **Remove demo data** before go-live.
+5. Optional test drive: **HR System → Load demo data**, then log in as `DEMO-001` / `People2026` (Admin) or `DEMO-005` / `People2026` (merchandiser). Run **Remove demo data** before go-live.
 
 ## 2. Deploy the API
 
@@ -19,7 +19,7 @@ Two files run the whole thing:
    Execute as: **Me** · Who has access: **Anyone**. Copy the URL ending in `/exec`.
 2. After any later edit to Code.gs: **Deploy → Manage deployments → Edit → Version: New version → Deploy.** The URL stays the same.
 
-"Anyone" only means the URL is reachable. Every call except login needs a session token from a valid Employee ID + PIN.
+"Anyone" only means the URL is reachable. Every call except login needs a session token from a valid Employee ID + password.
 
 ## 3. Front end (GitHub Pages)
 
@@ -40,8 +40,8 @@ Two files run the whole thing:
 
 Then:
 
-- **HR System → Set an employee's PIN…** for yourself (PortalRole = Admin).
-- Everyone else: Portal → Team → People → person → **Issue PIN**. They change it on first login.
+- **HR System → Set an employee’s password…** for yourself (PortalRole = Admin). The Employee ID is the username. Passwords: 8+ characters, at least one letter and one number, no spaces, can’t contain the Employee ID.
+- Everyone else: Portal → Team → People → person → **Issue password**. The portal shows a one-time temporary password; they choose their own on first login.
 - **HR System → Create missing Drive folders** makes `EmpID — Last, First` with Onboarding / Memos / Contracts / Offboarding / _HR Only. Employees download through the portal (no Google account needed). Folders starting with `_` are hidden from them.
 
 ## Who sees what
@@ -53,8 +53,8 @@ Portal access is set by **PortalRole** in Employees, not by job level. An Associ
 |---|---|
 | Employee | Own leave, payslips (final runs only), attendance, training, reviews, documents, role & pay history |
 | Training | + directory (no pay), dashboard, assign/update training |
-| HR | + leave approvals, attendance upload, payroll drafts, reviews, PIN resets, documents |
-| Admin | + finalize/reopen payroll, reset HR/Admin PINs |
+| HR | + leave approvals, attendance upload, payroll drafts, reviews, password resets, documents |
+| Admin | + finalize/reopen payroll, reset HR/Admin passwords |
 
 ## Payroll, semi-monthly
 

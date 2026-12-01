@@ -26,7 +26,7 @@ var SCHEMA = {
   Employees: ['EmpID', 'FirstName', 'MiddleName', 'LastName', 'Email', 'Mobile', 'Birthdate', 'Address',
     'EmploymentStatus', 'HireDate', 'RegularizationDate', 'SeparationDate', 'SeparationReason', 'SupervisorID',
     'PortalRole', 'WorkDays', 'ShiftStart', 'ShiftEnd', 'TIN', 'SSS', 'PhilHealth', 'PagIBIG', 'BankName',
-    'BankAccount', 'EmergencyContact', 'EmergencyPhone', 'DriveFolderURL', 'Notes', 'PinHash', 'PinSalt', 'PinMustChange'],
+    'BankAccount', 'EmergencyContact', 'EmergencyPhone', 'DriveFolderURL', 'Notes', 'PasswordHash', 'PasswordSalt', 'MustChangePassword'],
   History: ['EmpID', 'EffectiveDate', 'Position', 'Level', 'Department', 'Location', 'PayType', 'BasicRate', 'Allowance', 'Reason', 'Notes'],
   LeaveTypes: ['Code', 'Name', 'Paid', 'RequiresBalance', 'AccrualPerMonth', 'AnnualGrant', 'EligibleFrom', 'CarryoverMax', 'Notes'],
   LeaveRequests: ['ReqID', 'EmpID', 'LeaveCode', 'StartDate', 'EndDate', 'HalfDay', 'Days', 'Reason', 'Status', 'FiledAt', 'DecidedBy', 'DecidedAt', 'DecisionNote'],
@@ -52,12 +52,12 @@ var SCHEMA = {
 // Columns kept as plain text so Sheets never turns "0012" into 12, an SSS number into 1.2E+10, or "08:00" into a time.
 var TEXT_COLS = { EmpID: 1, ReqID: 1, RunID: 1, EvalID: 1, ItemID: 1, CourseID: 1, Code: 1, LeaveCode: 1, SupervisorID: 1,
   TIN: 1, SSS: 1, PhilHealth: 1, PagIBIG: 1, BankAccount: 1, Mobile: 1, EmergencyPhone: 1, TimeIn: 1, TimeOut: 1,
-  ShiftStart: 1, ShiftEnd: 1, WorkDays: 1, PinHash: 1, PinSalt: 1, Lines: 1 };
+  ShiftStart: 1, ShiftEnd: 1, WorkDays: 1, PasswordHash: 1, PasswordSalt: 1, Lines: 1 };
 var TIME_COLS = { TimeIn: 1, TimeOut: 1, ShiftStart: 1, ShiftEnd: 1 };
 
 var DROPDOWNS = {
   Employees: { EmploymentStatus: ['Probationary', 'Regular', 'Contractual', 'Project', 'Resigned', 'Terminated', 'End of Contract'],
-    PortalRole: ['Employee', 'Training', 'HR', 'Admin', 'Disabled'], PinMustChange: ['Y', 'N'] },
+    PortalRole: ['Employee', 'Training', 'HR', 'Admin', 'Disabled'], MustChangePassword: ['Y', 'N'] },
   History: { Level: LEVELS, PayType: ['Monthly', 'Daily'], Reason: ['Hire', 'Regularization', 'Promotion', 'Merit Increase', 'Transfer', 'Adjustment', 'Demotion'] },
   LeaveTypes: { Paid: ['Y', 'N'], RequiresBalance: ['Y', 'N'] },
   LeaveRequests: { Status: ['Pending', 'Approved', 'Rejected', 'Cancelled'], HalfDay: ['Y', 'N'] },
@@ -148,8 +148,8 @@ function A_(fn, o) { o = o || {}; return { fn: fn, role: o.role || null, write: 
 var ACTIONS = {
   login: A_(login_, { pub: true }),
   logout: A_(logout_),
-  changePin: A_(changePin_, { write: true }),
-  resetPin: A_(resetPin_, { role: 'HR', write: true }),
+  changePassword: A_(changePassword_, { write: true }),
+  resetPassword: A_(resetPassword_, { role: 'HR', write: true }),
 
   profile: A_(profile_),
   employees: A_(employees_, { role: 'Training' }),
@@ -404,7 +404,7 @@ function summary_(e, withPay) {
     EmploymentStatus: e.EmploymentStatus, HireDate: e.HireDate, RegularizationDate: e.RegularizationDate,
     SeparationDate: e.SeparationDate, Active: isActive_(e, t), Tenure: tenure_(e.HireDate, e.SeparationDate || t),
     SupervisorID: e.SupervisorID, Supervisor: sup ? name_(sup) : '', PortalRole: role_(e),
-    Email: e.Email, Mobile: e.Mobile, HasPin: !!e.PinHash, HasDrive: !!e.DriveFolderURL
+    Email: e.Email, Mobile: e.Mobile, HasPassword: !!e.PasswordHash, HasDrive: !!e.DriveFolderURL
   };
   if (withPay) { o.PayType = c.PayType || ''; o.BasicRate = c.BasicRate === undefined ? '' : c.BasicRate; o.Allowance = c.Allowance === undefined ? '' : c.Allowance; }
   return o;
@@ -422,8 +422,8 @@ function isStaff_(user, minRole) { return ROLE_RANK[user.role] >= ROLE_RANK[minR
 // AUTH
 // ===========================================================================
 
-function hashPin_(pin, salt) {
-  var h = salt + ':' + pin;
+function hashPw_(pw, salt) {
+  var h = salt + ':' + pw;
   for (var i = 0; i < 300; i++) {
     h = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, h + salt, Utilities.Charset.UTF_8)
       .map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join('');
@@ -448,47 +448,61 @@ function userInfo_(e) {
 }
 
 function login_(req) {
-  var id = String(req.empId || '').trim().toUpperCase(), pin = String(req.pin || '').trim();
-  if (!id || !pin) fail_('Enter your Employee ID and PIN.');
+  var id = String(req.empId || '').trim().toUpperCase(), pw = String(req.password || '');
+  if (!id || !pw) fail_('Enter your Employee ID and password.');
   var cache = CacheService.getScriptCache(), fk = 'F:' + id, fails = +(cache.get(fk) || 0);
-  if (fails >= 5) fail_('Too many wrong tries. Wait 15 minutes, or ask HR to reset your PIN.');
+  if (fails >= 5) fail_('Too many wrong tries. Wait 15 minutes, or ask HR to reset your password.');
   var e = people_().filter(function (p) { return p.EmpID.toUpperCase() === id; })[0];
-  var ok = e && e.PinHash && e.PinSalt && hashPin_(pin, e.PinSalt) === e.PinHash;
-  if (!ok) { cache.put(fk, String(fails + 1), 900); fail_('Employee ID or PIN is incorrect.'); }
+  var ok = e && e.PasswordHash && e.PasswordSalt && hashPw_(pw, e.PasswordSalt) === e.PasswordHash;
+  if (!ok) { cache.put(fk, String(fails + 1), 900); fail_('Employee ID or password is incorrect.'); }
   if (e.PortalRole === 'Disabled') fail_('Portal access is disabled. Contact HR.');
   cache.remove(fk);
   var token = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
   var ttl = Math.min(21600, Math.max(900, Math.round(SN_('SessionHours') * 3600)));
   cache.put('S:' + token, JSON.stringify({ empId: e.EmpID }), ttl);
-  return { token: token, user: userInfo_(e), mustChangePin: yes_(e.PinMustChange) };
+  return { token: token, user: userInfo_(e), mustChangePassword: yes_(e.MustChangePassword) };
 }
 
 function logout_(req) { CacheService.getScriptCache().remove('S:' + req.token); return true; }
 
-function validPin_(pin) {
-  if (!/^\d{6}$/.test(pin)) fail_('PIN must be exactly 6 digits.');
-  if (/^(\d)\1{5}$/.test(pin) || '0123456789'.indexOf(pin) >= 0 || '9876543210'.indexOf(pin) >= 0) fail_('That PIN is too easy to guess. Pick another.');
+function validPassword_(pw, empId) {
+  if (pw.length < 8) fail_('Password must be at least 8 characters.');
+  if (!/[A-Za-z]/.test(pw) || !/\d/.test(pw)) fail_('Use at least one letter and one number.');
+  if (/\s/.test(pw)) fail_('Password can’t contain spaces.');
+  if (empId && pw.toLowerCase().indexOf(String(empId).toLowerCase()) >= 0) fail_('Don’t use your Employee ID in your password.');
+  if (/^(password|passw0rd|acacia|qwerty|abc123|12345)/i.test(pw)) fail_('That password is too easy to guess. Pick another.');
 }
 
-function changePin_(req, user) {
-  var e = emp_(user.empId), oldPin = String(req.oldPin || ''), newPin = String(req.newPin || '');
-  if (hashPin_(oldPin, e.PinSalt) !== e.PinHash) fail_('Current PIN is incorrect.');
-  validPin_(newPin);
-  if (newPin === oldPin) fail_('New PIN must be different.');
+function setPassword_(e, pw, mustChange) {
   var salt = newSalt_();
-  update_('Employees', e, { PinHash: hashPin_(newPin, salt), PinSalt: salt, PinMustChange: 'N' });
+  update_('Employees', e, { PasswordHash: hashPw_(pw, salt), PasswordSalt: salt, MustChangePassword: mustChange ? 'Y' : 'N' });
+}
+
+function tempPassword_() {
+  var A = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz', D = '23456789', all = A + D, pw;
+  do {
+    pw = '';
+    for (var i = 0; i < 9; i++) pw += i === 4 ? '-' : all.charAt(Math.floor(Math.random() * all.length));
+  } while (!/[A-Za-z]/.test(pw) || !/\d/.test(pw));
+  return pw;
+}
+
+function changePassword_(req, user) {
+  var e = emp_(user.empId), oldPw = String(req.oldPassword || ''), newPw = String(req.newPassword || '');
+  if (hashPw_(oldPw, e.PasswordSalt) !== e.PasswordHash) fail_('Current password is incorrect.');
+  validPassword_(newPw, e.EmpID);
+  if (newPw === oldPw) fail_('New password must be different.');
+  setPassword_(e, newPw, false);
   return true;
 }
 
-function resetPin_(req, user) {
+function resetPassword_(req, user) {
   var e = emp_(req.empId);
-  if (ROLE_RANK[role_(e)] >= ROLE_RANK.HR && user.role !== 'Admin' && e.EmpID !== user.empId) fail_('Only an Admin can reset an HR or Admin PIN.');
-  var pin;
-  do { pin = String(Math.floor(100000 + Math.random() * 900000)); } while (/^(\d)\1{5}$/.test(pin));
-  var salt = newSalt_();
-  update_('Employees', e, { PinHash: hashPin_(pin, salt), PinSalt: salt, PinMustChange: 'Y' });
+  if (ROLE_RANK[role_(e)] >= ROLE_RANK.HR && user.role !== 'Admin' && e.EmpID !== user.empId) fail_('Only an Admin can reset an HR or Admin password.');
+  var pw = tempPassword_();
+  setPassword_(e, pw, true);
   CacheService.getScriptCache().remove('F:' + e.EmpID.toUpperCase());
-  return { empId: e.EmpID, name: name_(e), tempPin: pin };
+  return { empId: e.EmpID, name: name_(e), tempPassword: pw };
 }
 
 // ===========================================================================
@@ -508,7 +522,7 @@ function profile_(req, user) {
     base.ShiftStart = e.ShiftStart || S_('ShiftStart');
     base.ShiftEnd = e.ShiftEnd || S_('ShiftEnd');
   }
-  if (hr) { base.Notes = e.Notes; base.DriveFolderURL = e.DriveFolderURL; base.MustChangePin = yes_(e.PinMustChange); }
+  if (hr) { base.Notes = e.Notes; base.DriveFolderURL = e.DriveFolderURL; base.MustChangePassword = yes_(e.MustChangePassword); }
   var history = e._hist.map(function (h) {
     var o = { EffectiveDate: h.EffectiveDate, Position: h.Position, Level: h.Level, Department: h.Department, Location: h.Location, Reason: h.Reason, Notes: h.Notes };
     if (seePay) { o.PayType = h.PayType; o.BasicRate = h.BasicRate; o.Allowance = h.Allowance; }
@@ -1248,7 +1262,7 @@ function dashboard_(req, user) {
       .map(function (e) { return { Name: name_(e), Day: e.Birthdate.slice(5) }; }).sort(function (a, b) { return a.Day < b.Day ? -1 : 1; }),
     anniversaries: act.filter(function (e) { return e.HireDate.slice(5, 7) === mo && e.HireDate.slice(0, 4) < t.slice(0, 4); })
       .map(function (e) { return { Name: name_(e), Day: e.HireDate.slice(5), Years: +t.slice(0, 4) - +e.HireDate.slice(0, 4) }; }),
-    noPin: act.filter(function (e) { return !e.PinHash; }).length,
+    noPassword: act.filter(function (e) { return !e.PasswordHash; }).length,
     noDrive: act.filter(function (e) { return !e.DriveFolderURL; }).length
   };
 }
@@ -1317,7 +1331,7 @@ function doc_(req, user) {
 function onOpen() {
   SpreadsheetApp.getUi().createMenu('HR System')
     .addItem('Set up / repair tabs', 'setup')
-    .addItem('Set an employee’s PIN…', 'menuSetPin')
+    .addItem('Set an employee’s password…', 'menuSetPassword')
     .addItem('Create missing Drive folders', 'createDriveFolders')
     .addSeparator()
     .addItem('Load demo data', 'seedDemo')
@@ -1331,6 +1345,10 @@ function setup() {
   Object.keys(SCHEMA).forEach(function (name) {
     var sh = ss.getSheetByName(name) || ss.insertSheet(name);
     var want = SCHEMA[name];
+    if (name === 'Employees' && sh.getLastColumn()) {
+      var old = { PinHash: 'PasswordHash', PinSalt: 'PasswordSalt', PinMustChange: 'MustChangePassword' };
+      sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].forEach(function (h, i) { if (old[h]) sh.getRange(1, i + 1).setValue(old[h]); });
+    }
     var have = sh.getLastColumn() ? sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(function (h) { return String(h).trim(); }) : [];
     if (!have.filter(Boolean).length) { sh.getRange(1, 1, 1, want.length).setValues([want]); have = want.slice(); }
     else {
@@ -1348,13 +1366,13 @@ function setup() {
       if (dd) col.setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(dd, true).setAllowInvalid(false).build());
       if (/^(Basic|Total|Gross|Net|Amount|Allowance)|_(EE|ER|EC)$|Pay$|Deduction|Earnings|Tax$|TaxableIncome|^Rate$|DailyRate|^BaseTax$|^Over$/.test(h)) col.setNumberFormat('#,##0.00');
     });
-    if (name === 'Employees') ['PinHash', 'PinSalt'].forEach(function (h) { var i = have.indexOf(h); if (i >= 0) sh.hideColumns(i + 1); });
+    if (name === 'Employees') ['PasswordHash', 'PasswordSalt'].forEach(function (h) { var i = have.indexOf(h); if (i >= 0) sh.hideColumns(i + 1); });
   });
   seedDefaults_();
   var s1 = ss.getSheetByName('Sheet1');
   if (s1 && s1.getLastRow() === 0 && ss.getSheets().length > 1) ss.deleteSheet(s1);
   MEMO = {};
-  try { SpreadsheetApp.getUi().alert('HR tabs are ready. Next: add employees, then HR System → Set an employee’s PIN.'); } catch (x) {}
+  try { SpreadsheetApp.getUi().alert('HR tabs are ready. Next: add employees, then HR System → Set an employee’s password.'); } catch (x) {}
 }
 
 function seedDefaults_() {
@@ -1410,19 +1428,18 @@ function seedDefaults_() {
   MEMO = {};
 }
 
-function menuSetPin() {
+function menuSetPassword() {
   var ui = SpreadsheetApp.getUi();
-  var a = ui.prompt('Set PIN', 'Employee ID:', ui.ButtonSet.OK_CANCEL);
+  var a = ui.prompt('Set password', 'Employee ID (as in the EmpID column):', ui.ButtonSet.OK_CANCEL);
   if (a.getSelectedButton() !== ui.Button.OK) return;
   MEMO = {};
   var e = emp_(a.getResponseText());
-  var b = ui.prompt('Set PIN for ' + name_(e), '6-digit PIN (they’ll be asked to change it on first login):', ui.ButtonSet.OK_CANCEL);
+  var b = ui.prompt('Set password for ' + name_(e), 'Temporary password: 8+ characters with a letter and a number. They’ll choose their own on first login.', ui.ButtonSet.OK_CANCEL);
   if (b.getSelectedButton() !== ui.Button.OK) return;
-  var pin = b.getResponseText().trim();
-  validPin_(pin);
-  var salt = newSalt_();
-  update_('Employees', e, { PinHash: hashPin_(pin, salt), PinSalt: salt, PinMustChange: 'Y' });
-  ui.alert('PIN set for ' + name_(e) + '.');
+  var pw = b.getResponseText();
+  validPassword_(pw, e.EmpID);
+  setPassword_(e, pw, true);
+  ui.alert('Password set for ' + name_(e) + '. They’ll be asked to change it when they first log in.');
 }
 
 function createDriveFolders() {
@@ -1460,12 +1477,12 @@ function seedDemo() {
     ['DEMO-008', 'Liza', 'Fernandez', 'Regular', '2024-10-01', '2025-04-01', 'Employee', '1999-12-08', 'Inventory Associate', 'Inventory', 'Sasa Warehouse', 'Monthly', 18500, 800],
     ['DEMO-009', 'Grace', 'Lim', 'Regular', '2023-03-01', '2023-09-01', 'Employee', '1994-05-25', 'Accounting Associate', 'Accounting', 'Davao Office', 'Monthly', 24000, 1000]
   ];
-  var pinSalt = newSalt_(), pinHash = hashPin_('246810', pinSalt);
+  var pwSalt = newSalt_(), pwHash = hashPw_('People2026', pwSalt);
   append_('Employees', E.map(function (r, i) {
     return { EmpID: r[0], FirstName: r[1], LastName: r[2], EmploymentStatus: r[3], HireDate: r[4], RegularizationDate: r[5], PortalRole: r[6],
       Birthdate: r[7], Email: r[1].toLowerCase() + '@example.com', Mobile: '+63 917 000 00' + pad2_(i + 1), SupervisorID: i === 0 ? '' : (r[9] === 'Merchandising' ? 'DEMO-004' : 'DEMO-001'),
       TIN: '000-000-00' + i + '-000', SSS: '00-0000000-' + i, PhilHealth: '00-000000000-' + i, PagIBIG: '0000-0000-000' + i,
-      WorkDays: r[9] === 'Merchandising' ? 'Mon,Tue,Wed,Thu,Fri,Sat' : '', PinHash: pinHash, PinSalt: pinSalt, PinMustChange: 'N' };
+      WorkDays: r[9] === 'Merchandising' ? 'Mon,Tue,Wed,Thu,Fri,Sat' : '', PasswordHash: pwHash, PasswordSalt: pwSalt, MustChangePassword: 'N' };
   }));
   var LV = { 'DEMO-001': 'Manager', 'DEMO-005': 'Merchandiser', 'DEMO-006': 'Merchandiser' };
   var H = E.map(function (r) { return { EmpID: r[0], EffectiveDate: r[4], Position: r[8], Level: LV[r[0]] || 'Associate / Coordinator', Department: r[9], Location: r[10], PayType: r[11], BasicRate: r[12], Allowance: r[13], Reason: 'Hire' }; });
@@ -1528,7 +1545,7 @@ function seedDemo() {
   ]);
   append_('EvalScores', srows);
   MEMO = {};
-  try { SpreadsheetApp.getUi().alert('Demo loaded. Log in as DEMO-001 (Admin) with PIN 246810.'); } catch (x) {}
+  try { SpreadsheetApp.getUi().alert('Demo loaded. Log in as DEMO-001 (Admin) with password People2026.'); } catch (x) {}
 }
 
 function removeDemo() {
