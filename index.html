@@ -921,6 +921,32 @@ body[data-page="team"] .hero .sub{font-size:17px;color:#c9d6ec}
 .dr-x:hover{background:var(--b100);transform:rotate(90deg)}.dr-x svg{width:18px;height:18px}
 .dr-body{flex:1;overflow:auto;overscroll-behavior:contain;padding:24px 28px 40px;display:flex;flex-direction:column;gap:28px}
 .dr-body .dx-grid,.dr-body .dx-grid.big{grid-template-columns:1fr}
+.dr-body{gap:18px}
+.td-sum{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.td-sum span{padding:4px 10px;border-radius:999px;font:700 12px var(--mont);background:var(--mist);color:var(--carbon)}
+.td-sum .bad{background:var(--red50);color:var(--red700)}.td-sum .warn{background:var(--y50);color:var(--amber700)}.td-sum .ok{background:var(--g50,#e8f6ec);color:var(--g700)}
+.td-pulse{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));background:var(--surface);border-radius:16px;box-shadow:var(--shadow);overflow:hidden}
+.td-p{display:grid;gap:2px;padding:12px 14px;border-left:1px solid var(--silver);color:var(--carbon);position:relative}.td-p:first-child{border-left:0}
+.td-p::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:var(--ac)}
+.td-p>b{font:800 22px/1.1 var(--mont);color:var(--num)}.td-p>span{font-size:12px;color:var(--muted);line-height:1.3}
+.dx-dot.ok{background:var(--green);box-shadow:0 0 0 6px rgba(34,167,73,.16)}
+.td-p:hover{background:var(--mist);text-decoration:none}
+.td-g{background:var(--surface);border-radius:16px;box-shadow:var(--shadow);overflow:hidden}
+.td-g summary{display:flex;align-items:center;gap:10px;padding:14px 18px;cursor:pointer;list-style:none;font:800 16px var(--mont);color:var(--carbon)}
+.td-g summary::-webkit-details-marker{display:none}
+.td-g summary small{margin-left:auto;min-width:26px;height:22px;padding:0 8px;border-radius:999px;background:var(--mist);display:grid;place-items:center;font:700 12px var(--mont);color:var(--muted)}
+.td-g summary::after{content:"›";font-size:20px;color:var(--muted);transition:transform .2s}.td-g[open] summary::after{transform:rotate(90deg)}
+.td-list{border-top:1px solid var(--silver)}
+.td-row{display:grid;grid-template-columns:40px minmax(0,1fr) auto;align-items:center;gap:12px;padding:10px 18px;border-top:1px solid var(--silver);color:var(--carbon);position:relative}
+.td-row:first-child{border-top:0}
+.td-row::before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:3px;border-radius:0 3px 3px 0;background:var(--ac)}
+.td-row:hover{background:var(--mist);text-decoration:none}.td-row:hover .td-go{color:var(--blue);gap:8px}
+.td-n{font:800 20px/1 var(--mont);color:var(--act);text-align:center}
+.td-t{min-width:0}.td-t b{display:block;font:700 14px/1.3 var(--mont);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.td-t small{display:block;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.td-go{display:inline-flex;align-items:center;gap:4px;font:700 12px var(--mont);color:var(--muted);white-space:nowrap;transition:gap .2s,color .2s}.td-go i{font-style:normal;font-size:16px}
+@media (max-width:640px){.td-t b{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}.td-go{font-size:0}.td-go i{font-size:20px}.td-row{grid-template-columns:32px minmax(0,1fr) auto;padding:10px 14px}}
+html[data-theme=dark] .td-sum .bad{background:#3a2323;color:#f08a84}html[data-theme=dark] .td-sum .warn{background:#3a3320;color:#e8c46a}
 .dr-pulse{grid-template-columns:repeat(2,minmax(0,1fr))}.dr-pulse .pulse-t:nth-child(odd){border-left:0}.dr-pulse .pulse-t b{font-size:30px}
 body.dr-on{overflow:hidden}
 #todoTab{position:fixed;right:0;top:50%;z-index:60;transform:translateY(-50%);display:flex;flex-direction:column;align-items:center;gap:10px;padding:14px 9px 16px 11px;border:0;border-radius:16px 0 0 16px;background:var(--ink);color:#fff;cursor:pointer;box-shadow:-10px 14px 34px -14px rgba(16,33,59,.55);transition:padding .25s var(--ease),background .2s}
@@ -6557,39 +6583,22 @@ const AREA_ICON = { people: 'people', leave: 'leave', stores: 'store', pay: 'pay
 on(/^team$/, async () => { location.replace('#/home?todo'); return ''; });
 /* Home for staff adds two things: a To-do drawer (HR's ranked list) and the Coming up ribbon, which everyone gets. */
 let TODO = null;
-function todoHTML(d, o) {
-  const mgr = isStaff('Manager');
-  const ar = a => AREA[a] || 'misc';
-  // A flag reads number-first: "11 stores with no merchandiser" → big 11, then the words.
+function todoHTML(d, o, mine = '') {
+  const mgr = isStaff('Manager'), ar = a => AREA[a] || 'misc';
+  // One line per item, number first, so a long list still reads at a glance. The detail lives on the page the button opens.
   const split = f => { const m = f.title.match(/^(\d+)\s+(.*)$/); return m ? [m[1], m[2]] : ['', f.title]; };
-  const more = f => f.list.length ? `<details class="dx"><summary>${f.list.length + f.more === 1 ? 'Who' : `See all ${f.list.length + f.more}`}</summary><ul>${f.list.map(x => `<li>${esc(x)}</li>`).join('')}${f.more ? `<li class="meta">and ${f.more} more</li>` : ''}</ul></details>` : '';
-  const card = (f, i) => { const [n, w] = split(f), a = ar(f.area);
-    return `<article class="dx-card ${f.sev} ar-${a}" style="--i:${i}"><div class="dx-top"><span class="dx-area">${ICON[AREA_ICON[a]] || ''}${esc(f.area)}</span></div>
-      <div class="dx-main">${n ? `<b class="dx-n">${n}</b>` : `<span class="dx-ic">${ICON[AREA_ICON[a]] || ''}</span>`}<h3>${esc(w.charAt(0).toUpperCase() + w.slice(1))}</h3></div>
-      ${f.detail ? `<p>${esc(f.detail)}</p>` : ''}${more(f)}
-      ${f.href ? `<a class="dx-go" href="${esc(f.href)}">${esc(f.action)}<span aria-hidden="true">${I('<path d="M5 12h14M13 6l6 6-6 6"/>')}</span></a>` : ''}</article>`; };
-  const row = f => { const [n, w] = split(f), a = ar(f.area);
-    return `<li class="dx-row ar-${a}"><span class="dx-rn">${n || '•'}</span><div class="grow"><b>${esc(w.charAt(0).toUpperCase() + w.slice(1))}</b>${f.detail ? `<span class="meta">${esc(f.detail)}</span>` : ''}${more(f)}</div>${f.href ? `<a class="btn sec sm" href="${esc(f.href)}">${esc(f.action)}</a>` : ''}</li>`; };
+  const line = f => { const [n, w] = split(f), a = ar(f.area);
+    return `<a class="td-row ar-${a}" href="${esc(f.href || '#/home')}" title="${esc(f.detail || '')}"><span class="td-n">${n || '•'}</span><span class="td-t"><b>${esc(w.charAt(0).toUpperCase() + w.slice(1))}</b><small>${esc(f.area)}${f.detail ? ' · ' + esc(f.detail) : ''}</small></span><span class="td-go">${esc(f.action)}<i aria-hidden="true">›</i></span></a>`; };
+  const group = (key, label, list, open) => list.length ? `<details class="td-g" ${open ? 'open' : ''}><summary><span class="dx-dot ${key}"></span><b>${label}</b><small>${list.length}</small></summary><div class="td-list">${list.map(line).join('')}</div></details>` : '';
   const hi = d.flags.filter(f => f.sev === 'high'), med = d.flags.filter(f => f.sev === 'med'), low = d.flags.filter(f => f.sev === 'low');
-  const cv = o.coverage;
-  const tile = (a, href, num, label, sub, tag) => `<a class="pulse-t ar-${a}" href="${href}"><span class="pulse-a">${tag || AREA_NAME[a]}</span><b>${num}</b><span class="pulse-l">${label}</span>${sub ? `<span class="meta">${sub}</span>` : ''}</a>`;
-  const pp = o.product; // trainers get training numbers, not HR ones
-  const pulse = pp ? `
-    ${tile('stores', '#/team/product', cnt(pp.trainees, 'int'), 'Merchandisers', pp.modules ? `${pp.modules} modules across ${pp.brands.length} brand${pp.brands.length === 1 ? '' : 's'}` : 'No modules yet', 'Trainees')}
-    ${tile('people', '#/team/product', `${cnt(pp.pct, 'int')}<small>%</small>`, 'Training done', pp.brands.map(b => `${esc(b.Brand)} ${b.Pct}%`).join(' · '), 'Progress')}
-    ${tile('leave', '#/team/product/record', cnt(pp.notStarted.length, 'int'), 'Not started', 'No scores yet', 'To start')}
-    ${tile('rec', '#/team/product', cnt(pp.retake.length, 'int'), 'Need a retake', 'Below the pass mark', 'Retakes')}` : null;
-  return `<div class="pulse dr-pulse">${pulse || `
-    ${tile('people', '#/team/people', cnt(o.headcount, 'int'), 'Acacia staff', o.agency ? `+ ${o.agency} agency merchandisers` : '')}
-    ${cv ? tile('stores', '#/team/stores', `${cnt(cv.staffed, 'int')}<small>/${cv.stores}</small>`, 'Stores staffed', [cv.empty.length ? cv.empty.length + ' with no one' : '', cv.uncovered ? cv.uncovered + ' short of people' : ''].filter(Boolean).join(' · ') || 'Every store staffed') : ''}
-    ${tile('leave', '#/team/leave', cnt(o.pendingLeave || 0, 'int'), 'Leave to approve', o.onLeave.length ? `${o.onLeave.length} out today` : 'Everyone’s in')}
-    ${tile('people', '#/team/people', cnt(o.regularization.length, 'int'), 'Regularizations due', 'Next 45 days')}
-    ${tile('rec', '#/team/records', cnt(o.expiring.length, 'int'), 'Records to renew', mgr && o.openCases ? `${o.openCases} open case${o.openCases === 1 ? '' : 's'}` : '')}`}
-  </div>
+  const tile = (a, href, num, label) => `<a class="td-p ar-${a}" href="${href}"><b>${num}</b><span>${label}</span></a>`;
+  const cv = o.coverage, pp = o.product;
+  const pulse = pp ? tile('stores', '#/team/product', cnt(pp.trainees, 'int'), 'Trainees') + tile('people', '#/team/product', `${cnt(pp.pct, 'int')}%`, 'Training done') + tile('leave', '#/team/product/record', cnt(pp.notStarted.length, 'int'), 'Not started') + tile('rec', '#/team/product', cnt(pp.retake.length, 'int'), 'Need a retake')
+    : tile('people', '#/team/people', cnt(o.headcount, 'int'), 'Staff') + (cv ? tile('stores', '#/team/stores', `${cnt(cv.staffed, 'int')}/${cv.stores}`, 'Stores staffed') : '') + tile('leave', '#/team/leave', cnt(o.pendingLeave || 0, 'int'), 'Leave to approve')
+      + tile('people', '#/team/people', cnt(o.regularization.length, 'int'), 'Regularizations') + tile('rec', '#/team/records', cnt(o.expiring.length, 'int'), mgr && o.openCases ? `Records · ${o.openCases} case${o.openCases === 1 ? '' : 's'}` : 'Records to renew');
+  return `<div class="td-pulse">${pulse}</div>${mine}
   ${!d.flags.length ? `<div class="dx-clear"><span>${I('<path d="M20 6 9 17l-5-5"/>')}</span><div><b>Nothing needs you right now.</b><p>No approvals, coverage gaps or deadlines waiting.</p></div></div>` : ''}
-  ${hi.length ? `<div class="dx-sec"><h2 class="dx-h"><span class="dx-dot bad"></span>Do today<small>${hi.length}</small></h2><div class="dx-grid big">${hi.map(card).join('')}</div></div>` : ''}
-  ${med.length ? `<div class="dx-sec"><h2 class="dx-h"><span class="dx-dot warn"></span>This week<small>${med.length}</small></h2><div class="dx-grid">${med.map(card).join('')}</div></div>` : ''}
-  ${low.length ? `<div class="dx-sec"><h2 class="dx-h"><span class="dx-dot"></span>When you can<small>${low.length}</small></h2><ul class="dx-rows">${low.map(row).join('')}</ul></div>` : ''}
+  ${group('bad', 'Do today', hi, true)}${group('warn', 'This week', med, true)}${group('', 'When you can', low, !hi.length && !med.length)}
   ${isStaff() && o.lastBackup !== null && !o.lastBackup ? `<div class="callout w"><b>No backup yet.</b> In the Sheet, run HR System → Turn on daily backup.</div>` : ''}`;
 }
 /* What's waiting on this person, whatever their role. */
@@ -6613,13 +6622,15 @@ ACT.openTodo = async () => {
   let dr = $('#todoDr');
   if (!dr) { dr = document.createElement('div'); dr.id = 'todoDr'; document.body.appendChild(dr); }
   const { mine, d, o } = await todoData(), n = mine.length + (d ? d.counts.total : 0);
-  const mineHTML = mine.length ? `<div class="dx-sec"><h2 class="dx-h"><span class="dx-dot ok"></span>${T('Yours')}<small>${mine.length}</small></h2><ul class="dx-rows">${mine.map(x => x.task ? taskItem(x.task, true)
-    : `<li class="dx-row"><div class="grow"><b>${esc(x.t)}</b><span class="meta">${esc(x.d || '')}</span></div><a class="btn sec sm" href="${x.href}">${esc(x.a)}</a></li>`).join('')}</ul></div>` : '';
+  const mineHTML = mine.length ? `<details class="td-g" open><summary><span class="dx-dot ok"></span><b>${T('Yours')}</b><small>${mine.length}</small></summary><div class="td-list">${mine.map(x => x.task
+      ? `<a class="td-row ar-people" href="#/home"><span class="td-n">•</span><span class="td-t"><b>${esc(x.task.Item)}</b><small>${esc(x.task.Type)}${x.task.DueDate ? ' · ' + T('due') + ' ' + fd(x.task.DueDate) : ''}</small></span><span class="td-go">${T('Open')}<i aria-hidden="true">›</i></span></a>`
+      : `<a class="td-row ar-leave" href="${x.href}"><span class="td-n">•</span><span class="td-t"><b>${esc(x.t)}</b><small>${esc(x.d || '')}</small></span><span class="td-go">${esc(x.a)}<i aria-hidden="true">›</i></span></a>`).join('')}</div></details>` : '';
   dr.innerHTML = `<div class="dr-back" data-act="closeTodo"></div><aside class="dr-panel" role="dialog" aria-modal="true" aria-labelledby="drT">
     <header class="dr-head"><div><div class="eyebrow">${esc(new Date(todayISO() + 'T00:00:00').toLocaleDateString('en-PH', { weekday: 'long', month: 'long', day: 'numeric' }))}</div>
-      <h2 class="h2" id="drT">${T('To-do')}</h2><p class="meta">${n ? `${n} ${T(n === 1 ? 'thing needs you' : 'things need you')}${d && d.counts.high ? ` · ${d.counts.high} ${T('today')}` : ''}` : T('You’re all caught up')}</p></div>
+      <h2 class="h2" id="drT">${T('To-do')}</h2><p class="meta">${n ? `${n} ${T(n === 1 ? 'thing needs you' : 'things need you')}` : T('You’re all caught up')}</p>
+      ${n ? `<div class="td-sum">${mine.length ? `<span class="ok">${mine.length} ${T('yours')}</span>` : ''}${d ? [['bad', d.flags.filter(f => f.sev === 'high').length, 'today'], ['warn', d.flags.filter(f => f.sev === 'med').length, 'this week'], ['', d.flags.filter(f => f.sev === 'low').length, 'later']].filter(x => x[1]).map(x => `<span class="${x[0]}">${x[1]} ${x[2]}</span>`).join('') : ''}</div>` : ''}</div>
       <button class="dr-x" type="button" data-act="closeTodo" aria-label="${esc(T('Close'))}">${I('<path d="M6 6l12 12M18 6 6 18"/>')}</button></header>
-    <div class="dr-body">${mineHTML}${d ? todoHTML(d, o) : mine.length ? '' : `<div class="dx-clear"><span>${I('<path d="M20 6 9 17l-5-5"/>')}</span><div><b>${T('Nothing needs you right now.')}</b><p>${T('Requests, evaluations and tasks for you show up here.')}</p></div></div>`}</div></aside>`;
+    <div class="dr-body">${d ? todoHTML(d, o, mineHTML) : mineHTML + (mine.length ? '' : `<div class="dx-clear"><span>${I('<path d="M20 6 9 17l-5-5"/>')}</span><div><b>${T('Nothing needs you right now.')}</b><p>${T('Requests, evaluations and tasks for you show up here.')}</p></div></div>`)}</div></aside>`;
   requestAnimationFrame(() => dr.classList.add('open')); document.body.classList.add('dr-on');
   setTimeout(() => { const x = $('.dr-x', dr); if (x) x.focus(); }, 50);
 };
