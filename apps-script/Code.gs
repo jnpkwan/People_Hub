@@ -48,7 +48,7 @@ var SCHEMA = {
     'WithholdingTax', 'OtherDeductions', 'NetPay', 'SSS_ER', 'SSS_EC', 'PhilHealth_ER', 'PagIBIG_ER', 'Lines', 'Warnings'],
   EvalCriteria: ['Code', 'Criterion', 'Description', 'Weight', 'Section', 'Types'],
   Evaluations: ['EvalID', 'EmpID', 'Type', 'PeriodFrom', 'PeriodTo', 'Evaluator', 'EvalDate', 'OverallScore', 'Rating',
-    'Strengths', 'Improvements', 'Goals', 'Recommendation', 'Status', 'AcknowledgedAt', 'EmployeeComment', 'EvaluatorID', 'Released', 'ReleasedAt', 'ReleasedBy', 'ExtendTo'],
+    'Strengths', 'Improvements', 'Goals', 'Recommendation', 'Status', 'AcknowledgedAt', 'EmployeeComment', 'EvaluatorID', 'Released', 'ReleasedAt', 'ReleasedBy', 'ExtendTo', 'FollowUp', 'FollowUpAt', 'FollowUpBy'],
   EvalScores: ['EvalID', 'Code', 'Score', 'Comment'],
   EvalPeriods: ['PeriodID', 'Name', 'Type', 'Opens', 'Closes', 'Locked', 'Notes', 'UpdatedBy', 'UpdatedAt'],
   PeerReviews: ['PeerID', 'EvalID', 'EmpID', 'ReviewerID', 'Status', 'RequestedAt', 'RequestedBy', 'SubmittedAt', 'Strengths', 'Improvements'],
@@ -272,6 +272,7 @@ var ACTIONS = {
   deleteRun: A_(deleteRun_, { role: 'Manager', write: true }),
   evalScore: A_(function (req) { return scoreEval_(criteria_(req.type), req.scores || {}); }),
   saveEval: A_(saveEval_, { write: true }),
+  closeFollowUp: A_(closeFollowUp_, { role: 'HR', write: true }),
   releaseEval: A_(releaseEval_, { write: true }),
   requestPeers: A_(requestPeers_, { write: true }),
   myFeedback: A_(myFeedback_),
@@ -967,7 +968,7 @@ function profile_(req, user) {
   base.CanEditPhoto = self || hr;
   base.Editable = hr ? HR_FIELDS.concat(user.role === 'Admin' ? ['PortalRole'] : []) : (self ? SELF_FIELDS : []);
   if (hr) { base.MiddleName = e.MiddleName; base.SupervisorID = e.SupervisorID; }
-  return { employee: base, history: history, canSeePay: seePay };
+  return { employee: base, history: history, canSeePay: seePay, followUps: isMgr_(user) && !self ? followUps_(e.EmpID) : [] };
 }
 
 function employees_(req, user) {
@@ -2313,10 +2314,44 @@ function saveEval_(req, user) {
     Evaluator: v.Evaluator || user.name, EvalDate: v.EvalDate, OverallScore: overall, Rating: sc2.rating,
     Strengths: v.Strengths || '', Improvements: v.Improvements || '', Goals: v.Goals || '', Recommendation: v.Recommendation || '', ExtendTo: extendTo, Status: status,
     EvaluatorID: existing && existing.EvaluatorID ? existing.EvaluatorID : user.empId, Released: existing && existing.Released === 'Y' ? 'Y' : 'N' };
+  if (existing && existing.Recommendation !== row.Recommendation) { row.FollowUp = ''; row.FollowUpAt = ''; row.FollowUpBy = ''; }
   if (existing) update_('Evaluations', existing, row); else append_('Evaluations', [row]);
   rewrite_('EvalScores', function (s) { return s.EvalID !== evalId; }, crit.filter(function (c) { return scores[c.Code] && scores[c.Code].score !== ''; })
     .map(function (c) { return { EvalID: evalId, Code: c.Code, Score: +scores[c.Code].score, Comment: scores[c.Code].comment || '' }; }));
   return evalFull_(rows_('Evaluations').filter(function (x) { return x.EvalID === evalId; })[0], 'full');
+}
+
+/* A finished evaluation that recommends a change leaves a follow-up until the change is in the person's record.
+   It clears itself when the record shows it (regularization date, a History row, a separation date, a PIP evaluation),
+   or when HR closes it as already done or not going ahead. Nothing here computes pay. */
+var FOLLOW_KIND = { 'For regularization': 'regular', 'Regularize': 'regular', 'For promotion': 'promote', 'Promotion': 'promote',
+  'For salary increase': 'raise', 'Merit increase': 'raise', 'End/terminate probationary period': 'end', 'End employment': 'end', 'Performance improvement plan': 'pip' };
+function followUps_(empId) {
+  var evs = rows_('Evaluations').filter(function (v) { return v.EvalID; }), out = [];
+  evs.forEach(function (v) {
+    var kind = FOLLOW_KIND[v.Recommendation];
+    if (!kind || v.Status !== 'Final' || v.FollowUp || (empId && v.EmpID !== empId)) return;
+    var e = people_().filter(function (p) { return p.EmpID === v.EmpID; })[0];
+    if (!e || e._agency) return;
+    var since = addDays_(v.EvalDate || today_(), -60), hist = e._hist || [];
+    var histHas = function (reasons) { return hist.some(function (h) { return reasons.indexOf(h.Reason) >= 0 && String(h.EffectiveDate || '') >= since; }); };
+    var done = kind === 'regular' ? !!e.RegularizationDate || /^regular/i.test(String(e.EmploymentStatus || ''))
+      : kind === 'promote' ? histHas(['Promotion'])
+      : kind === 'raise' ? histHas(['Merit Increase', 'Adjustment', 'Promotion', 'Regularization'])
+      : kind === 'end' ? !!e.SeparationDate
+      : evs.some(function (x) { return x.EmpID === v.EmpID && x.EvalID !== v.EvalID && evKind_(x.Type) === 'pip' && String(x.EvalDate || x.PeriodFrom || today_()) >= String(v.EvalDate || ''); });
+    if (e.SeparationDate && kind !== 'end' && e.SeparationDate <= today_()) done = true; // they've left; nothing to carry out
+    if (!done) out.push({ EvalID: v.EvalID, EmpID: v.EmpID, Name: name_(e), Kind: kind, Recommendation: v.Recommendation, Type: v.Type, EvalDate: v.EvalDate, EmploymentStatus: e.EmploymentStatus || '' });
+  });
+  return out.sort(function (a, b) { return a.EvalDate < b.EvalDate ? -1 : 1; });
+}
+function closeFollowUp_(req, user) {
+  var v = rows_('Evaluations').filter(function (x) { return x.EvalID === req.evalId; })[0];
+  if (!v) fail_('Evaluation not found.');
+  var how = req.how === 'Not going ahead' ? 'Not going ahead' : 'Already done';
+  update_('Evaluations', v, { FollowUp: how, FollowUpAt: now_(), FollowUpBy: user.empId });
+  append_('ChangeLog', [{ ChangedAt: now_(), EmpID: v.EmpID, Field: 'Evaluation follow-up', OldValue: v.Recommendation, NewValue: how, ChangedBy: user.empId }]);
+  return { closed: how };
 }
 
 /** The employee sees the review (and anonymized peer feedback) only after this. */
@@ -3567,11 +3602,12 @@ function inbox_(req, user) {
     if (noIds.length) F('low', 'Payroll', plural(noIds.length, 'person', 'people') + ' missing a government ID number', 'Remittance sheets flag them. Office staff can fill it in from their Profile; HR enters it for merchandisers.', '#/team/people', 'Open',
       noIds.map(function (e) { return nm[e.EmpID] + ' · ' + ['SSS', 'PhilHealth', 'PagIBIG', 'TIN'].filter(function (k) { return !e[k]; }).join(', '); }));
     // ---- Probation & reviews
-    var probMonths = SN_('ProbationMonths'), evals = rows_('Evaluations'), reg = [], evDue = [], evSoon = [];
+    var probMonths = SN_('ProbationMonths'), evals = rows_('Evaluations'), reg = [], evDue = [], evSoon = [], decided = {};
+    if (isMgr_(user)) followUps_().forEach(function (x) { if (x.Kind === 'regular' || x.Kind === 'end') decided[x.EmpID] = 1; }); // the follow-up line replaces "decide"
     act.forEach(function (e) {
       if (!e.HireDate || !/probation/i.test(e.EmploymentStatus) || e.RegularizationDate) return;
       var due = addMonths_(e.HireDate, probMonths);
-      if (due <= addDays_(t, 30)) reg.push(nm[e.EmpID] + ' · ' + (due < t ? 'was due ' : 'due ') + fmt(due));
+      if (due <= addDays_(t, 30) && !decided[e.EmpID]) reg.push(nm[e.EmpID] + ' · ' + (due < t ? 'was due ' : 'due ') + fmt(due));
       C(due, 'Regularization', nm[e.EmpID] + ' reaches ' + probMonths + ' months', 'Decide: regularize or not, before this date', '#/team/person/' + e.EmpID);
       // New hire probation evaluation: HR opens it at 90 days; the To-do drawer warns two weeks ahead.
       var nx = probNext_(e, evals.filter(function (v) { return v.EvalID; }));
@@ -3594,6 +3630,12 @@ function inbox_(req, user) {
     if (evSoon.length) F('low', 'People', plural(evSoon.length, 'probation evaluation') + ' coming up', 'They reach 90 days within two weeks.', '#/team/openeval', 'See', evSoon);
     var toRelease = evals.filter(function (v) { return v.Status === 'Final' && v.Released === 'N' && nm[v.EmpID]; });
     if (toRelease.length) F('med', 'People', plural(toRelease.length, 'finished evaluation') + ' not released yet', 'The employee can’t see it until the manager or HR releases it.', '#/team/reviews', 'Release', toRelease.map(function (v) { return nm[v.EmpID] + ' · ' + v.Type; }));
+    // Evaluation follow-ups show the recommendation, so only managers (who see evaluations in full) get them.
+    if (isMgr_(user)) followUps_().forEach(function (x) {
+      var who = x.Name, first = who.split(' ')[0], late = days(x.EvalDate || t, t) > 14;
+      var title = { regular: 'Regularize ' + who, promote: 'Record ' + who + '’s promotion', raise: 'Record ' + who + '’s salary increase', end: 'Record ' + who + '’s last day', pip: 'Open a PIP for ' + who }[x.Kind];
+      F(late ? 'high' : 'med', 'People', title, 'Recommended in the ' + x.Type + ' evaluation of ' + fmt(x.EvalDate) + '. Clears once it’s in ' + first + '’s record.', '#/team/person/' + x.EmpID, 'Record');
+    });
     var peerWait = rows_('PeerReviews').filter(function (p) { return p.Status === 'Requested' && String(p.RequestedAt || '').slice(0, 10) <= addDays_(t, -7) && nm[p.ReviewerID]; });
     if (peerWait.length) F('low', 'People', plural(peerWait.length, 'peer feedback request') + ' waiting over a week', '', '#/team/reviews', 'Open', peerWait.map(function (p) { return nm[p.ReviewerID] + ' → ' + (nm[p.EmpID] || p.EmpID); }));
     var draftEv = evals.filter(function (v) { return (v.Status === 'Draft' || v.Status === 'Open') && nm[v.EmpID]; });
