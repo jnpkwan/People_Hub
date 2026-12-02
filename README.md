@@ -124,9 +124,9 @@ VL, SL and Birthday Leave start at regularization. VL and SL are 5 days a year e
 
 ## Year-end leave (Managers and Admins)
 
-Leave → **Year-end** lists every regular employee with their Vacation and Sick Leave balance as of Dec 31. For each one, type how many days **carry** into next year and how many are **paid out**; whatever's left **lapses**. Defaults follow LeaveTypes → CarryoverMax, with nothing paid out. **Pay out the rest** fills in payouts for everything not carried.
+Leave → **Year-end** lists every regular employee with their Vacation and Sick Leave balance as of Dec 31. Each one starts with **5 days paid out** (Settings → `YearEndPayoutDays`) and **the rest carried** into next year. Change any person's Carry or Pay out before saving; anything left after both lapses.
 
-Pick the payroll date the payouts go with (default Dec 30), then **Save decisions**. Payouts become PayAdjustments rows (days × daily rate as of Dec 31), labelled “Leave conversion <year> · VL/SL”. The first 10 days of Vacation Leave paid out are tax-exempt; Sick Leave and anything above that is taxable. Saving again replaces them, until the payroll they're in is finalized. After that, the payout is locked. Next year's opening balance uses the carry-over you entered instead of the CarryoverMax rule. Decisions live in the **LeaveYearEnd** tab. Today reminds you from Dec 10 if nothing's saved yet.
+Pick the payroll date the payouts go with (default Dec 30), then **Save decisions**. Payouts become PayAdjustments rows (days × daily rate as of Dec 31), labelled “Leave conversion <year> · VL/SL”. Saving again replaces them until that payroll is finalized; after that the payout is locked. Next year's opening balance is the carry-over saved here. If nothing is saved for a year, the whole balance carries. Decisions live in the **LeaveYearEnd** tab. Today reminds you from Dec 10 if nothing's saved yet.
 
 ## Evaluation types
 

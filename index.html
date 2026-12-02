@@ -1284,6 +1284,7 @@ var SETTINGS_DEFAULTS = [
   ['CompanyAddress', '20 Old Airport Road, Sasa, Davao City, Philippines 8000', 'Printed on BIR 2316 summaries.'],
   ['Locations', 'Gensan Office, Davao Office, Davao Warehouse, Remote', 'Choices for Location on staff profiles. Comma-separated. Remote = works from home or on site at the stores.'],
   ['ProductBrands', '', 'Brands the trainer can write modules for. Only Admins add brands (Training → Modules → + Brand).'],
+  ['YearEndPayoutDays', '5', 'Year-end leave: days of each leave type paid out by default. Whatever is left carries into next year. Change any person on Leave → Year-end before saving.'],
   ['ProductPassScore', '80', 'Product training: lowest score (out of 100) that counts as passed. A module can set its own PassScore.'],
   ['ExpiryWarningDays', '30', 'Documents expiring within this many days show on the dashboard.'],
   ['LastBackup', '', 'Written by the nightly backup.'],
@@ -2214,7 +2215,7 @@ function paidPeriod_(d) {
 var YE_TAG = 'Leave conversion ';
 /** Managers decide, per person and leave type, how many unused days carry into next year and how many are paid out. The rest is forfeited. */
 function yearEnd_(req) {
-  var y = +req.year || +today_().slice(0, 4), end = y + '-12-31', types = yeTypes_();
+  var y = +req.year || +today_().slice(0, 4), end = y + '-12-31', types = yeTypes_(), payDays = num_(S_('YearEndPayoutDays'), 5);
   var saved = {}; yeRows_().filter(function (r) { return +r.Year === y; }).forEach(function (r) { saved[r.EmpID + '|' + r.LeaveCode] = r; });
   var payDate = '';
   var people = people_().filter(function (e) { return !e._agency && isActive_(e, end); }).map(function (e) {
@@ -2224,14 +2225,16 @@ function yearEnd_(req) {
       if (!b || !b.EligibleOn || b.EligibleOn > end) return;
       var bal = Math.max(0, b.Balance), s = saved[e.EmpID + '|' + t.Code], out = s ? num_(s.PayOut, 0) : 0;
       if (s && s.PayDate && !payDate) payDate = s.PayDate;
-      rows[t.Code] = { Balance: r2_(bal), CarryOver: s ? num_(s.CarryOver, 0) : r2_(t.Carry === null ? bal : Math.min(bal, t.Carry)), PayOut: out,
+      // Default: pay out up to YearEndPayoutDays (5); the rest carries over.
+      if (!s) out = r2_(Math.min(bal, payDays));
+      rows[t.Code] = { Balance: r2_(bal), CarryOver: s ? num_(s.CarryOver, 0) : r2_(bal - out), PayOut: out,
         Saved: !!s, PayDate: s ? s.PayDate || '' : '', Locked: !!(s && out > 0 && isIso_(s.PayDate) && paidPeriod_(s.PayDate)) };
       any = true;
     });
     if (!any) return null;
     return { EmpID: e.EmpID, Name: name_(e), Position: h.Position || '', Department: h.Department || '', Daily: c && num_(c.BasicRate, 0) > 0 ? r2_(dailyRate_(c)) : null, rows: rows };
   }).filter(Boolean).sort(function (a, b) { return a.Name.localeCompare(b.Name); });
-  return { year: y, types: types.map(function (t) { return { Code: t.Code, Name: t.Name, Carry: t.Carry }; }), people: people,
+  return { year: y, payDays: payDays, types: types.map(function (t) { return { Code: t.Code, Name: t.Name, Carry: t.Carry }; }), people: people,
     payDate: payDate || y + '-12-30', decided: Object.keys(saved).length, taxFreeVL: 10 };
 }
 
@@ -4448,8 +4451,8 @@ function seedDefaults_() {
   var have = {}; rows_('Settings').forEach(function (r) { have[r.Key] = 1; });
   append_('Settings', SETTINGS_DEFAULTS.filter(function (d) { return !have[d[0]]; }).map(function (d) { return { Key: d[0], Value: String(d[1]), Notes: d[2] }; }));
   if (!rows_('LeaveTypes').length) append_('LeaveTypes', [
-    { Code: 'VL', Name: 'Vacation Leave', Paid: 'Y', RequiresBalance: 'Y', AccrualPerMonth: 0.416667, EligibleFrom: 'Regularization', CarryoverMax: 5, Notes: '5 days/yr, earned monthly (5 ÷ 12). Covers the 5-day Service Incentive Leave.' },
-    { Code: 'SL', Name: 'Sick Leave', Paid: 'Y', RequiresBalance: 'Y', AccrualPerMonth: 0.416667, EligibleFrom: 'Regularization', CarryoverMax: 5, Notes: '5 days/yr, earned monthly (5 ÷ 12).' },
+    { Code: 'VL', Name: 'Vacation Leave', Paid: 'Y', RequiresBalance: 'Y', AccrualPerMonth: 0.416667, EligibleFrom: 'Regularization', CarryoverMax: '', Notes: '5 days/yr, earned monthly (5 ÷ 12). Covers the 5-day Service Incentive Leave.' },
+    { Code: 'SL', Name: 'Sick Leave', Paid: 'Y', RequiresBalance: 'Y', AccrualPerMonth: 0.416667, EligibleFrom: 'Regularization', CarryoverMax: '', Notes: '5 days/yr, earned monthly (5 ÷ 12).' },
     { Code: 'SPL', Name: 'Solo Parent Leave', Paid: 'Y', RequiresBalance: 'Y', AnnualGrant: 7, EligibleFrom: '6', CarryoverMax: 0, Notes: 'RA 11861. Needs Solo Parent ID on file.' },
     { Code: 'PAT', Name: 'Paternity Leave', Paid: 'Y', RequiresBalance: 'Y', AnnualGrant: 7, EligibleFrom: 'Hire', CarryoverMax: 0, ForSex: 'M', Notes: 'RA 8187. Per delivery, first 4 deliveries.' },
     { Code: 'MAT', Name: 'Maternity Leave', Paid: 'Y', RequiresBalance: 'Y', AnnualGrant: 105, EligibleFrom: 'Hire', CarryoverMax: 0, ForSex: 'F', Notes: 'RA 11210. SSS benefit; adjust per case.' },
@@ -6333,7 +6336,6 @@ on(/^team\/yearend$/, async () => {
   const d = await api('yearEnd', { year: y }), T_ = d.types.filter(t => d.people.some(p => p.rows[t.Code]));
   const years = [now - 1, now].filter((v, i, a) => a.indexOf(v) === i);
   if (!d.people.length) return `<div class="card lead">${nothing('No one has leave to settle', `No regular employee has a ${y} leave balance yet.`)}</div>`;
-  const rule = t => t.Carry === null ? 'no limit' : `up to ${num(t.Carry)} day${t.Carry === 1 ? '' : 's'}`;
   const inp = (p, t, k, v, off) => `<input class="input ye-in" type="number" min="0" step="0.5" inputmode="decimal" data-e="${esc(p.EmpID)}" data-c="${t.Code}" data-k="${k}" value="${v}" ${off ? 'disabled title="Already paid in a finalized payroll"' : ''}>`;
   const total = () => {
     let carry = 0, pay = 0, lapse = 0, amt = 0, bad = 0;
@@ -6346,8 +6348,6 @@ on(/^team\/yearend$/, async () => {
     $('#yeCarry').textContent = num(carry); $('#yePay').textContent = num(pay); $('#yeLapse').textContent = num(lapse); $('#yeAmt').textContent = money(amt);
     $('#yeSave').disabled = !!bad; $('#yeBad').hidden = !bad;
   };
-  ACT.yeRest = () => { $$('.ye-in[data-k="p"]:not(:disabled)').forEach(el => { const p = d.people.find(x => x.EmpID === el.dataset.e), r = p.rows[el.dataset.c];
-    const c = +$(`.ye-in[data-e="${el.dataset.e}"][data-c="${el.dataset.c}"][data-k="c"]`).value || 0; el.value = Math.max(0, Math.round((r.Balance - c) * 100) / 100); }); total(); };
   ACT.yeSave = async b => {
     const rows = []; d.people.forEach(p => T_.forEach(t => { if (!p.rows[t.Code]) return;
       const v = k => +$(`.ye-in[data-e="${p.EmpID}"][data-c="${t.Code}"][data-k="${k}"]`).value || 0;
@@ -6364,11 +6364,11 @@ on(/^team\/yearend$/, async () => {
     <div class="card stat"><div class="num">${cnt(d.people.length, 'int')}</div><div class="eyebrow">People</div><div class="meta">${d.decided ? 'Saved' : 'Not saved yet'}</div></div>
   </div>
   <div class="card">
-    <div class="row ye-top"><div><div class="eyebrow">${T_.map(t => `${esc(t.Name)}: carry ${rule(t)}`).join(' · ')}</div><h2 class="h2">${y} unused leave</h2></div><span class="sp"></span>
+    <div class="row ye-top"><div><div class="eyebrow">Default: pay out up to ${num(d.payDays)} days of each, carry the rest</div><h2 class="h2">${y} unused leave</h2></div><span class="sp"></span>
       ${years.length > 1 ? `<div class="subtabs">${years.map(v => `<a href="#/team/yearend?y=${v}" class="${v === y ? 'on' : ''}">${v}</a>`).join('')}</div>` : ''}</div>
     <p class="meta">Balances are as of Dec 31, ${y}, after approved leave. Whatever isn’t carried over or paid out lapses. The first 10 days of Vacation Leave paid out are tax-exempt; the rest is taxable.</p>
     <div class="ye-bar"><label class="field"><span>Pay out with the payroll covering</span><input type="date" id="yeDate" value="${esc(d.payDate)}"></label>
-      <button class="btn sec sm" data-act="yeRest" type="button">Pay out the rest</button><span class="sp"></span>
+      <span class="sp"></span>
       <span class="ye-warn" id="yeBad" hidden>Some rows add up to more than the days left.</span><button class="btn" id="yeSave" data-act="yeSave" type="button">Save decisions</button></div>
     <div class="tw scroll"><table class="ye"><thead><tr><th rowspan="2">Person</th>${T_.map(t => `<th colspan="4" class="ye-g">${esc(t.Name)}</th>`).join('')}<th rowspan="2" class="r">Payout</th></tr>
       <tr>${T_.map(() => '<th class="r ye-g">Left</th><th class="r">Carry</th><th class="r">Pay out</th><th class="r">Lapses</th>').join('')}</tr></thead>
