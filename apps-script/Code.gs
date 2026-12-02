@@ -857,10 +857,11 @@ function login_(req) {
   var id = String(req.empId || '').trim().toUpperCase(), pw = String(req.password || '');
   if (!id || !pw) fail_('Enter your Employee ID and password.');
   var cache = CacheService.getScriptCache(), fk = 'F:' + id, fails = +(cache.get(fk) || 0);
-  if (fails >= 5) fail_('Too many wrong tries. Wait 15 minutes, or ask HR to reset your password.');
-  var e = people_().filter(function (p) { return p.EmpID.toUpperCase() === id; })[0];
+  var e = people_().filter(function (p) { return p.EmpID.toUpperCase() === id; })[0], admin = e && role_(e) === 'Admin';
+  // Admins are never locked out: the right password always works. After 5 misses each wrong try is slowed down instead.
+  if (fails >= 5 && !admin) fail_('Too many wrong tries. Wait 15 minutes, or ask HR to reset your password.');
   var ok = e && e.PasswordHash && e.PasswordSalt && hashPw_(pw, e.PasswordSalt) === e.PasswordHash;
-  if (!ok) { cache.put(fk, String(fails + 1), 900); fail_('Employee ID or password is incorrect.'); }
+  if (!ok) { cache.put(fk, String(fails + 1), 900); if (admin && fails >= 5) Utilities.sleep(Math.min(8000, 1000 * (fails - 3))); fail_('Employee ID or password is incorrect.'); }
   if (e.PortalRole === 'Disabled') fail_('Portal access is disabled. Contact HR.');
   if (noLogin_(e)) fail_(NO_LOGIN_MSG);
   cache.remove(fk);
@@ -3620,6 +3621,7 @@ function onOpen() {
     .addItem('Set up / repair tabs', 'setup')
     .addItem('Refresh everyone’s portal (after big Sheet edits)', 'refreshPortal')
     .addItem('Set an employee’s password…', 'menuSetPassword')
+    .addItem('Unlock logins (after too many wrong tries)', 'menuUnlockLogins')
     .addItem('Create missing Drive folders', 'createDriveFolders')
     .addItem('Turn on daily backup (keeps 30 days)', 'turnOnDailyBackup')
     .addItem('Back up now', 'dailyBackup')
@@ -3763,6 +3765,13 @@ function seedDefaults_() {
   MEMO = {}; FAST = false; dropAllTabs_();
 }
 
+/** Clears the 15-minute lockout after five wrong passwords, for everyone. Passwords don't change. */
+function menuUnlockLogins() {
+  MEMO = {}; FAST = false;
+  var keys = people_().map(function (p) { return 'F:' + String(p.EmpID).toUpperCase(); });
+  CacheService.getScriptCache().removeAll(keys);
+  try { SpreadsheetApp.getUi().alert('Logins unlocked. Anyone locked out can try again now.'); } catch (x) { }
+}
 function menuSetPassword() { try { return menuSetPassword__.apply(this, arguments); } finally { bumpAll_(); } }
 function menuSetPassword__() {
   var ui = SpreadsheetApp.getUi();
@@ -3776,6 +3785,7 @@ function menuSetPassword__() {
   var admin = role_(e) === 'Admin';
   validPassword_(pw, e.EmpID, role_(e));
   setPassword_(e, pw, !admin);
+  CacheService.getScriptCache().remove('F:' + e.EmpID.toUpperCase());
   ui.alert('Password set for ' + name_(e) + '.' + (admin ? '' : ' They’ll be asked to change it when they first log in.'));
 }
 
