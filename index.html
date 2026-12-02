@@ -758,7 +758,39 @@ html[data-theme=dark] .pf-head .link{color:#8fb1ea}
 .rv-state.draft>svg{background:var(--mist);color:var(--muted)}
 .rv-state.ready{border-color:var(--yellow);background:var(--y50)}.rv-state.ready>svg{background:var(--yellow);color:var(--carbon)}
 .rv-state.ok{border-color:var(--g300);background:var(--sage)}.rv-state.ok>svg{background:var(--green);color:#fff}
-.rv-crit{padding:16px 0;border-top:1px solid var(--silver)}.rv-crit:first-of-type{border-top:0}
+.rv-crit{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,420px);gap:12px 32px;align-items:center;padding:22px 0;border-top:1px solid var(--silver)}
+.rv-sec .rv-crit:first-of-type,.rv-scores>div>.rv-sec:first-child>.rv-crit:first-child{border-top:0}
+.rv-crit-t b{font:700 16px/1.35 var(--mont);color:var(--carbon)}.rv-crit-t p{margin:4px 0 0;color:var(--muted);font-size:14px;line-height:1.5}
+.rv-note{grid-column:1/-1;width:100%;resize:none;overflow:hidden;min-height:44px;padding:11px 14px;border-radius:12px;border:1.5px solid transparent;background:var(--page);font:14px/1.5 var(--os);color:var(--carbon);transition:border-color .2s,background .2s}
+.rv-note:focus{outline:0;background:var(--surface);border-color:var(--blue)}
+.rv-sec{margin-top:8px}.rv-sec+.rv-sec{margin-top:32px}
+.rv-sec-h{display:flex;align-items:baseline;justify-content:space-between;gap:16px;padding:0 0 10px;border-bottom:2px solid var(--blue)}
+.rv-sec-h h3{margin:0;font:800 18px/1.3 var(--mont);letter-spacing:-.01em;color:var(--blue)}
+.rv-sec-avg{font-size:14px;color:var(--muted)}.rv-sec-avg b{font:800 18px var(--mont);color:var(--blue);margin-left:6px}
+.scale.lbl span{display:grid;gap:2px;padding:10px 0 8px}.scale.lbl span b{font:800 17px/1 var(--mont)}.scale.lbl span small{font:600 10px/1.2 var(--os);letter-spacing:.02em;opacity:.85}
+.scale.lbl label:hover input:not(:checked)+span{border-color:var(--blue);color:var(--blue)}
+.rv-score{position:sticky;bottom:16px;z-index:20;display:flex;flex-wrap:wrap;align-items:center;gap:12px 28px;padding:14px 22px;border-radius:20px;background:var(--midnight);color:#fff;box-shadow:0 18px 40px -16px rgba(16,33,59,.6);margin:-8px 0 0}
+.rv-score:empty{display:none}
+.rv-sc-parts{display:flex;flex-wrap:wrap;gap:6px 22px;flex:1;min-width:220px}
+.rv-sc-parts span{display:grid;font:700 10px/1.3 var(--mont);letter-spacing:.14em;text-transform:uppercase;color:#a9bde0}
+.rv-sc-parts b{font:800 18px/1.2 var(--mont);letter-spacing:0;text-transform:none;color:#fff}
+.rv-sc-total{display:flex;align-items:baseline;gap:4px}.rv-sc-total b{font:800 34px/1 var(--mont);letter-spacing:-.03em}.rv-sc-total small{color:#a9bde0;font:600 14px var(--os)}
+.rv-sc-band{display:grid;gap:2px;min-width:150px}.rv-sc-band span{font:800 15px/1.2 var(--mont);color:#7fe0a0}.rv-sc-band span.dim{color:#a9bde0;font-weight:600}.rv-sc-band small{color:#a9bde0;font-size:12px}
+.rv-score.done{background:var(--blue)}
+.rv-q{display:grid;grid-template-columns:minmax(180px,260px) minmax(0,1fr);gap:12px 40px;padding:28px 0;border-top:1px solid var(--silver)}
+.rv-narr .pf-ch+div>.rv-q:first-child,.rv-narr .pf-ch+.rv-q{border-top:0;padding-top:28px}
+.rv-q-h b{display:block;font:800 17px/1.3 var(--mont);color:var(--blue)}.rv-q-h span{display:block;margin-top:6px;color:var(--muted);font-size:14px;line-height:1.5}
+.rv-ta{width:100%;min-height:132px;resize:none;overflow:hidden;padding:16px 18px;border-radius:16px;border:1.5px solid transparent;background:var(--page);font:15px/1.65 var(--os);color:var(--carbon);transition:border-color .2s,background .2s,box-shadow .2s}
+.rv-ta:hover{border-color:var(--b100)}.rv-ta:focus{outline:0;background:var(--surface);border-color:var(--blue);box-shadow:0 0 0 4px var(--b50)}
+.rec-chips{display:flex;flex-wrap:wrap;gap:10px;align-content:start}
+.rec-chips label{cursor:pointer}.rec-chips input{position:absolute;opacity:0}
+.rec-chips span{display:inline-flex;align-items:center;gap:8px;padding:11px 18px;border-radius:999px;border:1.5px solid var(--b100);font:700 14px var(--mont);color:var(--blue);transition:background .2s,border-color .2s,color .2s}
+.rec-chips span::before{content:'';width:14px;height:14px;border-radius:50%;border:1.5px solid currentColor;flex:none;transition:background .2s,box-shadow .2s}
+.rec-chips label:hover span{background:var(--b50)}
+.rec-chips input:checked+span{background:var(--blue);border-color:var(--blue);color:#fff}
+.rec-chips input:checked+span::before{background:#7fe0a0;border-color:#7fe0a0;box-shadow:inset 0 0 0 3px var(--blue)}
+.rec-chips input:focus-visible+span{outline:2px solid var(--blue);outline-offset:3px}
+@media (max-width:760px){.rv-crit,.rv-q{grid-template-columns:1fr}.rv-q{gap:12px}.rv-score{bottom:8px;padding:12px 16px;gap:10px 18px}.rv-sc-total b{font-size:28px}}
 .rv-peeravg{margin-top:6px;font-size:13px;color:var(--g700)}.rv-peeravg b{font-family:var(--mont)}
 .rv-said{margin-top:16px}.rv-said summary{cursor:pointer;font:700 14px/1.4 var(--mont);color:var(--blue)}
 .rv-quote{margin-top:12px;padding:12px 16px;border-left:3px solid var(--b300);background:var(--b50);border-radius:0 10px 10px 0}
@@ -767,6 +799,9 @@ html[data-theme=dark] .pf-head .link{color:#8fb1ea}
 .pp{padding:8px 10px;border-radius:8px}.pp:hover{background:var(--mist)}
 @media (max-width:640px){.rv-state{flex-wrap:wrap}.rv-state .btn{width:100%}}
 html[data-theme=dark] .rv-state{background:#232323;border-color:#2e2e2e}html[data-theme=dark] .rv-state.ready{border-color:#6b5414;background:#2a2516}html[data-theme=dark] .rv-state.ok{border-color:#1f4d2d;background:#1c2a20}
+html[data-theme=dark] .rv-sec-h{border-bottom-color:#3b6fd0}html[data-theme=dark] .rv-sec-h h3,html[data-theme=dark] .rv-q-h b,html[data-theme=dark] .rv-sec-avg b{color:#ededed}
+html[data-theme=dark] .rec-chips span{color:#c9d8f2;border-color:#3a3a3a}html[data-theme=dark] .rec-chips input:checked+span{background:#3b6fd0;border-color:#3b6fd0;color:#fff}
+html[data-theme=dark] .rv-score{background:#16213a}html[data-theme=dark] .rv-score.done{background:#24427e}
 html[data-theme=dark] .rv-quote{background:#1f2633;border-left-color:#3b5998}html[data-theme=dark] .rv-peeravg{color:#7fd39a}
 
 /* Reports library */
@@ -1216,7 +1251,7 @@ var SCHEMA = {
     'AbsentDays', 'LateMins', 'UndertimeMins', 'OTHours', 'BasicPay', 'AbsenceDeduction', 'TardinessDeduction', 'OvertimePay',
     'HolidayPay', 'RestDayPay', 'Allowance', 'OtherEarnings', 'GrossPay', 'SSS_EE', 'PhilHealth_EE', 'PagIBIG_EE', 'TaxableIncome',
     'WithholdingTax', 'OtherDeductions', 'NetPay', 'SSS_ER', 'SSS_EC', 'PhilHealth_ER', 'PagIBIG_ER', 'Lines', 'Warnings'],
-  EvalCriteria: ['Code', 'Criterion', 'Description', 'Weight'],
+  EvalCriteria: ['Code', 'Criterion', 'Description', 'Weight', 'Section', 'Types'],
   Evaluations: ['EvalID', 'EmpID', 'Type', 'PeriodFrom', 'PeriodTo', 'Evaluator', 'EvalDate', 'OverallScore', 'Rating',
     'Strengths', 'Improvements', 'Goals', 'Recommendation', 'Status', 'AcknowledgedAt', 'EmployeeComment', 'EvaluatorID', 'Released', 'ReleasedAt', 'ReleasedBy'],
   EvalScores: ['EvalID', 'Code', 'Score', 'Comment'],
@@ -1411,6 +1446,7 @@ var ACTIONS = {
 
   evals: A_(evals_),
   evalCriteria: A_(evalCriteria_),
+  evalScore: A_(function (req) { return scoreEval_(criteria_(req.type), req.scores || {}); }),
   saveEval: A_(saveEval_, { write: true }),
   releaseEval: A_(releaseEval_, { write: true }),
   requestPeers: A_(requestPeers_, { write: true }),
@@ -2984,40 +3020,63 @@ function payslip_(req, user) {
 // EVALUATIONS
 // ===========================================================================
 
-function criteria_() {
-  return rows_('EvalCriteria').filter(function (c) { return c.Code; }).map(function (c) {
-    return { Code: c.Code, Criterion: c.Criterion, Description: c.Description, Weight: num_(c.Weight, 1) };
+/* Criteria per evaluation type: rows whose Types column lists the type; a type with none of its own uses the rows with Types blank.
+   A type whose criteria have Sections (New hire probation) is scored the company's way: the average of each section, added up, out of 10. */
+function criteria_(type) {
+  var all = rows_('EvalCriteria').filter(function (c) { return c.Code; }), t = String(type || '').trim().toLowerCase();
+  var own = t ? all.filter(function (c) { return String(c.Types || '').split(',').map(function (x) { return x.trim().toLowerCase(); }).indexOf(t) >= 0; }) : [];
+  return (own.length ? own : all.filter(function (c) { return !String(c.Types || '').trim(); })).map(function (c) {
+    return { Code: c.Code, Criterion: c.Criterion, Description: c.Description, Weight: num_(c.Weight, 1), Section: String(c.Section || '').trim() };
   });
 }
-function evalCriteria_() { return criteria_(); }
+function evalCriteria_(req) { var c = criteria_((req || {}).type); return { criteria: c, scheme: scheme_(c) }; }
+function scheme_(crit) { return crit.some(function (c) { return c.Section; }) ? 'sections' : 'weighted'; }
+/** Overall score and rating from 1–5 scores ({Code: n}). Works on a partial set too, for the running score. */
+function scoreEval_(crit, sc) {
+  var has = function (c) { var v = sc[c.Code]; return v !== '' && v !== null && v !== undefined && !isNaN(+v); };
+  if (scheme_(crit) === 'sections') {
+    var names = []; crit.forEach(function (c) { if (names.indexOf(c.Section) < 0) names.push(c.Section); });
+    var secs = names.map(function (n) { var items = crit.filter(function (c) { return c.Section === n; }), got = items.filter(has);
+      return { Section: n, Average: got.length ? r2_(sum_(got, function (c) { return +sc[c.Code]; }) / got.length) : '', Scored: got.length, Of: items.length }; });
+    var done = secs.every(function (x) { return x.Average !== ''; }), total = done ? r2_(sum_(secs, function (x) { return +x.Average; })) : '';
+    return { scheme: 'sections', overall: total, max: 5 * secs.length, rating: total === '' ? '' : ratingFor10_(total), sections: secs };
+  }
+  var w = 0, t2 = 0; crit.filter(has).forEach(function (c) { w += c.Weight; t2 += c.Weight * +sc[c.Code]; });
+  var o = w ? r2_(t2 / w) : '';
+  return { scheme: 'weighted', overall: o, max: 5, rating: ratingFor_(o), sections: [] };
+}
+/* The probation form's scoring: 9–10 exceeded, 7–8 met, 5–7 met some, below 5 needs improvement. */
+function ratingFor10_(s) { return s >= 9 ? 'Exceeded Expectations' : s >= 7 ? 'Met Expectations' : s >= 5 ? 'Met Some Expectations' : 'Needs Improvement'; }
 
 function ratingFor_(s) {
   if (s === '' || s === null) return '';
   return s >= 4.5 ? 'Outstanding' : s >= 3.5 ? 'Exceeds Expectations' : s >= 2.5 ? 'Meets Expectations' : s >= 1.5 ? 'Needs Improvement' : 'Unsatisfactory';
 }
 
-function scoresFor_(id) {
-  var crit = criteria_(), sc = {};
+function scoresFor_(id, type) {
+  var crit = criteria_(type), sc = {};
   rows_('EvalScores').forEach(function (s) { if (s.EvalID === id) sc[s.Code] = s; });
+  // Scored before this type had its own criteria: show what was scored.
+  if (Object.keys(sc).length && !crit.some(function (c) { return sc[c.Code]; })) crit = criteria_('');
   return crit.map(function (c) { var s = sc[c.Code] || {}; return { Code: c.Code, Criterion: c.Criterion, Weight: c.Weight, Score: s.Score === undefined ? '' : s.Score, Comment: s.Comment || '' }; });
 }
 /** peers: 'full' = names and status (manager/HR), 'anon' = submitted only, no names (the employee, after release), else none. */
 function evalFull_(ev, peers) {
   var o = clean_(ev);
-  o.Scores = scoresFor_(ev.EvalID);
+  o.Scores = scoresFor_(ev.EvalID, ev.Type); o.Scheme = scheme_(criteria_(ev.Type));
   o.Released = ev.Released === 'Y';
   try { var e = emp_(ev.EmpID), s2 = summary_(e, false); o.Name = s2.Name; o.Position = s2.Position; o.Level = s2.Level; o.Department = s2.Department; } catch (x) { o.Name = ev.EmpID; }
   if (peers === 'full' || peers === 'anon') {
     var list = rows_('PeerReviews').filter(function (p) { return p.EvalID === ev.EvalID && p.PeerID; });
     if (peers === 'anon') list = list.filter(function (p) { return p.Status === 'Submitted'; });
     o.Peers = list.map(function (p, i) {
-      var r = { PeerID: p.PeerID, Status: p.Status, SubmittedAt: p.SubmittedAt, Strengths: p.Strengths || '', Improvements: p.Improvements || '', Scores: p.Status === 'Submitted' ? scoresFor_(p.PeerID) : [] };
+      var r = { PeerID: p.PeerID, Status: p.Status, SubmittedAt: p.SubmittedAt, Strengths: p.Strengths || '', Improvements: p.Improvements || '', Scores: p.Status === 'Submitted' ? scoresFor_(p.PeerID, ev.Type) : [] };
       if (peers === 'full') { r.ReviewerID = p.ReviewerID; try { r.Reviewer = name_(emp_(p.ReviewerID)); } catch (x) { r.Reviewer = p.ReviewerID; } r.RequestedAt = p.RequestedAt; }
       else r.Reviewer = 'Peer ' + (i + 1);
       return r;
     });
     var subm = o.Peers.filter(function (p) { return p.Status === 'Submitted'; });
-    o.PeerAvg = criteria_().map(function (c) { var v = subm.map(function (p) { return (p.Scores.filter(function (x) { return x.Code === c.Code; })[0] || {}).Score; }).filter(function (x) { return x !== '' && x !== undefined; });
+    o.PeerAvg = criteria_(ev.Type).map(function (c) { var v = subm.map(function (p) { return (p.Scores.filter(function (x) { return x.Code === c.Code; })[0] || {}).Score; }).filter(function (x) { return x !== '' && x !== undefined; });
       return { Code: c.Code, Criterion: c.Criterion, Average: v.length ? r2_(sum_(v, function (x) { return +x; }) / v.length) : '', Count: v.length }; });
   }
   return o;
@@ -3130,19 +3189,19 @@ function saveEval_(req, user) {
   if (!v.Type) fail_('Pick an evaluation type.');
   needOpen_(v.Type, user, e.EmpID, !!opened);
   if (!isIso_(v.EvalDate)) fail_('Enter the evaluation date.');
-  var crit = criteria_(), scores = v.scores || {}, wSum = 0, sSum = 0;
+  var crit = criteria_(v.Type), scores = v.scores || {}, flat = {};
   crit.forEach(function (c) {
     var s = scores[c.Code] ? scores[c.Code].score : '';
     if (s === '' || s === null || s === undefined) { if (status === 'Final') fail_('Score every criterion before finalizing (' + c.Criterion + ').'); return; }
     s = +s; if (!(s >= 1 && s <= 5)) fail_('Scores must be 1–5.');
-    wSum += c.Weight; sSum += c.Weight * s;
+    flat[c.Code] = s;
   });
-  var overall = wSum ? r2_(sSum / wSum) : '';
+  var sc2 = scoreEval_(crit, flat), overall = sc2.overall;
   var existing = v.EvalID ? rows_('Evaluations').filter(function (x) { return x.EvalID === v.EvalID; })[0] : null;
   if (existing && existing.AcknowledgedAt) fail_('The employee already acknowledged this evaluation. It can’t be edited.');
   var evalId = existing ? existing.EvalID : id_('EV');
   var row = { EvalID: evalId, EmpID: e.EmpID, Type: v.Type, PeriodFrom: v.PeriodFrom || '', PeriodTo: v.PeriodTo || '',
-    Evaluator: v.Evaluator || user.name, EvalDate: v.EvalDate, OverallScore: overall, Rating: ratingFor_(overall),
+    Evaluator: v.Evaluator || user.name, EvalDate: v.EvalDate, OverallScore: overall, Rating: sc2.rating,
     Strengths: v.Strengths || '', Improvements: v.Improvements || '', Goals: v.Goals || '', Recommendation: v.Recommendation || '', Status: status,
     EvaluatorID: existing && existing.EvaluatorID ? existing.EvaluatorID : user.empId, Released: existing && existing.Released === 'Y' ? 'Y' : 'N' };
   if (existing) update_('Evaluations', existing, row); else append_('Evaluations', [row]);
@@ -3175,6 +3234,7 @@ function requestPeers_(req, user) {
   (req.peerIds || []).forEach(function (pid) {
     var e; try { e = emp_(pid); } catch (x) { skipped.push(pid + ' (not found)'); return; }
     if (e.EmpID === v.EmpID) { skipped.push('the employee themself'); return; }
+    if (e.EmpID === v.EvaluatorID || e.EmpID === subject.SupervisorID) { skipped.push(name_(e) + ' (evaluates or supervises them)'); return; }
     if (have[e.EmpID]) { skipped.push(name_(e) + ' (already asked)'); return; }
     if (noLogin_(e)) { skipped.push(name_(e) + ' (doesn’t log in)'); return; }
     add.push({ PeerID: id_('PR'), EvalID: v.EvalID, EmpID: v.EmpID, ReviewerID: e.EmpID, Status: 'Requested', RequestedAt: now_(), RequestedBy: user.empId });
@@ -3189,8 +3249,10 @@ function requestPeers_(req, user) {
 /** People who can be asked for peer feedback: active, can log in. For HR and anyone who manages someone. */
 function peerOptions_(req, user) {
   if (!isStaff_(user) && !userIsSupervisor_(user.empId)) fail_('You don’t have access to that.');
-  var t = today_();
-  return people_().filter(function (e) { return isActive_(e, t) && !noLogin_(e) && e.PortalRole !== 'Disabled'; })
+  var t = today_(), v = req && req.evalId ? rows_('Evaluations').filter(function (x) { return x.EvalID === req.evalId; })[0] : null, skip = {};
+  // Peers are colleagues: not the person, not who evaluates them, not their supervisor.
+  skip[user.empId] = 1; if (v) { skip[v.EmpID] = 1; if (v.EvaluatorID) skip[v.EvaluatorID] = 1; try { var su = emp_(v.EmpID).SupervisorID; if (su) skip[su] = 1; } catch (x) { } }
+  return people_().filter(function (e) { return isActive_(e, t) && !noLogin_(e) && e.PortalRole !== 'Disabled' && !skip[e.EmpID]; })
     .map(function (e) { var s = summary_(e, false); return { EmpID: e.EmpID, Name: s.Name, Position: s.Position, Department: s.Department }; })
     .sort(function (a, b) { return String(a.Department).localeCompare(String(b.Department)) || String(a.Name).localeCompare(String(b.Name)); });
 }
@@ -3201,7 +3263,7 @@ function myFeedback_(req, user) {
     var v = rows_('Evaluations').filter(function (x) { return x.EvalID === p.EvalID; })[0] || {}, o = clean_(p), e;
     try { e = summary_(emp_(p.EmpID), false); } catch (x) { e = { Name: p.EmpID }; }
     o.Name = e.Name; o.Position = e.Position; o.Type = v.Type || ''; o.PeriodFrom = v.PeriodFrom || ''; o.PeriodTo = v.PeriodTo || ''; o.Locked = v.Released === 'Y';
-    o.Scores = scoresFor_(p.PeerID);
+    o.Scores = scoresFor_(p.PeerID, v.Type); o.Criteria = criteria_(v.Type);
     return o;
   }).sort(function (a, b) { return (a.Status === 'Requested' ? 0 : 1) - (b.Status === 'Requested' ? 0 : 1) || (a.RequestedAt < b.RequestedAt ? 1 : -1); });
 }
@@ -3213,7 +3275,7 @@ function submitPeer_(req, user) {
   if (v.Released === 'Y' || p.Status === 'Closed') fail_('This evaluation was already released, so feedback is closed.');
   if (req.decline) { update_('PeerReviews', p, { Status: 'Declined', SubmittedAt: now_() }); return true; }
   needOpen_(v.Type, user, v.EmpID, true);
-  var crit = criteria_(), scores = req.scores || {};
+  var crit = criteria_(v.Type), scores = req.scores || {};
   crit.forEach(function (c) { var s = scores[c.Code]; if (s === undefined || s === '' || !(+s >= 1 && +s <= 5)) fail_('Score every criterion from 1 to 5 (' + c.Criterion + ').'); });
   if (!String(req.strengths || '').trim()) fail_('Add at least one strength.');
   update_('PeerReviews', p, { Status: 'Submitted', SubmittedAt: now_(), Strengths: String(req.strengths).slice(0, 1500), Improvements: String(req.improvements || '').slice(0, 1500) });
@@ -3234,9 +3296,10 @@ function evalReport_(req) {
   var list = rows_('Evaluations').filter(function (v) {
     return v.EvalDate >= from && v.EvalDate <= to && (!req.type || v.Type === req.type) && (req.includeDrafts || v.Status === 'Final');
   }).map(evalFull_);
-  var bands = ['Outstanding', 'Exceeds Expectations', 'Meets Expectations', 'Needs Improvement', 'Unsatisfactory'];
+  var b5 = ['Outstanding', 'Exceeds Expectations', 'Meets Expectations', 'Needs Improvement', 'Unsatisfactory'], b10 = ['Exceeded Expectations', 'Met Expectations', 'Met Some Expectations', 'Needs Improvement'];
+  var bands = req.type ? (scheme_(criteria_(req.type)) === 'sections' ? b10 : b5) : b5.concat(b10.filter(function (b) { return b5.indexOf(b) < 0; }));
   var dist = bands.map(function (b) { return { Rating: b, Count: list.filter(function (v) { return v.Rating === b; }).length }; });
-  var crit = criteria_().map(function (c) {
+  var crit = criteria_(req.type).map(function (c) {
     var s = []; list.forEach(function (v) { v.Scores.forEach(function (x) { if (x.Code === c.Code && x.Score !== '') s.push(+x.Score); }); });
     return { Code: c.Code, Criterion: c.Criterion, Average: s.length ? r2_(sum_(s) / s.length) : '' };
   });
@@ -4742,7 +4805,19 @@ function seedDefaults_() {
     ['Offboarding', 'Exit interview', 'HR', 0], ['Offboarding', 'Disable People Hub access', 'HR', 0], ['Offboarding', 'Certificate of employment issued', 'HR', 3],
     ['Offboarding', 'Final pay computed and released', 'Accounting', 30], ['Offboarding', 'BIR 2316 issued', 'HR', 30]
   ].map(function (r, i) { return { Type: r[0], Item: r[1], Owner: r[2], DueDays: r[3], AppliesTo: 'All', Order: i + 1 }; }));
-  if (!rows_('EvalCriteria').length) append_('EvalCriteria', [
+  if (!rows_('EvalCriteria').some(function (c) { return /new hire probation/i.test(String(c.Types || '')); })) append_('EvalCriteria', [
+    ['PB-JOB', 'Job Knowledge', 'Knows and understands the nature of his job and its relation to other jobs; displays technical proficiency and mastery of work.', 'I. Performance factors'],
+    ['PB-PROD', 'Productivity', 'Completes large amount of work; makes an outstanding contribution to the team’s productivity levels.', 'I. Performance factors'],
+    ['PB-QUAL', 'Quality of Work', 'Thorough and neat in his work and produces accurate, reliable and rarely commits errors.', 'I. Performance factors'],
+    ['PB-TIME', 'Timeliness', 'Submits report or completes tasks within a given period of time.', 'I. Performance factors'],
+    ['PB-THINK', 'Critical Thinking and Problem Solving Skills', 'Displays the ability to identify problems early on and is proactive in finding effective and creative solutions.', 'II. Character traits and company values'],
+    ['PB-ATT', 'Work Attitude', 'Shows enthusiasm and energy towards duties assigned; flexible and adjust immediately to change conditions; willing to exert extra effort to meet the demands of the job.', 'II. Character traits and company values'],
+    ['PB-DEP', 'Dependability', 'Has exceptional sense of responsibility; reliable in starting and seeing a job to its completion.', 'II. Character traits and company values'],
+    ['PB-HON', 'Honesty & Adherence to Office Rules & Regulation', 'Respects and abides by company policies and regulations; discloses possible conflicts of interests; admits own mistakes and reports irregularities committed by others in order to protect the interests of the company.', 'II. Character traits and company values'],
+    ['PB-TEAM', 'Team Work & Interpersonal Relations', 'Cooperative and willing to work in harmony for and with others; encourages open communication among peers and superiors; gives and accepts criticisms.', 'II. Character traits and company values'],
+    ['PB-COND', 'Conduct, Attendance & Punctuality', 'Develops goodwill and gains respect from colleagues, practices professionalism in all undertaking; regular in attendance and comes to work on time.', 'II. Character traits and company values']
+  ].map(function (r) { return { Code: r[0], Criterion: r[1], Description: r[2], Weight: 1, Section: r[3], Types: 'New hire probation' }; }));
+  if (!rows_('EvalCriteria').some(function (c) { return !String(c.Types || '').trim(); })) append_('EvalCriteria', [
     ['JOB', 'Job Knowledge', 'Knows the products, processes and tools the role needs.', 1],
     ['QUAL', 'Quality of Work', 'Accurate, complete, to standard the first time.', 1.5],
     ['PROD', 'Productivity', 'Gets the expected volume done on time.', 1.5],
@@ -6018,7 +6093,7 @@ on(/^reviews$/, async () => {
 });
 function evalTable(ev, href, none) {
   return tbl([{ k: 'Type', l: 'Evaluation', f: (v, r) => `<b>${esc(v)}</b><div class="meta">${fd(r.PeriodFrom)} – ${fd(r.PeriodTo)}</div>` },
-    { k: 'EvalDate', l: 'Date', f: fd }, { k: 'OverallScore', l: 'Score', n: 1, f: v => blank(v) ? '—' : `<b>${num(v)}</b> / 5` },
+    { k: 'EvalDate', l: 'Date', f: fd }, { k: 'OverallScore', l: 'Score', n: 1, f: (v, r) => blank(v) ? '—' : `<b>${num(v)}</b> / ${r.Scheme === 'sections' ? 10 : 5}` },
     { k: 'Rating', l: 'Rating' }, { k: 'Status', l: 'Status', f: (v, r) => r.AcknowledgedAt ? pill('Acknowledged', 'ok') : r.Released ? pill('Released', 'info') : v === 'Final' ? pill('Finished · hidden', 'warn') : v === 'Open' ? pill('Not started', 'info') : pill('Draft', '') }], ev, { href, none: none || nothing('No evaluations yet', 'Probation evaluations also show on the Dashboard when they’re due.') });
 }
 on(/^review\/([^/]+)$/, async id => {
@@ -6039,7 +6114,7 @@ function peerAnon(ev) {
 }
 function evalDetail(ev) {
   return `<div class="card lead"><div class="row"><div><div class="eyebrow">${esc(ev.Type)}</div><div class="h2">${esc(ev.Name || '')}</div><div class="meta">${esc([ev.Position, ev.Department].filter(Boolean).join(' · '))} · Evaluated by ${esc(ev.Evaluator)} on ${fd(ev.EvalDate)}</div></div><span class="sp"></span>
-    <div class="stat" style="text-align:right"><div class="num">${blank(ev.OverallScore) ? '—' : num(ev.OverallScore)}<small>/ 5</small></div><div class="eyebrow">${esc(ev.Rating || '')}</div></div></div>
+    <div class="stat" style="text-align:right"><div class="num">${blank(ev.OverallScore) ? '—' : num(ev.OverallScore)}<small>/ ${ev.Scheme === 'sections' ? 10 : 5}</small></div><div class="eyebrow">${esc(ev.Rating || '')}</div></div></div>
     <div style="margin-top:24px">${bars(ev.Scores.map(s => ({ l: s.Criterion, v: s.Score })), v => blank(v) ? '—' : v)}</div></div>
   <div class="grid g3">${[['Strengths', ev.Strengths], ['To improve', ev.Improvements], ['Goals', ev.Goals]].map(x => `<div class="card"><div class="eyebrow">${x[0]}</div><p style="margin:8px 0 0;white-space:pre-line">${esc(x[1] || '—')}</p></div>`).join('')}</div>
   <div class="callout g"><b>Recommendation:</b> ${esc(ev.Recommendation || '—')}${ev.AcknowledgedAt ? `<br><b>Acknowledged</b> ${fd(ev.AcknowledgedAt)}${ev.EmployeeComment ? ' · “' + esc(ev.EmployeeComment) + '”' : ''}` : ''}</div>`;
@@ -6798,14 +6873,50 @@ function periodsCard(W) {
 }
 FORM.evalFilter = (f, d) => { location.hash = '#/team/reviews?' + new URLSearchParams({ type: d.type || '', from: d.from || '', to: d.to || '', drafts: d.drafts || '' }).toString(); };
 const EVAL_TYPES = ['New hire probation', 'PIP', 'Quarterly', 'Annual'];
+const PROB_RECS = ['For regularization', 'For salary increase', 'Status quo', 'End/terminate probationary period', 'For promotion'];
+const scaleLbl = scheme => scheme === 'sections' ? ['Poor', 'Fair', 'Good', 'Very good', 'Excellent'] : ['Unsatisfactory', 'Needs improvement', 'Meets', 'Exceeds', 'Outstanding'];
+const scaleLegend = scheme => scaleLbl(scheme).map((l, i) => `${i + 1} ${l.toLowerCase()}`).join(' · ');
+/* Criteria rows, grouped by section when the type has sections. sc: saved {Code: {Score, Comment}}; pa: peer averages; ro: read only. */
+function critBlock(cr, sc = {}, pa = {}, ro = false, notes = true) {
+  const lbl = scaleLbl(cr.scheme), secs = [...new Set(cr.criteria.map(c => c.Section || ''))];
+  const row = c => `<div class="rv-crit"><div class="rv-crit-t"><b>${esc(c.Criterion)}</b>${+c.Weight !== 1 && cr.scheme !== 'sections' ? ` <span class="meta">×${c.Weight}</span>` : ''}<p>${esc(c.Description)}</p>
+      ${pa[c.Code] && pa[c.Code].Count ? `<div class="rv-peeravg">Peers: <b>${num(pa[c.Code].Average)}</b> avg from ${pa[c.Code].Count}</div>` : ''}</div>
+    <div class="scale lbl">${[1, 2, 3, 4, 5].map(n => `<label title="${lbl[n - 1]}"><input type="radio" name="s_${esc(c.Code)}" value="${n}" ${+((sc[c.Code] || {}).Score ?? sc[c.Code]) === n ? 'checked' : ''} ${ro ? 'disabled' : ''}><span><b>${n}</b><small>${lbl[n - 1]}</small></span></label>`).join('')}</div>
+    ${notes ? `<textarea class="rv-note" rows="1" name="c_${esc(c.Code)}" placeholder="Remarks (optional)" ${ro ? 'disabled' : ''}>${esc((sc[c.Code] || {}).Comment || '')}</textarea>` : ''}</div>`;
+  return secs.map(n => `<section class="rv-sec">${n ? `<div class="rv-sec-h"><h3>${esc(n)}</h3><span class="rv-sec-avg" data-sec="${esc(n)}"></span></div>` : ''}${cr.criteria.filter(c => (c.Section || '') === n).map(row).join('')}</section>`).join('');
+}
+/* Running score: recomputed by the same rules as saving, on every click. */
+async function runningScore(form, type) {
+  const box = $('#rvScore', form); if (!box) return;
+  const scores = {}; $$('input[type=radio][name^="s_"]:checked', form).forEach(i => scores[i.name.slice(2)] = +i.value);
+  const all = new Set($$('input[type=radio][name^="s_"]', form).map(i => i.name)).size, got = Object.keys(scores).length;
+  const r = await api('evalScore', { type, scores }).catch(() => null); if (!r) return;
+  r.sections.forEach(x => { const el = form.querySelector(`.rv-sec-avg[data-sec="${CSS.escape(x.Section)}"]`); if (el) el.innerHTML = x.Average === '' ? '' : `Average <b>${num(x.Average)}</b>`; });
+  const shown = r.overall;
+  box.innerHTML = `<div class="rv-sc-parts">${r.sections.length ? r.sections.map(x => `<span>${esc(x.Section.replace(/^[IVX]+\.\s*/, ''))}<b>${x.Average === '' ? '—' : num(x.Average)}</b></span>`).join('') : `<span>${T('Weighted average')}<b>${r.overall === '' ? '—' : num(r.overall)}</b></span>`}</div>
+    <div class="rv-sc-total"><b>${shown === '' ? '—' : num(Math.round(shown * 100) / 100)}</b><small>/ ${r.max}</small></div>
+    <div class="rv-sc-band">${r.rating && got === all ? `<span>${esc(r.rating)}</span>` : r.rating ? `<span class="dim">${T('So far')}: ${esc(r.rating)}</span>` : `<span class="dim">${got ? T('Keep scoring') : T('Not scored yet')}</span>`}<small>${got} ${T('of')} ${all} ${T('scored')}</small></div>`;
+  box.classList.toggle('done', got === all && all > 0);
+}
+document.addEventListener('input', e => { const t = e.target; if (t.matches && t.matches('textarea.rv-note, textarea.rv-ta')) { t.style.height = 'auto'; t.style.height = t.scrollHeight + 2 + 'px'; } });
+function narrBlock(type, ev) {
+  const prob = evKind(type) === 'probation', recs = prob ? PROB_RECS : RECS, v = ev.Recommendation || '';
+  const q = (name, title, hint, val) => `<div class="rv-q"><div class="rv-q-h"><b>${title}</b><span>${hint}</span></div><textarea class="rv-ta" name="${name}" rows="4" placeholder="${esc(T('Write here'))}">${esc(val || '')}</textarea></div>`;
+  return `${q('Strengths', T('Strengths'), T('What they do well. A specific example says more than an adjective.'), ev.Strengths)}
+    ${q('Improvements', prob ? T('Areas of improvement') : T('To improve'), T('Where they fell short, and what good looks like.'), ev.Improvements)}
+    ${q('Goals', prob ? T('Action plan and suggested trainings') : T('Goals'), prob ? T('What they’ll do next, and which trainings would help.') : T('What they should aim for by the next evaluation.'), ev.Goals)}
+    <div class="rv-q"><div class="rv-q-h"><b>${T('Recommendation')}</b><span>${prob ? T('What happens after probation.') : T('Optional.')}</span></div>
+      <div class="rec-chips">${(recs.includes(v) || !v ? recs : recs.concat(v)).map(r => `<label><input type="radio" name="Recommendation" value="${esc(r)}" ${r === v ? 'checked' : ''}><span>${esc(r)}</span></label>`).join('')}</div></div>`;
+}
 const RECS = ['Regularize', 'Extend probation', 'Merit increase', 'Promotion', 'Maintain', 'Performance improvement plan', 'End employment'];
 /* Review editor: HR (team/review/...) and direct supervisors (myteam/ID/review/...) share it. */
 on(/^team\/review\/(new|edit)(?:\/([^/]+))?(?:\/([^/]+))?$/, async (mode, a, b) => evalEditor('team', mode, mode === 'new' ? a : b, mode === 'edit' ? a : null, mode === 'new' ? b : ''));
 async function evalEditor(ctx, mode, empId, evalId, presetType) {
   const lead = ctx === 'lead';
-  const [crit, plist, W] = await Promise.all([api('evalCriteria'), lead ? api('myTeam').then(d => d.people.filter(p => p.Depth === 1)) : people(), api('evalPeriods')]);
+  const [plist, W] = await Promise.all([lead ? api('myTeam').then(d => d.people.filter(p => p.Depth === 1)) : people(), api('evalPeriods')]);
   let ev = { EmpID: empId || '', Type: presetType || '', EvalDate: todayISO(), Evaluator: S.user.name, Scores: [] };
   if (mode === 'edit') { ev = (await api('evals', { empId })).find(x => x.EvalID === evalId); if (!ev) throw new Error('Evaluation not found.'); }
+  const cr = await api('evalCriteria', { type: ev.Type });
   const sc = {}; (ev.Scores || []).forEach(x => sc[x.Code] = x);
   const pa = {}; (ev.PeerAvg || []).forEach(x => pa[x.Code] = x);
   const back = lead ? (empId ? `#/myteam/${empId}/reviews` : '#/myteam') : '#/team/reviews';
@@ -6824,6 +6935,19 @@ async function evalEditor(ctx, mode, empId, evalId, presetType) {
   // An opened evaluation keeps its type. A new one: whichever periods are open, plus probation (HR) and PIP (HR managers).
   const types = ev.EvalID ? [ev.Type] : PERIOD_KINDS.filter(k => (W.byType || {})[k]).concat(RANK[S.user.role] >= 3 && !lead ? ['New hire probation'] : [], RANK[S.user.role] >= 4 && !lead ? ['PIP'] : []);
   if (!ev.EvalDate) ev.EvalDate = todayISO();
+  after(() => {
+    const f = $('form[data-form=saveEval]'); if (!f) return;
+    const ty = () => (f.Type || {}).value || ev.Type || '';
+    $$('textarea.rv-note, textarea.rv-ta', f).forEach(t => { if (t.value) { t.style.height = 'auto'; t.style.height = t.scrollHeight + 2 + 'px'; } });
+    runningScore(f, ty());
+    f.addEventListener('change', async e => {
+      if (e.target.name === 'Type') { // a new evaluation: its criteria and wording follow the type
+        const keep = { Strengths: f.Strengths.value, Improvements: f.Improvements.value, Goals: f.Goals.value }, c2 = await api('evalCriteria', { type: ty() });
+        $('#rvLegend').innerHTML = cardHead(scaleLegend(c2.scheme), 'Your scores'); $('#rvCrit').innerHTML = critBlock(c2, {}, {}); $('#rvNarr').innerHTML = narrBlock(ty(), keep);
+      }
+      if (e.target.name === 'Type' || e.target.name.startsWith('s_')) runningScore(f, ty());
+    });
+  });
   if (!ev.EvalID && !types.length) return `<div class="row"><a class="link" href="${back}">← Evaluations</a></div>${windowNote(W)}<div class="card lead">${nothing('Nothing to write right now', 'Quarterly and Annual evaluations open when an Admin opens a period. New hire probation and PIP evaluations are opened by HR; once one is open for your team, it shows on your Home.')}</div>`;
   return `<div class="row"><a class="link" href="${back}">← Evaluations</a></div>
   ${PERIOD_KINDS.includes(evKind(ev.Type)) || !ev.EvalID ? windowNote(W) : ''}
@@ -6837,16 +6961,9 @@ async function evalEditor(ctx, mode, empId, evalId, presetType) {
     <label class="field"><span>Period to</span><input type="date" name="PeriodTo" value="${esc(ev.PeriodTo || '')}"></label>
     <label class="field"><span>Evaluation date</span><input type="date" name="EvalDate" value="${esc(ev.EvalDate)}" required></label></div></div>
   ${ev.EvalID ? peerSection(ev, false) : `<div class="callout">Save a draft first, then you can ask peers for feedback.</div>`}
-  <div class="card"><div class="eyebrow">1 = unsatisfactory · 3 = meets · 5 = outstanding</div><h2 class="h2">Your scores</h2>
-    ${crit.map(c => `<div class="rv-crit"><div class="row"><div style="flex:1;min-width:220px"><b>${esc(c.Criterion)}</b>${+c.Weight !== 1 ? ` <span class="meta">×${c.Weight}</span>` : ''}<div class="meta">${esc(c.Description)}</div>
-        ${pa[c.Code] && pa[c.Code].Count ? `<div class="rv-peeravg">Peers: <b>${num(pa[c.Code].Average)}</b> avg from ${pa[c.Code].Count}</div>` : ''}</div>
-      <div class="scale" style="flex:1;min-width:240px">${[1, 2, 3, 4, 5].map(n => `<label><input type="radio" name="s_${esc(c.Code)}" value="${n}" ${+(sc[c.Code] || {}).Score === n ? 'checked' : ''}><span>${n}</span></label>`).join('')}</div></div>
-      <input class="input" style="margin-top:8px" name="c_${esc(c.Code)}" placeholder="Comment (optional)" value="${esc((sc[c.Code] || {}).Comment || '')}"></div>`).join('')}</div>
-  <div class="card"><div class="eyebrow">Narrative</div><div class="grid g3" style="gap:16px;margin-top:8px">
-    <label class="field"><span>Strengths</span><textarea name="Strengths">${esc(ev.Strengths || '')}</textarea></label>
-    <label class="field"><span>To improve</span><textarea name="Improvements">${esc(ev.Improvements || '')}</textarea></label>
-    <label class="field"><span>Goals</span><textarea name="Goals">${esc(ev.Goals || '')}</textarea></label></div>
-    <label class="field" style="margin-top:16px;max-width:420px"><span>Recommendation</span><select name="Recommendation"><option value="">—</option>${opt(RECS.includes(ev.Recommendation) || !ev.Recommendation ? RECS : RECS.concat(ev.Recommendation), ev.Recommendation)}</select></label></div>
+  <div class="card rv-scores"><div id="rvLegend">${cardHead(scaleLegend(cr.scheme), 'Your scores')}</div><div id="rvCrit">${critBlock(cr, sc, pa)}</div></div>
+  <div class="rv-score" id="rvScore" aria-live="polite"></div>
+  <div class="card rv-narr">${cardHead('In your words', 'Narrative')}<div id="rvNarr">${narrBlock(ev.Type, ev)}</div></div>
   <div class="row"><span class="meta">${ev.Released ? 'The employee already sees this evaluation. Changes show right away.' : 'Saving never shows it to the employee. You release it separately.'}</span><span class="sp"></span>${ev.Released ? '' : '<button class="btn sec" name="Status" value="Draft">Save draft</button>'}<button class="btn" name="Status" value="Final">${ev.Released ? 'Save changes' : 'Finish evaluation'}</button></div>
   </form>`;
 }
@@ -6858,10 +6975,10 @@ function peerSection(ev, readOnly) {
     ${subm.length ? `<details class="rv-said"><summary>Read what peers said (${subm.length})</summary>${subm.map(x => `<div class="rv-quote"><b>${esc(x.Reviewer)}</b>${x.Strengths ? `<p><span>Strengths</span>${esc(x.Strengths)}</p>` : ''}${x.Improvements ? `<p><span>To improve</span>${esc(x.Improvements)}</p>` : ''}</div>`).join('')}</details>` : ''}</div>`;
 }
 async function peerPicker(ev, existing) {
-  const opts = await api('peerOptions'), asked = new Set(existing.map(x => x.ReviewerID));
+  const opts = await api('peerOptions', { evalId: ev.EvalID }), asked = new Set(existing.map(x => x.ReviewerID));
   const list = opts.filter(p => p.EmpID !== ev.EmpID && p.EmpID !== S.user.empId);
   formModal(`<div class="eyebrow">${esc(ev.Name)} · ${esc(ev.Type)}</div><h2 class="h2">Ask peers for feedback</h2>
-    <p class="meta">Pick people who work with ${esc((ev.Name || '').split(' ')[0])}. They get an email (if they have one) and a request on their Home page.</p><form id="mForm" class="form">
+    <p class="meta">Pick colleagues who work with ${esc((ev.Name || '').split(' ')[0])}; their supervisor and evaluator aren’t listed. They get an email (if they have one) and a request on their Home page.</p><form id="mForm" class="form">
     <input class="input" id="ppQ" placeholder="Search name or department">
     <div class="pp-list">${list.map(p => `<label class="check pp" data-s="${esc((p.Name + ' ' + p.Department + ' ' + p.Position).toLowerCase())}"><input type="checkbox" name="p_${esc(p.EmpID)}" ${asked.has(p.EmpID) ? 'checked disabled' : ''}> <span><b>${esc(p.Name)}</b> <span class="meta">${esc([p.Position, p.Department].filter(Boolean).join(' · '))}${asked.has(p.EmpID) ? ' · already asked' : ''}</span></span></label>`).join('')}</div>
     ${mFoot('Send requests')}</form>`,
@@ -6872,7 +6989,7 @@ async function peerPicker(ev, existing) {
 FORM.saveEval = async (f, d, sub) => {
   const status = sub && sub.name === 'Status' ? sub.value : 'Draft';
   const scores = {}; Object.keys(d).forEach(k => { if (k.startsWith('s_')) scores[k.slice(2)] = { score: +d[k], comment: d['c_' + k.slice(2)] || '' }; });
-  $$('input[name^="c_"]', f).forEach(i => { const code = i.name.slice(2); if (!scores[code] && i.value) scores[code] = { score: '', comment: i.value }; });
+  $$('[name^="c_"]', f).forEach(i => { const code = i.name.slice(2); if (!scores[code] && i.value) scores[code] = { score: '', comment: i.value }; });
   const ev = { EvalID: f.dataset.id || undefined, EmpID: d.EmpID, Type: d.Type, Evaluator: d.Evaluator, PeriodFrom: d.PeriodFrom, PeriodTo: d.PeriodTo, EvalDate: d.EvalDate,
     Strengths: d.Strengths, Improvements: d.Improvements, Goals: d.Goals, Recommendation: d.Recommendation, Status: status, scores };
   const r = await api('saveEval', { eval: ev });
@@ -6892,20 +7009,19 @@ on(/^feedback-list$/, async () => {
       { href: r => '#/feedback/' + r.PeerID, none: nothing(T('No feedback requests'), T('When a manager asks for your feedback on a colleague, it shows up here and on your Home page.')) })}</div>`;
 });
 on(/^feedback\/([^/]+)$/, async id => {
-  const [list, crit] = await Promise.all([api('myFeedback'), api('evalCriteria')]), x = list.find(r => r.PeerID === id);
+  const list = await api('myFeedback'), x = list.find(r => r.PeerID === id);
   if (!x) throw new Error('Request not found.');
+  const cr = await api('evalCriteria', { type: x.Type });
   hero(T('Peer feedback'), x.Name, [x.Position, x.Type].filter(Boolean).join(' · '));
   const sc = {}; (x.Scores || []).forEach(s => sc[s.Code] = s.Score);
   const done = x.Status !== 'Requested' || x.Locked;
   return `<div class="row"><a class="link" href="#/reviews">← ${T('Evaluations')}</a></div>
   <div class="callout">${T('Your manager and HR see your name. The employee sees your answers without your name, and only after their manager releases the evaluation.')}</div>
   <form class="stack" data-form="peerSubmit" data-id="${esc(id)}">
-  <div class="card lead"><div class="eyebrow">1 = unsatisfactory · 3 = meets · 5 = outstanding</div><h2 class="h2">${T('How does')} ${esc(x.Name.split(' ')[0])} ${T('do?')}</h2>
-    ${crit.map(c => `<div class="rv-crit"><div class="row"><div style="flex:1;min-width:220px"><b>${esc(c.Criterion)}</b><div class="meta">${esc(c.Description)}</div></div>
-      <div class="scale" style="flex:1;min-width:240px">${[1, 2, 3, 4, 5].map(n => `<label><input type="radio" name="s_${esc(c.Code)}" value="${n}" ${+sc[c.Code] === n ? 'checked' : ''} ${done ? 'disabled' : ''}><span>${n}</span></label>`).join('')}</div></div></div>`).join('')}</div>
-  <div class="card"><div class="grid g2" style="gap:16px">
-    <label class="field"><span>${T('What they do well')}</span><textarea name="strengths" required ${done ? 'disabled' : ''}>${esc(x.Strengths || '')}</textarea></label>
-    <label class="field"><span>${T('What would help them grow')}</span><textarea name="improvements" ${done ? 'disabled' : ''}>${esc(x.Improvements || '')}</textarea></label></div></div>
+  <div class="card lead rv-scores">${cardHead(scaleLegend(cr.scheme), `${T('How does')} ${esc(x.Name.split(' ')[0])} ${T('do?')}`)}${critBlock(cr, sc, {}, done, false)}</div>
+  <div class="card rv-narr">${cardHead(T('In your words'), T('Your feedback'))}
+    <div class="rv-q"><div class="rv-q-h"><b>${T('What they do well')}</b><span>${T('A specific example says more than an adjective.')}</span></div><textarea class="rv-ta" rows="4" name="strengths" required ${done ? 'disabled' : ''}>${esc(x.Strengths || '')}</textarea></div>
+    <div class="rv-q"><div class="rv-q-h"><b>${T('What would help them grow')}</b><span>${T('Optional.')}</span></div><textarea class="rv-ta" rows="4" name="improvements" ${done ? 'disabled' : ''}>${esc(x.Improvements || '')}</textarea></div></div>
   ${done ? `<p class="meta">${x.Locked && x.Status === 'Requested' ? T('This evaluation was already released, so feedback is closed.') : T('Sent. Thank you.')}</p>` : `<div class="row"><button type="button" class="link" data-act="peerDecline" data-id="${esc(id)}">${T('I can’t give feedback on this person')}</button><span class="sp"></span><button class="btn">${T('Send feedback')}</button></div>`}
   </form>`;
 });

@@ -154,6 +154,10 @@ Pick the payroll date the payouts go with (default Dec 30), then **Save decision
 
 Opening a probation or PIP evaluation (Training → **Open evaluations**) assigns it to the person's supervisor, emails them, and puts it on their Home under "evaluation waiting for you". If the person has no supervisor, it goes to the manager who opened it. The supervisor fills it in and saves; a manager releases it to the employee. During an open Quarterly or Annual period, supervisors write those for their direct reports and HR managers for anyone. Outside it, nobody can write, score or give peer feedback on that type; releasing and acknowledging still work.
 
+## Evaluation criteria and scoring
+
+Criteria live in the **EvalCriteria** tab. The **Types** column says which evaluation type a row belongs to; a type with no rows of its own uses the rows with Types blank. **New hire probation** uses the company appraisal form: Section I, Performance factors (4) and Section II, Character traits and company values (6), each scored 1 Poor to 5 Excellent. Total = the average of Section I + the average of Section II, out of 10: 9–10 Exceeded Expectations, 7 up to 9 Met Expectations, 5 up to 7 Met Some Expectations, below 5 Needs Improvement. Other types keep the weighted 1–5 average (Weight column). The editor shows the score as you go. Peers can't be the employee's supervisor or evaluator.
+
 ## Old attendance
 
 **HR System → Archive old attendance (by year)** moves past years into `Attendance 2025`-style tabs. Reports and payslips still read them.

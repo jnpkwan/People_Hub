@@ -46,7 +46,7 @@ var SCHEMA = {
     'AbsentDays', 'LateMins', 'UndertimeMins', 'OTHours', 'BasicPay', 'AbsenceDeduction', 'TardinessDeduction', 'OvertimePay',
     'HolidayPay', 'RestDayPay', 'Allowance', 'OtherEarnings', 'GrossPay', 'SSS_EE', 'PhilHealth_EE', 'PagIBIG_EE', 'TaxableIncome',
     'WithholdingTax', 'OtherDeductions', 'NetPay', 'SSS_ER', 'SSS_EC', 'PhilHealth_ER', 'PagIBIG_ER', 'Lines', 'Warnings'],
-  EvalCriteria: ['Code', 'Criterion', 'Description', 'Weight'],
+  EvalCriteria: ['Code', 'Criterion', 'Description', 'Weight', 'Section', 'Types'],
   Evaluations: ['EvalID', 'EmpID', 'Type', 'PeriodFrom', 'PeriodTo', 'Evaluator', 'EvalDate', 'OverallScore', 'Rating',
     'Strengths', 'Improvements', 'Goals', 'Recommendation', 'Status', 'AcknowledgedAt', 'EmployeeComment', 'EvaluatorID', 'Released', 'ReleasedAt', 'ReleasedBy'],
   EvalScores: ['EvalID', 'Code', 'Score', 'Comment'],
@@ -241,6 +241,7 @@ var ACTIONS = {
 
   evals: A_(evals_),
   evalCriteria: A_(evalCriteria_),
+  evalScore: A_(function (req) { return scoreEval_(criteria_(req.type), req.scores || {}); }),
   saveEval: A_(saveEval_, { write: true }),
   releaseEval: A_(releaseEval_, { write: true }),
   requestPeers: A_(requestPeers_, { write: true }),
@@ -1814,40 +1815,63 @@ function payslip_(req, user) {
 // EVALUATIONS
 // ===========================================================================
 
-function criteria_() {
-  return rows_('EvalCriteria').filter(function (c) { return c.Code; }).map(function (c) {
-    return { Code: c.Code, Criterion: c.Criterion, Description: c.Description, Weight: num_(c.Weight, 1) };
+/* Criteria per evaluation type: rows whose Types column lists the type; a type with none of its own uses the rows with Types blank.
+   A type whose criteria have Sections (New hire probation) is scored the company's way: the average of each section, added up, out of 10. */
+function criteria_(type) {
+  var all = rows_('EvalCriteria').filter(function (c) { return c.Code; }), t = String(type || '').trim().toLowerCase();
+  var own = t ? all.filter(function (c) { return String(c.Types || '').split(',').map(function (x) { return x.trim().toLowerCase(); }).indexOf(t) >= 0; }) : [];
+  return (own.length ? own : all.filter(function (c) { return !String(c.Types || '').trim(); })).map(function (c) {
+    return { Code: c.Code, Criterion: c.Criterion, Description: c.Description, Weight: num_(c.Weight, 1), Section: String(c.Section || '').trim() };
   });
 }
-function evalCriteria_() { return criteria_(); }
+function evalCriteria_(req) { var c = criteria_((req || {}).type); return { criteria: c, scheme: scheme_(c) }; }
+function scheme_(crit) { return crit.some(function (c) { return c.Section; }) ? 'sections' : 'weighted'; }
+/** Overall score and rating from 1–5 scores ({Code: n}). Works on a partial set too, for the running score. */
+function scoreEval_(crit, sc) {
+  var has = function (c) { var v = sc[c.Code]; return v !== '' && v !== null && v !== undefined && !isNaN(+v); };
+  if (scheme_(crit) === 'sections') {
+    var names = []; crit.forEach(function (c) { if (names.indexOf(c.Section) < 0) names.push(c.Section); });
+    var secs = names.map(function (n) { var items = crit.filter(function (c) { return c.Section === n; }), got = items.filter(has);
+      return { Section: n, Average: got.length ? r2_(sum_(got, function (c) { return +sc[c.Code]; }) / got.length) : '', Scored: got.length, Of: items.length }; });
+    var done = secs.every(function (x) { return x.Average !== ''; }), total = done ? r2_(sum_(secs, function (x) { return +x.Average; })) : '';
+    return { scheme: 'sections', overall: total, max: 5 * secs.length, rating: total === '' ? '' : ratingFor10_(total), sections: secs };
+  }
+  var w = 0, t2 = 0; crit.filter(has).forEach(function (c) { w += c.Weight; t2 += c.Weight * +sc[c.Code]; });
+  var o = w ? r2_(t2 / w) : '';
+  return { scheme: 'weighted', overall: o, max: 5, rating: ratingFor_(o), sections: [] };
+}
+/* The probation form's scoring: 9–10 exceeded, 7–8 met, 5–7 met some, below 5 needs improvement. */
+function ratingFor10_(s) { return s >= 9 ? 'Exceeded Expectations' : s >= 7 ? 'Met Expectations' : s >= 5 ? 'Met Some Expectations' : 'Needs Improvement'; }
 
 function ratingFor_(s) {
   if (s === '' || s === null) return '';
   return s >= 4.5 ? 'Outstanding' : s >= 3.5 ? 'Exceeds Expectations' : s >= 2.5 ? 'Meets Expectations' : s >= 1.5 ? 'Needs Improvement' : 'Unsatisfactory';
 }
 
-function scoresFor_(id) {
-  var crit = criteria_(), sc = {};
+function scoresFor_(id, type) {
+  var crit = criteria_(type), sc = {};
   rows_('EvalScores').forEach(function (s) { if (s.EvalID === id) sc[s.Code] = s; });
+  // Scored before this type had its own criteria: show what was scored.
+  if (Object.keys(sc).length && !crit.some(function (c) { return sc[c.Code]; })) crit = criteria_('');
   return crit.map(function (c) { var s = sc[c.Code] || {}; return { Code: c.Code, Criterion: c.Criterion, Weight: c.Weight, Score: s.Score === undefined ? '' : s.Score, Comment: s.Comment || '' }; });
 }
 /** peers: 'full' = names and status (manager/HR), 'anon' = submitted only, no names (the employee, after release), else none. */
 function evalFull_(ev, peers) {
   var o = clean_(ev);
-  o.Scores = scoresFor_(ev.EvalID);
+  o.Scores = scoresFor_(ev.EvalID, ev.Type); o.Scheme = scheme_(criteria_(ev.Type));
   o.Released = ev.Released === 'Y';
   try { var e = emp_(ev.EmpID), s2 = summary_(e, false); o.Name = s2.Name; o.Position = s2.Position; o.Level = s2.Level; o.Department = s2.Department; } catch (x) { o.Name = ev.EmpID; }
   if (peers === 'full' || peers === 'anon') {
     var list = rows_('PeerReviews').filter(function (p) { return p.EvalID === ev.EvalID && p.PeerID; });
     if (peers === 'anon') list = list.filter(function (p) { return p.Status === 'Submitted'; });
     o.Peers = list.map(function (p, i) {
-      var r = { PeerID: p.PeerID, Status: p.Status, SubmittedAt: p.SubmittedAt, Strengths: p.Strengths || '', Improvements: p.Improvements || '', Scores: p.Status === 'Submitted' ? scoresFor_(p.PeerID) : [] };
+      var r = { PeerID: p.PeerID, Status: p.Status, SubmittedAt: p.SubmittedAt, Strengths: p.Strengths || '', Improvements: p.Improvements || '', Scores: p.Status === 'Submitted' ? scoresFor_(p.PeerID, ev.Type) : [] };
       if (peers === 'full') { r.ReviewerID = p.ReviewerID; try { r.Reviewer = name_(emp_(p.ReviewerID)); } catch (x) { r.Reviewer = p.ReviewerID; } r.RequestedAt = p.RequestedAt; }
       else r.Reviewer = 'Peer ' + (i + 1);
       return r;
     });
     var subm = o.Peers.filter(function (p) { return p.Status === 'Submitted'; });
-    o.PeerAvg = criteria_().map(function (c) { var v = subm.map(function (p) { return (p.Scores.filter(function (x) { return x.Code === c.Code; })[0] || {}).Score; }).filter(function (x) { return x !== '' && x !== undefined; });
+    o.PeerAvg = criteria_(ev.Type).map(function (c) { var v = subm.map(function (p) { return (p.Scores.filter(function (x) { return x.Code === c.Code; })[0] || {}).Score; }).filter(function (x) { return x !== '' && x !== undefined; });
       return { Code: c.Code, Criterion: c.Criterion, Average: v.length ? r2_(sum_(v, function (x) { return +x; }) / v.length) : '', Count: v.length }; });
   }
   return o;
@@ -1960,19 +1984,19 @@ function saveEval_(req, user) {
   if (!v.Type) fail_('Pick an evaluation type.');
   needOpen_(v.Type, user, e.EmpID, !!opened);
   if (!isIso_(v.EvalDate)) fail_('Enter the evaluation date.');
-  var crit = criteria_(), scores = v.scores || {}, wSum = 0, sSum = 0;
+  var crit = criteria_(v.Type), scores = v.scores || {}, flat = {};
   crit.forEach(function (c) {
     var s = scores[c.Code] ? scores[c.Code].score : '';
     if (s === '' || s === null || s === undefined) { if (status === 'Final') fail_('Score every criterion before finalizing (' + c.Criterion + ').'); return; }
     s = +s; if (!(s >= 1 && s <= 5)) fail_('Scores must be 1–5.');
-    wSum += c.Weight; sSum += c.Weight * s;
+    flat[c.Code] = s;
   });
-  var overall = wSum ? r2_(sSum / wSum) : '';
+  var sc2 = scoreEval_(crit, flat), overall = sc2.overall;
   var existing = v.EvalID ? rows_('Evaluations').filter(function (x) { return x.EvalID === v.EvalID; })[0] : null;
   if (existing && existing.AcknowledgedAt) fail_('The employee already acknowledged this evaluation. It can’t be edited.');
   var evalId = existing ? existing.EvalID : id_('EV');
   var row = { EvalID: evalId, EmpID: e.EmpID, Type: v.Type, PeriodFrom: v.PeriodFrom || '', PeriodTo: v.PeriodTo || '',
-    Evaluator: v.Evaluator || user.name, EvalDate: v.EvalDate, OverallScore: overall, Rating: ratingFor_(overall),
+    Evaluator: v.Evaluator || user.name, EvalDate: v.EvalDate, OverallScore: overall, Rating: sc2.rating,
     Strengths: v.Strengths || '', Improvements: v.Improvements || '', Goals: v.Goals || '', Recommendation: v.Recommendation || '', Status: status,
     EvaluatorID: existing && existing.EvaluatorID ? existing.EvaluatorID : user.empId, Released: existing && existing.Released === 'Y' ? 'Y' : 'N' };
   if (existing) update_('Evaluations', existing, row); else append_('Evaluations', [row]);
@@ -2005,6 +2029,7 @@ function requestPeers_(req, user) {
   (req.peerIds || []).forEach(function (pid) {
     var e; try { e = emp_(pid); } catch (x) { skipped.push(pid + ' (not found)'); return; }
     if (e.EmpID === v.EmpID) { skipped.push('the employee themself'); return; }
+    if (e.EmpID === v.EvaluatorID || e.EmpID === subject.SupervisorID) { skipped.push(name_(e) + ' (evaluates or supervises them)'); return; }
     if (have[e.EmpID]) { skipped.push(name_(e) + ' (already asked)'); return; }
     if (noLogin_(e)) { skipped.push(name_(e) + ' (doesn’t log in)'); return; }
     add.push({ PeerID: id_('PR'), EvalID: v.EvalID, EmpID: v.EmpID, ReviewerID: e.EmpID, Status: 'Requested', RequestedAt: now_(), RequestedBy: user.empId });
@@ -2019,8 +2044,10 @@ function requestPeers_(req, user) {
 /** People who can be asked for peer feedback: active, can log in. For HR and anyone who manages someone. */
 function peerOptions_(req, user) {
   if (!isStaff_(user) && !userIsSupervisor_(user.empId)) fail_('You don’t have access to that.');
-  var t = today_();
-  return people_().filter(function (e) { return isActive_(e, t) && !noLogin_(e) && e.PortalRole !== 'Disabled'; })
+  var t = today_(), v = req && req.evalId ? rows_('Evaluations').filter(function (x) { return x.EvalID === req.evalId; })[0] : null, skip = {};
+  // Peers are colleagues: not the person, not who evaluates them, not their supervisor.
+  skip[user.empId] = 1; if (v) { skip[v.EmpID] = 1; if (v.EvaluatorID) skip[v.EvaluatorID] = 1; try { var su = emp_(v.EmpID).SupervisorID; if (su) skip[su] = 1; } catch (x) { } }
+  return people_().filter(function (e) { return isActive_(e, t) && !noLogin_(e) && e.PortalRole !== 'Disabled' && !skip[e.EmpID]; })
     .map(function (e) { var s = summary_(e, false); return { EmpID: e.EmpID, Name: s.Name, Position: s.Position, Department: s.Department }; })
     .sort(function (a, b) { return String(a.Department).localeCompare(String(b.Department)) || String(a.Name).localeCompare(String(b.Name)); });
 }
@@ -2031,7 +2058,7 @@ function myFeedback_(req, user) {
     var v = rows_('Evaluations').filter(function (x) { return x.EvalID === p.EvalID; })[0] || {}, o = clean_(p), e;
     try { e = summary_(emp_(p.EmpID), false); } catch (x) { e = { Name: p.EmpID }; }
     o.Name = e.Name; o.Position = e.Position; o.Type = v.Type || ''; o.PeriodFrom = v.PeriodFrom || ''; o.PeriodTo = v.PeriodTo || ''; o.Locked = v.Released === 'Y';
-    o.Scores = scoresFor_(p.PeerID);
+    o.Scores = scoresFor_(p.PeerID, v.Type); o.Criteria = criteria_(v.Type);
     return o;
   }).sort(function (a, b) { return (a.Status === 'Requested' ? 0 : 1) - (b.Status === 'Requested' ? 0 : 1) || (a.RequestedAt < b.RequestedAt ? 1 : -1); });
 }
@@ -2043,7 +2070,7 @@ function submitPeer_(req, user) {
   if (v.Released === 'Y' || p.Status === 'Closed') fail_('This evaluation was already released, so feedback is closed.');
   if (req.decline) { update_('PeerReviews', p, { Status: 'Declined', SubmittedAt: now_() }); return true; }
   needOpen_(v.Type, user, v.EmpID, true);
-  var crit = criteria_(), scores = req.scores || {};
+  var crit = criteria_(v.Type), scores = req.scores || {};
   crit.forEach(function (c) { var s = scores[c.Code]; if (s === undefined || s === '' || !(+s >= 1 && +s <= 5)) fail_('Score every criterion from 1 to 5 (' + c.Criterion + ').'); });
   if (!String(req.strengths || '').trim()) fail_('Add at least one strength.');
   update_('PeerReviews', p, { Status: 'Submitted', SubmittedAt: now_(), Strengths: String(req.strengths).slice(0, 1500), Improvements: String(req.improvements || '').slice(0, 1500) });
@@ -2064,9 +2091,10 @@ function evalReport_(req) {
   var list = rows_('Evaluations').filter(function (v) {
     return v.EvalDate >= from && v.EvalDate <= to && (!req.type || v.Type === req.type) && (req.includeDrafts || v.Status === 'Final');
   }).map(evalFull_);
-  var bands = ['Outstanding', 'Exceeds Expectations', 'Meets Expectations', 'Needs Improvement', 'Unsatisfactory'];
+  var b5 = ['Outstanding', 'Exceeds Expectations', 'Meets Expectations', 'Needs Improvement', 'Unsatisfactory'], b10 = ['Exceeded Expectations', 'Met Expectations', 'Met Some Expectations', 'Needs Improvement'];
+  var bands = req.type ? (scheme_(criteria_(req.type)) === 'sections' ? b10 : b5) : b5.concat(b10.filter(function (b) { return b5.indexOf(b) < 0; }));
   var dist = bands.map(function (b) { return { Rating: b, Count: list.filter(function (v) { return v.Rating === b; }).length }; });
-  var crit = criteria_().map(function (c) {
+  var crit = criteria_(req.type).map(function (c) {
     var s = []; list.forEach(function (v) { v.Scores.forEach(function (x) { if (x.Code === c.Code && x.Score !== '') s.push(+x.Score); }); });
     return { Code: c.Code, Criterion: c.Criterion, Average: s.length ? r2_(sum_(s) / s.length) : '' };
   });
@@ -3572,7 +3600,19 @@ function seedDefaults_() {
     ['Offboarding', 'Exit interview', 'HR', 0], ['Offboarding', 'Disable People Hub access', 'HR', 0], ['Offboarding', 'Certificate of employment issued', 'HR', 3],
     ['Offboarding', 'Final pay computed and released', 'Accounting', 30], ['Offboarding', 'BIR 2316 issued', 'HR', 30]
   ].map(function (r, i) { return { Type: r[0], Item: r[1], Owner: r[2], DueDays: r[3], AppliesTo: 'All', Order: i + 1 }; }));
-  if (!rows_('EvalCriteria').length) append_('EvalCriteria', [
+  if (!rows_('EvalCriteria').some(function (c) { return /new hire probation/i.test(String(c.Types || '')); })) append_('EvalCriteria', [
+    ['PB-JOB', 'Job Knowledge', 'Knows and understands the nature of his job and its relation to other jobs; displays technical proficiency and mastery of work.', 'I. Performance factors'],
+    ['PB-PROD', 'Productivity', 'Completes large amount of work; makes an outstanding contribution to the team’s productivity levels.', 'I. Performance factors'],
+    ['PB-QUAL', 'Quality of Work', 'Thorough and neat in his work and produces accurate, reliable and rarely commits errors.', 'I. Performance factors'],
+    ['PB-TIME', 'Timeliness', 'Submits report or completes tasks within a given period of time.', 'I. Performance factors'],
+    ['PB-THINK', 'Critical Thinking and Problem Solving Skills', 'Displays the ability to identify problems early on and is proactive in finding effective and creative solutions.', 'II. Character traits and company values'],
+    ['PB-ATT', 'Work Attitude', 'Shows enthusiasm and energy towards duties assigned; flexible and adjust immediately to change conditions; willing to exert extra effort to meet the demands of the job.', 'II. Character traits and company values'],
+    ['PB-DEP', 'Dependability', 'Has exceptional sense of responsibility; reliable in starting and seeing a job to its completion.', 'II. Character traits and company values'],
+    ['PB-HON', 'Honesty & Adherence to Office Rules & Regulation', 'Respects and abides by company policies and regulations; discloses possible conflicts of interests; admits own mistakes and reports irregularities committed by others in order to protect the interests of the company.', 'II. Character traits and company values'],
+    ['PB-TEAM', 'Team Work & Interpersonal Relations', 'Cooperative and willing to work in harmony for and with others; encourages open communication among peers and superiors; gives and accepts criticisms.', 'II. Character traits and company values'],
+    ['PB-COND', 'Conduct, Attendance & Punctuality', 'Develops goodwill and gains respect from colleagues, practices professionalism in all undertaking; regular in attendance and comes to work on time.', 'II. Character traits and company values']
+  ].map(function (r) { return { Code: r[0], Criterion: r[1], Description: r[2], Weight: 1, Section: r[3], Types: 'New hire probation' }; }));
+  if (!rows_('EvalCriteria').some(function (c) { return !String(c.Types || '').trim(); })) append_('EvalCriteria', [
     ['JOB', 'Job Knowledge', 'Knows the products, processes and tools the role needs.', 1],
     ['QUAL', 'Quality of Work', 'Accurate, complete, to standard the first time.', 1.5],
     ['PROD', 'Productivity', 'Gets the expected volume done on time.', 1.5],
