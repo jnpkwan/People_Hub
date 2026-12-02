@@ -71,6 +71,26 @@ Merchandisers and roving merchandisers on Acacia's own payroll **don't log in** 
 - Their government IDs, contact details and photos are entered by HR on their profile.
 - No passwords, no emails, no "can't log in yet" flags. Onboarding skips the portal tasks (password, headshot, fill in your details) and gives the employee's own tasks to HR.
 
+## Employee requests
+
+Employees ask HR for a **certificate of employment, payslip copy, BIR 2316, company ID replacement** or anything else from My profile → Requests. HR works them under Approvals → Requests: **Mark done** (with an optional note and a link to the file) or **Can't do** (with a reason); the employee is emailed either way. A certificate of employment has **Print certificate**, which fills in the name, position, department, hire date (and last day, if separated), the purpose they gave, and you as the signatory. Requests waiting show in the To-do drawer, urgent after 3 days. They live in the **Requests** tab.
+
+## 201 files
+
+The **RequiredDocs** tab lists the documents everyone should have on file: one row per document, with **AppliesTo** = All, or levels, departments or positions separated by commas (for example, Health card for Merchandiser, Roving Merchandiser). It starts with a list to edit. A person's Records tab shows their 201 file: each required document (on file, expired or missing, with Add or Renew) plus their TIN, SSS, PhilHealth and Pag-IBIG numbers, and a percent complete. People → Records lists everyone whose file is incomplete, and the To-do drawer counts them.
+
+## Surveys
+
+Build the questions in Google Forms as usual, then add the survey under Reports → Surveys with the Form's **edit link** (the address bar while editing, with /forms/d/…/edit), the dates, and who answers (All, or departments or levels). Employees answer in the hub (Home and the To-do drawer remind them), and their answers go straight into the Form's responses and its linked sheet, so your existing analysis keeps working. The hub only records who answered, never what they answered.
+
+- The Form must belong to, or be shared for editing with, the Google account that owns the HR Sheet. The first Set up / repair tabs after this update asks for permission to use Google Forms.
+- In the Form's settings, turn **off** "Collect email addresses" and "Limit to 1 response": every answer is sent from the Sheet owner's account, and the hub already stops anyone answering twice.
+- Questions the hub shows: multiple choice, checkboxes, dropdown, linear scale, short and long answer, date, multiple-choice grid, and section titles. Anything else gets an "Open the Form" link.
+
+## Extending probation
+
+On a new hire probation evaluation, the recommendation **Extend probation** asks for the follow-up date: a month at a time, never past 6 months from the hire date. Once the evaluation is finished, Open evaluations and the To-do drawer bring the person back on that date so HR opens the follow-up evaluation.
+
 ## Closing the loop
 
 Every open item can be finished, reopened, cancelled or deleted. Deleting is for entries made by mistake; each deletion is written to the ChangeLog tab.
@@ -89,6 +109,8 @@ Every open item can be finished, reopened, cancelled or deleted. Deleting is for
 | Case | Decide, then Close | Edit the stage | — | Manager | HR drawer (no NTE, ready to decide) |
 | Opening / applicant | Filled / Hired | Change status or stage | Cancelled / Rejected / Withdrawn | HR (not an opening with applicants, not a hired applicant with a record) | HR drawer (untouched a week, hired with no record) |
 | Payroll run | Finalize | Admin reopens | — | Delete draft | HR drawer (not computed, not finalized) |
+| Employee request | Done or Can't do (employee emailed) | Reopen | Employee cancels while open | Manager | HR drawer, urgent after 3 days |
+| Survey | Closes on its date or Close | Reopen | Close | Manager (answers stay in the Form) | Employee's Home and drawer, HR drawer when closing soon |
 
 ## Who approves leave
 

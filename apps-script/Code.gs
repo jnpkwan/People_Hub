@@ -48,7 +48,7 @@ var SCHEMA = {
     'WithholdingTax', 'OtherDeductions', 'NetPay', 'SSS_ER', 'SSS_EC', 'PhilHealth_ER', 'PagIBIG_ER', 'Lines', 'Warnings'],
   EvalCriteria: ['Code', 'Criterion', 'Description', 'Weight', 'Section', 'Types'],
   Evaluations: ['EvalID', 'EmpID', 'Type', 'PeriodFrom', 'PeriodTo', 'Evaluator', 'EvalDate', 'OverallScore', 'Rating',
-    'Strengths', 'Improvements', 'Goals', 'Recommendation', 'Status', 'AcknowledgedAt', 'EmployeeComment', 'EvaluatorID', 'Released', 'ReleasedAt', 'ReleasedBy'],
+    'Strengths', 'Improvements', 'Goals', 'Recommendation', 'Status', 'AcknowledgedAt', 'EmployeeComment', 'EvaluatorID', 'Released', 'ReleasedAt', 'ReleasedBy', 'ExtendTo'],
   EvalScores: ['EvalID', 'Code', 'Score', 'Comment'],
   EvalPeriods: ['PeriodID', 'Name', 'Type', 'Opens', 'Closes', 'Locked', 'Notes', 'UpdatedBy', 'UpdatedAt'],
   PeerReviews: ['PeerID', 'EvalID', 'EmpID', 'ReviewerID', 'Status', 'RequestedAt', 'RequestedBy', 'SubmittedAt', 'Strengths', 'Improvements'],
@@ -68,12 +68,16 @@ var SCHEMA = {
   DocRecords: ['DocID', 'EmpID', 'DocType', 'Number', 'IssueDate', 'ExpiryDate', 'FileURL', 'Notes'],
   Openings: ['OpeningID', 'Position', 'Department', 'Location', 'Headcount', 'Status', 'OpenedDate', 'Owner', 'Notes'],
   Candidates: ['CandID', 'OpeningID', 'Name', 'Mobile', 'Email', 'Source', 'Stage', 'AppliedDate', 'UpdatedAt', 'ResumeURL', 'Rating', 'EmpID', 'Notes'],
+  Requests: ['RequestID', 'EmpID', 'Type', 'Details', 'Status', 'FiledAt', 'HandledBy', 'HandledAt', 'Response', 'DocURL'],
+  RequiredDocs: ['DocType', 'AppliesTo', 'Notes'],
+  Surveys: ['SurveyID', 'Title', 'Description', 'FormURL', 'Opens', 'Closes', 'Audience', 'Status', 'CreatedBy', 'CreatedAt'],
+  SurveyDone: ['SurveyID', 'EmpID', 'SubmittedAt'],
   Incidents: ['CaseID', 'EmpID', 'IncidentDate', 'Category', 'Description', 'Stage', 'NTEDate', 'ExplanationDue', 'ExplanationDate', 'HearingDate',
     'Decision', 'DecisionDate', 'SuspensionDays', 'FileURL', 'Notes', 'CreatedBy', 'UpdatedAt']
 };
 
 // Columns kept as plain text so Sheets never turns "0012" into 12, an SSS number into 1.2E+10, or "08:00" into a time.
-var TEXT_COLS = { ModuleID: 1, ParentID: 1, RecID: 1, PersonID: 1, TrainerID: 1, MerchID: 1, CoordinatorID: 1, StoreCode: 1, RosterID: 1, TaskID: 1, DocID: 1, OpeningID: 1, CandID: 1, CaseID: 1, Days: 1, Number: 1, EmpID: 1, ReqID: 1, RunID: 1, EvalID: 1, ItemID: 1, CourseID: 1, Code: 1, LeaveCode: 1, SupervisorID: 1,
+var TEXT_COLS = { RequestID: 1, SurveyID: 1, ModuleID: 1, ParentID: 1, RecID: 1, PersonID: 1, TrainerID: 1, MerchID: 1, CoordinatorID: 1, StoreCode: 1, RosterID: 1, TaskID: 1, DocID: 1, OpeningID: 1, CandID: 1, CaseID: 1, Days: 1, Number: 1, EmpID: 1, ReqID: 1, RunID: 1, EvalID: 1, ItemID: 1, CourseID: 1, Code: 1, LeaveCode: 1, SupervisorID: 1,
   TIN: 1, SSS: 1, PhilHealth: 1, PagIBIG: 1, Mobile: 1, EmergencyPhone: 1, TimeIn: 1, TimeOut: 1,
   ShiftStart: 1, ShiftEnd: 1, WorkDays: 1, PasswordHash: 1, PasswordSalt: 1, Lines: 1, Thumb: 1, Photo: 1 };
 var TIME_COLS = { TimeIn: 1, TimeOut: 1, ShiftStart: 1, ShiftEnd: 1 };
@@ -96,7 +100,9 @@ var DROPDOWNS = {
   ChecklistItems: { Type: ['Onboarding', 'Offboarding'], Owner: ['HR', 'Supervisor', 'Employee', 'Accounting', 'IT'] },
   PeerReviews: { Status: ['Requested', 'Submitted', 'Declined', 'Closed'] },
   Tasks: { Status: ['Open', 'Done', 'N/A'], Type: ['Onboarding', 'Offboarding'] },
-  DocRecords: { DocType: ['Employment contract', 'NBI clearance', 'Police clearance', 'Barangay clearance', 'Medical certificate', 'Health card', 'Store ID / gate pass', 'Driver’s license', 'Training certificate', 'Other'] },
+  DocRecords: { DocType: ['Employment contract', 'NBI clearance', 'Police clearance', 'Barangay clearance', 'Medical certificate', 'Health card', 'Birth certificate (PSA)', 'Resume', 'Diploma or transcript', '2x2 ID photo', 'Store ID / gate pass', 'Driver’s license', 'Training certificate', 'Other'] },
+  Requests: { Status: ['Open', 'Done', 'Rejected', 'Cancelled'], Type: ['Certificate of employment', 'Payslip copy', 'BIR 2316', 'Company ID replacement', 'Other'] },
+  Surveys: { Status: ['Draft', 'Open', 'Closed'] },
   Openings: { Status: ['Open', 'On hold', 'Filled', 'Cancelled'] },
   Candidates: { Stage: ['Applied', 'Screening', 'Interview', 'Offer', 'Hired', 'Rejected', 'Withdrawn'], Source: ['Referral', 'Walk-in', 'Job board', 'Facebook', 'Agency', 'Other'] },
   Incidents: { Stage: ['Reported', 'NTE issued', 'Explanation received', 'Hearing', 'Decided', 'Closed'], Category: ['Attendance', 'Conduct', 'Performance', 'Policy', 'Safety', 'Store complaint', 'Other'],
@@ -242,6 +248,17 @@ var ACTIONS = {
   evals: A_(evals_),
   evalCriteria: A_(evalCriteria_),
   reopenLeave: A_(reopenLeave_, { write: true }),
+  requests: A_(requests_),
+  fileRequest: A_(fileRequest_, { write: true }),
+  handleRequest: A_(handleRequest_, { write: true }),
+  deleteRequest: A_(deleteRequest_, { role: 'Manager', write: true }),
+  coe: A_(coe_, { role: 'HR' }),
+  file201: A_(file201_, { role: 'HR' }),
+  surveys: A_(surveys_),
+  saveSurvey: A_(saveSurvey_, { role: 'HR', write: true }),
+  deleteSurvey: A_(deleteSurvey_, { role: 'Manager', write: true }),
+  surveyForm: A_(surveyForm_),
+  submitSurvey: A_(submitSurvey_, { write: true }),
   deleteLeave: A_(deleteLeave_, { role: 'Manager', write: true }),
   deleteEval: A_(deleteEval_, { write: true }),
   withdrawPeer: A_(withdrawPeer_, { write: true }),
@@ -438,7 +455,7 @@ function scope_(user) {
 var EV_META = ['EvalID', 'EmpID', 'Type', 'PeriodFrom', 'PeriodTo', 'EvalDate', 'Status', 'Released', 'ReleasedAt', 'AcknowledgedAt', 'EvaluatorID'];
 var DIR_COLS = ['EmpID', 'FirstName', 'MiddleName', 'LastName', 'SupervisorID', 'PortalRole', 'EmploymentStatus', 'HireDate', 'SeparationDate'];
 var TEAM_HIDE = ['TIN', 'SSS', 'PhilHealth', 'PagIBIG', 'BankName', 'BankAccount', 'Address', 'EmergencyContact', 'EmergencyPhone', 'Notes'];
-var EVERYONE_TABS = { LeaveTypes: 1, Holidays: 1, EvalCriteria: 1, EvalPeriods: 1, TaxTable: 1, Settings: 1, Courses: 1, ChecklistItems: 1, Stores: 1, ProductModules: 1 };
+var EVERYONE_TABS = { RequiredDocs: 1, LeaveTypes: 1, Holidays: 1, EvalCriteria: 1, EvalPeriods: 1, TaxTable: 1, Settings: 1, Courses: 1, ChecklistItems: 1, Stores: 1, ProductModules: 1 };
 function blankCols_(o, cols) { cols.forEach(function (k) { if (k in o) o[k] = ''; }); return o; }
 function keepCols_(o, cols) { var x = { _row: o._row }; cols.forEach(function (k) { if (k in o) x[k] = o[k]; }); return x; }
 /** One tab, cut down to what this person may see. Rows keep their sheet row number (_row) so saves can patch them. */
@@ -499,6 +516,11 @@ function scopeTab_(name, c) {
         if (r >= 4) out.push(o); return;
       case 'Openings': case 'Candidates':
         if (r >= 3) out.push(o); return;
+      case 'Requests': case 'SurveyDone':
+        if (r >= 3 || id === c.me) out.push(o); return;
+      case 'Surveys':
+        if (r >= 3) return out.push(o);
+        if (o.Status === 'Open') out.push(blankCols_(o, ['FormURL', 'CreatedBy'])); return;
       default:
         if (r >= 4) out.push(o);
     }
@@ -1388,6 +1410,167 @@ function deleteRun_(req, user) {
   logDel_(user, '', 'Payroll draft ' + r.PeriodStart + ' to ' + r.PeriodEnd + ' (' + r.Type + ')');
   return true;
 }
+/* ---------- Employee requests: certificate of employment, payslip copy, 2316, ID replacement. HR works them like a queue. ---------- */
+function requests_(req, user) {
+  var hr = isStaff_(user), names = {}; people_().forEach(function (p) { names[p.EmpID] = name_(p); });
+  return rows_('Requests').filter(function (r) { return r.RequestID && (hr && !req.mine ? true : r.EmpID === user.empId); })
+    .map(function (r) { var o = clean_(r); o.Name = names[r.EmpID] || r.EmpID; o.HandledByName = names[r.HandledBy] || ''; return o; })
+    .sort(function (a, b) { return a.FiledAt < b.FiledAt ? 1 : -1; });
+}
+function fileRequest_(req, user) {
+  var type = String(req.type || ''), d = String(req.details || '').trim();
+  if (DROPDOWNS.Requests.Type.indexOf(type) < 0) fail_('Pick what you need.');
+  if ((type === 'Certificate of employment' || type === 'Other') && !d) fail_(type === 'Other' ? 'Say what you need.' : 'Say what the certificate is for, e.g. a bank loan.');
+  var e = emp_(user.empId);
+  if (rows_('Requests').some(function (r) { return r.EmpID === e.EmpID && r.Type === type && r.Status === 'Open' && type !== 'Other'; })) fail_('You already have an open request for this. HR is on it.');
+  var row = { RequestID: id_('RQ'), EmpID: e.EmpID, Type: type, Details: d.slice(0, 500), Status: 'Open', FiledAt: now_() };
+  append_('Requests', [row]);
+  return row;
+}
+function handleRequest_(req, user) {
+  var r = rows_('Requests').filter(function (x) { return x.RequestID === req.requestId; })[0];
+  if (!r) fail_('Request not found.');
+  var st = String(req.status || '');
+  if (st === 'Cancelled') {
+    if (r.EmpID !== user.empId && !isStaff_(user)) fail_('You can only cancel your own requests.');
+    if (r.Status !== 'Open') fail_('Only an open request can be cancelled.');
+    update_('Requests', r, { Status: 'Cancelled', HandledBy: user.empId, HandledAt: now_() }); return { Status: 'Cancelled' };
+  }
+  if (!isStaff_(user)) fail_('Only HR can do that.');
+  if (st === 'Open') { if (r.Status === 'Open') fail_('It’s already open.'); update_('Requests', r, { Status: 'Open', HandledBy: '', HandledAt: '' }); return { Status: 'Open' }; }
+  if (st !== 'Done' && st !== 'Rejected') fail_('Bad status.');
+  if (r.Status !== 'Open') fail_('This request is already ' + String(r.Status).toLowerCase() + '. Reopen it first.');
+  var resp = String(req.response || '').trim(), url = String(req.docUrl || '').trim();
+  if (st === 'Rejected' && !resp) fail_('Say why it can’t be done.');
+  if (url && !/^https:\/\//.test(url)) fail_('The link should start with https://');
+  update_('Requests', r, { Status: st, HandledBy: user.empId, HandledAt: now_(), Response: resp.slice(0, 500), DocURL: url });
+  var e; try { e = emp_(r.EmpID); } catch (x) { }
+  var mail = e ? notify_(e, 'Your ' + r.Type.toLowerCase() + ' request ' + (st === 'Done' ? 'is done' : 'can’t be done'),
+    'Hi ' + e.FirstName + ',<br><br>Your request for a <b>' + r.Type.toLowerCase() + '</b>' + (st === 'Done' ? ' is done.' : ' can’t be done.') + (resp ? '<br>' + (st === 'Done' ? 'Note' : 'Reason') + ': ' + resp.replace(/</g, '&lt;') : '') + (url ? '<br><a href="' + url + '">Open the file</a>' : '')) : '';
+  return { Status: st, emailed: mail };
+}
+function deleteRequest_(req, user) {
+  var r = rows_('Requests').filter(function (x) { return x.RequestID === req.requestId; })[0];
+  if (!r) fail_('Request not found.');
+  rewrite_('Requests', function (x) { return x.RequestID !== r.RequestID; }, []);
+  logDel_(user, r.EmpID, 'Request ' + r.Type + ' (' + r.Status + ')');
+  return true;
+}
+/** What a certificate of employment needs, from the employee's record. */
+function coe_(req, user) {
+  var r = rows_('Requests').filter(function (x) { return x.RequestID === req.requestId; })[0];
+  if (!r) fail_('Request not found.');
+  var e = emp_(r.EmpID), s2 = summary_(e, false), me = {}; try { me = summary_(emp_(user.empId), false); } catch (x) { }
+  return { company: S_('CompanyName') || 'Acacia Home Builders Corporation', address: S_('CompanyAddress') || '', name: name_(e), sex: e.Sex || '', position: s2.Position || '', department: s2.Department || '',
+    hireDate: e.HireDate || '', separationDate: e.SeparationDate || '', status: e.EmploymentStatus || '', purpose: r.Details || '', signatory: user.name, signatoryPosition: me.Position || 'Human Resources', today: today_() };
+}
+/* ---------- 201 file: the documents each person should have on file (RequiredDocs tab), against what's in Records. ---------- */
+function reqDocsFor_(e) {
+  var s2 = summary_(e, false), keys = [s2.Level, s2.Department, s2.Position, e.EmploymentStatus].map(function (x) { return String(x || '').trim().toLowerCase(); });
+  return rows_('RequiredDocs').filter(function (d) { if (!d.DocType) return false; var a = String(d.AppliesTo || 'All').split(',').map(function (x) { return x.trim().toLowerCase(); });
+    return a.indexOf('all') >= 0 || a.some(function (x) { return x && keys.indexOf(x) >= 0; }); });
+}
+function file201Of_(e, t) {
+  var recs = rows_('DocRecords').filter(function (r) { return r.EmpID === e.EmpID; }), items = [];
+  reqDocsFor_(e).forEach(function (d) {
+    var have = recs.filter(function (r) { return r.DocType === d.DocType; }).sort(function (a, b) { return String(a.ExpiryDate || '9') < String(b.ExpiryDate || '9') ? 1 : -1; })[0];
+    items.push({ Item: d.DocType, Kind: 'doc', State: !have ? 'Missing' : have.ExpiryDate && have.ExpiryDate < t ? 'Expired' : 'On file', DocID: have ? have.DocID : '', Date: have ? (have.IssueDate || '') : '', Expiry: have ? (have.ExpiryDate || '') : '' });
+  });
+  [['TIN', 'TIN'], ['SSS', 'SSS number'], ['PhilHealth', 'PhilHealth number'], ['PagIBIG', 'Pag-IBIG number']].forEach(function (x) { items.push({ Item: x[1], Kind: 'id', Field: x[0], State: String(e[x[0]] || '').trim() ? 'On file' : 'Missing' }); });
+  var ok = items.filter(function (i) { return i.State === 'On file'; }).length;
+  return { EmpID: e.EmpID, Name: name_(e), Items: items, Done: ok, Total: items.length, Pct: items.length ? Math.round(ok / items.length * 100) : 100 };
+}
+function file201_(req, user) {
+  var t = today_();
+  if (req.empId) return file201Of_(emp_(req.empId), t);
+  return people_().filter(function (e) { return !e._agency && isActive_(e, t); }).map(function (e) { var f = file201Of_(e, t); f.Missing = f.Items.filter(function (i) { return i.State !== 'On file'; }).map(function (i) { return i.Item + (i.State === 'Expired' ? ' (expired)' : ''); }); delete f.Items; return f; })
+    .sort(function (a, b) { return a.Pct - b.Pct || (a.Name < b.Name ? -1 : 1); });
+}
+/* ---------- Surveys: the questions come from a Google Form and the answers go back into it, so the Form's own responses sheet keeps working.
+   The hub only records that a person answered (SurveyDone), never what they answered. ---------- */
+function surveyAudience_(sv, e) {
+  var a = String(sv.Audience || 'All').split(',').map(function (x) { return x.trim().toLowerCase(); }).filter(Boolean);
+  if (!a.length || a.indexOf('all') >= 0) return true;
+  var s2 = summary_(e, false); return [s2.Department, s2.Level, s2.Position].some(function (x) { return x && a.indexOf(String(x).toLowerCase()) >= 0; });
+}
+function surveyOpen_(sv, t) { return sv.Status === 'Open' && (!isIso_(sv.Opens) || sv.Opens <= t) && (!isIso_(sv.Closes) || sv.Closes >= t); }
+function surveys_(req, user) {
+  var t = today_(), me = emp_(user.empId), done = {}, hr = isStaff_(user);
+  rows_('SurveyDone').forEach(function (d) { (done[d.SurveyID] = done[d.SurveyID] || {})[d.EmpID] = d.SubmittedAt; });
+  var act = people_().filter(function (e) { return !e._agency && isActive_(e, t) && !noLogin_(e); });
+  return rows_('Surveys').filter(function (s) { return s.SurveyID && (hr && !req.mine || (surveyOpen_(s, t) && surveyAudience_(s, me))); }).map(function (s) {
+    var o = clean_(s); o.IsOpen = surveyOpen_(s, t); o.Answered = !!(done[s.SurveyID] || {})[user.empId];
+    if (hr && !req.mine) { var elig = act.filter(function (e) { return surveyAudience_(s, e); }); o.Eligible = elig.length; o.Responses = elig.filter(function (e) { return (done[s.SurveyID] || {})[e.EmpID]; }).length; }
+    else delete o.FormURL;
+    return o;
+  }).sort(function (a, b) { return String(a.Closes || '9') < String(b.Closes || '9') ? -1 : 1; });
+}
+function saveSurvey_(req, user) {
+  var x = req.survey || {}, cur = x.SurveyID ? rows_('Surveys').filter(function (s) { return s.SurveyID === x.SurveyID; })[0] : null;
+  if (x.SurveyID && !cur) fail_('Survey not found.');
+  if (req.status && cur) { if (DROPDOWNS.Surveys.Status.indexOf(req.status) < 0) fail_('Bad status.'); update_('Surveys', cur, { Status: req.status }); return { Status: req.status }; }
+  var url = String(x.FormURL || '').trim();
+  if (!/^https:\/\/docs\.google\.com\/forms\/d\/(?!e\/)/.test(url)) fail_('Paste the Form’s edit link: open the Form in Google Forms and copy the address bar (it has /forms/d/… and /edit). The “Send” link won’t work.');
+  var title = String(x.Title || '').trim(), form;
+  try { form = FormApp.openByUrl(url); } catch (e1) { if (e1 && e1.server) throw e1; fail_('Can’t open that Form. Make sure it belongs to, or is shared for editing with, the Google account that owns the HR Sheet.'); }
+  if (!title) title = form.getTitle();
+  if (isIso_(x.Opens) && isIso_(x.Closes) && x.Opens > x.Closes) fail_('The closing date is before the opening date.');
+  var row = { Title: title.slice(0, 120), Description: String(x.Description || '').slice(0, 500), FormURL: url, Opens: isIso_(x.Opens) ? x.Opens : today_(), Closes: isIso_(x.Closes) ? x.Closes : '',
+    Audience: String(x.Audience || 'All').trim() || 'All', Status: DROPDOWNS.Surveys.Status.indexOf(x.Status) >= 0 ? x.Status : 'Open' };
+  if (cur) { update_('Surveys', cur, row); return Object.assign({ SurveyID: cur.SurveyID }, row); }
+  row.SurveyID = id_('SV'); row.CreatedBy = user.empId; row.CreatedAt = now_(); append_('Surveys', [row]); return row;
+}
+function deleteSurvey_(req, user) {
+  var sv = rows_('Surveys').filter(function (s) { return s.SurveyID === req.surveyId; })[0];
+  if (!sv) fail_('Survey not found.');
+  rewrite_('SurveyDone', function (d) { return d.SurveyID !== sv.SurveyID; }, []);
+  rewrite_('Surveys', function (s) { return s.SurveyID !== sv.SurveyID; }, []);
+  logDel_(user, '', 'Survey ' + sv.Title + ' (answers stay in the Google Form)');
+  return true;
+}
+function surveyFor_(id, user) {
+  var sv = rows_('Surveys').filter(function (s) { return s.SurveyID === id; })[0];
+  if (!sv) fail_('Survey not found.');
+  if (!isStaff_(user) && !(surveyOpen_(sv, today_()) && surveyAudience_(sv, emp_(user.empId)))) fail_('This survey isn’t open for you.');
+  return sv;
+}
+var FORM_TYPES_ = ['MULTIPLE_CHOICE', 'CHECKBOX', 'LIST', 'SCALE', 'TEXT', 'PARAGRAPH_TEXT', 'GRID', 'DATE', 'SECTION_HEADER', 'PAGE_BREAK'];
+function surveyForm_(req, user) {
+  var sv = surveyFor_(req.surveyId, user), form = FormApp.openByUrl(sv.FormURL), skipped = 0;
+  var items = form.getItems().map(function (it) {
+    var t = String(it.getType()), o = { id: it.getId(), type: t, title: it.getTitle(), help: it.getHelpText() || '' };
+    if (FORM_TYPES_.indexOf(t) < 0) { skipped++; return null; }
+    if (t === 'PAGE_BREAK' || t === 'SECTION_HEADER') { o.type = 'SECTION'; return o; }
+    var x = t === 'MULTIPLE_CHOICE' ? it.asMultipleChoiceItem() : t === 'CHECKBOX' ? it.asCheckboxItem() : t === 'LIST' ? it.asListItem() : t === 'SCALE' ? it.asScaleItem() : t === 'TEXT' ? it.asTextItem() : t === 'PARAGRAPH_TEXT' ? it.asParagraphTextItem() : t === 'GRID' ? it.asGridItem() : it.asDateItem();
+    o.required = x.isRequired();
+    if (x.getChoices) o.choices = x.getChoices().map(function (c) { return c.getValue(); });
+    if (t === 'SCALE') { o.low = x.getLowerBound(); o.high = x.getUpperBound(); o.lowLabel = x.getLeftLabel() || ''; o.highLabel = x.getRightLabel() || ''; }
+    if (t === 'GRID') { o.rows = x.getRows(); o.cols = x.getColumns(); }
+    return o;
+  }).filter(Boolean);
+  var done = rows_('SurveyDone').some(function (d) { return d.SurveyID === sv.SurveyID && d.EmpID === user.empId; });
+  return { SurveyID: sv.SurveyID, Title: sv.Title, Description: sv.Description || form.getDescription() || '', Closes: sv.Closes, items: items, skipped: skipped, answered: done, publishedUrl: skipped ? form.getPublishedUrl() : '' };
+}
+function submitSurvey_(req, user) {
+  var sv = surveyFor_(req.surveyId, user);
+  if (!surveyOpen_(sv, today_())) fail_('This survey is closed.');
+  if (rows_('SurveyDone').some(function (d) { return d.SurveyID === sv.SurveyID && d.EmpID === user.empId; })) fail_('You already answered this survey. Thank you.');
+  var form = FormApp.openByUrl(sv.FormURL), ans = req.answers || {}, resp = form.createResponse(), n = 0;
+  form.getItems().forEach(function (it) {
+    var t = String(it.getType()), v = ans[it.getId()], x;
+    if (['PAGE_BREAK', 'SECTION_HEADER'].indexOf(t) >= 0 || FORM_TYPES_.indexOf(t) < 0) return;
+    x = t === 'MULTIPLE_CHOICE' ? it.asMultipleChoiceItem() : t === 'CHECKBOX' ? it.asCheckboxItem() : t === 'LIST' ? it.asListItem() : t === 'SCALE' ? it.asScaleItem() : t === 'TEXT' ? it.asTextItem() : t === 'PARAGRAPH_TEXT' ? it.asParagraphTextItem() : t === 'GRID' ? it.asGridItem() : it.asDateItem();
+    var empty = v === undefined || v === null || v === '' || (Array.isArray(v) && !v.filter(function (q) { return q !== '' && q !== null; }).length);
+    if (empty) { if (x.isRequired()) fail_('Answer “' + it.getTitle() + '”.'); return; }
+    var ir = t === 'CHECKBOX' ? x.createResponse([].concat(v).map(String)) : t === 'SCALE' ? x.createResponse(+v) : t === 'GRID' ? x.createResponse([].concat(v).map(function (q) { return q === null ? null : String(q); }))
+      : t === 'DATE' ? x.createResponse(D_(String(v))) : x.createResponse(String(v));
+    resp.withItemResponse(ir); n++;
+  });
+  if (!n) fail_('Answer at least one question.');
+  resp.submit();
+  append_('SurveyDone', [{ SurveyID: sv.SurveyID, EmpID: user.empId, SubmittedAt: now_() }]);
+  return { ok: true };
+}
 function finalWarn_(r) {
   var t = leaveTypes_().filter(function (x) { return x.Code === r.LeaveCode; })[0];
   if (!t || t.Paid) return '';
@@ -2040,12 +2223,23 @@ function openEval_(req, user) {
   return { EvalID: row.EvalID, Evaluator: row.Evaluator, emailed: mail };
 }
 /** What HR has to open: new hires at (or nearing) 90 days, people with a case, and evaluations already opened but not finished. */
+/* Where someone's probation evaluations stand: the first one at 90 days, and a follow-up when an earlier one extended probation. */
+function probNext_(e, evs) {
+  var mine = evs.filter(function (v) { return v.EmpID === e.EmpID && evKind_(v.Type) === 'probation'; })
+    .sort(function (a, b) { return String(a.EvalDate || a.PeriodTo || '') < String(b.EvalDate || b.PeriodTo || '') ? 1 : -1; });
+  if (!mine.length) return { due: addDays_(e.HireDate, 90), follow: false };
+  var last = mine.filter(function (v) { return v.Status === 'Open' || v.Status === 'Draft'; })[0];
+  if (last) return null; // one is being filled in
+  var lx = mine[0];
+  if (lx.Status === 'Final' && lx.Recommendation === 'Extend probation' && isIso_(lx.ExtendTo)) return { due: lx.ExtendTo, follow: true };
+  return null;
+}
 function evalOpenings_(req, user) {
   var t = today_(), evs = rows_('Evaluations').filter(function (v) { return v.EvalID; }), mgr = isMgr_(user);
   var has = function (id, k) { return evs.some(function (v) { return v.EmpID === id && evKind_(v.Type) === k; }); };
   var probation = people_().filter(function (e) { return !e._agency && isActive_(e, t) && /probation/i.test(e.EmploymentStatus) && e.HireDate; }).map(function (e) {
-    var d90 = addDays_(e.HireDate, 90), ev = evs.filter(function (v) { return v.EmpID === e.EmpID && evKind_(v.Type) === 'probation'; })[0];
-    return { EmpID: e.EmpID, Name: name_(e), HireDate: e.HireDate, Day90: d90, State: ev ? ev.Status : d90 <= t ? 'Due' : d90 <= addDays_(t, 14) ? 'Soon' : 'Later', Supervisor: e.SupervisorID ? (function () { try { return name_(emp_(e.SupervisorID)); } catch (x) { return ''; } })() : '' };
+    var d90 = addDays_(e.HireDate, 90), nx = probNext_(e, evs), ev = evs.filter(function (v) { return v.EmpID === e.EmpID && evKind_(v.Type) === 'probation'; })[0], at = nx ? nx.due : d90;
+    return { EmpID: e.EmpID, Name: name_(e), HireDate: e.HireDate, Day90: at, FollowUp: !!(nx && nx.follow), State: !nx ? (ev ? ev.Status : 'Final') : at <= t ? 'Due' : at <= addDays_(t, 14) ? 'Soon' : 'Later', Supervisor: e.SupervisorID ? (function () { try { return name_(emp_(e.SupervisorID)); } catch (x) { return ''; } })() : '' };
   }).sort(function (a, b) { return a.Day90 < b.Day90 ? -1 : 1; });
   var cases = mgr ? uniq_(rows_('Incidents').filter(function (c) { return c.CaseID && c.Stage !== 'Closed'; }).map(function (c) { return c.EmpID; })).map(function (id) {
     var e; try { e = emp_(id); } catch (x) { return null; }
@@ -2104,13 +2298,20 @@ function saveEval_(req, user) {
     s = +s; if (!(s >= 1 && s <= 5)) fail_('Scores must be 1–5.');
     flat[c.Code] = s;
   });
-  var sc2 = scoreEval_(crit, flat), overall = sc2.overall;
+  var sc2 = scoreEval_(crit, flat), overall = sc2.overall, extendTo = '';
+  if (v.Recommendation === 'Extend probation') {
+    if (evKind_(v.Type) !== 'probation') fail_('Extending probation is for a new hire probation evaluation.');
+    var cap = e.HireDate ? addMonths_(e.HireDate, 6) : '';
+    extendTo = String(v.ExtendTo || '');
+    if (!isIso_(extendTo)) { if (status === 'Final') fail_('Pick how long to extend probation.'); extendTo = ''; }
+    else if (cap && extendTo > cap) fail_('Probation can’t run past 6 months. The latest follow-up date is ' + ld_(cap) + '.');
+  }
   var existing = v.EvalID ? rows_('Evaluations').filter(function (x) { return x.EvalID === v.EvalID; })[0] : null;
   if (existing && existing.AcknowledgedAt) fail_('The employee already acknowledged this evaluation. It can’t be edited.');
   var evalId = existing ? existing.EvalID : id_('EV');
   var row = { EvalID: evalId, EmpID: e.EmpID, Type: v.Type, PeriodFrom: v.PeriodFrom || '', PeriodTo: v.PeriodTo || '',
     Evaluator: v.Evaluator || user.name, EvalDate: v.EvalDate, OverallScore: overall, Rating: sc2.rating,
-    Strengths: v.Strengths || '', Improvements: v.Improvements || '', Goals: v.Goals || '', Recommendation: v.Recommendation || '', Status: status,
+    Strengths: v.Strengths || '', Improvements: v.Improvements || '', Goals: v.Goals || '', Recommendation: v.Recommendation || '', ExtendTo: extendTo, Status: status,
     EvaluatorID: existing && existing.EvaluatorID ? existing.EvaluatorID : user.empId, Released: existing && existing.Released === 'Y' ? 'Y' : 'N' };
   if (existing) update_('Evaluations', existing, row); else append_('Evaluations', [row]);
   rewrite_('EvalScores', function (s) { return s.EvalID !== evalId; }, crit.filter(function (c) { return scores[c.Code] && scores[c.Code].score !== ''; })
@@ -2915,6 +3116,7 @@ function home_(req, user) {
     certs: rows_('LeaveRequests').filter(function (r) { return r.EmpID === user.empId && certNeeded_(r, t); }).map(function (r) { return { ReqID: r.ReqID, StartDate: r.StartDate, EndDate: r.EndDate }; }),
     toFill: rows_('Evaluations').filter(function (v) { return v.EvalID && (v.Status === 'Open' || v.Status === 'Draft') && (v.EvaluatorID === user.empId || (!v.EvaluatorID && supOf_(v.EmpID) === user.empId)); })
       .map(function (v) { var n = v.EmpID; try { n = name_(emp_(v.EmpID)); } catch (x) { } return { EvalID: v.EvalID, EmpID: v.EmpID, Name: n, Type: v.Type, Status: v.Status, Direct: supOf_(v.EmpID) === user.empId }; }),
+    surveys: surveys_({ mine: true }, user).filter(function (s) { return !s.Answered; }).map(function (s) { return { SurveyID: s.SurveyID, Title: s.Title, Closes: s.Closes }; }),
     toAck: rows_('Evaluations').filter(function (v) { return v.EmpID === user.empId && v.Status === 'Final' && v.Released === 'Y' && !v.AcknowledgedAt; }).map(function (v) { return { EvalID: v.EvalID, Type: v.Type }; }),
     teamPending: userIsSupervisor_(user.empId) ? rows_('LeaveRequests').filter(function (r) { return r.Status === 'Pending' && supOf_(r.EmpID) === user.empId; }).length : null
   };
@@ -3372,9 +3574,9 @@ function inbox_(req, user) {
       if (due <= addDays_(t, 30)) reg.push(nm[e.EmpID] + ' · ' + (due < t ? 'was due ' : 'due ') + fmt(due));
       C(due, 'Regularization', nm[e.EmpID] + ' reaches ' + probMonths + ' months', 'Decide: regularize or not, before this date', '#/team/person/' + e.EmpID);
       // New hire probation evaluation: HR opens it at 90 days; the To-do drawer warns two weeks ahead.
-      var d90 = addDays_(e.HireDate, 90), opened = evals.some(function (v) { return v.EmpID === e.EmpID && evKind_(v.Type) === 'probation'; });
-      if (!opened && d90 <= addDays_(t, 14)) (d90 <= t ? evDue : evSoon).push(nm[e.EmpID] + ' · 90 days ' + (d90 < t ? 'on ' : d90 === t ? 'today' : 'on ') + (d90 === t ? '' : fmt(d90)));
-      if (!opened) C(d90, 'Evaluation', nm[e.EmpID] + ' reaches 90 days', 'Open the new hire probation evaluation', '#/team/openeval');
+      var nx = probNext_(e, evals.filter(function (v) { return v.EvalID; }));
+      if (nx && nx.due <= addDays_(t, 14)) (nx.due <= t ? evDue : evSoon).push(nm[e.EmpID] + (nx.follow ? ' · follow-up ' : ' · 90 days ') + (nx.due === t ? 'today' : (nx.due < t ? 'was ' : '') + fmt(nx.due)));
+      if (nx) C(nx.due, 'Evaluation', nm[e.EmpID] + (nx.follow ? ' · probation follow-up' : ' reaches 90 days'), 'Open the new hire probation evaluation', '#/team/openeval');
     });
     var noReg = act.filter(function (e) { return /^regular/i.test(String(e.EmploymentStatus || '')) && !e.RegularizationDate; });
     if (noReg.length) F('low', 'People', plural(noReg.length, 'regular employee') + ' with no regularization date', 'Leave counts from an assumed date (hire + ' + probMonths + ' months). Enter the real date under Employment → Edit to be exact.', '#/team/people', 'Open',
@@ -3388,7 +3590,7 @@ function inbox_(req, user) {
     var noHire = act.filter(function (e) { return !e.HireDate; });
     if (noHire.length) F('med', 'People', plural(noHire.length, 'person', 'people') + ' with no hire date', 'Tenure, anniversaries and leave can’t be exact without it.', '#/team/people', 'Open', noHire.map(function (e) { return nm[e.EmpID]; }));
     if (reg.length) F(reg.some(function (x) { return x.indexOf('was due') >= 0; }) ? 'high' : 'med', 'People', plural(reg.length, 'regularization') + ' due within 30 days', 'Probation can’t legally run past 6 months. Decide and record it.', '#/team/openeval', 'Review', reg);
-    if (evDue.length) F('high', 'People', plural(evDue.length, 'new hire probation evaluation') + ' to open', 'They’ve reached 90 days. Open it so their supervisor can fill it in.', '#/team/openeval', 'Open', evDue);
+    if (evDue.length) F('high', 'People', plural(evDue.length, 'new hire probation evaluation') + ' to open', 'They’ve reached 90 days, or the date an earlier evaluation extended probation to. Open it so their supervisor can fill it in.', '#/team/openeval', 'Open', evDue);
     if (evSoon.length) F('low', 'People', plural(evSoon.length, 'probation evaluation') + ' coming up', 'They reach 90 days within two weeks.', '#/team/openeval', 'See', evSoon);
     var toRelease = evals.filter(function (v) { return v.Status === 'Final' && v.Released === 'N' && nm[v.EmpID]; });
     if (toRelease.length) F('med', 'People', plural(toRelease.length, 'finished evaluation') + ' not released yet', 'The employee can’t see it until the manager or HR releases it.', '#/team/reviews', 'Release', toRelease.map(function (v) { return nm[v.EmpID] + ' · ' + v.Type; }));
@@ -3401,6 +3603,17 @@ function inbox_(req, user) {
     // ---- Onboarding, records, cases, hiring
     var tk = tasks_({ all: true }, user), tkOver = tk.filter(function (x) { return x.Overdue; });
     if (tkOver.length) F('med', 'People', plural(tkOver.length, 'onboarding/offboarding task') + ' overdue', '', '#/team/checklists', 'Open', tkOver.map(function (x) { return x.Name + ' · ' + x.Item; }));
+    // ---- Employee requests waiting on HR
+    var rqOpen = rows_('Requests').filter(function (r) { return r.Status === 'Open' && nm[r.EmpID]; });
+    if (rqOpen.length) F(rqOpen.some(function (r) { return days(String(r.FiledAt).slice(0, 10), t) >= 3; }) ? 'high' : 'med', 'People', plural(rqOpen.length, 'employee request') + ' waiting', 'Certificates, payslip copies and other requests. The employee is emailed when you mark one done.', '#/team/requests', 'Open', rqOpen.map(function (r) { return nm[r.EmpID] + ' · ' + r.Type; }));
+    // ---- 201 files with something missing
+    if (rows_('RequiredDocs').length) { var f201 = act.filter(function (e) { return !e._agency; }).map(function (e) { return file201Of_(e, t); }).filter(function (f) { return f.Done < f.Total; });
+      if (f201.length) F('low', 'Records', plural(f201.length, 'person', 'people') + ' with an incomplete 201 file', 'Documents and ID numbers listed in the RequiredDocs tab.', '#/team/records', 'Review', f201.map(function (f) { return f.Name + ' · ' + (f.Total - f.Done) + ' missing'; })); }
+    // ---- Surveys closing soon
+    rows_('Surveys').filter(function (s) { return surveyOpen_(s, t) && isIso_(s.Closes) && s.Closes <= addDays_(t, 3); }).forEach(function (s) {
+      var elig = act.filter(function (e) { return !e._agency && !noLogin_(e) && surveyAudience_(s, e); }), got = rows_('SurveyDone').filter(function (d) { return d.SurveyID === s.SurveyID; }).length;
+      if (got < elig.length) F('med', 'People', 'Survey “' + s.Title + '” closes ' + fmt(s.Closes), got + ' of ' + elig.length + ' answered so far.', '#/team/surveys', 'See', []);
+    });
     // ---- Assigned courses past their due date
     var cmap = courseMap_(), trOver = rows_('TrainingPlan').filter(function (x) { return nm[x.EmpID] && trainingItem_(x, cmap, t).Overdue; });
     if (trOver.length) F('med', 'Training', plural(trOver.length, 'assigned course') + ' overdue', 'Mark them Completed, move the due date, or Waive them.', '#/team/training', 'Open', trOver.map(function (x) { return nm[x.EmpID] + ' · ' + ((cmap[x.CourseID] || {}).Title || x.CourseID) + ' · due ' + fmt(x.DueDate); }));
@@ -3732,6 +3945,10 @@ function seedDefaults_() {
     ['Offboarding', 'Exit interview', 'HR', 0], ['Offboarding', 'Disable People Hub access', 'HR', 0], ['Offboarding', 'Certificate of employment issued', 'HR', 3],
     ['Offboarding', 'Final pay computed and released', 'Accounting', 30], ['Offboarding', 'BIR 2316 issued', 'HR', 30]
   ].map(function (r, i) { return { Type: r[0], Item: r[1], Owner: r[2], DueDays: r[3], AppliesTo: 'All', Order: i + 1 }; }));
+  if (!rows_('RequiredDocs').length) append_('RequiredDocs', [
+    ['Employment contract', 'All'], ['NBI clearance', 'All'], ['Barangay clearance', 'All'], ['Medical certificate', 'All'], ['Birth certificate (PSA)', 'All'], ['Resume', 'All'],
+    ['Health card', 'Merchandiser, Roving Merchandiser']
+  ].map(function (r) { return { DocType: r[0], AppliesTo: r[1], Notes: 'Starter list. Edit to match your 201 file requirements.' }; }));
   if (!rows_('EvalCriteria').some(function (c) { return /new hire probation/i.test(String(c.Types || '')); })) append_('EvalCriteria', [
     ['PB-JOB', 'Job Knowledge', 'Knows and understands the nature of his job and its relation to other jobs; displays technical proficiency and mastery of work.', 'I. Performance factors'],
     ['PB-PROD', 'Productivity', 'Completes large amount of work; makes an outstanding contribution to the team’s productivity levels.', 'I. Performance factors'],

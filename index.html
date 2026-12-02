@@ -686,6 +686,19 @@ html[data-theme=dark] .wk i.ok{color:#9fdcb3}html[data-theme=dark] .wk i.short{c
 .add.quiet:hover i{background:var(--green);color:var(--white)}
 #mForm .grid.g4{grid-template-columns:repeat(2,minmax(0,1fr))}
 .lv-acts{line-height:1.9}
+.f201 li{padding:12px 0}.f201-ok,.f201-no{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;flex:none;font:800 13px var(--mont)}
+.f201-ok{background:var(--g50,#e8f6ec);color:var(--g700)}.f201-ok svg{width:14px;height:14px}.f201-no{border:2px dashed var(--b100);color:var(--red700)}
+.sv .sv-intro{font-size:16px;line-height:1.6;margin:0 0 4px}
+.sv-q{display:grid;gap:12px;padding:24px 0;border-top:1px solid var(--silver)}.sv-q:first-of-type{border-top:0}
+.sv-q-h b{display:block;font:700 17px/1.4 var(--mont);color:var(--carbon)}.sv-q-h>span{display:block;margin-top:4px;color:var(--muted);font-size:14px}.sv-req{color:var(--red)}
+.sv-sec{padding:28px 0 4px;border-top:2px solid var(--blue)}.sv-sec h3{margin:0;font:800 20px var(--mont);color:var(--blue)}
+.sv-scale{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.sv-scale .scale{flex:1;min-width:240px}.sv-scale small{color:var(--muted);font-size:13px}
+.sv-multi span::before{border-radius:4px}
+.sv-grid{width:100%;border-collapse:collapse}.sv-grid th{background:none;color:var(--muted);text-align:center}.sv-grid td{padding:10px;border-top:1px solid var(--silver);text-align:center}.sv-grid td:first-child{text-align:left;font-weight:600}
+.coe{font:15px/1.75 Georgia,'Times New Roman',serif;color:#111;max-width:640px;margin:0 auto;padding:40px 24px}
+.coe-head{display:flex;align-items:center;gap:16px;border-bottom:4px solid #10213B;padding-bottom:16px;margin-bottom:40px}.coe-head img{width:96px}.coe-head b{display:block;font:800 18px var(--mont);color:#10213B}.coe-head span{font:13px var(--os);color:#555}
+.coe h1{text-align:center;font:800 22px var(--mont);letter-spacing:.12em;text-transform:uppercase;color:#10213B;margin:0 0 32px}
+.coe p{text-indent:40px;margin:0 0 18px;text-align:justify}.coe-sign{margin-top:72px;display:grid;justify-items:start;gap:2px}.coe-line{width:260px;border-top:1px solid #111;margin-bottom:6px}.coe-sign span{font-size:14px;color:#444}
 .link.danger{color:var(--red700)}html[data-theme=dark] .link.danger{color:#f08a84}
 .cc-d{display:flex;gap:16px;padding:14px 0;border-bottom:1px solid var(--silver)}.cc-d:last-child{border-bottom:0}
 .cc-date{flex:none;width:56px;display:grid;justify-items:center;padding:6px 0;border-radius:12px;background:var(--b50);color:var(--blue);font:700 10px/1.3 var(--mont);letter-spacing:.12em;text-transform:uppercase}
@@ -1256,14 +1269,14 @@ const CORE = (() => {
     return f.replace(/'([^']*)'/g, '\u0001$1\u0001').replace('yyyy', p.year).replace('yy', p.year.slice(2)).replace('MM', p.month).replace('dd', p.day)
       .replace('HH', p.hour).replace(/\bh\b/, String(h12)).replace('mm', p.minute).replace('ss', p.second).replace(/\ba\b/, ap).replace(/\u0001/g, '');
   };
-  const SERVER_READS = { bundle: 1, sync: 1, logout: 1, docs: 1, doc: 1, medCert: 1 }; // Drive files live on Google
+  const SERVER_READS = { bundle: 1, sync: 1, logout: 1, docs: 1, doc: 1, medCert: 1, surveyForm: 1 }; // Drive files live on Google
   const SERVER = () => { const e = new Error('server'); e.server = true; throw e; };
   const Session = { getScriptTimeZone: () => 'Asia/Manila' };
   const Utilities = { formatDate: fmtDate, getUuid: () => String(Math.random()).slice(2), computeDigest: SERVER, base64Encode: SERVER, DigestAlgorithm: {}, Charset: {} };
   const noCache = { get: () => null, put() { }, getAll: () => ({}), putAll() { }, remove() { }, removeAll() { } };
   const CacheService = { getScriptCache: () => noCache };
   const PropertiesService = { getScriptProperties: () => ({ getProperty: () => null, getProperties: () => ({}), setProperty: SERVER, setProperties: SERVER, deleteProperty: SERVER }) };
-  const SpreadsheetApp = { getActive: SERVER, getUi: SERVER }, DriveApp = { getFolderById: SERVER, getFileById: SERVER }, CalendarApp = { getCalendarById: SERVER };
+  const SpreadsheetApp = { getActive: SERVER, getUi: SERVER }, DriveApp = { getFolderById: SERVER, getFileById: SERVER }, CalendarApp = { getCalendarById: SERVER }, FormApp = { openByUrl: SERVER, openById: SERVER };
   const MailApp = { sendEmail: SERVER, getRemainingDailyQuota: () => 100 }, GmailApp = { sendEmail: SERVER }, LockService = { getScriptLock: SERVER };
   const ScriptApp = { getProjectTriggers: SERVER, newTrigger: SERVER }, ContentService = { createTextOutput: SERVER, MimeType: {} }, Logger = { log() { } };
 /**
@@ -1316,7 +1329,7 @@ var SCHEMA = {
     'WithholdingTax', 'OtherDeductions', 'NetPay', 'SSS_ER', 'SSS_EC', 'PhilHealth_ER', 'PagIBIG_ER', 'Lines', 'Warnings'],
   EvalCriteria: ['Code', 'Criterion', 'Description', 'Weight', 'Section', 'Types'],
   Evaluations: ['EvalID', 'EmpID', 'Type', 'PeriodFrom', 'PeriodTo', 'Evaluator', 'EvalDate', 'OverallScore', 'Rating',
-    'Strengths', 'Improvements', 'Goals', 'Recommendation', 'Status', 'AcknowledgedAt', 'EmployeeComment', 'EvaluatorID', 'Released', 'ReleasedAt', 'ReleasedBy'],
+    'Strengths', 'Improvements', 'Goals', 'Recommendation', 'Status', 'AcknowledgedAt', 'EmployeeComment', 'EvaluatorID', 'Released', 'ReleasedAt', 'ReleasedBy', 'ExtendTo'],
   EvalScores: ['EvalID', 'Code', 'Score', 'Comment'],
   EvalPeriods: ['PeriodID', 'Name', 'Type', 'Opens', 'Closes', 'Locked', 'Notes', 'UpdatedBy', 'UpdatedAt'],
   PeerReviews: ['PeerID', 'EvalID', 'EmpID', 'ReviewerID', 'Status', 'RequestedAt', 'RequestedBy', 'SubmittedAt', 'Strengths', 'Improvements'],
@@ -1336,12 +1349,16 @@ var SCHEMA = {
   DocRecords: ['DocID', 'EmpID', 'DocType', 'Number', 'IssueDate', 'ExpiryDate', 'FileURL', 'Notes'],
   Openings: ['OpeningID', 'Position', 'Department', 'Location', 'Headcount', 'Status', 'OpenedDate', 'Owner', 'Notes'],
   Candidates: ['CandID', 'OpeningID', 'Name', 'Mobile', 'Email', 'Source', 'Stage', 'AppliedDate', 'UpdatedAt', 'ResumeURL', 'Rating', 'EmpID', 'Notes'],
+  Requests: ['RequestID', 'EmpID', 'Type', 'Details', 'Status', 'FiledAt', 'HandledBy', 'HandledAt', 'Response', 'DocURL'],
+  RequiredDocs: ['DocType', 'AppliesTo', 'Notes'],
+  Surveys: ['SurveyID', 'Title', 'Description', 'FormURL', 'Opens', 'Closes', 'Audience', 'Status', 'CreatedBy', 'CreatedAt'],
+  SurveyDone: ['SurveyID', 'EmpID', 'SubmittedAt'],
   Incidents: ['CaseID', 'EmpID', 'IncidentDate', 'Category', 'Description', 'Stage', 'NTEDate', 'ExplanationDue', 'ExplanationDate', 'HearingDate',
     'Decision', 'DecisionDate', 'SuspensionDays', 'FileURL', 'Notes', 'CreatedBy', 'UpdatedAt']
 };
 
 // Columns kept as plain text so Sheets never turns "0012" into 12, an SSS number into 1.2E+10, or "08:00" into a time.
-var TEXT_COLS = { ModuleID: 1, ParentID: 1, RecID: 1, PersonID: 1, TrainerID: 1, MerchID: 1, CoordinatorID: 1, StoreCode: 1, RosterID: 1, TaskID: 1, DocID: 1, OpeningID: 1, CandID: 1, CaseID: 1, Days: 1, Number: 1, EmpID: 1, ReqID: 1, RunID: 1, EvalID: 1, ItemID: 1, CourseID: 1, Code: 1, LeaveCode: 1, SupervisorID: 1,
+var TEXT_COLS = { RequestID: 1, SurveyID: 1, ModuleID: 1, ParentID: 1, RecID: 1, PersonID: 1, TrainerID: 1, MerchID: 1, CoordinatorID: 1, StoreCode: 1, RosterID: 1, TaskID: 1, DocID: 1, OpeningID: 1, CandID: 1, CaseID: 1, Days: 1, Number: 1, EmpID: 1, ReqID: 1, RunID: 1, EvalID: 1, ItemID: 1, CourseID: 1, Code: 1, LeaveCode: 1, SupervisorID: 1,
   TIN: 1, SSS: 1, PhilHealth: 1, PagIBIG: 1, Mobile: 1, EmergencyPhone: 1, TimeIn: 1, TimeOut: 1,
   ShiftStart: 1, ShiftEnd: 1, WorkDays: 1, PasswordHash: 1, PasswordSalt: 1, Lines: 1, Thumb: 1, Photo: 1 };
 var TIME_COLS = { TimeIn: 1, TimeOut: 1, ShiftStart: 1, ShiftEnd: 1 };
@@ -1364,7 +1381,9 @@ var DROPDOWNS = {
   ChecklistItems: { Type: ['Onboarding', 'Offboarding'], Owner: ['HR', 'Supervisor', 'Employee', 'Accounting', 'IT'] },
   PeerReviews: { Status: ['Requested', 'Submitted', 'Declined', 'Closed'] },
   Tasks: { Status: ['Open', 'Done', 'N/A'], Type: ['Onboarding', 'Offboarding'] },
-  DocRecords: { DocType: ['Employment contract', 'NBI clearance', 'Police clearance', 'Barangay clearance', 'Medical certificate', 'Health card', 'Store ID / gate pass', 'Driver’s license', 'Training certificate', 'Other'] },
+  DocRecords: { DocType: ['Employment contract', 'NBI clearance', 'Police clearance', 'Barangay clearance', 'Medical certificate', 'Health card', 'Birth certificate (PSA)', 'Resume', 'Diploma or transcript', '2x2 ID photo', 'Store ID / gate pass', 'Driver’s license', 'Training certificate', 'Other'] },
+  Requests: { Status: ['Open', 'Done', 'Rejected', 'Cancelled'], Type: ['Certificate of employment', 'Payslip copy', 'BIR 2316', 'Company ID replacement', 'Other'] },
+  Surveys: { Status: ['Draft', 'Open', 'Closed'] },
   Openings: { Status: ['Open', 'On hold', 'Filled', 'Cancelled'] },
   Candidates: { Stage: ['Applied', 'Screening', 'Interview', 'Offer', 'Hired', 'Rejected', 'Withdrawn'], Source: ['Referral', 'Walk-in', 'Job board', 'Facebook', 'Agency', 'Other'] },
   Incidents: { Stage: ['Reported', 'NTE issued', 'Explanation received', 'Hearing', 'Decided', 'Closed'], Category: ['Attendance', 'Conduct', 'Performance', 'Policy', 'Safety', 'Store complaint', 'Other'],
@@ -1510,6 +1529,17 @@ var ACTIONS = {
   evals: A_(evals_),
   evalCriteria: A_(evalCriteria_),
   reopenLeave: A_(reopenLeave_, { write: true }),
+  requests: A_(requests_),
+  fileRequest: A_(fileRequest_, { write: true }),
+  handleRequest: A_(handleRequest_, { write: true }),
+  deleteRequest: A_(deleteRequest_, { role: 'Manager', write: true }),
+  coe: A_(coe_, { role: 'HR' }),
+  file201: A_(file201_, { role: 'HR' }),
+  surveys: A_(surveys_),
+  saveSurvey: A_(saveSurvey_, { role: 'HR', write: true }),
+  deleteSurvey: A_(deleteSurvey_, { role: 'Manager', write: true }),
+  surveyForm: A_(surveyForm_),
+  submitSurvey: A_(submitSurvey_, { write: true }),
   deleteLeave: A_(deleteLeave_, { role: 'Manager', write: true }),
   deleteEval: A_(deleteEval_, { write: true }),
   withdrawPeer: A_(withdrawPeer_, { write: true }),
@@ -1706,7 +1736,7 @@ function scope_(user) {
 var EV_META = ['EvalID', 'EmpID', 'Type', 'PeriodFrom', 'PeriodTo', 'EvalDate', 'Status', 'Released', 'ReleasedAt', 'AcknowledgedAt', 'EvaluatorID'];
 var DIR_COLS = ['EmpID', 'FirstName', 'MiddleName', 'LastName', 'SupervisorID', 'PortalRole', 'EmploymentStatus', 'HireDate', 'SeparationDate'];
 var TEAM_HIDE = ['TIN', 'SSS', 'PhilHealth', 'PagIBIG', 'BankName', 'BankAccount', 'Address', 'EmergencyContact', 'EmergencyPhone', 'Notes'];
-var EVERYONE_TABS = { LeaveTypes: 1, Holidays: 1, EvalCriteria: 1, EvalPeriods: 1, TaxTable: 1, Settings: 1, Courses: 1, ChecklistItems: 1, Stores: 1, ProductModules: 1 };
+var EVERYONE_TABS = { RequiredDocs: 1, LeaveTypes: 1, Holidays: 1, EvalCriteria: 1, EvalPeriods: 1, TaxTable: 1, Settings: 1, Courses: 1, ChecklistItems: 1, Stores: 1, ProductModules: 1 };
 function blankCols_(o, cols) { cols.forEach(function (k) { if (k in o) o[k] = ''; }); return o; }
 function keepCols_(o, cols) { var x = { _row: o._row }; cols.forEach(function (k) { if (k in o) x[k] = o[k]; }); return x; }
 /** One tab, cut down to what this person may see. Rows keep their sheet row number (_row) so saves can patch them. */
@@ -1767,6 +1797,11 @@ function scopeTab_(name, c) {
         if (r >= 4) out.push(o); return;
       case 'Openings': case 'Candidates':
         if (r >= 3) out.push(o); return;
+      case 'Requests': case 'SurveyDone':
+        if (r >= 3 || id === c.me) out.push(o); return;
+      case 'Surveys':
+        if (r >= 3) return out.push(o);
+        if (o.Status === 'Open') out.push(blankCols_(o, ['FormURL', 'CreatedBy'])); return;
       default:
         if (r >= 4) out.push(o);
     }
@@ -2656,6 +2691,167 @@ function deleteRun_(req, user) {
   logDel_(user, '', 'Payroll draft ' + r.PeriodStart + ' to ' + r.PeriodEnd + ' (' + r.Type + ')');
   return true;
 }
+/* ---------- Employee requests: certificate of employment, payslip copy, 2316, ID replacement. HR works them like a queue. ---------- */
+function requests_(req, user) {
+  var hr = isStaff_(user), names = {}; people_().forEach(function (p) { names[p.EmpID] = name_(p); });
+  return rows_('Requests').filter(function (r) { return r.RequestID && (hr && !req.mine ? true : r.EmpID === user.empId); })
+    .map(function (r) { var o = clean_(r); o.Name = names[r.EmpID] || r.EmpID; o.HandledByName = names[r.HandledBy] || ''; return o; })
+    .sort(function (a, b) { return a.FiledAt < b.FiledAt ? 1 : -1; });
+}
+function fileRequest_(req, user) {
+  var type = String(req.type || ''), d = String(req.details || '').trim();
+  if (DROPDOWNS.Requests.Type.indexOf(type) < 0) fail_('Pick what you need.');
+  if ((type === 'Certificate of employment' || type === 'Other') && !d) fail_(type === 'Other' ? 'Say what you need.' : 'Say what the certificate is for, e.g. a bank loan.');
+  var e = emp_(user.empId);
+  if (rows_('Requests').some(function (r) { return r.EmpID === e.EmpID && r.Type === type && r.Status === 'Open' && type !== 'Other'; })) fail_('You already have an open request for this. HR is on it.');
+  var row = { RequestID: id_('RQ'), EmpID: e.EmpID, Type: type, Details: d.slice(0, 500), Status: 'Open', FiledAt: now_() };
+  append_('Requests', [row]);
+  return row;
+}
+function handleRequest_(req, user) {
+  var r = rows_('Requests').filter(function (x) { return x.RequestID === req.requestId; })[0];
+  if (!r) fail_('Request not found.');
+  var st = String(req.status || '');
+  if (st === 'Cancelled') {
+    if (r.EmpID !== user.empId && !isStaff_(user)) fail_('You can only cancel your own requests.');
+    if (r.Status !== 'Open') fail_('Only an open request can be cancelled.');
+    update_('Requests', r, { Status: 'Cancelled', HandledBy: user.empId, HandledAt: now_() }); return { Status: 'Cancelled' };
+  }
+  if (!isStaff_(user)) fail_('Only HR can do that.');
+  if (st === 'Open') { if (r.Status === 'Open') fail_('It’s already open.'); update_('Requests', r, { Status: 'Open', HandledBy: '', HandledAt: '' }); return { Status: 'Open' }; }
+  if (st !== 'Done' && st !== 'Rejected') fail_('Bad status.');
+  if (r.Status !== 'Open') fail_('This request is already ' + String(r.Status).toLowerCase() + '. Reopen it first.');
+  var resp = String(req.response || '').trim(), url = String(req.docUrl || '').trim();
+  if (st === 'Rejected' && !resp) fail_('Say why it can’t be done.');
+  if (url && !/^https:\/\//.test(url)) fail_('The link should start with https://');
+  update_('Requests', r, { Status: st, HandledBy: user.empId, HandledAt: now_(), Response: resp.slice(0, 500), DocURL: url });
+  var e; try { e = emp_(r.EmpID); } catch (x) { }
+  var mail = e ? notify_(e, 'Your ' + r.Type.toLowerCase() + ' request ' + (st === 'Done' ? 'is done' : 'can’t be done'),
+    'Hi ' + e.FirstName + ',<br><br>Your request for a <b>' + r.Type.toLowerCase() + '</b>' + (st === 'Done' ? ' is done.' : ' can’t be done.') + (resp ? '<br>' + (st === 'Done' ? 'Note' : 'Reason') + ': ' + resp.replace(/</g, '&lt;') : '') + (url ? '<br><a href="' + url + '">Open the file</a>' : '')) : '';
+  return { Status: st, emailed: mail };
+}
+function deleteRequest_(req, user) {
+  var r = rows_('Requests').filter(function (x) { return x.RequestID === req.requestId; })[0];
+  if (!r) fail_('Request not found.');
+  rewrite_('Requests', function (x) { return x.RequestID !== r.RequestID; }, []);
+  logDel_(user, r.EmpID, 'Request ' + r.Type + ' (' + r.Status + ')');
+  return true;
+}
+/** What a certificate of employment needs, from the employee's record. */
+function coe_(req, user) {
+  var r = rows_('Requests').filter(function (x) { return x.RequestID === req.requestId; })[0];
+  if (!r) fail_('Request not found.');
+  var e = emp_(r.EmpID), s2 = summary_(e, false), me = {}; try { me = summary_(emp_(user.empId), false); } catch (x) { }
+  return { company: S_('CompanyName') || 'Acacia Home Builders Corporation', address: S_('CompanyAddress') || '', name: name_(e), sex: e.Sex || '', position: s2.Position || '', department: s2.Department || '',
+    hireDate: e.HireDate || '', separationDate: e.SeparationDate || '', status: e.EmploymentStatus || '', purpose: r.Details || '', signatory: user.name, signatoryPosition: me.Position || 'Human Resources', today: today_() };
+}
+/* ---------- 201 file: the documents each person should have on file (RequiredDocs tab), against what's in Records. ---------- */
+function reqDocsFor_(e) {
+  var s2 = summary_(e, false), keys = [s2.Level, s2.Department, s2.Position, e.EmploymentStatus].map(function (x) { return String(x || '').trim().toLowerCase(); });
+  return rows_('RequiredDocs').filter(function (d) { if (!d.DocType) return false; var a = String(d.AppliesTo || 'All').split(',').map(function (x) { return x.trim().toLowerCase(); });
+    return a.indexOf('all') >= 0 || a.some(function (x) { return x && keys.indexOf(x) >= 0; }); });
+}
+function file201Of_(e, t) {
+  var recs = rows_('DocRecords').filter(function (r) { return r.EmpID === e.EmpID; }), items = [];
+  reqDocsFor_(e).forEach(function (d) {
+    var have = recs.filter(function (r) { return r.DocType === d.DocType; }).sort(function (a, b) { return String(a.ExpiryDate || '9') < String(b.ExpiryDate || '9') ? 1 : -1; })[0];
+    items.push({ Item: d.DocType, Kind: 'doc', State: !have ? 'Missing' : have.ExpiryDate && have.ExpiryDate < t ? 'Expired' : 'On file', DocID: have ? have.DocID : '', Date: have ? (have.IssueDate || '') : '', Expiry: have ? (have.ExpiryDate || '') : '' });
+  });
+  [['TIN', 'TIN'], ['SSS', 'SSS number'], ['PhilHealth', 'PhilHealth number'], ['PagIBIG', 'Pag-IBIG number']].forEach(function (x) { items.push({ Item: x[1], Kind: 'id', Field: x[0], State: String(e[x[0]] || '').trim() ? 'On file' : 'Missing' }); });
+  var ok = items.filter(function (i) { return i.State === 'On file'; }).length;
+  return { EmpID: e.EmpID, Name: name_(e), Items: items, Done: ok, Total: items.length, Pct: items.length ? Math.round(ok / items.length * 100) : 100 };
+}
+function file201_(req, user) {
+  var t = today_();
+  if (req.empId) return file201Of_(emp_(req.empId), t);
+  return people_().filter(function (e) { return !e._agency && isActive_(e, t); }).map(function (e) { var f = file201Of_(e, t); f.Missing = f.Items.filter(function (i) { return i.State !== 'On file'; }).map(function (i) { return i.Item + (i.State === 'Expired' ? ' (expired)' : ''); }); delete f.Items; return f; })
+    .sort(function (a, b) { return a.Pct - b.Pct || (a.Name < b.Name ? -1 : 1); });
+}
+/* ---------- Surveys: the questions come from a Google Form and the answers go back into it, so the Form's own responses sheet keeps working.
+   The hub only records that a person answered (SurveyDone), never what they answered. ---------- */
+function surveyAudience_(sv, e) {
+  var a = String(sv.Audience || 'All').split(',').map(function (x) { return x.trim().toLowerCase(); }).filter(Boolean);
+  if (!a.length || a.indexOf('all') >= 0) return true;
+  var s2 = summary_(e, false); return [s2.Department, s2.Level, s2.Position].some(function (x) { return x && a.indexOf(String(x).toLowerCase()) >= 0; });
+}
+function surveyOpen_(sv, t) { return sv.Status === 'Open' && (!isIso_(sv.Opens) || sv.Opens <= t) && (!isIso_(sv.Closes) || sv.Closes >= t); }
+function surveys_(req, user) {
+  var t = today_(), me = emp_(user.empId), done = {}, hr = isStaff_(user);
+  rows_('SurveyDone').forEach(function (d) { (done[d.SurveyID] = done[d.SurveyID] || {})[d.EmpID] = d.SubmittedAt; });
+  var act = people_().filter(function (e) { return !e._agency && isActive_(e, t) && !noLogin_(e); });
+  return rows_('Surveys').filter(function (s) { return s.SurveyID && (hr && !req.mine || (surveyOpen_(s, t) && surveyAudience_(s, me))); }).map(function (s) {
+    var o = clean_(s); o.IsOpen = surveyOpen_(s, t); o.Answered = !!(done[s.SurveyID] || {})[user.empId];
+    if (hr && !req.mine) { var elig = act.filter(function (e) { return surveyAudience_(s, e); }); o.Eligible = elig.length; o.Responses = elig.filter(function (e) { return (done[s.SurveyID] || {})[e.EmpID]; }).length; }
+    else delete o.FormURL;
+    return o;
+  }).sort(function (a, b) { return String(a.Closes || '9') < String(b.Closes || '9') ? -1 : 1; });
+}
+function saveSurvey_(req, user) {
+  var x = req.survey || {}, cur = x.SurveyID ? rows_('Surveys').filter(function (s) { return s.SurveyID === x.SurveyID; })[0] : null;
+  if (x.SurveyID && !cur) fail_('Survey not found.');
+  if (req.status && cur) { if (DROPDOWNS.Surveys.Status.indexOf(req.status) < 0) fail_('Bad status.'); update_('Surveys', cur, { Status: req.status }); return { Status: req.status }; }
+  var url = String(x.FormURL || '').trim();
+  if (!/^https:\/\/docs\.google\.com\/forms\/d\/(?!e\/)/.test(url)) fail_('Paste the Form’s edit link: open the Form in Google Forms and copy the address bar (it has /forms/d/… and /edit). The “Send” link won’t work.');
+  var title = String(x.Title || '').trim(), form;
+  try { form = FormApp.openByUrl(url); } catch (e1) { if (e1 && e1.server) throw e1; fail_('Can’t open that Form. Make sure it belongs to, or is shared for editing with, the Google account that owns the HR Sheet.'); }
+  if (!title) title = form.getTitle();
+  if (isIso_(x.Opens) && isIso_(x.Closes) && x.Opens > x.Closes) fail_('The closing date is before the opening date.');
+  var row = { Title: title.slice(0, 120), Description: String(x.Description || '').slice(0, 500), FormURL: url, Opens: isIso_(x.Opens) ? x.Opens : today_(), Closes: isIso_(x.Closes) ? x.Closes : '',
+    Audience: String(x.Audience || 'All').trim() || 'All', Status: DROPDOWNS.Surveys.Status.indexOf(x.Status) >= 0 ? x.Status : 'Open' };
+  if (cur) { update_('Surveys', cur, row); return Object.assign({ SurveyID: cur.SurveyID }, row); }
+  row.SurveyID = id_('SV'); row.CreatedBy = user.empId; row.CreatedAt = now_(); append_('Surveys', [row]); return row;
+}
+function deleteSurvey_(req, user) {
+  var sv = rows_('Surveys').filter(function (s) { return s.SurveyID === req.surveyId; })[0];
+  if (!sv) fail_('Survey not found.');
+  rewrite_('SurveyDone', function (d) { return d.SurveyID !== sv.SurveyID; }, []);
+  rewrite_('Surveys', function (s) { return s.SurveyID !== sv.SurveyID; }, []);
+  logDel_(user, '', 'Survey ' + sv.Title + ' (answers stay in the Google Form)');
+  return true;
+}
+function surveyFor_(id, user) {
+  var sv = rows_('Surveys').filter(function (s) { return s.SurveyID === id; })[0];
+  if (!sv) fail_('Survey not found.');
+  if (!isStaff_(user) && !(surveyOpen_(sv, today_()) && surveyAudience_(sv, emp_(user.empId)))) fail_('This survey isn’t open for you.');
+  return sv;
+}
+var FORM_TYPES_ = ['MULTIPLE_CHOICE', 'CHECKBOX', 'LIST', 'SCALE', 'TEXT', 'PARAGRAPH_TEXT', 'GRID', 'DATE', 'SECTION_HEADER', 'PAGE_BREAK'];
+function surveyForm_(req, user) {
+  var sv = surveyFor_(req.surveyId, user), form = FormApp.openByUrl(sv.FormURL), skipped = 0;
+  var items = form.getItems().map(function (it) {
+    var t = String(it.getType()), o = { id: it.getId(), type: t, title: it.getTitle(), help: it.getHelpText() || '' };
+    if (FORM_TYPES_.indexOf(t) < 0) { skipped++; return null; }
+    if (t === 'PAGE_BREAK' || t === 'SECTION_HEADER') { o.type = 'SECTION'; return o; }
+    var x = t === 'MULTIPLE_CHOICE' ? it.asMultipleChoiceItem() : t === 'CHECKBOX' ? it.asCheckboxItem() : t === 'LIST' ? it.asListItem() : t === 'SCALE' ? it.asScaleItem() : t === 'TEXT' ? it.asTextItem() : t === 'PARAGRAPH_TEXT' ? it.asParagraphTextItem() : t === 'GRID' ? it.asGridItem() : it.asDateItem();
+    o.required = x.isRequired();
+    if (x.getChoices) o.choices = x.getChoices().map(function (c) { return c.getValue(); });
+    if (t === 'SCALE') { o.low = x.getLowerBound(); o.high = x.getUpperBound(); o.lowLabel = x.getLeftLabel() || ''; o.highLabel = x.getRightLabel() || ''; }
+    if (t === 'GRID') { o.rows = x.getRows(); o.cols = x.getColumns(); }
+    return o;
+  }).filter(Boolean);
+  var done = rows_('SurveyDone').some(function (d) { return d.SurveyID === sv.SurveyID && d.EmpID === user.empId; });
+  return { SurveyID: sv.SurveyID, Title: sv.Title, Description: sv.Description || form.getDescription() || '', Closes: sv.Closes, items: items, skipped: skipped, answered: done, publishedUrl: skipped ? form.getPublishedUrl() : '' };
+}
+function submitSurvey_(req, user) {
+  var sv = surveyFor_(req.surveyId, user);
+  if (!surveyOpen_(sv, today_())) fail_('This survey is closed.');
+  if (rows_('SurveyDone').some(function (d) { return d.SurveyID === sv.SurveyID && d.EmpID === user.empId; })) fail_('You already answered this survey. Thank you.');
+  var form = FormApp.openByUrl(sv.FormURL), ans = req.answers || {}, resp = form.createResponse(), n = 0;
+  form.getItems().forEach(function (it) {
+    var t = String(it.getType()), v = ans[it.getId()], x;
+    if (['PAGE_BREAK', 'SECTION_HEADER'].indexOf(t) >= 0 || FORM_TYPES_.indexOf(t) < 0) return;
+    x = t === 'MULTIPLE_CHOICE' ? it.asMultipleChoiceItem() : t === 'CHECKBOX' ? it.asCheckboxItem() : t === 'LIST' ? it.asListItem() : t === 'SCALE' ? it.asScaleItem() : t === 'TEXT' ? it.asTextItem() : t === 'PARAGRAPH_TEXT' ? it.asParagraphTextItem() : t === 'GRID' ? it.asGridItem() : it.asDateItem();
+    var empty = v === undefined || v === null || v === '' || (Array.isArray(v) && !v.filter(function (q) { return q !== '' && q !== null; }).length);
+    if (empty) { if (x.isRequired()) fail_('Answer “' + it.getTitle() + '”.'); return; }
+    var ir = t === 'CHECKBOX' ? x.createResponse([].concat(v).map(String)) : t === 'SCALE' ? x.createResponse(+v) : t === 'GRID' ? x.createResponse([].concat(v).map(function (q) { return q === null ? null : String(q); }))
+      : t === 'DATE' ? x.createResponse(D_(String(v))) : x.createResponse(String(v));
+    resp.withItemResponse(ir); n++;
+  });
+  if (!n) fail_('Answer at least one question.');
+  resp.submit();
+  append_('SurveyDone', [{ SurveyID: sv.SurveyID, EmpID: user.empId, SubmittedAt: now_() }]);
+  return { ok: true };
+}
 function finalWarn_(r) {
   var t = leaveTypes_().filter(function (x) { return x.Code === r.LeaveCode; })[0];
   if (!t || t.Paid) return '';
@@ -3308,12 +3504,23 @@ function openEval_(req, user) {
   return { EvalID: row.EvalID, Evaluator: row.Evaluator, emailed: mail };
 }
 /** What HR has to open: new hires at (or nearing) 90 days, people with a case, and evaluations already opened but not finished. */
+/* Where someone's probation evaluations stand: the first one at 90 days, and a follow-up when an earlier one extended probation. */
+function probNext_(e, evs) {
+  var mine = evs.filter(function (v) { return v.EmpID === e.EmpID && evKind_(v.Type) === 'probation'; })
+    .sort(function (a, b) { return String(a.EvalDate || a.PeriodTo || '') < String(b.EvalDate || b.PeriodTo || '') ? 1 : -1; });
+  if (!mine.length) return { due: addDays_(e.HireDate, 90), follow: false };
+  var last = mine.filter(function (v) { return v.Status === 'Open' || v.Status === 'Draft'; })[0];
+  if (last) return null; // one is being filled in
+  var lx = mine[0];
+  if (lx.Status === 'Final' && lx.Recommendation === 'Extend probation' && isIso_(lx.ExtendTo)) return { due: lx.ExtendTo, follow: true };
+  return null;
+}
 function evalOpenings_(req, user) {
   var t = today_(), evs = rows_('Evaluations').filter(function (v) { return v.EvalID; }), mgr = isMgr_(user);
   var has = function (id, k) { return evs.some(function (v) { return v.EmpID === id && evKind_(v.Type) === k; }); };
   var probation = people_().filter(function (e) { return !e._agency && isActive_(e, t) && /probation/i.test(e.EmploymentStatus) && e.HireDate; }).map(function (e) {
-    var d90 = addDays_(e.HireDate, 90), ev = evs.filter(function (v) { return v.EmpID === e.EmpID && evKind_(v.Type) === 'probation'; })[0];
-    return { EmpID: e.EmpID, Name: name_(e), HireDate: e.HireDate, Day90: d90, State: ev ? ev.Status : d90 <= t ? 'Due' : d90 <= addDays_(t, 14) ? 'Soon' : 'Later', Supervisor: e.SupervisorID ? (function () { try { return name_(emp_(e.SupervisorID)); } catch (x) { return ''; } })() : '' };
+    var d90 = addDays_(e.HireDate, 90), nx = probNext_(e, evs), ev = evs.filter(function (v) { return v.EmpID === e.EmpID && evKind_(v.Type) === 'probation'; })[0], at = nx ? nx.due : d90;
+    return { EmpID: e.EmpID, Name: name_(e), HireDate: e.HireDate, Day90: at, FollowUp: !!(nx && nx.follow), State: !nx ? (ev ? ev.Status : 'Final') : at <= t ? 'Due' : at <= addDays_(t, 14) ? 'Soon' : 'Later', Supervisor: e.SupervisorID ? (function () { try { return name_(emp_(e.SupervisorID)); } catch (x) { return ''; } })() : '' };
   }).sort(function (a, b) { return a.Day90 < b.Day90 ? -1 : 1; });
   var cases = mgr ? uniq_(rows_('Incidents').filter(function (c) { return c.CaseID && c.Stage !== 'Closed'; }).map(function (c) { return c.EmpID; })).map(function (id) {
     var e; try { e = emp_(id); } catch (x) { return null; }
@@ -3372,13 +3579,20 @@ function saveEval_(req, user) {
     s = +s; if (!(s >= 1 && s <= 5)) fail_('Scores must be 1–5.');
     flat[c.Code] = s;
   });
-  var sc2 = scoreEval_(crit, flat), overall = sc2.overall;
+  var sc2 = scoreEval_(crit, flat), overall = sc2.overall, extendTo = '';
+  if (v.Recommendation === 'Extend probation') {
+    if (evKind_(v.Type) !== 'probation') fail_('Extending probation is for a new hire probation evaluation.');
+    var cap = e.HireDate ? addMonths_(e.HireDate, 6) : '';
+    extendTo = String(v.ExtendTo || '');
+    if (!isIso_(extendTo)) { if (status === 'Final') fail_('Pick how long to extend probation.'); extendTo = ''; }
+    else if (cap && extendTo > cap) fail_('Probation can’t run past 6 months. The latest follow-up date is ' + ld_(cap) + '.');
+  }
   var existing = v.EvalID ? rows_('Evaluations').filter(function (x) { return x.EvalID === v.EvalID; })[0] : null;
   if (existing && existing.AcknowledgedAt) fail_('The employee already acknowledged this evaluation. It can’t be edited.');
   var evalId = existing ? existing.EvalID : id_('EV');
   var row = { EvalID: evalId, EmpID: e.EmpID, Type: v.Type, PeriodFrom: v.PeriodFrom || '', PeriodTo: v.PeriodTo || '',
     Evaluator: v.Evaluator || user.name, EvalDate: v.EvalDate, OverallScore: overall, Rating: sc2.rating,
-    Strengths: v.Strengths || '', Improvements: v.Improvements || '', Goals: v.Goals || '', Recommendation: v.Recommendation || '', Status: status,
+    Strengths: v.Strengths || '', Improvements: v.Improvements || '', Goals: v.Goals || '', Recommendation: v.Recommendation || '', ExtendTo: extendTo, Status: status,
     EvaluatorID: existing && existing.EvaluatorID ? existing.EvaluatorID : user.empId, Released: existing && existing.Released === 'Y' ? 'Y' : 'N' };
   if (existing) update_('Evaluations', existing, row); else append_('Evaluations', [row]);
   rewrite_('EvalScores', function (s) { return s.EvalID !== evalId; }, crit.filter(function (c) { return scores[c.Code] && scores[c.Code].score !== ''; })
@@ -4183,6 +4397,7 @@ function home_(req, user) {
     certs: rows_('LeaveRequests').filter(function (r) { return r.EmpID === user.empId && certNeeded_(r, t); }).map(function (r) { return { ReqID: r.ReqID, StartDate: r.StartDate, EndDate: r.EndDate }; }),
     toFill: rows_('Evaluations').filter(function (v) { return v.EvalID && (v.Status === 'Open' || v.Status === 'Draft') && (v.EvaluatorID === user.empId || (!v.EvaluatorID && supOf_(v.EmpID) === user.empId)); })
       .map(function (v) { var n = v.EmpID; try { n = name_(emp_(v.EmpID)); } catch (x) { } return { EvalID: v.EvalID, EmpID: v.EmpID, Name: n, Type: v.Type, Status: v.Status, Direct: supOf_(v.EmpID) === user.empId }; }),
+    surveys: surveys_({ mine: true }, user).filter(function (s) { return !s.Answered; }).map(function (s) { return { SurveyID: s.SurveyID, Title: s.Title, Closes: s.Closes }; }),
     toAck: rows_('Evaluations').filter(function (v) { return v.EmpID === user.empId && v.Status === 'Final' && v.Released === 'Y' && !v.AcknowledgedAt; }).map(function (v) { return { EvalID: v.EvalID, Type: v.Type }; }),
     teamPending: userIsSupervisor_(user.empId) ? rows_('LeaveRequests').filter(function (r) { return r.Status === 'Pending' && supOf_(r.EmpID) === user.empId; }).length : null
   };
@@ -4640,9 +4855,9 @@ function inbox_(req, user) {
       if (due <= addDays_(t, 30)) reg.push(nm[e.EmpID] + ' · ' + (due < t ? 'was due ' : 'due ') + fmt(due));
       C(due, 'Regularization', nm[e.EmpID] + ' reaches ' + probMonths + ' months', 'Decide: regularize or not, before this date', '#/team/person/' + e.EmpID);
       // New hire probation evaluation: HR opens it at 90 days; the To-do drawer warns two weeks ahead.
-      var d90 = addDays_(e.HireDate, 90), opened = evals.some(function (v) { return v.EmpID === e.EmpID && evKind_(v.Type) === 'probation'; });
-      if (!opened && d90 <= addDays_(t, 14)) (d90 <= t ? evDue : evSoon).push(nm[e.EmpID] + ' · 90 days ' + (d90 < t ? 'on ' : d90 === t ? 'today' : 'on ') + (d90 === t ? '' : fmt(d90)));
-      if (!opened) C(d90, 'Evaluation', nm[e.EmpID] + ' reaches 90 days', 'Open the new hire probation evaluation', '#/team/openeval');
+      var nx = probNext_(e, evals.filter(function (v) { return v.EvalID; }));
+      if (nx && nx.due <= addDays_(t, 14)) (nx.due <= t ? evDue : evSoon).push(nm[e.EmpID] + (nx.follow ? ' · follow-up ' : ' · 90 days ') + (nx.due === t ? 'today' : (nx.due < t ? 'was ' : '') + fmt(nx.due)));
+      if (nx) C(nx.due, 'Evaluation', nm[e.EmpID] + (nx.follow ? ' · probation follow-up' : ' reaches 90 days'), 'Open the new hire probation evaluation', '#/team/openeval');
     });
     var noReg = act.filter(function (e) { return /^regular/i.test(String(e.EmploymentStatus || '')) && !e.RegularizationDate; });
     if (noReg.length) F('low', 'People', plural(noReg.length, 'regular employee') + ' with no regularization date', 'Leave counts from an assumed date (hire + ' + probMonths + ' months). Enter the real date under Employment → Edit to be exact.', '#/team/people', 'Open',
@@ -4656,7 +4871,7 @@ function inbox_(req, user) {
     var noHire = act.filter(function (e) { return !e.HireDate; });
     if (noHire.length) F('med', 'People', plural(noHire.length, 'person', 'people') + ' with no hire date', 'Tenure, anniversaries and leave can’t be exact without it.', '#/team/people', 'Open', noHire.map(function (e) { return nm[e.EmpID]; }));
     if (reg.length) F(reg.some(function (x) { return x.indexOf('was due') >= 0; }) ? 'high' : 'med', 'People', plural(reg.length, 'regularization') + ' due within 30 days', 'Probation can’t legally run past 6 months. Decide and record it.', '#/team/openeval', 'Review', reg);
-    if (evDue.length) F('high', 'People', plural(evDue.length, 'new hire probation evaluation') + ' to open', 'They’ve reached 90 days. Open it so their supervisor can fill it in.', '#/team/openeval', 'Open', evDue);
+    if (evDue.length) F('high', 'People', plural(evDue.length, 'new hire probation evaluation') + ' to open', 'They’ve reached 90 days, or the date an earlier evaluation extended probation to. Open it so their supervisor can fill it in.', '#/team/openeval', 'Open', evDue);
     if (evSoon.length) F('low', 'People', plural(evSoon.length, 'probation evaluation') + ' coming up', 'They reach 90 days within two weeks.', '#/team/openeval', 'See', evSoon);
     var toRelease = evals.filter(function (v) { return v.Status === 'Final' && v.Released === 'N' && nm[v.EmpID]; });
     if (toRelease.length) F('med', 'People', plural(toRelease.length, 'finished evaluation') + ' not released yet', 'The employee can’t see it until the manager or HR releases it.', '#/team/reviews', 'Release', toRelease.map(function (v) { return nm[v.EmpID] + ' · ' + v.Type; }));
@@ -4669,6 +4884,17 @@ function inbox_(req, user) {
     // ---- Onboarding, records, cases, hiring
     var tk = tasks_({ all: true }, user), tkOver = tk.filter(function (x) { return x.Overdue; });
     if (tkOver.length) F('med', 'People', plural(tkOver.length, 'onboarding/offboarding task') + ' overdue', '', '#/team/checklists', 'Open', tkOver.map(function (x) { return x.Name + ' · ' + x.Item; }));
+    // ---- Employee requests waiting on HR
+    var rqOpen = rows_('Requests').filter(function (r) { return r.Status === 'Open' && nm[r.EmpID]; });
+    if (rqOpen.length) F(rqOpen.some(function (r) { return days(String(r.FiledAt).slice(0, 10), t) >= 3; }) ? 'high' : 'med', 'People', plural(rqOpen.length, 'employee request') + ' waiting', 'Certificates, payslip copies and other requests. The employee is emailed when you mark one done.', '#/team/requests', 'Open', rqOpen.map(function (r) { return nm[r.EmpID] + ' · ' + r.Type; }));
+    // ---- 201 files with something missing
+    if (rows_('RequiredDocs').length) { var f201 = act.filter(function (e) { return !e._agency; }).map(function (e) { return file201Of_(e, t); }).filter(function (f) { return f.Done < f.Total; });
+      if (f201.length) F('low', 'Records', plural(f201.length, 'person', 'people') + ' with an incomplete 201 file', 'Documents and ID numbers listed in the RequiredDocs tab.', '#/team/records', 'Review', f201.map(function (f) { return f.Name + ' · ' + (f.Total - f.Done) + ' missing'; })); }
+    // ---- Surveys closing soon
+    rows_('Surveys').filter(function (s) { return surveyOpen_(s, t) && isIso_(s.Closes) && s.Closes <= addDays_(t, 3); }).forEach(function (s) {
+      var elig = act.filter(function (e) { return !e._agency && !noLogin_(e) && surveyAudience_(s, e); }), got = rows_('SurveyDone').filter(function (d) { return d.SurveyID === s.SurveyID; }).length;
+      if (got < elig.length) F('med', 'People', 'Survey “' + s.Title + '” closes ' + fmt(s.Closes), got + ' of ' + elig.length + ' answered so far.', '#/team/surveys', 'See', []);
+    });
     // ---- Assigned courses past their due date
     var cmap = courseMap_(), trOver = rows_('TrainingPlan').filter(function (x) { return nm[x.EmpID] && trainingItem_(x, cmap, t).Overdue; });
     if (trOver.length) F('med', 'Training', plural(trOver.length, 'assigned course') + ' overdue', 'Mark them Completed, move the due date, or Waive them.', '#/team/training', 'Open', trOver.map(function (x) { return nm[x.EmpID] + ' · ' + ((cmap[x.CourseID] || {}).Title || x.CourseID) + ' · due ' + fmt(x.DueDate); }));
@@ -5000,6 +5226,10 @@ function seedDefaults_() {
     ['Offboarding', 'Exit interview', 'HR', 0], ['Offboarding', 'Disable People Hub access', 'HR', 0], ['Offboarding', 'Certificate of employment issued', 'HR', 3],
     ['Offboarding', 'Final pay computed and released', 'Accounting', 30], ['Offboarding', 'BIR 2316 issued', 'HR', 30]
   ].map(function (r, i) { return { Type: r[0], Item: r[1], Owner: r[2], DueDays: r[3], AppliesTo: 'All', Order: i + 1 }; }));
+  if (!rows_('RequiredDocs').length) append_('RequiredDocs', [
+    ['Employment contract', 'All'], ['NBI clearance', 'All'], ['Barangay clearance', 'All'], ['Medical certificate', 'All'], ['Birth certificate (PSA)', 'All'], ['Resume', 'All'],
+    ['Health card', 'Merchandiser, Roving Merchandiser']
+  ].map(function (r) { return { DocType: r[0], AppliesTo: r[1], Notes: 'Starter list. Edit to match your 201 file requirements.' }; }));
   if (!rows_('EvalCriteria').some(function (c) { return /new hire probation/i.test(String(c.Types || '')); })) append_('EvalCriteria', [
     ['PB-JOB', 'Job Knowledge', 'Knows and understands the nature of his job and its relation to other jobs; displays technical proficiency and mastery of work.', 'I. Performance factors'],
     ['PB-PROD', 'Productivity', 'Completes large amount of work; makes an outstanding contribution to the team’s productivity levels.', 'I. Performance factors'],
@@ -5353,8 +5583,8 @@ async function api(action, params = {}) {
    change at once (the sheet's rows plus every change still on its way). Google runs the same check; if it says no,
    the change is taken back off the page and a notice says what wasn't saved. Payroll, passwords, photos, imports
    and year-end payouts wait for Google instead. */
-const WAIT_FOR_GOOGLE = new Set(['changePassword', 'resetPassword', 'computePayroll', 'finalizePayroll', 'reopenPayroll', 'importAttendance', 'saveYearEnd', 'uploadPhoto', 'removePhoto', 'uploadMedCert']);
-const SAVE_WHAT = { fileLeave: 'your leave request', reopenLeave: 'the reopened request', deleteLeave: 'the deletion', deleteEval: 'the deletion', withdrawPeer: 'the withdrawn request', deleteEvalPeriod: 'the deletion', deleteTraining: 'the removal', cancelChecklist: 'the cancelled tasks', deleteTask: 'the deletion', deleteCase: 'the deletion', deleteCandidate: 'the deletion', deleteOpening: 'the deletion', deleteRun: 'the deletion', editLeave: 'the leave change', shortenLeave: 'the shortened leave', setMedCert: 'the certificate status', uploadMedCert: 'the medical certificate', logAbsence: 'the absence', deleteAbsence: 'the removed absence', cancelLeave: 'the leave cancellation', decideLeave: 'the leave decision', updateProfile: 'the profile change', addEmployee: 'the new employee',
+const WAIT_FOR_GOOGLE = new Set(['changePassword', 'resetPassword', 'computePayroll', 'finalizePayroll', 'reopenPayroll', 'importAttendance', 'saveYearEnd', 'uploadPhoto', 'removePhoto', 'uploadMedCert', 'saveSurvey', 'submitSurvey']);
+const SAVE_WHAT = { fileRequest: 'your request', handleRequest: 'the request update', deleteRequest: 'the deletion', saveSurvey: 'the survey', deleteSurvey: 'the deletion', submitSurvey: 'your answers', fileLeave: 'your leave request', reopenLeave: 'the reopened request', deleteLeave: 'the deletion', deleteEval: 'the deletion', withdrawPeer: 'the withdrawn request', deleteEvalPeriod: 'the deletion', deleteTraining: 'the removal', cancelChecklist: 'the cancelled tasks', deleteTask: 'the deletion', deleteCase: 'the deletion', deleteCandidate: 'the deletion', deleteOpening: 'the deletion', deleteRun: 'the deletion', editLeave: 'the leave change', shortenLeave: 'the shortened leave', setMedCert: 'the certificate status', uploadMedCert: 'the medical certificate', logAbsence: 'the absence', deleteAbsence: 'the removed absence', cancelLeave: 'the leave cancellation', decideLeave: 'the leave decision', updateProfile: 'the profile change', addEmployee: 'the new employee',
   addHistory: 'the role change', fixRole: 'the role correction', saveEval: 'the evaluation', releaseEval: 'releasing the evaluation', requestPeers: 'the feedback request', submitPeer: 'your feedback',
   acknowledgeEval: 'your acknowledgement', saveMerch: 'the merchandiser', saveStore: 'the store', saveRoster: 'the store assignment', endRoster: 'ending the store assignment', recordTraining: 'the training scores',
   deleteTrainingRec: 'removing the training score', saveModule: 'the module', addBrand: 'the brand', assignTraining: 'the training assignment', updateTraining: 'the training update', startChecklist: 'the checklist',
@@ -5738,14 +5968,15 @@ const ICON = {
 const WORK = [['team/people', 'People', 'Training', 'people'], ['team/stores', 'Stores', 'HR', 'store'], ['team/leave', 'Approvals', 'HR', 'leave'],
   ['team/payroll', 'Payroll', 'HR', 'pay'], ['team/product', 'Training', 'Training', 'grow'], ['team/reviews', 'Evaluations', 'HR', 'perf'], ['team/reports', 'Reports', 'Training', 'reports']];
 const SECTIONS = [
-  [['profile', 'Profile'], ['documents', 'Documents']],
+  [['profile', 'Profile'], ['documents', 'Documents'], ['requests', 'Requests']],
   [['leave', 'Leave'], ['attendance', 'Attendance']],
   [['reviews', 'Evaluations']],
   [['team/people', 'Directory', 'Training'], ['team/org', 'Org chart', 'Training'], ['team/checklists', 'Onboarding', 'HR'], ['team/records', 'Records', 'HR'], ['team/cases', 'Cases', 'Manager']],
-  [['team/leave', 'Approvals', 'HR'], ['team/attendance', 'Attendance upload', 'HR'], ['team/yearend', 'Year-end', 'Manager']],
+  [['team/leave', 'Leave', 'HR'], ['team/requests', 'Requests', 'HR'], ['team/attendance', 'Attendance upload', 'HR'], ['team/yearend', 'Year-end', 'Manager']],
   [['team/payroll', 'Payroll runs', 'Manager'], ['team/govt', 'Government & tax', 'Manager']],
   [['team/product', 'Product training', 'Training'], ['team/product/modules', 'Modules', 'Training'], ['team/training', 'Courses', 'Training']],
-  [['team/reviews', 'Evaluations', 'Manager'], ['team/openeval', 'Open evaluations', 'HR'], ['team/evalreport', 'Report', 'Manager']]];
+  [['team/reviews', 'Evaluations', 'Manager'], ['team/openeval', 'Open evaluations', 'HR'], ['team/evalreport', 'Report', 'Manager']],
+  [['team/reports', 'Reports', 'Training'], ['team/surveys', 'Surveys', 'HR']]];
 const BADGE = {};
 function setBadge(k, n) { if ((BADGE[k] || 0) === (n || 0)) return; BADGE[k] = n || 0; const a = $(`#nav a[data-k="${k}"]`); if (!a) return; let b = $('.nbadge', a); if (!n) { if (b) b.remove(); return; } if (!b) { b = document.createElement('i'); b.className = 'nbadge'; a.appendChild(b); } b.textContent = n; }
 const staffNav = () => isStaff('Training');
@@ -6020,6 +6251,7 @@ on(/^home$/, async () => {
 `;
   const asks = `
   ${(h.certs || []).length ? `<div class="callout w row"><span><b>${T('Upload your medical certificate')}</b> ${T('for your sick leave on')} ${h.certs.map(c => fd(c.StartDate)).join(', ')}.</span><span class="sp"></span><a class="btn sm" href="#/leave">${T('Upload')}</a></div>` : ''}
+  ${(h.surveys || []).length ? `<div class="callout row"><span><b>${h.surveys.length === 1 ? T('The survey') + ' “' + esc(h.surveys[0].Title) + '”' : h.surveys.length + ' ' + T('surveys')}</b> ${T(h.surveys.length === 1 ? 'is waiting for your answers. Answers go to HR without your name.' : 'are waiting for your answers. Answers go to HR without your name.')}</span><span class="sp"></span><a class="btn sm" href="#/survey/${esc(h.surveys[0].SurveyID)}">${T('Answer')}</a></div>` : ''}
   ${(h.toFill || []).length ? `<div class="callout row"><span><b>${h.toFill.length === 1 ? esc(h.toFill[0].Name) + '’s ' + esc(h.toFill[0].Type) + ' ' + T('evaluation is waiting for you') : h.toFill.length + ' ' + T('evaluations are waiting for you')}</b> ${T('Opened by HR. Fill it in, then HR releases it.')}</span><span class="sp"></span><a class="btn sm" href="${h.toFill.length === 1 ? (h.toFill[0].Direct && !isStaff('Manager') ? `#/myteam/${esc(h.toFill[0].EmpID)}/review/edit/${esc(h.toFill[0].EvalID)}` : `#/team/review/edit/${esc(h.toFill[0].EvalID)}/${esc(h.toFill[0].EmpID)}`) : (isStaff('Manager') ? '#/team/openeval' : '#/myteam')}">${T('Fill in')}</a></div>` : ''}
   ${(h.feedback || []).length ? `<div class="callout row"><span><b>${h.feedback.length === 1 ? esc(h.feedback[0].Name) + ' — ' + T('your feedback was requested') : h.feedback.length + ' ' + T('colleagues need your feedback')}</b> ${T('Takes about 3 minutes. Your name stays hidden from them.')}</span><span class="sp"></span><a class="btn sm" href="${h.feedback.length === 1 ? '#/feedback/' + esc(h.feedback[0].PeerID) : '#/reviews'}">${T('Give feedback')}</a></div>` : ''}
   ${sup && h.teamPending ? `<div class="callout row"><span><b>${h.teamPending} ${T(h.teamPending === 1 ? 'leave request is waiting for you' : 'leave requests are waiting for you')}</b> ${T('from your team.')}</span><span class="sp"></span><a class="btn sm" href="#/myteam">${T('Review now')}</a></div>` : ''}
@@ -6344,7 +6576,7 @@ function evalDetail(ev) {
     <div class="stat" style="text-align:right"><div class="num">${blank(ev.OverallScore) ? '—' : num(ev.OverallScore)}<small>/ ${ev.Scheme === 'sections' ? 10 : 5}</small></div><div class="eyebrow">${esc(ev.Rating || '')}</div></div></div>
     <div style="margin-top:24px">${bars(ev.Scores.map(s => ({ l: s.Criterion, v: s.Score })), v => blank(v) ? '—' : v)}</div></div>
   <div class="grid g3">${[['Strengths', ev.Strengths], ['To improve', ev.Improvements], ['Goals', ev.Goals]].map(x => `<div class="card"><div class="eyebrow">${x[0]}</div><p style="margin:8px 0 0;white-space:pre-line">${esc(x[1] || '—')}</p></div>`).join('')}</div>
-  <div class="callout g"><b>Recommendation:</b> ${esc(ev.Recommendation || '—')}${ev.AcknowledgedAt ? `<br><b>Acknowledged</b> ${fd(ev.AcknowledgedAt)}${ev.EmployeeComment ? ' · “' + esc(ev.EmployeeComment) + '”' : ''}` : ''}</div>`;
+  <div class="callout g"><b>Recommendation:</b> ${esc(ev.Recommendation || '—')}${ev.Recommendation === 'Extend probation' && ev.ExtendTo ? ` until ${fd(ev.ExtendTo)}` : ''}${ev.AcknowledgedAt ? `<br><b>Acknowledged</b> ${fd(ev.AcknowledgedAt)}${ev.EmployeeComment ? ' · “' + esc(ev.EmployeeComment) + '”' : ''}` : ''}</div>`;
 }
 
 on(/^documents$/, async () => { hero('My HR', 'Documents'); return docsView(); });
@@ -6613,6 +6845,7 @@ function todoHTML(d, o, mine = '') {
 function myTodos(h) {
   const out = [];
   (h.certs || []).forEach(c => out.push({ t: T('Upload your medical certificate'), d: T('For your sick leave on') + ' ' + fd(c.StartDate) + '.', href: '#/leave', a: T('Upload') }));
+  (h.surveys || []).forEach(v => out.push({ t: T('Answer the survey') + ': ' + v.Title, d: v.Closes ? T('Closes') + ' ' + fd(v.Closes) + '.' : T('Takes a few minutes.'), href: '#/survey/' + v.SurveyID, a: T('Answer') }));
   (h.toAck || []).forEach(v => out.push({ t: T('Read and acknowledge your evaluation'), d: v.Type, href: '#/reviews', a: T('Read') }));
   (h.toFill || []).forEach(x => out.push({ t: `${x.Name} · ${x.Type}`, d: T('Evaluation opened by HR. Fill it in, then HR releases it.'), href: x.Direct && !isStaff('Manager') ? `#/myteam/${x.EmpID}/review/edit/${x.EvalID}` : `#/team/review/edit/${x.EvalID}/${x.EmpID}`, a: T('Fill in') }));
   (h.feedback || []).forEach(x => out.push({ t: T('Feedback on') + ' ' + x.Name, d: T('A colleague’s evaluation. Takes about 3 minutes.'), href: '#/feedback/' + x.PeerID, a: T('Give feedback') }));
@@ -6689,6 +6922,113 @@ function myComingUp(lv) {
   return out;
 }
 
+/* ===================== Employee requests ===================== */
+const RQ_TYPES = ['Certificate of employment', 'Payslip copy', 'BIR 2316', 'Company ID replacement', 'Other'];
+const rqPill = v => pill(v === 'Open' ? 'Open' : v, v === 'Done' ? 'ok' : v === 'Open' ? 'warn' : v === 'Rejected' ? 'bad' : '');
+on(/^requests$/, async () => {
+  hero('My HR', T('My requests'));
+  const list = await api('requests', { mine: true });
+  ACT.newRequest = () => formModal(`<div class="eyebrow">${T('Ask HR')}</div><h2 class="h2">${T('New request')}</h2><p class="meta" style="margin:4px 0 16px">${T('HR gets it right away. You’re emailed when it’s done.')}</p>
+    <form id="mForm" class="form"><label class="field"><span>${T('What do you need?')}</span><select name="type" required>${RQ_TYPES.map(t => `<option>${esc(t)}</option>`).join('')}</select></label>
+    <label class="field"><span>${T('Details')}</span><textarea name="details" rows="3" maxlength="500" placeholder="${esc(T('For a certificate: what it’s for, e.g. a bank loan or visa'))}"></textarea></label>${mFoot(T('Send request'))}</form>`,
+    async (d, b) => { await api('fileRequest', { type: d.type, details: d.details }); closeModal(); burst(b); toast(T('Sent to HR.')); route(); });
+  ACT.cancelRq = async a => { if (!await confirmBox(T('Cancel this request?'), '', T('Cancel request'), true)) return; await api('handleRequest', { requestId: a.dataset.id, status: 'Cancelled' }); toast(T('Request cancelled.')); route(); };
+  return `<div class="card lead">${cardHead(T('Certificates, payslip copies, IDs'), T('My requests'), addBtn(T('New request'), 'data-act="newRequest"'))}
+    ${tbl([{ k: 'Type', l: T('Request'), f: (v, r) => `<b>${esc(v)}</b>${r.Details ? `<div class="meta">${esc(r.Details)}</div>` : ''}` }, { k: 'FiledAt', l: T('Filed'), f: v => fd(String(v).slice(0, 10)) },
+      { k: 'Status', l: 'Status', f: (v, r) => rqPill(v) + (r.Response ? `<div class="meta">${esc(r.Response)}</div>` : '') + (r.DocURL ? `<div><a href="${esc(r.DocURL)}" target="_blank" rel="noopener">${T('Open the file')}</a></div>` : '') },
+      { k: 'RequestID', l: '', f: (v, r) => r.Status === 'Open' ? `<button class="link" data-act="cancelRq" data-id="${esc(v)}">${T('Cancel')}</button>` : '' }], list,
+      { none: nothing(T('No requests yet'), T('Ask HR for a certificate of employment, a payslip copy, your 2316 or a new company ID.')) })}</div>`;
+});
+on(/^team\/requests$/, async () => {
+  hero('Team', 'Employee requests');
+  const all = await api('requests'), open = all.filter(r => r.Status === 'Open'), done = all.filter(r => r.Status !== 'Open').slice(0, 60);
+  const handle = (r, st) => formModal(`<div class="eyebrow">${esc(r.Name)} · ${esc(r.Type)}</div><h2 class="h2">${st === 'Done' ? 'Mark as done' : 'Can’t do this'}</h2>
+    <form id="mForm" class="form"><label class="field"><span>${st === 'Done' ? 'Note to the employee (optional)' : 'Why not'}</span><textarea name="response" rows="3" ${st === 'Done' ? '' : 'required'} placeholder="${st === 'Done' ? 'e.g. Ready for pickup at the office' : ''}"></textarea></label>
+    ${st === 'Done' ? `<label class="field"><span>Link to the file (optional)</span><input name="docUrl" type="url" placeholder="https://drive.google.com/…"></label>` : ''}${mFoot(st === 'Done' ? 'Mark done' : 'Send')}</form>`,
+    async (d, b) => { const x = await api('handleRequest', { requestId: r.RequestID, status: st, response: d.response, docUrl: d.docUrl }); closeModal(); burst(b); toast((st === 'Done' ? 'Done.' : 'Sent.') + (x && x.emailed === 'sent' ? ' Employee emailed.' : '')); route(); });
+  ACT.rqDone = a => handle(all.find(r => r.RequestID === a.dataset.id), 'Done');
+  ACT.rqReject = a => handle(all.find(r => r.RequestID === a.dataset.id), 'Rejected');
+  ACT.rqReopen = async a => { await api('handleRequest', { requestId: a.dataset.id, status: 'Open' }); toast('Reopened.'); route(); };
+  ACT.rqDel = a => delThing('this request', 'deleteRequest', { requestId: a.dataset.id });
+  ACT.rqCoe = async a => printHTML(coeHTML(await api('coe', { requestId: a.dataset.id })));
+  const row = (r, isOpen) => `<li style="align-items:flex-start;flex-wrap:wrap"><div class="grow" style="min-width:min(260px,100%)"><b>${esc(r.Name)} · ${esc(r.Type)}</b>
+      <span class="meta">${T('Filed')} ${fd(String(r.FiledAt).slice(0, 10))}${!isOpen && r.HandledByName ? ` · ${esc(r.Status.toLowerCase())} by ${esc(r.HandledByName)}` : ''}</span>${r.Details ? `<div style="margin-top:4px">${esc(r.Details)}</div>` : ''}${r.Response ? `<div class="meta">${esc(r.Response)}</div>` : ''}</div>
+    <div class="row">${isOpen ? `${r.Type === 'Certificate of employment' ? '<button class="btn sec sm" data-act="rqCoe" data-id="' + esc(r.RequestID) + '">Print certificate</button>' : ''}<button class="btn sec sm" data-act="rqReject" data-id="${esc(r.RequestID)}">Can’t do</button><button class="btn sm" data-act="rqDone" data-id="${esc(r.RequestID)}">Mark done</button>`
+      : `${rqPill(r.Status)} <button class="link" data-act="rqReopen" data-id="${esc(r.RequestID)}">Reopen</button>${isStaff('Manager') ? ' · ' + delBtn('rqDel', `data-id="${esc(r.RequestID)}"`) : ''}`}</div></li>`;
+  return `<div class="card lead">${cardHead(`${open.length} waiting`, 'Open requests')}${open.length ? `<ul class="list">${open.map(r => row(r, true)).join('')}</ul>` : nothing('Nothing waiting', 'Requests employees send from My profile → Requests land here.')}</div>
+    ${done.length ? `<div class="card">${cardHead('Most recent first', 'Handled')}<ul class="list">${done.map(r => row(r, false)).join('')}</ul></div>` : ''}`;
+});
+/* A certificate of employment, ready to print and sign. */
+function coeHTML(c) {
+  const him = c.sex === 'F' ? 'her' : c.sex === 'M' ? 'his' : 'their', sep = c.separationDate && c.separationDate <= c.today;
+  const city = (String(c.address).split(',').map(x => x.trim()).find(x => /city/i.test(x))) || 'Davao City';
+  return `<div class="coe"><div class="coe-head"><img alt="" src="${TREE}"><div><b>${esc(c.company)}</b><span>${esc(c.address)}</span></div></div>
+    <h1>Certificate of Employment</h1>
+    <p>This is to certify that <b>${esc(c.name)}</b> ${sep ? 'was' : 'is'} employed with ${esc(c.company)} as <b>${esc(c.position || 'employee')}</b>${c.department ? ' under ' + esc(c.department) : ''} from <b>${fd(c.hireDate)}</b> ${sep ? 'to <b>' + fd(c.separationDate) + '</b>' : 'to the present'}.</p>
+    <p>This certification is issued upon ${him} request${c.purpose ? ' for ' + esc(c.purpose.replace(/\.$/, '')) : ''}, and for whatever legal purpose it may serve.</p>
+    <p>Issued this ${fd(c.today)} in ${esc(city)}, Philippines.</p>
+    <div class="coe-sign"><div class="coe-line"></div><b>${esc(c.signatory)}</b><span>${esc(c.signatoryPosition)}</span></div></div>`;
+}
+/* ===================== 201 file ===================== */
+function file201Card(f, empId) {
+  const st = i => i.State === 'On file' ? `<span class="f201-ok">${I('<path d="M20 6 9 17l-5-5"/>')}</span>` : `<span class="f201-no">${i.State === 'Expired' ? '!' : ''}</span>`;
+  return `<div class="card lead">${cardHead(`${f.Done} of ${f.Total} on file`, '201 file')}<div class="prog" style="margin:8px 0 16px"><i style="width:${f.Pct}%"></i></div>
+    <ul class="list f201">${f.Items.map(i => `<li><div class="grow" style="display:flex;align-items:center;gap:12px">${st(i)}<div><b>${esc(i.Item)}</b><span class="meta">${i.State === 'On file' ? (i.Kind === 'doc' ? (i.Date ? 'Issued ' + fd(i.Date) : 'On file') + (i.Expiry ? ' · expires ' + fd(i.Expiry) : '') : 'On the profile') : i.State === 'Expired' ? 'Expired ' + fd(i.Expiry) : 'Missing'}</span></div></div>
+      ${i.State === 'On file' ? '' : i.Kind === 'doc' ? `<button class="link" type="button" data-act="recEdit" data-emp="${esc(empId)}" data-type="${esc(i.Item)}">${i.State === 'Expired' ? 'Renew' : 'Add'}</button>` : `<a class="link" href="#/team/person/${esc(empId)}">Add on profile</a>`}</li>`).join('')}</ul>
+    <p class="note" style="margin-top:12px">The list comes from the RequiredDocs tab: one row per document, with who it applies to (All, or levels, departments or positions).</p></div>`;
+}
+/* ===================== Surveys ===================== */
+on(/^team\/surveys$/, async () => {
+  hero('Team', 'Surveys');
+  const list = await api('surveys');
+  const edit = (x = {}) => formModal(`<div class="eyebrow">Survey</div><h2 class="h2">${x.SurveyID ? 'Edit survey' : 'New survey'}</h2>
+    <p class="meta" style="margin:4px 0 16px">Build the questions in Google Forms as usual. People answer here; their answers go into the Form’s responses, without their names.</p>
+    <form id="mForm" class="form"><label class="field"><span>Google Form edit link</span><input name="FormURL" type="url" required value="${esc(x.FormURL || '')}" placeholder="https://docs.google.com/forms/d/…/edit"></label>
+      <label class="field"><span>Title</span><input name="Title" value="${esc(x.Title || '')}" placeholder="Leave blank to use the Form’s title"></label>
+      <div class="grid g2" style="gap:16px"><label class="field"><span>Opens</span><input type="date" name="Opens" value="${esc(x.Opens || todayISO())}"></label><label class="field"><span>Closes</span><input type="date" name="Closes" value="${esc(x.Closes || '')}"></label></div>
+      <label class="field"><span>Who answers</span><input name="Audience" value="${esc(x.Audience || 'All')}" placeholder="All, or departments or levels separated by commas"></label>
+      <label class="field"><span>Note on the survey (optional)</span><input name="Description" value="${esc(x.Description || '')}"></label>${mFoot('Save')}</form>`,
+    async (d, b) => { await api('saveSurvey', { survey: Object.assign({ SurveyID: x.SurveyID || '', Status: x.Status || 'Open' }, d) }); closeModal(); burst(b); toast('Saved.'); route(); });
+  ACT.svNew = () => edit();
+  ACT.svEdit = a => edit(list.find(x => x.SurveyID === a.dataset.id));
+  ACT.svStatus = async a => { await api('saveSurvey', { survey: { SurveyID: a.dataset.id }, status: a.dataset.s }); toast(a.dataset.s === 'Closed' ? 'Closed.' : 'Reopened.'); route(); };
+  ACT.svDel = a => delThing('this survey', 'deleteSurvey', { surveyId: a.dataset.id });
+  return `<div class="card lead">${cardHead('Answered in the hub, stored in Google Forms', 'Surveys', addBtn('New survey', 'data-act="svNew"'))}
+    ${tbl([{ k: 'Title', l: 'Survey', f: (v, r) => `<b>${esc(v)}</b><div class="meta">${esc(r.Audience || 'All')}${r.Closes ? ' · closes ' + fd(r.Closes) : ''}</div>` },
+      { k: 'Responses', l: 'Answered', f: (v, r) => `<div style="min-width:140px"><b>${v || 0}</b> of ${r.Eligible || 0}<div class="prog" style="margin-top:6px"><i style="width:${r.Eligible ? Math.round((v || 0) / r.Eligible * 100) : 0}%"></i></div></div>` },
+      { k: 'Status', l: 'Status', f: (v, r) => pill(r.IsOpen ? 'Open' : v === 'Open' ? 'Scheduled' : v, r.IsOpen ? 'ok' : '') },
+      { k: 'SurveyID', l: '', f: (v, r) => `<span class="nowrap"><a class="link" href="#/survey/${esc(v)}">Preview</a> · <a class="link" href="${esc(r.FormURL)}" target="_blank" rel="noopener">Form</a> · <button class="link" data-act="svEdit" data-id="${esc(v)}">Edit</button> · <button class="link" data-act="svStatus" data-id="${esc(v)}" data-s="${r.Status === 'Closed' ? 'Open' : 'Closed'}">${r.Status === 'Closed' ? 'Reopen' : 'Close'}</button>${isStaff('Manager') ? ' · ' + delBtn('svDel', `data-id="${esc(v)}"`) : ''}</span>` }], list,
+      { none: nothing('No surveys yet', 'Make the Form in Google Forms, then add it here with its edit link. Turn off “Collect email addresses” and “Limit to 1 response” in the Form’s settings: the hub keeps track of who answered.') })}</div>`;
+});
+on(/^survey\/([^/]+)$/, async id => {
+  const f = await api('surveyForm', { surveyId: id });
+  hero(T('Survey'), f.Title, f.Closes ? T('Closes') + ' ' + fd(f.Closes).replace(/<[^>]+>/g, '') : '');
+  if (f.answered) return `<div class="card lead">${nothing(T('Thank you'), T('You already answered this survey.'))}</div>`;
+  const q = it => {
+    const head = `<div class="sv-q-h"><b>${esc(it.title)}${it.required ? ' <span class="sv-req">*</span>' : ''}</b>${it.help ? `<span>${esc(it.help)}</span>` : ''}</div>`, nm = 'q_' + it.id;
+    if (it.type === 'SECTION') return `<div class="sv-sec"><h3>${esc(it.title)}</h3>${it.help ? `<p class="meta">${esc(it.help)}</p>` : ''}</div>`;
+    if (it.type === 'MULTIPLE_CHOICE') return `<div class="sv-q">${head}<div class="rec-chips">${it.choices.map(c => `<label><input type="radio" name="${nm}" value="${esc(c)}"><span>${esc(c)}</span></label>`).join('')}</div></div>`;
+    if (it.type === 'CHECKBOX') return `<div class="sv-q">${head}<div class="rec-chips sv-multi">${it.choices.map(c => `<label><input type="checkbox" name="${nm}" value="${esc(c)}"><span>${esc(c)}</span></label>`).join('')}</div></div>`;
+    if (it.type === 'LIST') return `<div class="sv-q">${head}<select class="input" name="${nm}"><option value="">${T('Choose…')}</option>${it.choices.map(c => `<option>${esc(c)}</option>`).join('')}</select></div>`;
+    if (it.type === 'SCALE') return `<div class="sv-q">${head}<div class="sv-scale"><small>${esc(it.lowLabel)}</small><div class="scale">${Array.from({ length: it.high - it.low + 1 }, (_, i) => it.low + i).map(n => `<label><input type="radio" name="${nm}" value="${n}"><span>${n}</span></label>`).join('')}</div><small>${esc(it.highLabel)}</small></div></div>`;
+    if (it.type === 'GRID') return `<div class="sv-q">${head}<div class="tw"><table class="sv-grid"><thead><tr><th></th>${it.cols.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${it.rows.map((r, ri) => `<tr><td>${esc(r)}</td>${it.cols.map(c => `<td><input type="radio" name="${nm}__${ri}" value="${esc(c)}" aria-label="${esc(r + ': ' + c)}"></td>`).join('')}</tr>`).join('')}</tbody></table></div></div>`;
+    if (it.type === 'DATE') return `<div class="sv-q">${head}<input class="input" type="date" name="${nm}" style="max-width:240px"></div>`;
+    if (it.type === 'PARAGRAPH_TEXT') return `<div class="sv-q">${head}<textarea class="rv-ta" name="${nm}" rows="4"></textarea></div>`;
+    return `<div class="sv-q">${head}<input class="input" name="${nm}"></div>`;
+  };
+  return `<form class="stack" data-form="svSubmit" data-id="${esc(id)}"><div class="card lead sv">${f.Description ? `<p class="sv-intro">${esc(f.Description)}</p>` : ''}<p class="meta">${T('Your answers go to HR without your name.')}</p>
+    ${f.items.map(q).join('')}${f.skipped ? `<div class="callout w">${T('Some questions can only be answered in Google Forms.')} <a href="${esc(f.publishedUrl)}" target="_blank" rel="noopener">${T('Open the Form')}</a></div>` : ''}</div>
+    <div class="row"><span class="sp"></span><button class="btn">${T('Send answers')}</button></div></form>`;
+});
+FORM.svSubmit = async (f, d, sub) => {
+  const ans = {};
+  $$('[name^="q_"]', f).forEach(el => { const m = el.name.match(/^q_(\d+)(?:__(\d+))?$/); if (!m) return; const id = m[1];
+    if (m[2] !== undefined) { ans[id] = ans[id] || []; const ri = +m[2]; if (ans[id][ri] === undefined) ans[id][ri] = null; if (el.checked) ans[id][ri] = el.value; return; }
+    if (el.type === 'checkbox') { ans[id] = ans[id] || []; if (el.checked) ans[id].push(el.value); return; }
+    if (el.type === 'radio') { if (el.checked) ans[id] = el.value; return; }
+    if (el.value) ans[id] = el.value; });
+  await api('submitSurvey', { surveyId: f.dataset.id, answers: ans }); burst(sub); toast(T('Thank you. Your answers were sent.')); location.hash = '#/home';
+};
 let PEOPLE = null;
 async function people(force) { if (!PEOPLE || force) PEOPLE = await api('employees'); return PEOPLE; }
 on(/^team\/people$/, async () => {
@@ -6807,8 +7147,8 @@ on(/^team\/person\/([^/]+)(?:\/([a-z]+))?$/, async (id, tab = '') => {
       ${['Onboarding', 'Offboarding'].filter(ty => list.some(t => t.Type === ty && t.Status === 'Open')).map(ty => `<button type="button" class="link danger" data-act="cancelCl" data-type="${ty}">Cancel open ${ty.toLowerCase()} tasks</button>`).join(' · ')}
       ${list.length ? `<div class="prog" style="margin:8px 0 16px"><i style="width:${list.filter(t => t.Status !== 'Open').length / list.length * 100}%"></i></div>${taskTable(list, false)}` : nothing('No checklist yet', 'Tasks come from the ChecklistItems template.')}</div>`;
   } else if (tab === 'records') {
-    RECORDS = await api('docRecords', { empId: id });
-    body = `<div class="card lead">${cardHead('Clearances, medicals, contracts', 'Records', addBtn('Add a record', `data-act="recEdit" data-emp="${esc(id)}"`))}${recTable(RECORDS, false)}</div>`;
+    const [recs, f201] = await Promise.all([api('docRecords', { empId: id }), api('file201', { empId: id })]); RECORDS = recs;
+    body = `${file201Card(f201, id)}<div class="card">${cardHead('Clearances, medicals, contracts', 'Records', addBtn('Add a record', `data-act="recEdit" data-emp="${esc(id)}"`))}${recTable(RECORDS, false)}</div>`;
   } else if (tab === 'cases') {
     CASES = await api('cases', { empId: id });
     body = `<div class="card lead">${cardHead('Incidents &amp; discipline', 'Cases', addBtn('Record an incident', `data-act="caseEdit" data-emp="${esc(id)}"`))}${caseTable(CASES, false)}</div>`;
@@ -7084,7 +7424,7 @@ on(/^team\/openeval$/, async () => {
   return `
   <div class="card lead"><div class="eyebrow">Reached or nearing 90 days</div><h2 class="h2">New hire probation</h2>
     ${toOpen.length ? tbl([{ k: 'Name', l: 'Person', f: (v, r) => `<b>${esc(v)}</b><div class="meta">${r.Supervisor ? 'Supervisor: ' + esc(r.Supervisor) : 'No supervisor on file'}</div>` },
-      { k: 'HireDate', l: 'Hired', f: fd }, { k: 'Day90', l: '90 days', f: fd }, { k: 'State', l: 'Status', f: v => STATE[v] || pill(v, '') },
+      { k: 'HireDate', l: 'Hired', f: fd }, { k: 'Day90', l: 'Due', f: (v, r) => fd(v) + (r.FollowUp ? '<div class="meta">Follow-up after an extension</div>' : '') }, { k: 'State', l: 'Status', f: v => STATE[v] || pill(v, '') },
       { k: 'EmpID', l: '', f: (v, r) => btn(r, 'New hire probation') }], toOpen)
       : nothing(d.probation.length ? 'Nothing to open' : 'No one on probation', d.probation.length ? 'Every probation evaluation that’s due is already open. Those still being filled in are under In progress.' : 'New hires show here with their 90-day date. The To-do drawer reminds you two weeks before.')}</div>
   ${mgr ? `<div class="card"><div class="eyebrow">People with an open case</div><h2 class="h2">Performance improvement (PIP)</h2>
@@ -7157,7 +7497,8 @@ function periodsCard(W) {
 }
 FORM.evalFilter = (f, d) => { location.hash = '#/team/evalreport?' + new URLSearchParams({ type: d.type || '', from: d.from || '', to: d.to || '', drafts: d.drafts || '' }).toString(); };
 const EVAL_TYPES = ['New hire probation', 'PIP', 'Quarterly', 'Annual'];
-const PROB_RECS = ['For regularization', 'For salary increase', 'Status quo', 'End/terminate probationary period', 'For promotion'];
+const PROB_RECS = ['For regularization', 'Extend probation', 'For salary increase', 'Status quo', 'End/terminate probationary period', 'For promotion'];
+const addMonthsISO = (s, n) => { const [y, m, d] = s.split('-').map(Number), t = new Date(Date.UTC(y, m - 1 + n, 1)), last = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 0)).getUTCDate(); t.setUTCDate(Math.min(d, last)); return t.toISOString().slice(0, 10); };
 const scaleLbl = scheme => scheme === 'sections' ? ['Poor', 'Fair', 'Good', 'Very good', 'Excellent'] : ['Unsatisfactory', 'Needs improvement', 'Meets', 'Exceeds', 'Outstanding'];
 const scaleLegend = scheme => scaleLbl(scheme).map((l, i) => `${i + 1} ${l.toLowerCase()}`).join(' · ');
 /* Criteria rows, grouped by section when the type has sections. sc: saved {Code: {Score, Comment}}; pa: peer averages; ro: read only. */
@@ -7183,14 +7524,24 @@ async function runningScore(form, type) {
   box.classList.toggle('done', got === all && all > 0);
 }
 document.addEventListener('input', e => { const t = e.target; if (t.matches && t.matches('textarea.rv-note, textarea.rv-ta')) { t.style.height = 'auto'; t.style.height = t.scrollHeight + 2 + 'px'; } });
-function narrBlock(type, ev) {
+/* Extend probation: follow-up dates a month at a time, never past 6 months from the hire date. */
+function extendBlock(ev, hire) {
+  if (!hire) return `<p class="meta">Add their hire date to set a follow-up date.</p>`;
+  const cap = addMonthsISO(hire, 6), b0 = ev.PeriodTo || addDays(hire, 90), base = b0 > todayISO() ? b0 : todayISO(), opts = [1, 2, 3, 4, 5].map(n => [n, addMonthsISO(base, n)]).filter(x => x[1] <= cap);
+  if (cap > todayISO() && !opts.some(x => x[1] === cap)) opts.push([0, cap]);
+  if (!opts.length) return `<p class="meta">Probation already reaches 6 months on ${fd(cap)}. Decide regularization or end it instead.</p>`;
+  return `<label class="field" style="max-width:360px;margin-top:12px"><span>Follow-up evaluation on</span><select name="ExtendTo">${opts.map(([n, dt]) => `<option value="${dt}" ${dt === ev.ExtendTo ? 'selected' : ''}>${fd(dt)} · ${n ? n + ' more month' + (n === 1 ? '' : 's') : 'the 6-month mark'}</option>`).join('')}</select></label>
+    <p class="meta">Probation can’t run past 6 months (${fd(cap)}). On the follow-up date, the To-do drawer asks HR to open the next evaluation.</p>`;
+}
+function narrBlock(type, ev, hire) {
   const prob = evKind(type) === 'probation', recs = prob ? PROB_RECS : RECS, v = ev.Recommendation || '';
   const q = (name, title, hint, val) => `<div class="rv-q"><div class="rv-q-h"><b>${title}</b><span>${hint}</span></div><textarea class="rv-ta" name="${name}" rows="4" placeholder="${esc(T('Write here'))}">${esc(val || '')}</textarea></div>`;
   return `${q('Strengths', T('Strengths'), T('What they do well. A specific example says more than an adjective.'), ev.Strengths)}
     ${q('Improvements', prob ? T('Areas of improvement') : T('To improve'), T('Where they fell short, and what good looks like.'), ev.Improvements)}
     ${q('Goals', prob ? T('Action plan and suggested trainings') : T('Goals'), prob ? T('What they’ll do next, and which trainings would help.') : T('What they should aim for by the next evaluation.'), ev.Goals)}
     <div class="rv-q"><div class="rv-q-h"><b>${T('Recommendation')}</b><span>${prob ? T('What happens after probation.') : T('Optional.')}</span></div>
-      <div class="rec-chips">${(recs.includes(v) || !v ? recs : recs.concat(v)).map(r => `<label><input type="radio" name="Recommendation" value="${esc(r)}" ${r === v ? 'checked' : ''}><span>${esc(r)}</span></label>`).join('')}</div></div>`;
+      <div class="rec-chips">${(recs.includes(v) || !v ? recs : recs.concat(v)).map(r => `<label><input type="radio" name="Recommendation" value="${esc(r)}" ${r === v ? 'checked' : ''}><span>${esc(r)}</span></label>`).join('')}</div>
+      ${prob ? `<div id="rvExt" ${v === 'Extend probation' ? '' : 'hidden'}>${extendBlock(ev, hire)}</div>` : ''}</div>`;
 }
 const RECS = ['Regularize', 'Extend probation', 'Merit increase', 'Promotion', 'Maintain', 'Performance improvement plan', 'End employment'];
 /* Review editor: HR (team/review/...) and direct supervisors (myteam/ID/review/...) share it. */
@@ -7201,6 +7552,7 @@ async function evalEditor(ctx, mode, empId, evalId, presetType) {
   let ev = { EmpID: empId || '', Type: presetType || '', EvalDate: todayISO(), Evaluator: S.user.name, Scores: [] };
   if (mode === 'edit') { ev = (await api('evals', { empId })).find(x => x.EvalID === evalId); if (!ev) throw new Error('Evaluation not found.'); }
   const cr = await api('evalCriteria', { type: ev.Type });
+  const hireOf = id => (plist.find(p => p.EmpID === id) || {}).HireDate || '';
   const sc = {}; (ev.Scores || []).forEach(x => sc[x.Code] = x);
   const pa = {}; (ev.PeerAvg || []).forEach(x => pa[x.Code] = x);
   const back = lead ? (empId ? `#/myteam/${empId}/reviews` : '#/myteam') : '#/team/reviews';
@@ -7229,9 +7581,11 @@ async function evalEditor(ctx, mode, empId, evalId, presetType) {
     f.addEventListener('change', async e => {
       if (e.target.name === 'Type') { // a new evaluation: its criteria and wording follow the type
         const keep = { Strengths: f.Strengths.value, Improvements: f.Improvements.value, Goals: f.Goals.value }, c2 = await api('evalCriteria', { type: ty() });
-        $('#rvLegend').innerHTML = cardHead(scaleLegend(c2.scheme), 'Your scores'); $('#rvCrit').innerHTML = critBlock(c2, {}, {}); $('#rvNarr').innerHTML = narrBlock(ty(), keep);
+        $('#rvLegend').innerHTML = cardHead(scaleLegend(c2.scheme), 'Your scores'); $('#rvCrit').innerHTML = critBlock(c2, {}, {}); $('#rvNarr').innerHTML = narrBlock(ty(), keep, hireOf(f.EmpID ? f.EmpID.value : ev.EmpID));
       }
       if (e.target.name === 'Type' || e.target.name.startsWith('s_')) runningScore(f, ty());
+      if (e.target.name === 'Recommendation') { const x = $('#rvExt'); if (x) x.hidden = e.target.value !== 'Extend probation'; }
+      if (e.target.name === 'EmpID' && evKind(ty()) === 'probation') { const keep = { Strengths: f.Strengths.value, Improvements: f.Improvements.value, Goals: f.Goals.value }; $('#rvNarr').innerHTML = narrBlock(ty(), keep, hireOf(e.target.value)); }
     });
   });
   if (!ev.EvalID && !types.length) return `<div class="row"><a class="link" href="${back}">← Evaluations</a></div>${windowNote(W)}<div class="card lead">${nothing('Nothing to write right now', 'Quarterly and Annual evaluations open when an Admin opens a period. New hire probation and PIP evaluations are opened by HR; once one is open for your team, it shows on your Home.')}</div>`;
@@ -7249,7 +7603,7 @@ async function evalEditor(ctx, mode, empId, evalId, presetType) {
   ${ev.EvalID ? peerSection(ev, false) : `<div class="callout">Save a draft first, then you can ask peers for feedback.</div>`}
   <div class="card rv-scores"><div id="rvLegend">${cardHead(scaleLegend(cr.scheme), 'Your scores')}</div><div id="rvCrit">${critBlock(cr, sc, pa)}</div></div>
   <div class="rv-score" id="rvScore" aria-live="polite"></div>
-  <div class="card rv-narr">${cardHead('In your words', 'Narrative')}<div id="rvNarr">${narrBlock(ev.Type, ev)}</div></div>
+  <div class="card rv-narr">${cardHead('In your words', 'Narrative')}<div id="rvNarr">${narrBlock(ev.Type, ev, hireOf(ev.EmpID))}</div></div>
   <div class="row">${canDel ? delBtn('delEval', '', 'Delete evaluation') + '<span style="width:16px"></span>' : ''}<span class="meta">${ev.Released ? 'The employee already sees this evaluation. Changes show right away.' : 'Saving never shows it to the employee. You release it separately.'}</span><span class="sp"></span>${ev.Released ? '' : '<button class="btn sec" name="Status" value="Draft">Save draft</button>'}<button class="btn" name="Status" value="Final">${ev.Released ? 'Save changes' : 'Finish evaluation'}</button></div>
   </form>`;
 }
@@ -7278,7 +7632,7 @@ FORM.saveEval = async (f, d, sub) => {
   const scores = {}; Object.keys(d).forEach(k => { if (k.startsWith('s_')) scores[k.slice(2)] = { score: +d[k], comment: d['c_' + k.slice(2)] || '' }; });
   $$('[name^="c_"]', f).forEach(i => { const code = i.name.slice(2); if (!scores[code] && i.value) scores[code] = { score: '', comment: i.value }; });
   const ev = { EvalID: f.dataset.id || undefined, EmpID: d.EmpID, Type: d.Type, Evaluator: d.Evaluator, PeriodFrom: d.PeriodFrom, PeriodTo: d.PeriodTo, EvalDate: d.EvalDate,
-    Strengths: d.Strengths, Improvements: d.Improvements, Goals: d.Goals, Recommendation: d.Recommendation, Status: status, scores };
+    Strengths: d.Strengths, Improvements: d.Improvements, Goals: d.Goals, Recommendation: d.Recommendation, ExtendTo: d.Recommendation === 'Extend probation' ? d.ExtendTo : '', Status: status, scores };
   const r = await api('saveEval', { eval: ev });
   if (status === 'Final') burst(sub);
   toast(status === 'Final' ? (r.Released ? 'Saved.' : `Finished · ${num(r.OverallScore)} · ${r.Rating}. Still hidden until you release it.`) : 'Draft saved. Still hidden.');
@@ -7547,7 +7901,7 @@ const fld = (label, inner, wide) => `<label class="field${wide ? ' wide' : ''}">
 const inp = (name, v = '', type = 'text', attrs = '') => `<input name="${name}" type="${type}" value="${esc(blank(v) ? '' : v)}" ${attrs}>`;
 const empOpts = (list, v) => opts(list.map(p => [p.EmpID, p.Name + (p.Position ? ' · ' + p.Position : '')]), v, 'Choose…');
 const WEEK = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-const DOC_TYPES = ['Employment contract', 'NBI clearance', 'Police clearance', 'Barangay clearance', 'Medical certificate', 'Health card', 'Store ID / gate pass', 'Driver’s license', 'Training certificate', 'Other'];
+const DOC_TYPES = ['Employment contract', 'NBI clearance', 'Police clearance', 'Barangay clearance', 'Medical certificate', 'Health card', 'Birth certificate (PSA)', 'Resume', 'Diploma or transcript', '2x2 ID photo', 'Store ID / gate pass', 'Driver’s license', 'Training certificate', 'Other'];
 const STAGES = ['Applied', 'Screening', 'Interview', 'Offer', 'Hired', 'Rejected', 'Withdrawn'], LANES = STAGES.slice(0, 5);
 const SOURCES = ['Referral', 'Walk-in', 'Job board', 'Facebook', 'Agency', 'Other'];
 const CASE_CATS = ['Attendance', 'Conduct', 'Performance', 'Policy', 'Safety', 'Store complaint', 'Other'];
@@ -7816,8 +8170,13 @@ const recTable = (rows, withName) => tbl([].concat(withName ? [{ k: 'Name', l: '
   { none: nothing(withName ? 'Nothing expiring' : 'No records yet', withName ? 'Clearances, medicals, health cards and contracts that expire within the warning window show up here.' : 'Track clearances, medicals, health cards and contracts with their expiry dates.') });
 on(/^team\/records$/, async () => {
   hero('Team', 'Records & expiries');
-  RECORDS = await api('docRecords', { expiring: true });
-  return `  <div class="grid g3"><div class="card lead stat"><div class="num">${cnt(RECORDS.filter(r => r.State === 'Expired').length, 'int')}</div><div class="eyebrow">Expired</div></div>
+  const [recs, files] = await Promise.all([api('docRecords', { expiring: true }), api('file201')]); RECORDS = recs;
+  const short = files.filter(f => f.Done < f.Total);
+  const f201 = `<div class="card">${cardHead(`${short.length} of ${files.length} incomplete`, '201 files')}${short.length ? tbl([{ k: 'Name', l: 'Person', f: v => `<b>${esc(v)}</b>` },
+      { k: 'Pct', l: 'Complete', f: (v, r) => `<div style="min-width:120px">${r.Done}/${r.Total}<div class="prog" style="margin-top:6px"><i style="width:${v}%"></i></div></div>` },
+      { k: 'Missing', l: 'Missing', f: v => `<span class="meta">${esc(v.slice(0, 4).join(', '))}${v.length > 4 ? ` +${v.length - 4} more` : ''}</span>` }], short, { href: r => `#/team/person/${r.EmpID}/records` })
+    : nothing('Every 201 file is complete', 'Each person has every document in the RequiredDocs tab, plus their government ID numbers.')}</div>`;
+  return `${f201}  <div class="grid g3"><div class="card lead stat"><div class="num">${cnt(RECORDS.filter(r => r.State === 'Expired').length, 'int')}</div><div class="eyebrow">Expired</div></div>
     <div class="card stat"><div class="num">${cnt(RECORDS.filter(r => r.State === 'Expiring').length, 'int')}</div><div class="eyebrow">Expiring soon</div></div>
     <div class="card stat"><div class="num">${cnt(RECORDS.filter(r => r.State === 'Missing').length, 'int')}</div><div class="eyebrow">Missing contract</div></div></div>
   <div class="card">${cardHead('Needs attention', 'Renew or file', addBtn('Add a record', 'data-act="recEdit"'))}<p class="meta" style="margin:4px 0 16px">Expired and expiring records for active staff, plus Contractual and Project staff with no valid contract on file.</p>${recTable(RECORDS, true)}</div>`;
