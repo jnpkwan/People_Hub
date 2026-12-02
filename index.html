@@ -544,6 +544,9 @@ html[data-theme=dark]{color-scheme:dark;--surface:#232323;--page:#1a1a1a;--carbo
 html[data-theme=dark] body{background:#1a1a1a linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px) 0 0/48px 48px,#1a1a1a linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px) 0 0/48px 48px;color:#d4d4d4}
 html[data-theme=dark] .side{background:#1a1a1a linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px) 0 0/48px 48px;border-right:1px solid #2a2a2a}
 html[data-theme=dark] .side::after{display:none}
+html[data-theme=dark] .add{background:#1e2738;color:#c9d8f2}html[data-theme=dark] .add:hover{background:#273452}
+html[data-theme=dark] .add i{background:#3b6fd0}html[data-theme=dark] .add.quiet{background:transparent;box-shadow:inset 0 0 0 1.5px #3a3a3a}
+html[data-theme=dark] .add.quiet i{background:#273452;color:#c9d8f2}
 html[data-theme=dark] .nav a{color:#9c9c9c}html[data-theme=dark] .nav a:hover{color:#fff;background:#262626}
 html[data-theme=dark] .nav a.on{color:#fff;font-weight:700}
 html[data-theme=dark] .nav-ind{background:#353535;box-shadow:inset 4px 0 0 var(--green),0 0 0 1px #474747}
@@ -667,7 +670,24 @@ html[data-theme=dark] .wk i.ok{color:#9fdcb3}html[data-theme=dark] .wk i.short{c
 .pf-fact em{display:block;font-style:normal;font-size:12px;color:var(--b300);margin-top:2px}
 .pf-cols{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:24px;align-items:start}
 .pf-main>*+*,.pf-side>*+*{margin-top:24px}
-.pf-ch{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+.pf-ch{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.ch-acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-left:auto}
+/* The one "create something new" control: same look and same place (top right of the card it adds to) everywhere. */
+.add{display:inline-flex;align-items:center;gap:10px;height:40px;padding:0 18px 0 6px;border:0;border-radius:999px;background:var(--b50);color:var(--blue);font:700 14px/1 var(--mont);letter-spacing:-.005em;text-transform:none;cursor:pointer;white-space:nowrap;text-decoration:none!important;transition:background .2s var(--ease),box-shadow .2s var(--ease),transform .2s var(--ease)}
+.add i{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--blue);color:var(--white);flex:none;transition:transform .35s var(--ease),background .2s var(--ease)}
+.add i svg{width:14px;height:14px}
+.add:hover{background:var(--b100);box-shadow:0 6px 18px -10px var(--blue);transform:translateY(-1px)}
+.add:hover i{transform:rotate(90deg);background:var(--green)}
+.add:active{transform:translateY(0)}
+.add:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+.add.quiet{background:transparent;box-shadow:inset 0 0 0 1.5px var(--b100)}
+.add.quiet i{background:var(--b50);color:var(--blue)}
+.add.quiet:hover{background:var(--b50);box-shadow:inset 0 0 0 1.5px transparent}
+.add.quiet:hover i{background:var(--green);color:var(--white)}
+#mForm .grid.g4{grid-template-columns:repeat(2,minmax(0,1fr))}
+.lv-acts{line-height:1.9}
+.also-off{margin-top:8px;padding:8px 12px;border-radius:8px;background:var(--y50);font-size:13px;line-height:1.45}
+@media (prefers-reduced-motion:reduce){.add,.add i{transition:none}.add:hover i{transform:none}}
 .pf-kv{margin-top:20px}
 .pf-kv>div{padding-bottom:14px;border-bottom:1px solid var(--silver)}
 .pf-edit{display:inline-flex;align-items:center;gap:6px;border:0;background:none;color:var(--muted);padding:6px 10px;border-radius:8px;font:600 12.5px var(--mont);cursor:pointer;transition:background .15s,color .15s;flex:none}
@@ -1012,7 +1032,7 @@ html[data-theme=dark] .nav a:hover{background:rgba(34,167,73,.18)}
 @keyframes spin{to{transform:rotate(360deg)}}
 #notsaved{position:fixed;right:20px;bottom:76px;z-index:95;display:flex;flex-direction:column;gap:10px;max-width:min(380px,calc(100vw - 40px))}
 .ns-item{display:grid;gap:4px;background:var(--surface,#fff);border-left:4px solid var(--red);border-radius:14px;padding:14px 16px;box-shadow:0 16px 40px rgba(0,0,0,.18);animation:nsIn .35s cubic-bezier(.2,.8,.2,1)}
-.ns-item b{font-family:var(--mont);color:var(--red700)}.ns-item span{font-size:14px;color:var(--muted)}.ns-item .link{justify-self:end}
+.ns-item b{font-family:var(--mont);color:var(--red700)}.ns-item.hu{border-left-color:var(--yellow,#E0A100)}.ns-item.hu b{color:var(--carbon)}.ns-item span{font-size:14px;color:var(--muted)}.ns-item .link{justify-self:end}
 @keyframes nsIn{from{opacity:0;transform:translateY(12px)}}
 @media (prefers-reduced-motion:reduce){#saving,#saving i,.ns-item{transition:none;animation:none}}
 /* ===== Small motion: icons, selection, focus ===== */
@@ -1131,7 +1151,7 @@ const CORE = (() => {
     return f.replace(/'([^']*)'/g, '\u0001$1\u0001').replace('yyyy', p.year).replace('yy', p.year.slice(2)).replace('MM', p.month).replace('dd', p.day)
       .replace('HH', p.hour).replace(/\bh\b/, String(h12)).replace('mm', p.minute).replace('ss', p.second).replace(/\ba\b/, ap).replace(/\u0001/g, '');
   };
-  const SERVER_READS = { bundle: 1, sync: 1, logout: 1, docs: 1, doc: 1 }; // Drive files live on Google
+  const SERVER_READS = { bundle: 1, sync: 1, logout: 1, docs: 1, doc: 1, medCert: 1 }; // Drive files live on Google
   const SERVER = () => { const e = new Error('server'); e.server = true; throw e; };
   const Session = { getScriptTimeZone: () => 'Asia/Manila' };
   const Utilities = { formatDate: fmtDate, getUuid: () => String(Math.random()).slice(2), computeDigest: SERVER, base64Encode: SERVER, DigestAlgorithm: {}, Charset: {} };
@@ -1177,7 +1197,7 @@ var SCHEMA = {
     'BankAccount', 'EmergencyContact', 'EmergencyPhone', 'DriveFolderURL', 'Notes', 'PasswordHash', 'PasswordSalt', 'MustChangePassword'],
   History: ['EmpID', 'EffectiveDate', 'Position', 'Level', 'Department', 'Location', 'PayType', 'BasicRate', 'Allowance', 'Reason', 'Notes'],
   LeaveTypes: ['Code', 'Name', 'Paid', 'RequiresBalance', 'AccrualPerMonth', 'AnnualGrant', 'EligibleFrom', 'CarryoverMax', 'ForSex', 'Notes'],
-  LeaveRequests: ['ReqID', 'EmpID', 'LeaveCode', 'StartDate', 'EndDate', 'HalfDay', 'Days', 'Reason', 'Status', 'FiledAt', 'DecidedBy', 'DecidedAt', 'DecisionNote'],
+  LeaveRequests: ['ReqID', 'EmpID', 'LeaveCode', 'StartDate', 'EndDate', 'HalfDay', 'Days', 'Reason', 'Status', 'FiledAt', 'DecidedBy', 'DecidedAt', 'DecisionNote', 'HalfDayPart', 'MedCert', 'MedCertFile'],
   LeaveAdjustments: ['EmpID', 'LeaveCode', 'Date', 'Days', 'Reason', 'EnteredBy'],
   Holidays: ['Date', 'Name', 'Type', 'Observed'],
   Attendance: ['EmpID', 'Date', 'TimeIn', 'TimeOut', 'LateMins', 'UndertimeMins', 'OTHours', 'Remarks', 'Source'],
@@ -1292,6 +1312,11 @@ var SETTINGS_DEFAULTS = [
   ['ProductPassScore', '80', 'Product training: lowest score (out of 100) that counts as passed. A module can set its own PassScore.'],
   ['ExpiryWarningDays', '30', 'Documents expiring within this many days show on the dashboard.'],
   ['LastBackup', '', 'Written by the nightly backup.'],
+  ['VLNoticeDays', '3', 'Vacation Leave must be filed at least this many days before it starts (when the employee files it).'],
+  ['LeaveBorrowDays', '2', 'Vacation and Sick Leave can go this many days below zero; the borrowed days come out of what they earn next.'],
+  ['MedCertTypes', 'SL', 'Leave types that need a medical certificate uploaded once the person is back. Comma-separated codes.'],
+  ['LeaveEscalateDays', '2', 'Today flags leave still waiting on a supervisor after this many days (or starting within 2 days).'],
+  ['MedCertFolderId', '', 'Drive folder for uploaded medical certificates. Filled in automatically on the first upload.'],
   ['LeaveLowDays', '1', 'Today flags people with this many leave days left or fewer (and anyone over their allocation).'],
   ['RemittanceDueDay', '10', 'Day of the month Today reminds you to remit SSS, PhilHealth, Pag-IBIG and file 1601-C for the month before. Match it to your actual due dates.'],
   ['CalendarId', '', 'Optional. Google Calendar IDs, comma-separated (Calendar settings → Integrate calendar → Calendar ID). Calendars from other Google accounts work once shared with the account that owns this Sheet (See all event details). Next 30 days show on Today.'],
@@ -1392,6 +1417,11 @@ var ACTIONS = {
   saveEvalPeriod: A_(saveEvalPeriod_, { role: 'Admin', write: true }),
   openEval: A_(openEval_, { role: 'HR', write: true }),
   logAbsence: A_(logAbsence_, { write: true }),
+  editLeave: A_(editLeave_, { write: true }),
+  shortenLeave: A_(shortenLeave_, { write: true }),
+  uploadMedCert: A_(uploadMedCert_, { write: true }),
+  setMedCert: A_(setMedCert_, { write: true }),
+  medCert: A_(medCert_),
   leaveDates: A_(requestDates_),
   deleteAbsence: A_(deleteAbsence_, { write: true }),
   evalOpenings: A_(evalOpenings_, { role: 'HR' }),
@@ -2230,10 +2260,10 @@ function yearEnd_(req) {
     types.forEach(function (t) {
       var b = bals.filter(function (x) { return x.Code === t.Code; })[0];
       if (!b || !b.EligibleOn || b.EligibleOn > end) return;
-      var bal = Math.max(0, b.Balance), s = saved[e.EmpID + '|' + t.Code], out = s ? num_(s.PayOut, 0) : 0;
+      var bal = b.Balance, s = saved[e.EmpID + '|' + t.Code], out = s ? num_(s.PayOut, 0) : 0;
       if (s && s.PayDate && !payDate) payDate = s.PayDate;
       // Default: pay out up to YearEndPayoutDays (5); the rest carries over.
-      if (!s) out = r2_(Math.min(bal, payDays));
+      if (!s) out = r2_(Math.max(0, Math.min(bal, payDays))); // borrowed days (below zero) carry as they are
       rows[t.Code] = { Balance: r2_(bal), CarryOver: s ? num_(s.CarryOver, 0) : r2_(bal - out), PayOut: out,
         Saved: !!s, PayDate: s ? s.PayDate || '' : '', Locked: !!(s && out > 0 && isIso_(s.PayDate) && paidPeriod_(s.PayDate)) };
       any = true;
@@ -2260,7 +2290,7 @@ function saveYearEnd_(req, user) {
     var p = idx[x.EmpID], r = p && p.rows[x.LeaveCode];
     if (!r) fail_('No ' + x.LeaveCode + ' balance for ' + x.EmpID + ' in ' + y + '.');
     var carry = r2_(num_(x.CarryOver, 0)), pay = r2_(num_(x.PayOut, 0));
-    if (carry < 0 || pay < 0) fail_(p.Name + ': days can’t be negative.');
+    if (pay < 0 || (carry < 0 && !(r.Balance < 0 && carry === r.Balance && pay === 0))) fail_(p.Name + ': days can’t be negative' + (r.Balance < 0 ? ' (borrowed days carry as they are: ' + r.Balance + ')' : '') + '.');
     if (carry + pay > r.Balance + 0.005) fail_(p.Name + ': ' + x.LeaveCode + ' carry-over and payout add up to ' + r2_(carry + pay) + ', but only ' + r.Balance + ' days are left.');
     if (r.Locked && pay !== r.PayOut) fail_(p.Name + ': the ' + x.LeaveCode + ' payout was already paid in a finalized payroll, so it can’t change.');
     if (pay > 0 && !r.Locked && p.Daily === null) fail_(p.Name + ' has no pay rate on file, so the payout can’t be computed.');
@@ -2290,12 +2320,13 @@ function leave_(req, user) {
   var id = target_(req, user, 'HR', true), e = emp_(id), t = today_();
   var types = leaveNames_();
   var requests = rows_('LeaveRequests').filter(function (r) { return r.EmpID === id; }).map(function (r) {
-    var o = clean_(r); o.TypeName = types[r.LeaveCode] || r.LeaveCode; return o;
+    var o = clean_(r); o.TypeName = types[r.LeaveCode] || r.LeaveCode; o.CertNeeded = certNeeded_(r, t); delete o.MedCertFile; o.HasCert = !!r.MedCertFile; return o;
   }).sort(function (a, b) { return a.StartDate < b.StartDate ? 1 : -1; });
   var hol = holidays_();
   var upcoming = Object.keys(hol).filter(function (d) { return d >= t; }).sort().slice(0, 6)
     .map(function (d) { return { Date: d, Name: hol[d].Name, Type: hol[d].Type }; });
-  return { balances: balances_(e, t), requests: requests, holidays: upcoming, workDays: e.WorkDays || S_('WorkDays'), absences: absencesOf_(id) };
+  return { balances: balances_(e, t), requests: requests, holidays: upcoming, workDays: e.WorkDays || S_('WorkDays'), absences: absencesOf_(id),
+    rules: { vlNotice: num_(S_('VLNoticeDays'), 0), borrow: num_(S_('LeaveBorrowDays'), 0), certTypes: certTypes_() } };
 }
 
 /* Absences and undertime logged by HR or the supervisor (until attendance comes from the fingerprint machine).
@@ -2334,6 +2365,41 @@ function deleteAbsence_(req, user) {
   return true;
 }
 
+/* One set of checks for filing a leave and for changing a pending one. */
+function borrow_(bal) { return bal && bal.Accrual !== null ? num_(S_('LeaveBorrowDays'), 0) : 0; }
+function checkLeave_(e, req, user, selfFiled, exceptId) {
+  var code = String(req.code || ''), start = req.start, end = req.end || req.start, half = !!req.halfDay, t = today_();
+  var bal = balances_(e, t).filter(function (b) { return b.Code === code; })[0];
+  if (!bal) { var lt = leaveTypes_().filter(function (x) { return x.Code === code; })[0]; if (lt && lt.ForSex) fail_(lt.Name + (e.Sex ? ' doesn’t apply to this employee.' : ' needs the employee’s Sex on their profile first.')); }
+  if (!bal) fail_('Unknown leave type.');
+  if (!isIso_(start) || !isIso_(end)) fail_('Pick valid dates.');
+  if (start > end) fail_('End date is before start date.');
+  if (!String(req.reason || '').trim()) fail_('Add a short reason.');
+  if (half && req.halfDayPart && ['AM', 'PM'].indexOf(req.halfDayPart) < 0) fail_('Pick morning or afternoon.');
+  if (half && !req.halfDayPart) fail_('Pick which half: morning or afternoon.');
+  // Vacation Leave needs notice when the employee files it; HR or a supervisor logging it on their behalf can enter any date.
+  var notice = num_(S_('VLNoticeDays'), 0);
+  if (selfFiled && code === 'VL' && notice > 0 && start < addDays_(t, notice)) fail_('Vacation Leave is filed at least ' + notice + ' days ahead. The earliest you can start is ' + addDays_(t, notice) + '. For a sudden need, ask HR or your supervisor.');
+  if (code === 'BL' && bmd_(e) && (start.slice(5, 7) !== bmd_(e).slice(0, 2) || end.slice(5, 7) !== bmd_(e).slice(0, 2)))
+    fail_('Birthday Leave is taken in your birthday month (' + ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][+bmd_(e).slice(0, 2) - 1] + ').');
+  var logged = absRows_().filter(function (a) { return a.EmpID === e.EmpID && a.Date >= start && a.Date <= end && (a.Kind === 'Absent' || !half); })[0];
+  if (logged) fail_(e.EmpID === user.empId ? 'You’re logged ' + (logged.Kind === 'Absent' ? 'absent' : 'with undertime') + ' on ' + logged.Date + '. Ask HR or your supervisor to remove it if it should be leave.'
+    : name_(e) + ' is logged ' + (logged.Kind === 'Absent' ? 'absent' : 'with undertime') + ' on ' + logged.Date + '. Remove that entry first if it should be leave instead.');
+  var days = leaveDays_(e, start, end, half);
+  if (!days) fail_('No working days in that range (rest days and holidays don’t count).');
+  var clash = rows_('LeaveRequests').filter(function (r) {
+    return r.EmpID === e.EmpID && r.ReqID !== exceptId && (r.Status === 'Pending' || r.Status === 'Approved') && r.StartDate <= end && r.EndDate >= start;
+  })[0];
+  if (clash) fail_('Overlaps ' + (e.EmpID === user.empId ? 'your ' : name_(e) + '’s ') + clash.Status.toLowerCase() + ' leave on ' + clash.StartDate + '.');
+  if (bal.RequiresBalance) {
+    if (!bal.Eligible) fail_(bal.Name + ' becomes available ' + (bal.EligibleOn ? 'on ' + bal.EligibleOn : 'after regularization') + '.');
+    var mine = exceptId ? rows_('LeaveRequests').filter(function (r) { return r.ReqID === exceptId && r.Status === 'Pending'; })[0] : null;
+    var avail = r2_(bal.Available + (mine && mine.LeaveCode === code ? num_(mine.Days, 0) : 0)), can = r2_(avail + borrow_(bal));
+    if (days > can) fail_('Not enough ' + bal.Name + '. Available: ' + avail + ' day(s)' + (borrow_(bal) ? ' (plus ' + borrow_(bal) + ' you can borrow)' : '') + ', requested: ' + days + '.');
+  }
+  return { code: code, start: start, end: end, half: half, days: days, bal: bal, part: half ? req.halfDayPart : '' };
+}
+
 function fileLeave_(req, user) {
   var byLead = false, id;
   if (req.empId && !isStaff_(user) && String(req.empId).toUpperCase() !== user.empId.toUpperCase()) {
@@ -2343,40 +2409,94 @@ function fileLeave_(req, user) {
   } else id = target_(req, user, 'HR');
   var e = emp_(id);
   if (!byLead && id === user.empId && noLogin_(e)) fail_(NO_LOGIN_MSG);
-  var code = String(req.code || ''), start = req.start, end = req.end || req.start, half = !!req.halfDay;
-  var bal = balances_(e, today_()).filter(function (b) { return b.Code === code; })[0];
-  if (!bal) { var lt = leaveTypes_().filter(function (x) { return x.Code === code; })[0]; if (lt && lt.ForSex) fail_(lt.Name + (e.Sex ? ' doesn’t apply to this employee.' : ' needs the employee’s Sex on their profile first.')); }
-  if (!bal) fail_('Unknown leave type.');
-  if (!isIso_(start) || !isIso_(end)) fail_('Pick valid dates.');
-  if (start > end) fail_('End date is before start date.');
-  if (!String(req.reason || '').trim()) fail_('Add a short reason.');
-  if (code === 'BL' && bmd_(e) && (start.slice(5, 7) !== bmd_(e).slice(0, 2) || end.slice(5, 7) !== bmd_(e).slice(0, 2)))
-    fail_('Birthday Leave is taken in your birthday month (' + ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][+bmd_(e).slice(0, 2) - 1] + ').');
-  var logged = absRows_().filter(function (a) { return a.EmpID === e.EmpID && a.Date >= start && a.Date <= end && (a.Kind === 'Absent' || !half); })[0];
-  if (logged) fail_(e.EmpID === user.empId ? 'You’re logged ' + (logged.Kind === 'Absent' ? 'absent' : 'with undertime') + ' on ' + logged.Date + '. Ask HR or your supervisor to remove it if it should be leave.'
-    : name_(e) + ' is logged ' + (logged.Kind === 'Absent' ? 'absent' : 'with undertime') + ' on ' + logged.Date + '. Remove that entry first if it should be leave instead.');
-  var days = leaveDays_(e, start, end, half);
-  if (!days) fail_('No working days in that range (rest days and holidays don’t count).');
-  var clash = rows_('LeaveRequests').filter(function (r) {
-    return r.EmpID === id && (r.Status === 'Pending' || r.Status === 'Approved') && r.StartDate <= end && r.EndDate >= start;
-  })[0];
-  if (clash) fail_('Overlaps your ' + clash.Status.toLowerCase() + ' leave on ' + clash.StartDate + '.');
-  if (bal.RequiresBalance) {
-    if (!bal.Eligible) fail_(bal.Name + ' becomes available ' + (bal.EligibleOn ? 'on ' + bal.EligibleOn : 'after regularization') + '.');
-    if (days > bal.Available) fail_('Not enough ' + bal.Name + '. Available: ' + bal.Available + ' day(s), requested: ' + days + '.');
-  }
-  var row = { ReqID: id_('LV'), EmpID: id, LeaveCode: code, StartDate: start, EndDate: end, HalfDay: half ? 'Y' : 'N',
+  var c = checkLeave_(e, req, user, id === user.empId, ''), code = c.code, start = c.start, end = c.end, half = c.half, days = c.days, bal = c.bal;
+  var row = { ReqID: id_('LV'), EmpID: id, LeaveCode: code, StartDate: start, EndDate: end, HalfDay: half ? 'Y' : 'N', HalfDayPart: c.part,
     Days: days, Reason: String(req.reason).trim().slice(0, 500), Status: 'Pending', FiledAt: now_() };
   if (id !== user.empId) byLead = true; // HR or the coordinator logging it for someone: it's already their decision
   if (byLead) { row.Status = 'Approved'; row.DecidedBy = user.empId; row.DecidedAt = now_(); row.DecisionNote = 'Logged and approved by ' + user.name; }
   append_('LeaveRequests', [row]);
-  if (byLead) return row;
+  if (byLead) { var w = finalWarn_(row); if (w) row.warning = w; return row; }
   var msg = name_(e) + ' filed <b>' + row.Days + ' day/s</b> of ' + bal.Name + ' for ' + start + (end !== start ? ' to ' + end : '') + '.<br>Reason: ' + row.Reason.replace(/</g, '&lt;');
   var told = {};
   if (e.SupervisorID) { try { var sup = emp_(e.SupervisorID); told[sup.EmpID] = 1; notify_(sup, name_(e) + ' filed a leave', msg + '<br><br>Approve or reject it in People Hub → My team.'); } catch (x) {} }
   // A Manager's or Admin's leave also goes to the other Managers and Admins, who are the ones allowed to decide it.
   if (ROLE_RANK[role_(e)] >= ROLE_RANK.Manager) seniorsBut_(e.EmpID).forEach(function (p) { if (!told[p.EmpID]) try { notify_(p, name_(e) + ' filed a leave', msg + '<br><br>Approve or reject it in People Hub → Leave → Approvals.'); } catch (x) {} });
   return row;
+}
+/** The employee changes their own pending request (dates, type, half day, reason). Same checks as filing. */
+function editLeave_(req, user) {
+  var r = rows_('LeaveRequests').filter(function (x) { return x.ReqID === req.reqId; })[0];
+  if (!r) fail_('Request not found.');
+  if (r.EmpID !== user.empId) fail_('You can only change your own requests.');
+  if (r.Status !== 'Pending') fail_('Only a pending request can be changed. It’s already ' + String(r.Status).toLowerCase() + '.');
+  var c = checkLeave_(emp_(r.EmpID), req, user, true, r.ReqID);
+  update_('LeaveRequests', r, { LeaveCode: c.code, StartDate: c.start, EndDate: c.end, HalfDay: c.half ? 'Y' : 'N', HalfDayPart: c.part, Days: c.days, Reason: String(req.reason).trim().slice(0, 500), FiledAt: now_() });
+  return { ReqID: r.ReqID, Days: c.days };
+}
+/** Unpaid leave on dates already in a finalized payroll isn't deducted by the system: say so. */
+function finalWarn_(r) {
+  var t = leaveTypes_().filter(function (x) { return x.Code === r.LeaveCode; })[0];
+  if (!t || t.Paid) return '';
+  var paid = dayList_(r.StartDate, r.EndDate || r.StartDate).filter(paidPeriod_);
+  return paid.length ? 'Payroll for ' + paid[0] + (paid.length > 1 ? ' to ' + paid[paid.length - 1] : '') + ' is already final, so these unpaid days weren’t deducted. Add the deduction as a PayAdjustment in the next cutoff.' : '';
+}
+/** Back early: end an approved leave sooner. The unused days go back to the balance. */
+function shortenLeave_(req, user) {
+  var r = rows_('LeaveRequests').filter(function (x) { return x.ReqID === req.reqId; })[0];
+  if (!r) fail_('Request not found.');
+  var e = emp_(r.EmpID);
+  if (!canDecideLeave_(user, e)) fail_('Only HR or ' + name_(e) + '’s supervisor can change approved leave.');
+  if (r.Status !== 'Approved') fail_('Only approved leave can be shortened.');
+  var end = String(req.end || '');
+  if (!isIso_(end) || end < r.StartDate || end >= (r.EndDate || r.StartDate)) fail_('Pick a last day between ' + r.StartDate + ' and the day before ' + (r.EndDate || r.StartDate) + '.');
+  var days = leaveDays_(e, r.StartDate, end, false);
+  if (!days) fail_('There are no working days up to ' + end + '. Cancel the leave instead.');
+  var was = r.EndDate, paid = dayList_(addDays_(end, 1), was).filter(paidPeriod_);
+  update_('LeaveRequests', r, { EndDate: end, Days: days, DecisionNote: (r.DecisionNote ? r.DecisionNote + ' ' : '') + 'Back early: shortened from ' + was + ' to ' + end + ' by ' + user.name + '.' });
+  var t = leaveTypes_().filter(function (x) { return x.Code === r.LeaveCode; })[0];
+  return { Days: days, warning: paid.length && t && !t.Paid ? 'Payroll for ' + paid[0] + ' onward is already final; those unpaid days were deducted there. Refund them as a PayAdjustment.' : '' };
+}
+
+/* Medical certificates for Sick Leave: uploaded by the employee once they're back; HR can mark one received on paper or waived. */
+function certTypes_() { return String(S_('MedCertTypes') || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean); }
+function certNeeded_(r, t) { return r.Status === 'Approved' && certTypes_().indexOf(r.LeaveCode) >= 0 && (r.EndDate || r.StartDate) < (t || today_()) && ['Uploaded', 'Received', 'Waived'].indexOf(r.MedCert) < 0; }
+function certFolder_() {
+  var id = S_('MedCertFolderId');
+  if (id) try { return DriveApp.getFolderById(id); } catch (x) { }
+  var parent = DriveApp.getFileById(SpreadsheetApp.getActive().getId()).getParents(), f = (parent.hasNext() ? parent.next() : DriveApp.getRootFolder()).createFolder('People Hub – Medical certificates');
+  setSetting_('MedCertFolderId', f.getId());
+  return f;
+}
+function uploadMedCert_(req, user) {
+  var r = rows_('LeaveRequests').filter(function (x) { return x.ReqID === req.reqId; })[0];
+  if (!r) fail_('Request not found.');
+  if (r.EmpID !== user.empId && ROLE_RANK[user.role] < ROLE_RANK.HR) fail_('Only the employee or HR can upload this.');
+  if (certTypes_().indexOf(r.LeaveCode) < 0 || r.Status !== 'Approved') fail_('This leave doesn’t need a medical certificate.');
+  var data = String(req.data || ''), mime = String(req.mime || '');
+  if (!data) fail_('Pick a photo or PDF of the certificate.');
+  if (!/^image\/|^application\/pdf$/.test(mime)) fail_('Upload a photo or a PDF.');
+  if (data.length > 11 * 1024 * 1024) fail_('That file is over 8 MB. Take a smaller photo or a PDF.');
+  var name = r.EmpID + ' ' + r.StartDate + ' medical certificate' + (/pdf/.test(mime) ? '.pdf' : /png/.test(mime) ? '.png' : '.jpg');
+  var file = certFolder_().createFile(Utilities.newBlob(Utilities.base64Decode(data), mime, name));
+  update_('LeaveRequests', r, { MedCert: 'Uploaded', MedCertFile: file.getId() });
+  return { MedCert: 'Uploaded' };
+}
+function setMedCert_(req, user) {
+  var r = rows_('LeaveRequests').filter(function (x) { return x.ReqID === req.reqId; })[0];
+  if (!r) fail_('Request not found.');
+  if (ROLE_RANK[user.role] < ROLE_RANK.HR) fail_('Only HR can do that.');
+  var st = req.status === 'Waived' ? 'Waived' : req.status === 'Received' ? 'Received' : '';
+  if (!st) fail_('Bad status.');
+  update_('LeaveRequests', r, { MedCert: st });
+  return { MedCert: st };
+}
+function medCert_(req, user) {
+  var r = rows_('LeaveRequests').filter(function (x) { return x.ReqID === req.reqId; })[0];
+  if (!r || !r.MedCertFile) fail_('No certificate uploaded.');
+  var e = emp_(r.EmpID);
+  if (r.EmpID !== user.empId && ROLE_RANK[user.role] < ROLE_RANK.HR && e.SupervisorID !== user.empId) fail_('You don’t have access to that.');
+  var f = DriveApp.getFileById(r.MedCertFile), b = f.getBlob();
+  return { name: f.getName(), mime: b.getContentType(), data: Utilities.base64Encode(b.getBytes()) };
 }
 
 function cancelLeave_(req, user) {
@@ -2399,6 +2519,16 @@ function canDecideLeave_(user, e) {
 function decidable_(user) {
   return memo_('decide:' + user.empId, function () { var m = {}; people_().forEach(function (p) { if (canDecideLeave_(user, p)) m[p.EmpID] = 1; }); return m; });
 }
+/** Who else on the same team (same supervisor or department) is on leave, approved or pending, during this request. */
+function alsoOff_(e, r) {
+  var dept = (summary_(e, false) || {}).Department, team = {}, t = today_();
+  people_().forEach(function (p) { if (p.EmpID === e.EmpID || !isActive_(p, t)) return; var d2 = (summary_(p, false) || {}).Department;
+    if ((e.SupervisorID && p.SupervisorID === e.SupervisorID) || p.EmpID === e.SupervisorID || (dept && d2 === dept)) team[p.EmpID] = name_(p); });
+  var end = r.EndDate || r.StartDate;
+  return rows_('LeaveRequests').filter(function (x) { return team[x.EmpID] && (x.Status === 'Approved' || x.Status === 'Pending') && x.StartDate <= end && (x.EndDate || x.StartDate) >= r.StartDate; })
+    .map(function (x) { return { Name: team[x.EmpID], StartDate: x.StartDate, EndDate: x.EndDate || x.StartDate, Status: x.Status }; })
+    .sort(function (a, b) { return a.StartDate < b.StartDate ? -1 : 1; });
+}
 /** The working days in a request, for approving some of them. */
 function workDates_(e, s, en) { var wd = workdays_(e), hol = holidays_(); return dayList_(s, en || s).filter(function (d) { return wd[dow_(d)] && !hol[d]; }); }
 function requestDates_(req, user) {
@@ -2406,7 +2536,7 @@ function requestDates_(req, user) {
   if (!r) fail_('Request not found.');
   var e = emp_(r.EmpID);
   if (!canDecideLeave_(user, e)) fail_('You don’t have access to that.');
-  return { dates: yes_(r.HalfDay) ? [r.StartDate] : workDates_(e, r.StartDate, r.EndDate), halfDay: yes_(r.HalfDay) };
+  return { dates: yes_(r.HalfDay) ? [r.StartDate] : workDates_(e, r.StartDate, r.EndDate), halfDay: yes_(r.HalfDay), alsoOff: alsoOff_(e, r), warning: finalWarn_(r) };
 }
 /** Approve only the ticked days. The request is split: each unbroken run of days becomes its own row, approved or rejected. */
 function approveSome_(r, e, req, user) {
@@ -2416,7 +2546,7 @@ function approveSome_(r, e, req, user) {
   if (sel.length === all.length) return null; // every day ticked: a plain approval
   if (!note) fail_('Add a note saying why the other days aren’t approved.');
   var b = balances_(e, today_()).filter(function (x) { return x.Code === r.LeaveCode; })[0];
-  if (b && b.RequiresBalance && sel.length > b.Balance) fail_('Balance is only ' + b.Balance + ' day(s). Approve fewer days, or add a LeaveAdjustment first.');
+  if (b && b.RequiresBalance && sel.length > r2_(b.Balance + borrow_(b))) fail_('Balance is only ' + b.Balance + ' day(s)' + (borrow_(b) ? ' (plus ' + borrow_(b) + ' they can borrow)' : '') + '. Approve fewer days, or add a LeaveAdjustment first.');
   var runs = [];
   all.forEach(function (x) { var on = !!pick[x], last = runs[runs.length - 1]; if (last && last.on === on) last.days.push(x); else runs.push({ on: on, days: [x] }); });
   var at = now_(), rows = runs.map(function (u) {
@@ -2430,7 +2560,7 @@ function approveSome_(r, e, req, user) {
   var mail = notify_(e, 'Your ' + (tn[r.LeaveCode] || 'leave') + ' was partly approved',
     'Hi ' + e.FirstName + ',<br><br>' + user.name + ' approved <b>' + sel.length + ' of ' + all.length + ' days</b> of your ' + (tn[r.LeaveCode] || 'leave') + ' request.<br>Approved: ' +
     runs.filter(function (u) { return u.on; }).map(span).join(', ') + '<br>Not approved: ' + runs.filter(function (u) { return !u.on; }).map(span).join(', ') + '<br>Note: ' + note.replace(/</g, '&lt;'));
-  return { emailed: mail, approved: sel.length, of: all.length };
+  return { emailed: mail, approved: sel.length, of: all.length, warning: finalWarn_({ LeaveCode: r.LeaveCode, StartDate: sel[0], EndDate: sel[sel.length - 1] }) };
 }
 function leaveQueue_(req, user) {
   var t = today_(), since = addDays_(t, -60), cache = {}, hr = isStaff_(user);
@@ -2449,7 +2579,10 @@ function leaveQueue_(req, user) {
         var b = cache[r.EmpID].filter(function (x) { return x.Code === r.LeaveCode; })[0];
         o.Balance = b ? b.Balance : '';
         o.RequiresBalance = b ? b.RequiresBalance : false;
+        o.Borrow = b ? borrow_(b) : 0;
+        o.AlsoOff = alsoOff_(e, r);
       }
+      o.CertNeeded = certNeeded_(r, t); o.HasCert = !!r.MedCertFile; delete o.MedCertFile;
       return o;
     });
   return {
@@ -2470,7 +2603,7 @@ function decideLeave_(req, user) {
   if (d === 'Approved' && Array.isArray(req.days) && !yes_(r.HalfDay)) { var part = approveSome_(r, reqEmp, req, user); if (part) return part; }
   if (d === 'Approved') {
     var b = balances_(emp_(r.EmpID), today_()).filter(function (x) { return x.Code === r.LeaveCode; })[0];
-    if (b && b.RequiresBalance && num_(r.Days, 0) > b.Balance) fail_('Balance is only ' + b.Balance + ' day(s). Approve some days, reject it, or add a LeaveAdjustment first.');
+    if (b && b.RequiresBalance && num_(r.Days, 0) > r2_(b.Balance + borrow_(b))) fail_('Balance is only ' + b.Balance + ' day(s)' + (borrow_(b) ? ' (plus ' + borrow_(b) + ' they can borrow)' : '') + '. Approve some days, reject it, or add a LeaveAdjustment first.');
   }
   if (d === 'Rejected' && !String(req.note || '').trim()) fail_('Add a reason when rejecting.');
   var note = String(req.note || '').trim();
@@ -2481,7 +2614,7 @@ function decideLeave_(req, user) {
   var mail = notify_(reqEmp, 'Your ' + (tn[r.LeaveCode] || 'leave') + ' was ' + d.toLowerCase(),
     'Hi ' + reqEmp.FirstName + ',<br><br>Your ' + (tn[r.LeaveCode] || 'leave') + ' request for <b>' + span + '</b> (' + r.Days + ' day/s) was <b>' + d.toLowerCase() + '</b> by ' + user.name + '.' +
     (req.note ? '<br>Note: ' + String(req.note).replace(/</g, '&lt;') : ''));
-  return { emailed: mail };
+  return { emailed: mail, warning: d === 'Approved' ? finalWarn_(r) : '' };
 }
 
 // ===========================================================================
@@ -3785,6 +3918,7 @@ function home_(req, user) {
     tasks: rows_('Tasks').filter(function (x) { return x.EmpID === user.empId && x.Owner === 'Employee' && x.Status === 'Open'; }).map(clean_),
     stores: myStores_(e, t),
     feedback: rows_('PeerReviews').filter(function (p) { return p.ReviewerID === user.empId && p.Status === 'Requested'; }).map(function (p) { var n = p.EmpID; try { n = name_(emp_(p.EmpID)); } catch (x) { } return { PeerID: p.PeerID, Name: n, RequestedAt: p.RequestedAt }; }),
+    certs: rows_('LeaveRequests').filter(function (r) { return r.EmpID === user.empId && certNeeded_(r, t); }).map(function (r) { return { ReqID: r.ReqID, StartDate: r.StartDate, EndDate: r.EndDate }; }),
     toFill: rows_('Evaluations').filter(function (v) { return v.EvalID && (v.Status === 'Open' || v.Status === 'Draft') && (v.EvaluatorID === user.empId || (!v.EvaluatorID && supOf_(v.EmpID) === user.empId)); })
       .map(function (v) { var n = v.EmpID; try { n = name_(emp_(v.EmpID)); } catch (x) { } return { EvalID: v.EvalID, EmpID: v.EmpID, Name: n, Type: v.Type, Status: v.Status, Direct: supOf_(v.EmpID) === user.empId }; }),
     teamPending: userIsSupervisor_(user.empId) ? rows_('LeaveRequests').filter(function (r) { return r.Status === 'Pending' && supOf_(r.EmpID) === user.empId; }).length : null
@@ -4173,13 +4307,27 @@ function inbox_(req, user) {
         (oldest ? 'Oldest filed ' + plural(days(oldest, t), 'day') + ' ago' : '') + (soonest ? (oldest ? ' · ' : '') + 'earliest starts ' + fmt(soonest) : ''), '#/team/leave', 'Review',
         pend.map(function (r) { return nm[r.EmpID] + ' · ' + r.LeaveCode + ' ' + fmt(r.StartDate); }));
     }
+    // ---- Leave stuck with a supervisor (they may be away): HR can decide it instead
+    var esc = SN_('LeaveEscalateDays') || 2;
+    var stuck = rows_('LeaveRequests').filter(function (r) {
+      if (r.Status !== 'Pending' || !nm[r.EmpID]) return false;
+      var sup = supOf_(r.EmpID); if (!sup || ROLE_RANK[role_((people_().filter(function (p) { return p.EmpID === sup; })[0]) || {})] >= ROLE_RANK.HR) return false;
+      var f = String(r.FiledAt || '').slice(0, 10);
+      return (isIso_(f) && days(f, t) >= esc) || r.StartDate <= addDays_(t, 2);
+    });
+    if (stuck.length) F('high', 'Leave', plural(stuck.length, 'leave request') + ' stuck with a supervisor', 'Waiting ' + esc + '+ days or starting soon. You can decide it instead.', '#/team/leave', 'Decide',
+      stuck.map(function (r) { var s2 = supOf_(r.EmpID); return nm[r.EmpID] + ' · ' + fmt(r.StartDate) + ' · with ' + (nm[s2] || s2); }));
+    // ---- Medical certificates still missing after sick leave
+    var noCert = rows_('LeaveRequests').filter(function (r) { return nm[r.EmpID] && certNeeded_(r, t); });
+    if (noCert.length) F('med', 'Leave', plural(noCert.length, 'sick leave') + ' without a medical certificate', 'Due once they’re back. Mark one received if it came on paper.', '#/team/leave', 'Review',
+      noCert.map(function (r) { return nm[r.EmpID] + ' · ' + fmt(r.StartDate) + (r.EndDate && r.EndDate !== r.StartDate ? '–' + fmt(r.EndDate) : ''); }));
     // ---- Leave allocation: over or nearly out
     var low = SN_('LeaveLowDays'), over = [], near = [];
     act.forEach(function (e) {
       try { balances_(e, t).forEach(function (b) {
         if (!b.RequiresBalance || !b.Eligible) return;
         // Available is already the balance minus pending requests.
-        if (b.Available < 0) over.push(nm[e.EmpID] + ' · ' + b.Code + ' ' + r2_(b.Available) + (b.Pending ? ' after pending' : ''));
+        if (b.Available < -borrow_(b)) over.push(nm[e.EmpID] + ' · ' + b.Code + ' ' + r2_(b.Available) + (b.Pending ? ' after pending' : ''));
         else if (b.Available <= low && (b.Used > 0 || b.Pending > 0)) near.push(nm[e.EmpID] + ' · ' + b.Code + ' ' + r2_(b.Available) + ' left');
       }); } catch (x) { }
     });
@@ -4917,8 +5065,8 @@ async function api(action, params = {}) {
    change at once (the sheet's rows plus every change still on its way). Google runs the same check; if it says no,
    the change is taken back off the page and a notice says what wasn't saved. Payroll, passwords, photos, imports
    and year-end payouts wait for Google instead. */
-const WAIT_FOR_GOOGLE = new Set(['changePassword', 'resetPassword', 'computePayroll', 'finalizePayroll', 'reopenPayroll', 'importAttendance', 'saveYearEnd', 'uploadPhoto', 'removePhoto']);
-const SAVE_WHAT = { fileLeave: 'your leave request', cancelLeave: 'the leave cancellation', decideLeave: 'the leave decision', updateProfile: 'the profile change', addEmployee: 'the new employee',
+const WAIT_FOR_GOOGLE = new Set(['changePassword', 'resetPassword', 'computePayroll', 'finalizePayroll', 'reopenPayroll', 'importAttendance', 'saveYearEnd', 'uploadPhoto', 'removePhoto', 'uploadMedCert']);
+const SAVE_WHAT = { fileLeave: 'your leave request', editLeave: 'the leave change', shortenLeave: 'the shortened leave', setMedCert: 'the certificate status', uploadMedCert: 'the medical certificate', logAbsence: 'the absence', deleteAbsence: 'the removed absence', cancelLeave: 'the leave cancellation', decideLeave: 'the leave decision', updateProfile: 'the profile change', addEmployee: 'the new employee',
   addHistory: 'the role change', fixRole: 'the role correction', saveEval: 'the evaluation', releaseEval: 'releasing the evaluation', requestPeers: 'the feedback request', submitPeer: 'your feedback',
   acknowledgeEval: 'your acknowledgement', saveMerch: 'the merchandiser', saveStore: 'the store', saveRoster: 'the store assignment', endRoster: 'ending the store assignment', recordTraining: 'the training scores',
   deleteTrainingRec: 'removing the training score', saveModule: 'the module', addBrand: 'the brand', assignTraining: 'the training assignment', updateTraining: 'the training update', startChecklist: 'the checklist',
@@ -5393,6 +5541,12 @@ const T = s => (LANG === 'tl' && TL[s]) || s;
 
 /* ---------- Empty states: say what's missing and what to do next ---------- */
 const SPROUT = '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="23" fill="var(--sage)"/><path d="M24 36V22" stroke="var(--g700)" stroke-width="2.5" stroke-linecap="round"/><path d="M24 24c0-6 4-10 11-10 0 7-4 10-11 10z" fill="var(--green)"/><path d="M24 28c0-5-3.5-8-9.5-8 0 5.5 3.5 8 9.5 8z" fill="var(--g700)"/><path d="M15 36h18" stroke="var(--g300)" stroke-width="2.5" stroke-linecap="round"/></svg>';
+const PLUS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
+/* addBtn: the standard "new …" control. attrs = data-act etc.; href makes it a link. quiet = the second of a pair. */
+const addBtn = (label, attrs = '', href = '', quiet = false) => href
+  ? `<a class="add${quiet ? ' quiet' : ''}" href="${href}"><i>${PLUS}</i>${label}</a>`
+  : `<button type="button" class="add${quiet ? ' quiet' : ''}" ${attrs}><i>${PLUS}</i>${label}</button>`;
+const cardHead = (eyebrow, title, acts = '') => `<div class="pf-ch"><div>${eyebrow ? `<div class="eyebrow">${eyebrow}</div>` : ''}<h2 class="h2">${title}</h2></div>${acts ? `<div class="ch-acts">${acts}</div>` : ''}</div>`;
 function nothing(title, text = '', action = '') { return `<div class="nothing">${SPROUT}<b>${esc(title)}</b>${text ? `<p>${text}</p>` : ''}${action ? `<div class="row">${action}</div>` : ''}</div>`; }
 
 /* ---------- Light / dark ---------- */
@@ -5574,6 +5728,7 @@ on(/^home$/, async () => {
     ${main.map((b, i) => `<div class="card ${i === 0 ? 'lead' : ''} stat click" data-href="#/leave"><div class="num">${b.Eligible ? cnt(b.Available) : '—'}<small>${b.Eligible ? T('days') : ''}</small></div><div class="eyebrow">${esc(b.Name)}</div><div class="meta">${b.Eligible ? `${num(b.Used)} ${T('used this year')}${b.Pending ? ` · ${num(b.Pending)} pending` : ''}` : (b.EligibleOn ? T('Starts') + ' ' + fd(b.EligibleOn) : T('Starts after regularization'))}</div></div>`).join('')}
     <div class="card stat click" data-href="${latest ? '#/payslip/' + esc(latest.RunID) : '#/payslips'}"><div class="num m">${latest ? cnt(latest.NetPay, 'money') : '—'}</div><div class="eyebrow">${T('Latest net pay')}</div><div class="meta">${latest ? T('Paid') + ' ' + fd(latest.PayDate) : T('No payslips yet')}</div></div>
   </div>
+  ${(h.certs || []).length ? `<div class="callout w row"><span><b>${T('Upload your medical certificate')}</b> ${T('for your sick leave on')} ${h.certs.map(c => fd(c.StartDate)).join(', ')}.</span><span class="sp"></span><a class="btn sm" href="#/leave">${T('Upload')}</a></div>` : ''}
   ${(h.toFill || []).length ? `<div class="callout row"><span><b>${h.toFill.length === 1 ? esc(h.toFill[0].Name) + '’s ' + esc(h.toFill[0].Type) + ' ' + T('evaluation is waiting for you') : h.toFill.length + ' ' + T('evaluations are waiting for you')}</b> ${T('Opened by HR. Fill it in, then HR releases it.')}</span><span class="sp"></span><a class="btn sm" href="${h.toFill.length === 1 ? (h.toFill[0].Direct && !isStaff('Manager') ? `#/myteam/${esc(h.toFill[0].EmpID)}/review/edit/${esc(h.toFill[0].EvalID)}` : `#/team/review/edit/${esc(h.toFill[0].EvalID)}/${esc(h.toFill[0].EmpID)}`) : (isStaff('Manager') ? '#/team/openeval' : '#/myteam')}">${T('Fill in')}</a></div>` : ''}
   ${(h.feedback || []).length ? `<div class="callout row"><span><b>${h.feedback.length === 1 ? esc(h.feedback[0].Name) + ' — ' + T('your feedback was requested') : h.feedback.length + ' ' + T('colleagues need your feedback')}</b> ${T('Takes about 3 minutes. Your name stays hidden from them.')}</span><span class="sp"></span><a class="btn sm" href="${h.feedback.length === 1 ? '#/feedback/' + esc(h.feedback[0].PeerID) : '#/reviews'}">${T('Give feedback')}</a></div>` : ''}
   ${sup && h.teamPending ? `<div class="callout row"><span><b>${h.teamPending} ${T(h.teamPending === 1 ? 'leave request is waiting for you' : 'leave requests are waiting for you')}</b> ${T('from your team.')}</span><span class="sp"></span><a class="btn sm" href="#/myteam">${T('Review now')}</a></div>` : ''}
@@ -5608,43 +5763,94 @@ function balanceTable(bal) {
     { k: 'Available', l: T('Available'), n: 1, f: (v, r) => !r.RequiresBalance ? '—' : r.Eligible ? `<b>${num(v)}</b>` : `<span class="meta">${r.EligibleOn ? T('From') + ' ' + fd(r.EligibleOn) : T('After regularization')}</span>` }
   ], bal);
 }
+/* One set of leave fields for filing, changing and logging. */
+function leaveFields(types, v = {}, rules = {}) {
+  const t = todayISO();
+  return `<div class="grid g4" style="gap:16px;align-items:start">
+      <label class="field"><span>${T('Type')}</span><select name="code" required>${types.map(b => `<option value="${esc(b.Code)}" ${b.Code === v.LeaveCode ? 'selected' : ''}>${esc(b.Name)}${b.RequiresBalance ? ` (${num(b.Available)})` : ''}</option>`).join('')}</select></label>
+      <label class="field"><span>${T('From')}</span><input type="date" name="start" required value="${esc(v.StartDate || t)}"></label>
+      <label class="field"><span>${T('To')}</span><input type="date" name="end" required value="${esc(v.EndDate || v.StartDate || t)}"></label>
+      <label class="field"><span>${T('Reason')}</span><input name="reason" required maxlength="500" value="${esc(v.Reason || '')}" placeholder="${esc(T('Short reason'))}"></label></div>
+    <div class="row lv-half"><label class="check"><input type="checkbox" name="halfDay" value="1" ${v.HalfDay === 'Y' ? 'checked' : ''} data-half> ${T('Half day')}</label>
+      <label class="field" data-part ${v.HalfDay === 'Y' ? '' : 'hidden'}><select name="halfDayPart"><option value="AM" ${v.HalfDayPart === 'PM' ? '' : 'selected'}>${T('Morning')}</option><option value="PM" ${v.HalfDayPart === 'PM' ? 'selected' : ''}>${T('Afternoon')}</option></select></label>
+      <span class="meta">${T('Rest days and holidays aren’t counted.')}${rules.vlNotice ? ' ' + T('Vacation Leave: file at least') + ' ' + rules.vlNotice + ' ' + T('days ahead.') : ''}</span></div>`;
+}
+document.addEventListener('change', e => { const h = e.target.closest('[data-half]'); if (!h) return; const p = h.form.querySelector('[data-part]'); if (p) p.hidden = !h.checked; });
+const leavePayload = d => ({ code: d.code, start: d.start, end: d.halfDay ? d.start : d.end, halfDay: !!d.halfDay, halfDayPart: d.halfDay ? d.halfDayPart || 'AM' : '', reason: d.reason });
+const partLbl = r => r.HalfDay === 'Y' ? ` (${r.HalfDayPart === 'PM' ? T('afternoon') : r.HalfDayPart === 'AM' ? T('morning') : T('half day')})` : '';
+/* own: the employee's view (change, cancel, upload a certificate). staff: an approver's view (back early, cancel, certificates). */
+function certCell(r, staff) {
+  if (r.MedCert === 'Waived') return `<div class="meta">${T('Certificate waived')}</div>`;
+  if (r.MedCert === 'Received') return `<div class="meta">${T('Certificate received')}</div>`;
+  if (r.HasCert) return `<button class="link" type="button" data-act="viewCert" data-id="${esc(r.ReqID)}">${T('Certificate')}</button>`;
+  if (!r.CertNeeded) return '';
+  return staff ? `<button class="link" type="button" data-act="certMark" data-s="Received" data-id="${esc(r.ReqID)}">Got it on paper</button> · <button class="link" type="button" data-act="certMark" data-s="Waived" data-id="${esc(r.ReqID)}">Waive</button>`
+    : `<button class="btn sm" type="button" data-act="certUpload" data-id="${esc(r.ReqID)}">${T('Upload medical certificate')}</button>`;
+}
+function leaveActions(r, own, staff) {
+  const a = [], t = todayISO(), end = r.EndDate || r.StartDate;
+  if (own && r.Status === 'Pending') a.push(`<button class="link" data-act="editLeave" data-id="${esc(r.ReqID)}">${T('Change')}</button>`, `<button class="link" data-act="cancelLeave" data-id="${esc(r.ReqID)}">${T('Cancel')}</button>`);
+  if (staff && r.Status === 'Approved' && end >= t) { if (end > r.StartDate && r.HalfDay !== 'Y') a.push(`<button class="link" data-act="shortenLeave" data-id="${esc(r.ReqID)}" data-s="${esc(r.StartDate)}" data-e="${esc(end)}">Back early</button>`); a.push(`<button class="link" data-act="decide" data-d="Cancelled" data-id="${esc(r.ReqID)}">Cancel</button>`); }
+  if (staff && r.Status === 'Pending') a.push(`<button class="link" data-act="decide" data-d="Cancelled" data-id="${esc(r.ReqID)}">Cancel</button>`);
+  const c = certCell(r, staff && isStaff());
+  return `<div class="lv-acts">${a.join(' · ')}${c ? (a.length ? '<br>' : '') + c : ''}</div>`;
+}
+/* Things the system can't do automatically, said once and kept on screen until dismissed. */
+function headsUp(msg) {
+  const box = $('#notsaved'); if (!box || !msg) return;
+  const item = document.createElement('div'); item.className = 'ns-item hu';
+  item.innerHTML = `<b>${T('Heads up')}</b><span>${esc(msg)}</span><button class="link" type="button">${T('Got it')}</button>`;
+  item.querySelector('button').onclick = () => item.remove(); box.appendChild(item);
+}
+let LV_CTX = null; // the leave page's data, for the change and log dialogs
+ACT.editLeave = a => {
+  const r = LV_CTX.requests.find(x => x.ReqID === a.dataset.id), types = LV_CTX.balances.filter(b => !b.RequiresBalance || b.Eligible);
+  formModal(`<div class="eyebrow">${T('Pending request')}</div><h2 class="h2">${T('Change your leave')}</h2><form id="mForm" class="form">${leaveFields(types, r, LV_CTX.rules)}${mFoot(T('Save changes'))}</form>`,
+    async (d, b) => { const x = await api('editLeave', Object.assign({ reqId: r.ReqID }, leavePayload(d))); closeModal(); burst(b); toast(`${T('Changed')}: ${num(x.Days)} ${T(x.Days == 1 ? 'day' : 'days')}.`); route(); });
+};
+ACT.shortenLeave = a => {
+  const s = a.dataset.s, e = a.dataset.e, t = todayISO(), def = t > s && t <= e ? addDays(t, -1) : s;
+  formModal(`<div class="eyebrow">Back early</div><h2 class="h2">Shorten this leave</h2><p class="meta">Approved ${fd(s)} – ${fd(e)}. Pick their last day of leave; the days after it go back to their balance.</p>
+    <form id="mForm" class="form"><label class="field"><span>Last day of leave</span><input type="date" name="end" required min="${s}" max="${addDays(e, -1)}" value="${def < s ? s : def}"></label>${mFoot('Shorten')}</form>`,
+    async (d, b) => { const x = await api('shortenLeave', { reqId: a.dataset.id, end: d.end }); closeModal(); burst(b); toast(`Shortened to ${num(x.Days)} day${x.Days == 1 ? '' : 's'}.`); if (x.warning) headsUp(x.warning); route(); });
+};
+ACT.certMark = async a => { await api('setMedCert', { reqId: a.dataset.id, status: a.dataset.s }); toast(a.dataset.s === 'Waived' ? 'Certificate waived.' : 'Marked received.'); route(); };
+ACT.certUpload = a => {
+  formModal(`<div class="eyebrow">${T('Sick leave')}</div><h2 class="h2">${T('Medical certificate')}</h2><p class="meta">${T('A clear photo or a PDF, up to 8 MB. Only HR and your supervisor can see it.')}</p>
+    <form id="mForm" class="form"><label class="field"><span>${T('File')}</span><input type="file" name="file" accept="image/*,application/pdf" required></label>${mFoot(T('Upload'))}</form>`,
+    async (d, b, f) => { const file = f.file.files[0]; if (!file) throw new Error(T('Pick a file.')); if (file.size > 8 * 1024 * 1024) throw new Error(T('That file is over 8 MB.'));
+      const data = await new Promise((ok, no) => { const rd = new FileReader(); rd.onload = () => ok(String(rd.result).split(',')[1]); rd.onerror = no; rd.readAsDataURL(file); });
+      await api('uploadMedCert', { reqId: a.dataset.id, mime: file.type, data }); closeModal(); burst(b); toast(T('Uploaded. Thank you.')); route(); });
+};
+ACT.viewCert = async a => { const f = await api('medCert', { reqId: a.dataset.id }); const url = URL.createObjectURL(new Blob([Uint8Array.from(atob(f.data), c => c.charCodeAt(0))], { type: f.mime })); window.open(url, '_blank'); };
 function requestTable(reqs, canCancel, canRevoke) {
   return tbl([
     { k: 'TypeName', l: T('Type'), f: v => `<b>${esc(v)}</b>` },
-    { k: 'StartDate', l: T('Dates'), f: (v, r) => fd(v) + (r.EndDate && r.EndDate !== v ? ' – ' + fd(r.EndDate) : '') + (r.HalfDay === 'Y' ? ' (half day)' : '') },
+    { k: 'StartDate', l: T('Dates'), f: (v, r) => fd(v) + (r.EndDate && r.EndDate !== v ? ' – ' + fd(r.EndDate) : '') + partLbl(r) },
     { k: 'Days', l: T('Days'), n: 1, f: v => num(v) },
     { k: 'Reason', l: T('Reason'), h: 1 },
     { k: 'Status', l: 'Status', f: (v, r) => pill(v) + (r.DecisionNote ? `<div class="meta">${esc(r.DecisionNote)}</div>` : '') },
-    { k: 'ReqID', l: '', f: (v, r) => canCancel && r.Status === 'Pending' ? `<button class="link" data-act="cancelLeave" data-id="${esc(v)}">${T('Cancel')}</button>` : canRevoke && ['Pending', 'Approved'].includes(r.Status) && r.EndDate >= todayISO() ? `<button class="link" data-act="decide" data-d="Cancelled" data-id="${esc(v)}">Cancel</button>` : '' }
-  ], reqs, { none: nothing(T('No leave requests yet'), canCancel ? T('File one above. Your supervisor or HR gets notified right away.') : 'Requests this person files show up here.') });
+    { k: 'ReqID', l: '', f: (v, r) => leaveActions(r, canCancel, canRevoke) }
+  ], reqs, { none: nothing(T('No leave requests yet'), canCancel ? T('Use “File a leave”. Your supervisor or HR gets notified right away.') : 'Requests this person files show up here.') });
 }
 
 on(/^leave$/, async () => {
   hero('My HR', 'My leaves');
   const lv = await api('leave');
   const types = lv.balances.filter(b => !b.RequiresBalance || b.Eligible);
-  const t = todayISO();
+  LV_CTX = lv;
+  ACT.fileMine = () => formModal(`<div class="eyebrow">${T('Request')}</div><h2 class="h2">${T('File a leave')}</h2><p class="meta" style="margin:4px 0 16px">${T('Your supervisor or HR gets notified right away.')}</p>
+    <form id="mForm" class="form">${leaveFields(types, {}, lv.rules || {})}${mFoot(T('Submit request'))}</form>`,
+    async (d, sub) => { const r = await api('fileLeave', leavePayload(d)); closeModal(); burst(sub); toast(`${num(r.Days)} ${T(r.Days == 1 ? 'day' : 'days')} · ${T('Filed. Your supervisor or HR will review it.')}`); route(); });
   const key = lv.balances.filter(b => b.RequiresBalance && (b.Accrual !== null || b.Code === 'BL'));
   const other = lv.balances.filter(b => !key.includes(b));
   const left = b => b.Eligible ? `${num(b.Available)} ${T(b.Available == 1 ? 'day' : 'days')}` : (b.EligibleOn ? T('From') + ' ' + fd(b.EligibleOn) : T('After regularization'));
   return `
   <div class="grid g3">${key.map((b, i) => `<div class="card ${i === 0 ? 'lead' : ''} stat"><div class="num">${b.Eligible ? cnt(b.Available) : '—'}<small>${b.Eligible ? T(+b.Available === 1 ? 'day' : 'days') : ''}</small></div><div class="eyebrow">${esc(b.Name)}</div>
     <div class="meta">${b.Eligible ? `${num(b.Used)} ${T('used')}${b.Pending ? ` · ${num(b.Pending)} pending` : ''}${b.Code === 'BL' ? ' · ' + T('in your birthday month') : ''}` : (b.EligibleOn ? T('Starts') + ' ' + fd(b.EligibleOn) : T('Starts after regularization'))}</div></div>`).join('')}</div>
-  <div class="card"><div class="eyebrow">Request</div><h2 class="h2">${T('File a leave')}</h2>
-    <form class="form" data-form="fileLeave" style="margin-top:16px">
-      <div class="grid g4" style="gap:16px;align-items:start">
-        <label class="field"><span>${T('Type')}</span><select name="code" required>${types.map(b => `<option value="${esc(b.Code)}">${esc(b.Name)}${b.RequiresBalance ? ` (${num(b.Available)})` : ''}</option>`).join('')}</select></label>
-        <label class="field"><span>${T('From')}</span><input type="date" name="start" required value="${t}"></label>
-        <label class="field"><span>${T('To')}</span><input type="date" name="end" required value="${t}"></label>
-        <label class="field"><span>${T('Reason')}</span><input name="reason" required maxlength="500" placeholder="${esc(T('Short reason for your supervisor and HR'))}"></label>
-      </div>
-      <div class="row"><label class="check"><input type="checkbox" name="halfDay" value="1"> Half day</label><span class="meta">${T('Rest days and holidays aren’t counted.')}</span><span class="sp"></span><button class="btn" type="submit">${T('Submit request')}</button></div>
-    </form></div>
-  <div class="card"><div class="eyebrow">History</div><h2 class="h2">${T('My requests')}</h2>${requestTable(lv.requests, true)}</div>
-  ${(lv.absences || []).length ? `<div class="card"><div class="eyebrow">${T('Deducted from pay')}</div><h2 class="h2">${T('Absences and undertime')}</h2>
-    <p class="meta" style="margin:4px 0 12px">${T('Logged by HR or your supervisor. Each is deducted in the cutoff it falls in. Ask them if something looks wrong.')}</p>
-    ${tbl([{ k: 'Date', l: T('Date'), f: fd }, { k: 'Kind', l: T('What'), f: (v, r) => v === 'Undertime' ? `${T('Undertime')} · ${num(r.Minutes)} min` : T('Absent, whole day') }, { k: 'Notes', l: T('Note') },
-      { k: 'Paid', l: '', f: v => v ? pill(T('Deducted'), 'ok') : pill(T('Next payroll'), 'info') }], lv.absences)}</div>` : ''}
+  <div class="card">${cardHead('History', T('My requests'), addBtn(T('File a leave'), 'data-act="fileMine"'))}${requestTable(lv.requests, true)}</div>
+  ${(lv.absences || []).length ? `<div class="card">${cardHead(T('Deducted from pay'), T('Absences and undertime'))}
+    <p class="meta" style="margin:4px 0 12px">${T('Logged by HR or your supervisor. Each is deducted in the cutoff it falls in. Ask them if something looks wrong.')}</p>${absTable(lv.absences, false)}</div>` : ''}
   ${other.some(b => b.RequiresBalance) ? `<div class="grid g2">
     <div class="card"><div class="eyebrow">${T('When they apply')}</div><h2 class="h2">${T('Other leave')}</h2>
       <ul class="list">${other.filter(b => b.RequiresBalance).map(b => `<li><div class="grow"><b>${esc(b.Name)}</b>${b.Paid ? '' : `<span class="meta">${T('(unpaid)')}</span>`}</div><span class="meta">${b.RequiresBalance ? left(b) : T('As needed')}</span></li>`).join('')}</ul></div>
@@ -5658,39 +5864,39 @@ on(/^leave$/, async () => {
     <div style="margin-top:16px">${balanceTable(lv.balances)}</div>
     <p class="note" style="margin-top:16px">${T('VL and SL accrue monthly once you’re regular. Unused days carry over up to the limit HR sets.')}</p></details>`;
 });
-function logLeaveCard(lv, empId, name) {
-  const types = lv.balances.filter(b => !b.RequiresBalance || b.Eligible), t = todayISO();
-  return `<div class="card"><div class="eyebrow">For ${esc(name)}</div><h2 class="h2">Log leave</h2>
-    <p class="meta" style="margin:4px 0 16px">For when they call or text in. It’s saved as approved, with your name on it.</p>
-    <form class="form" data-form="fileLeave" data-emp="${esc(empId)}">
-      <div class="grid g4" style="gap:16px;align-items:start">
-      <label class="field"><span>Type</span><select name="code" required>${types.map(b => `<option value="${esc(b.Code)}">${esc(b.Name)}${b.RequiresBalance ? ` · ${num(b.Available)} left` : ''}</option>`).join('')}</select></label>
-      <label class="field"><span>From</span><input type="date" name="start" required value="${t}"></label><label class="field"><span>To</span><input type="date" name="end" required value="${t}"></label>
-      <label class="field"><span>Reason</span><input name="reason" required maxlength="500" placeholder="e.g. Fever, texted at 7 AM"></label></div>
-      <div class="row"><label class="check"><input type="checkbox" name="halfDay" value="1"> Half day</label><span class="sp"></span><button class="btn" type="submit">Log leave</button></div></form></div>`;
+/* A person's Leave tab (HR and their supervisor): balances and requests first; logging happens in popups. */
+function absTable(rows, canEdit) {
+  return tbl([{ k: 'Date', l: T('Date'), f: fd }, { k: 'Kind', l: T('What'), f: (v, r) => v === 'Undertime' ? `${T('Undertime')} · ${num(r.Minutes)} min` : T('Absent, whole day') }, { k: 'Notes', l: T('Note') },
+    { k: 'AbsID', l: '', f: (v, r) => r.Paid ? pill(T('Deducted'), 'ok') : canEdit ? `<button class="link" type="button" data-act="delAbs" data-id="${esc(v)}">Remove</button>` : pill(T('Next payroll'), 'info') }], rows,
+    { none: nothing(T('Nothing logged'), canEdit ? 'Absences without approved leave and undertime go here. Each is deducted in the cutoff it falls in.' : '') });
 }
-/* Absences and undertime: HR or the supervisor logs them; each is deducted from pay in its cutoff. */
-function absenceCard(lv, empId, name) {
-  const rows = lv.absences || [], t = todayISO();
-  ACT.delAbs = async a => { if (!await confirmBox('Remove this entry?', 'It won’t be deducted.', 'Remove', true)) return; await api('deleteAbsence', { absId: a.dataset.id }); toast('Removed.'); route(); };
-  return `<div class="card"><div class="eyebrow">Deducted from pay</div><h2 class="h2">Absences and undertime</h2>
-    <p class="meta" style="margin:4px 0 16px">For an absence without approved leave, or time short of the shift. Each entry is deducted in the cutoff it falls in.</p>
-    <form class="form" data-form="logAbsence" data-emp="${esc(empId)}"><div class="grid g4" style="gap:16px;align-items:end">
+function personLeave(lv, empId, name, canLog, canRevoke, note = '') {
+  LV_CTX = lv;
+  ACT.logLeave = () => {
+    const types = lv.balances.filter(b => !b.RequiresBalance || b.Eligible);
+    formModal(`<div class="eyebrow">For ${esc(name)}</div><h2 class="h2">Log leave</h2><p class="meta" style="margin:4px 0 16px">For when they call or text in. It’s saved as approved, with your name on it.</p>
+      <form id="mForm" class="form">${leaveFields(types, {}, {})}${mFoot('Log leave')}</form>`,
+      async (d, sub) => { const r = await api('fileLeave', Object.assign({ empId }, leavePayload(d))); closeModal(); burst(sub); toast(`${num(r.Days)} day${r.Days == 1 ? '' : 's'} logged and approved.`); if (r.warning) headsUp(r.warning); route(); });
+  };
+  ACT.logAbs = () => {
+    const t = todayISO();
+    formModal(`<div class="eyebrow">Deducted from pay</div><h2 class="h2">Log absence or undertime</h2><p class="meta" style="margin:4px 0 16px">For an absence without approved leave, or time short of the shift. It’s deducted in the cutoff it falls in.</p>
+      <form id="mForm" class="form"><div class="grid g2" style="gap:16px;align-items:start">
       <label class="field"><span>Date</span><input type="date" name="date" required value="${t}" max="${t}"></label>
       <label class="field"><span>What</span><select name="kind" data-abs-kind><option value="Absent">Absent, whole day</option><option value="Undertime">Undertime</option></select></label>
       <label class="field" data-abs-mins hidden><span>Minutes short</span><input type="number" name="minutes" min="1" max="599" inputmode="numeric" placeholder="e.g. 45"></label>
-      <label class="field"><span>Note</span><input name="notes" maxlength="300" placeholder="Optional"></label></div>
-      <div class="row"><span class="sp"></span><button class="btn" type="submit">Log it</button></div></form>
-    ${rows.length ? tbl([{ k: 'Date', l: 'Date', f: fd }, { k: 'Kind', l: 'What', f: (v, r) => v === 'Undertime' ? `Undertime · ${num(r.Minutes)} min` : 'Absent, whole day' }, { k: 'Notes', l: 'Note' },
-      { k: 'AbsID', l: '', f: (v, r) => r.Paid ? pill('Deducted', 'ok') : `<button class="link" type="button" data-act="delAbs" data-id="${esc(v)}">Remove</button>` }], rows) : ''}</div>`;
+      <label class="field"><span>Note</span><input name="notes" maxlength="300" placeholder="Optional"></label></div>${mFoot('Log it')}</form>`,
+      async (d, sub) => { await api('logAbsence', { empId, date: d.date, kind: d.kind, minutes: d.minutes, notes: d.notes }); closeModal(); burst(sub); toast(d.kind === 'Undertime' ? `${d.minutes} minutes logged.` : 'Absence logged.'); route(); });
+  };
+  ACT.delAbs = async a => { if (!await confirmBox('Remove this entry?', 'It won’t be deducted.', 'Remove', true)) return; await api('deleteAbsence', { absId: a.dataset.id }); toast('Removed.'); route(); };
+  return `<div class="card lead">${cardHead(String(new Date().getFullYear()), T('Balances'))}${balanceTable(lv.balances)}${note}</div>
+    <div class="card">${cardHead('History', T('Requests'), canLog ? addBtn('Log leave', 'data-act="logLeave"') : '')}${requestTable(lv.requests, false, canRevoke)}</div>
+    <div class="card">${cardHead('Deducted from pay', T('Absences and undertime'), canLog ? addBtn('Log absence', 'data-act="logAbs"') : '')}${absTable(lv.absences || [], canLog)}</div>`;
 }
 document.addEventListener('change', e => { const s = e.target.closest('[data-abs-kind]'); if (!s) return; const m = s.form.querySelector('[data-abs-mins]'); m.hidden = s.value !== 'Undertime'; m.querySelector('input').required = s.value === 'Undertime'; });
-FORM.logAbsence = async (f, d, sub) => {
-  await api('logAbsence', { empId: f.dataset.emp, date: d.date, kind: d.kind, minutes: d.minutes, notes: d.notes });
-  burst(sub); toast(d.kind === 'Undertime' ? `${d.minutes} minutes logged.` : 'Absence logged.'); route();
-};
+
 FORM.fileLeave = async (f, d, sub) => {
-  const r = await api('fileLeave', { code: d.code, start: d.start, end: d.halfDay ? d.start : d.end, halfDay: !!d.halfDay, reason: d.reason, empId: f.dataset.emp || undefined });
+  const r = await api('fileLeave', Object.assign({ empId: f.dataset.emp || undefined }, leavePayload(d)));
   burst(sub); toast(r.Status === 'Approved' ? `${num(r.Days)} day${r.Days == 1 ? '' : 's'} logged and approved.` : `${num(r.Days)} ${T(r.Days == 1 ? 'day' : 'days')} · ${T('Filed. Your supervisor or HR will review it.')}`); route();
 };
 ACT.cancelLeave = async a => { if (!await confirmBox(T('Cancel this request?'), T('You can file it again later.'), T('Cancel request'), true)) return; await api('cancelLeave', { reqId: a.dataset.id }); toast(T('Request cancelled.')); route(); };
@@ -5793,7 +5999,7 @@ on(/^reviews$/, async () => {
 function evalTable(ev, href, none) {
   return tbl([{ k: 'Type', l: 'Evaluation', f: (v, r) => `<b>${esc(v)}</b><div class="meta">${fd(r.PeriodFrom)} – ${fd(r.PeriodTo)}</div>` },
     { k: 'EvalDate', l: 'Date', f: fd }, { k: 'OverallScore', l: 'Score', n: 1, f: v => blank(v) ? '—' : `<b>${num(v)}</b> / 5` },
-    { k: 'Rating', l: 'Rating' }, { k: 'Status', l: 'Status', f: (v, r) => r.AcknowledgedAt ? pill('Acknowledged', 'ok') : r.Released ? pill('Released', 'info') : v === 'Final' ? pill('Finished · hidden', 'warn') : v === 'Open' ? pill('Not started', 'info') : pill('Draft', '') }], ev, { href, none: none || nothing('No evaluations yet', 'Start one with “New evaluation”. Probation evaluations also show on the Dashboard when they’re due.') });
+    { k: 'Rating', l: 'Rating' }, { k: 'Status', l: 'Status', f: (v, r) => r.AcknowledgedAt ? pill('Acknowledged', 'ok') : r.Released ? pill('Released', 'info') : v === 'Final' ? pill('Finished · hidden', 'warn') : v === 'Open' ? pill('Not started', 'info') : pill('Draft', '') }], ev, { href, none: none || nothing('No evaluations yet', 'Probation evaluations also show on the Dashboard when they’re due.') });
 }
 on(/^review\/([^/]+)$/, async id => {
   const ev = (await api('evals')).find(x => x.EvalID === id);
@@ -5911,7 +6117,7 @@ async function profileView(empId) {
         <div class="kv pf-kv">${[['Level', e.Level], ['Department', e.Department], ['Location', e.Location], ['Sex', e.Sex === undefined ? undefined : ({ F: 'Female', M: 'Male' }[e.Sex] || '')],
           ['Separated', e.SeparationDate ? fd(e.SeparationDate).replace(/<[^>]+>/g, '') + (e.SeparationReason ? ' · ' + e.SeparationReason : '') : undefined]]
           .filter(x => x[1] !== undefined).map(x => `<div><span>${x[0]}</span><b>${blank(x[1]) ? '<i class="pf-none">—</i>' : esc(x[1])}</b></div>`).join('')}</div></div>
-      <div class="card"><div class="pf-ch"><div><div class="eyebrow">Tenure</div><h2 class="h2">Role${p.canSeePay ? ' &amp; pay' : ''} history</h2></div>${empId && isStaff() ? `<button class="btn sm" data-act="addHistory">Record a change</button>` : ''}</div>
+      <div class="card">${cardHead('Tenure', `Role${p.canSeePay ? ' &amp; pay' : ''} history`, empId && isStaff() ? addBtn('Record a change', 'data-act="addHistory"') : '')}
         <ul class="timeline" style="margin-top:20px">${p.history.map(h => `<li><div class="eyebrow">${h.EffectiveDate ? fd(h.EffectiveDate) : 'Date not set'}${h.Reason ? ' · ' + esc(h.Reason) : ''}</div><div class="h3" style="margin-top:4px">${esc(h.Position)}</div>
           <div class="meta">${esc([h.Level, h.Department, h.Location].filter(Boolean).join(' · '))}${p.canSeePay && !blank(h.BasicRate) ? ` · <b style="color:var(--carbon)">${money(h.BasicRate)}</b> / ${h.PayType === 'Daily' ? 'day' : 'month'}${+h.Allowance ? ' + ' + money(h.Allowance) + ' allowance' : ''}` : ''}</div>${h.Notes ? `<div class="note">${esc(h.Notes)}</div>` : ''}</li>`).join('') || '<li class="meta">No history recorded.</li>'}</ul></div>
       ${recs && recs.length ? `<div class="card"><div class="eyebrow">${T('Clearances, medicals, contracts')}</div><h2 class="h2">${T('My records')}</h2>${tbl([{ k: 'DocType', l: T('Document'), f: v => `<b>${esc(v)}</b>` }, { k: 'ExpiryDate', l: T('Expires'), f: fd }, { k: 'State', l: 'Status', f: v => pill(v) }], recs)}</div>` : ''}
@@ -6139,7 +6345,7 @@ on(/^team\/people$/, async () => {
     <select class="input" style="flex:1;min-width:150px" name="level"><option value="">All levels</option>${levels.map(d => `<option>${esc(d)}</option>`).join('')}</select>
     <select class="input" style="flex:1;min-width:170px" name="sup"><option value="">Any supervisor</option>${[...new Map(list.filter(p => p.Active && list.some(x => x.SupervisorID === p.EmpID)).map(p => [p.EmpID, p.Name])).entries()].map(([id, n]) => `<option value="${esc(id)}">Reports to ${esc(n)}</option>`).join('')}<option value="-">No supervisor</option></select>
     <label class="check"><input type="checkbox" name="all"> Include separated</label>
-    ${isStaff() ? '<button type="button" class="btn sec sm" data-act="exportPeople">Export Excel</button><button type="button" class="btn sec sm" data-act="addMerch">Add merchandiser</button><button type="button" class="btn sm" data-act="addEmp">Add employee</button>' : ''}</form>
+    ${isStaff() ? '<button type="button" class="btn sec sm" data-act="exportPeople">Export Excel</button>' + addBtn('Add merchandiser', 'data-act="addMerch"', '', true) + addBtn('Add employee', 'data-act="addEmp"') + '' : ''}</form>
     <div id="pl" style="margin-top:24px"></div></div>`;
 });
 /* Agency merchandisers: their own tab, records only. */
@@ -6218,7 +6424,7 @@ on(/^team\/person\/([^/]+)(?:\/([a-z]+))?$/, async (id, tab = '') => {
   } else if (tab === 'product') { body = await productPerson(id, p.Name);
   } else if (tab === 'leave') {
     const lv = await api('leave', { empId: id });
-    body = `${logLeaveCard(lv, id, p.Name || id)}${absenceCard(lv, id, p.Name || id)}<div class="card lead"><div class="eyebrow">${new Date().getFullYear()}</div><h2 class="h2">Balances</h2>${balanceTable(lv.balances)}<p class="note" style="margin-top:16px">Opening balances and corrections: add a row in the LeaveAdjustments tab.</p></div><div class="card"><div class="eyebrow">History</div><h2 class="h2">Requests</h2>${requestTable(lv.requests, false, true)}</div>`;
+    body = personLeave(lv, id, p.Name || id, true, true, '<p class="note" style="margin-top:16px">Opening balances and corrections: add a row in the LeaveAdjustments tab.</p>');
   } else if (tab === 'attendance') body = await attendanceView(id);
   else if (tab === 'pay') {
     const ps = await api('payslips', { empId: id });
@@ -6226,23 +6432,22 @@ on(/^team\/person\/([^/]+)(?:\/([a-z]+))?$/, async (id, tab = '') => {
       { k: 'GrossPay', l: 'Gross', n: 1, f: money }, { k: 'NetPay', l: 'Net', n: 1, f: v => `<b>${money(v)}</b>` }], ps, { href: r => `#/team/slip/${r.RunID}/${id}` })}</div>`;
   } else if (tab === 'reviews') {
     const ev = await api('evals', { empId: id });
-    body = `<div class="row"><a class="btn sm" href="#/team/review/new/${esc(id)}">New evaluation</a></div><div class="card lead"><div class="eyebrow">Performance</div><h2 class="h2">Evaluations</h2>${evalTable(ev, r => '#/team/review/edit/' + r.EvalID + '/' + id)}</div>`;
+    body = `<div class="card lead">${cardHead('Performance', 'Evaluations', addBtn('New evaluation', '', '#/team/review/new/' + esc(id)))}${evalTable(ev, r => '#/team/review/edit/' + r.EvalID + '/' + id)}</div>`;
   } else if (tab === 'training') {
     const tr = await api('training', { empId: id });
-    body = `<div class="card lead"><div class="pf-ch"><div><div class="eyebrow">Courses</div><h2 class="h2">Training plan</h2></div><button class="btn sec sm" data-act="assignReq" data-emp="${esc(id)}">Assign required training</button></div>${trainingTable(tr, true)}</div>`;
+    body = `<div class="card lead">${cardHead('Courses', 'Training plan', addBtn('Assign required training', `data-act="assignReq" data-emp="${esc(id)}"`))}${trainingTable(tr, true)}</div>`;
   } else if (tab === 'docs') body = await docsView(id);
   else if (tab === 'checklist') {
     const list = await api('tasks', { empId: id });
     ACT.startCl1 = async a => { const r = await api('startChecklist', { empId: id, type: a.dataset.type }); toast(r.added ? r.added + ' tasks added.' : 'That checklist already has every task.'); route(); };
-    body = `<div class="row"><button class="btn sec sm" data-act="startCl1" data-type="Onboarding">Start onboarding</button><button class="btn sec sm" data-act="startCl1" data-type="Offboarding">Start offboarding</button></div>
-      <div class="card lead"><div class="eyebrow">${list.filter(t => t.Status === 'Open').length} open · ${list.filter(t => t.Status !== 'Open').length} done</div><h2 class="h2">Checklist</h2>
-      ${list.length ? `<div class="prog" style="margin:8px 0 16px"><i style="width:${list.filter(t => t.Status !== 'Open').length / list.length * 100}%"></i></div>${taskTable(list, false)}` : nothing('No checklist yet', 'Start onboarding for a new hire or offboarding for someone leaving. Tasks come from the ChecklistItems template.')}</div>`;
+    body = `<div class="card lead">${cardHead(list.length ? `${list.filter(t => t.Status === 'Open').length} open · ${list.filter(t => t.Status !== 'Open').length} done` : 'Onboarding and offboarding', 'Checklist', addBtn('Start offboarding', 'data-act="startCl1" data-type="Offboarding"', '', true) + addBtn('Start onboarding', 'data-act="startCl1" data-type="Onboarding"'))}
+      ${list.length ? `<div class="prog" style="margin:8px 0 16px"><i style="width:${list.filter(t => t.Status !== 'Open').length / list.length * 100}%"></i></div>${taskTable(list, false)}` : nothing('No checklist yet', 'Tasks come from the ChecklistItems template.')}</div>`;
   } else if (tab === 'records') {
     RECORDS = await api('docRecords', { empId: id });
-    body = `<div class="row"><span class="sp"></span><button class="btn sm" data-act="recEdit" data-emp="${esc(id)}">Add a record</button></div><div class="card lead"><div class="eyebrow">Clearances, medicals, contracts</div><h2 class="h2">Records</h2>${recTable(RECORDS, false)}</div>`;
+    body = `<div class="card lead">${cardHead('Clearances, medicals, contracts', 'Records', addBtn('Add a record', `data-act="recEdit" data-emp="${esc(id)}"`))}${recTable(RECORDS, false)}</div>`;
   } else if (tab === 'cases') {
     CASES = await api('cases', { empId: id });
-    body = `<div class="row"><span class="sp"></span><button class="btn sm" data-act="caseEdit" data-emp="${esc(id)}">Record an incident</button></div><div class="card lead"><div class="eyebrow">Incidents &amp; discipline</div><h2 class="h2">Cases</h2>${caseTable(CASES, false)}</div>`;
+    body = `<div class="card lead">${cardHead('Incidents &amp; discipline', 'Cases', addBtn('Record an incident', `data-act="caseEdit" data-emp="${esc(id)}"`))}${caseTable(CASES, false)}</div>`;
   }
   return nav + body;
 });
@@ -6261,24 +6466,26 @@ on(/^team\/leave$/, async () => {
     ${q.pending.length ? `<ul class="list">${q.pending.map(leaveItem).join('')}</ul>` : nothing('All caught up', 'New requests land here. Supervisors can also approve their own team’s leave from My team.')}</div>
   <div class="card"><div class="eyebrow">Last 60 days</div><h2 class="h2">Decided</h2>${decidedTable(q.recent)}</div>`;
 });
+const alsoOffLine = list => (list || []).length ? `<div class="also-off"><b>Also off:</b> ${list.map(x => `${esc(x.Name)} ${fdShort(x.StartDate)}${x.EndDate !== x.StartDate ? '–' + fdShort(x.EndDate) : ''}${x.Status === 'Pending' ? ' (pending)' : ''}`).join(', ')}</div>` : '';
 function leaveItem(r) {
   return `<li style="align-items:flex-start;flex-wrap:wrap"><div class="grow" style="min-width:min(240px,100%)"><b>${esc(r.Name)} · ${esc(r.TypeName)}</b>
-      <span class="meta">${fd(r.StartDate)}${r.EndDate !== r.StartDate ? ' – ' + fd(r.EndDate) : ''} · ${num(r.Days)} ${T(r.Days == 1 ? 'day' : 'days')}${r.RequiresBalance ? ` · balance ${num(r.Balance)}` : ''}${r.RequiresBalance && +r.Days > +r.Balance ? ' ' + pill('Short', 'bad') : ''}</span>
-      <div style="margin-top:4px">${esc(r.Reason)}</div><div class="meta">${esc([r.Position, r.Department].filter(Boolean).join(' · '))} · filed ${esc(r.FiledAt)}</div></div>
+      <span class="meta">${fd(r.StartDate)}${r.EndDate !== r.StartDate ? ' – ' + fd(r.EndDate) : ''} · ${num(r.Days)} ${T(r.Days == 1 ? 'day' : 'days')}${r.RequiresBalance ? ` · balance ${num(r.Balance)}` : ''}${r.RequiresBalance && +r.Days > +r.Balance ? ' ' + (+r.Days <= +r.Balance + +(r.Borrow || 0) ? pill('Borrowing', 'warn') : pill('Short', 'bad')) : ''}</span>
+      <div style="margin-top:4px">${esc(r.Reason)}</div><div class="meta">${esc([r.Position, r.Department].filter(Boolean).join(' · '))} · filed ${esc(r.FiledAt)}</div>${alsoOffLine(r.AlsoOff)}</div>
       <div class="row"><button class="btn sec sm" data-act="decide" data-d="Rejected" data-id="${esc(r.ReqID)}">Reject</button><button class="btn sm" data-act="decide" data-d="Approved" data-id="${esc(r.ReqID)}">Approve</button></div></li>`;
 }
 function decidedTable(rows) {
   return tbl([{ k: 'Name', l: 'Employee', f: v => `<b>${esc(v)}</b>` }, { k: 'TypeName', l: 'Type' },
     { k: 'StartDate', l: 'Dates', f: (v, r) => fdShort(v) + (r.EndDate !== v ? ' – ' + fdShort(r.EndDate) : '') }, { k: 'Days', l: 'Days', n: 1, f: v => num(v) },
     { k: 'Status', l: 'Status', f: (v, r) => pill(v) + (r.DecisionNote ? `<div class="meta">${esc(r.DecisionNote)}</div>` : '') },
-    { k: 'ReqID', l: '', f: (v, r) => r.Status === 'Approved' ? `<button class="link" data-act="decide" data-d="Cancelled" data-id="${esc(v)}">Cancel</button>` : '' }], rows, { empty: 'No decisions in the last 60 days.' });
+    { k: 'ReqID', l: '', f: (v, r) => leaveActions(r, false, true) }], rows, { empty: 'No decisions in the last 60 days.' });
 }
 ACT.decide = async a => {
   const d = a.dataset.d;
   // Approving a request of several days: the approver can untick days; those are rejected with the note.
-  const dates = d === 'Approved' ? await api('leaveDates', { reqId: a.dataset.id }).then(x => x.halfDay ? [] : x.dates).catch(() => []) : [];
+  const info = d === 'Approved' ? await api('leaveDates', { reqId: a.dataset.id }).catch(() => ({})) : {}, dates = info.halfDay ? [] : info.dates || [];
   const dayLbl = x => new Date(x + 'T00:00:00').toLocaleDateString('en-PH', { weekday: 'short', month: 'short', day: 'numeric' });
   modal(`<div class="eyebrow">${d === 'Approved' ? 'Approve' : d === 'Rejected' ? 'Reject' : 'Cancel approved leave'}</div><h2 class="h2">${d === 'Approved' ? 'Approve this leave?' : d === 'Rejected' ? 'Reject this leave?' : 'Cancel this leave?'}</h2>
+    ${alsoOffLine(info.alsoOff)}${info.warning ? `<div class="callout w" style="margin:12px 0 0">${esc(info.warning)}</div>` : ''}
     <form class="form" id="decForm">${dates.length > 1 ? `<div class="field"><span>Days to approve · <b id="decCount">${dates.length} of ${dates.length}</b></span>
       <div class="dec-days">${dates.map(x => `<label class="dec-day"><input type="checkbox" name="day" value="${x}" checked><span>${dayLbl(x)}</span></label>`).join('')}</div>
       <p class="meta" id="decHint" hidden>Unticked days are rejected. Say why in the note.</p></div>` : ''}
@@ -6289,7 +6496,7 @@ ACT.decide = async a => {
     $('#decCount').textContent = `${on} of ${dates.length}`; $('#decHint').hidden = !some; f0.note.required = some; $('#decNoteL').textContent = some ? 'Why the other days aren’t approved' : 'Note to employee (optional)'; f0.querySelector('button.btn:not(.sec)').textContent = some ? `Approve ${on} day${on === 1 ? '' : 's'}` : 'Approve'; });
   $('#decForm').onsubmit = async ev => { ev.preventDefault(); const b = ev.submitter; b.disabled = true; try { const picked = boxes().filter(x => x.checked).map(x => x.value);
     if (dates.length > 1 && !picked.length) { b.disabled = false; return toast('Tick at least one day, or reject the request.', true); }
-    const r = await api('decideLeave', Object.assign({ reqId: a.dataset.id, decision: d, note: ev.target.note.value }, picked.length && picked.length < dates.length ? { days: picked } : {})); if (d === 'Approved') burst(b); closeModal(); toast((r && r.of ? `Approved ${r.approved} of ${r.of} days; the rest rejected.` : d === 'Approved' ? 'Approved.' : d === 'Rejected' ? 'Rejected.' : 'Cancelled.') + (r && r.emailed === 'sent' ? ' Employee emailed.' : '')); route(); } catch (e) { b.disabled = false; fail(e); } };
+    const r = await api('decideLeave', Object.assign({ reqId: a.dataset.id, decision: d, note: ev.target.note.value }, picked.length && picked.length < dates.length ? { days: picked } : {})); if (d === 'Approved') burst(b); closeModal(); toast((r && r.of ? `Approved ${r.approved} of ${r.of} days; the rest rejected.` : d === 'Approved' ? 'Approved.' : d === 'Rejected' ? 'Rejected.' : 'Cancelled.') + (r && r.emailed === 'sent' ? ' Employee emailed.' : '')); if (r && r.warning) headsUp(r.warning); route(); } catch (e) { b.disabled = false; fail(e); } };
 };
 
 /* ----- Attendance upload ----- */
@@ -6538,7 +6745,7 @@ on(/^team\/reviews$/, async () => {
   return `<form class="card row noprint" data-form="evalFilter"><select class="input" name="type" style="flex:1;min-width:160px"><option value="">All evaluation types</option>${R.types.map(t => `<option ${t === q.get('type') ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>
     <input class="input" type="date" name="from" value="${esc(q.get('from') || '')}" style="width:auto"><input class="input" type="date" name="to" value="${esc(q.get('to') || '')}" style="width:auto">
     <label class="check"><input type="checkbox" name="drafts" value="1" ${q.get('drafts') === '1' ? 'checked' : ''}> Drafts</label><button class="btn sec sm">Filter</button><span class="sp"></span>
-    <button type="button" class="btn sec sm" data-act="printReport">Print report</button><a class="btn sm" href="#/team/review/new">New evaluation</a></form>${periodsCard(W)}${report()}`;
+    <button type="button" class="btn sec sm" data-act="printReport">Print report</button>${addBtn('New evaluation', '', '#/team/review/new')}</form>${periodsCard(W)}${report()}`;
 });
 /* Evaluation periods: Admins open and lock them; everyone else sees whether evaluations are open. */
 const PSTATE = { Open: 'ok', Upcoming: 'info', Closed: '', Locked: 'bad' };
@@ -6626,7 +6833,7 @@ async function evalEditor(ctx, mode, empId, evalId, presetType) {
 function peerSection(ev, readOnly) {
   const peers = ev.Peers || [], subm = peers.filter(x => x.Status === 'Submitted');
   const rows = peers.map(x => `<li><div class="grow"><b>${esc(x.Reviewer)}</b><span class="meta">${x.Status === 'Submitted' ? 'Answered ' + fd(x.SubmittedAt) : x.Status === 'Requested' ? 'Asked ' + fd(x.RequestedAt) : x.Status}</span></div>${pill(x.Status === 'Requested' ? 'Waiting' : x.Status, x.Status === 'Submitted' ? 'ok' : x.Status === 'Requested' ? 'warn' : '')}</li>`).join('');
-  return `<div class="card rv-peers"><div class="pf-ch"><div><div class="eyebrow">Only you${ev.Released ? '' : ' and HR'} see names</div><h2 class="h2">Peer feedback</h2></div>${!readOnly && !ev.Released ? '<button class="btn sec sm" type="button" data-act="askPeers">Ask peers</button>' : ''}</div>
+  return `<div class="card rv-peers">${cardHead(`Only you${ev.Released ? '' : ' and HR'} see names`, 'Peer feedback', !readOnly && !ev.Released ? addBtn('Ask peers', 'data-act="askPeers"') : '')}
     ${peers.length ? `<ul class="list">${rows}</ul>` : nothing('No peers asked yet', 'Ask two or three colleagues who work with them. Each gets a short form; their answers stay hidden from the employee until you release the evaluation, and then show without names.')}
     ${subm.length ? `<details class="rv-said"><summary>Read what peers said (${subm.length})</summary>${subm.map(x => `<div class="rv-quote"><b>${esc(x.Reviewer)}</b>${x.Strengths ? `<p><span>Strengths</span>${esc(x.Strengths)}</p>` : ''}${x.Improvements ? `<p><span>To improve</span>${esc(x.Improvements)}</p>` : ''}</div>`).join('')}</details>` : ''}</div>`;
 }
@@ -6771,7 +6978,7 @@ async function productMatrixView(ctx) {
   const all = d.people.reduce((a, p) => a + p.Done, 0), tot = d.people.reduce((a, p) => a + p.Total, 0);
   return `<div class="card lead pt-head"><div class="pt-brands">${d.brands.map(b => `<button type="button" class="${b === d.brand ? 'on' : ''}" data-act="ptBrand" data-b="${esc(b)}">${esc(b)}</button>`).join('')}</div>
       <div class="pt-tools"><span class="meta">${tot ? Math.round(all / tot * 100) : 0}% of ${esc(d.brand)} done across ${d.people.length} ${d.people.length === 1 ? 'person' : 'people'} · pass mark ${d.passScore}</span><span class="sp"></span>
-      ${staff ? `<a class="btn sm" href="#/team/product/record">Record scores</a>` : ''}</div>
+      ${staff ? addBtn('Record scores', '', '#/team/product/record') : ''}</div>
       <div class="pt-filters"><input class="input" id="ptQ" placeholder="Search name, store or region">${coords.length > 1 ? `<select class="input" id="ptCo"><option value="">All coordinators</option>${coords.map(c => `<option value="${esc(c[0])}">${esc(c[1])}</option>`).join('')}</select>` : ''}
       <select class="input" id="ptSt"><option value="">Everyone</option><option value="none">Not started</option><option value="part">In progress</option><option value="done">Finished ${esc(d.brand)}</option></select></div></div>
     <div class="card pt-card"><div class="pt-legend"><span><span class="pt-c ok">88</span> passed (avg score)</span><span><span class="pt-c part">1/3</span> parts passed</span><span><span class="pt-c bad">62</span> not yet</span><span><span class="pt-c none">–</span> not taken</span></div><div id="ptM"></div></div>`;
@@ -6837,14 +7044,14 @@ on(/^team\/product\/modules$/, async () => {
   ACT.ptSub = b => modal({}, c.modules.find(x => x.ModuleID === b.dataset.id));
   ACT.ptEdit = b => { const id = b.dataset.id, m = c.modules.find(x => x.ModuleID === id) || c.modules.flatMap(x => x.Subs).find(x => x.ModuleID === id); modal(m); };
   const row = (m, sub) => `<li class="pt-mod ${sub ? 'sub' : ''} ${m.Active ? '' : 'off'}"><span class="pt-code">${esc(m.Code || '•')}</span><div class="grow"><b>${esc(m.Title)}</b><span class="meta">${[m.PassScore !== null ? 'Pass ' + m.PassScore : '', m.Notes, m.Active ? '' : 'Retired'].filter(Boolean).map(esc).join(' · ')}</span></div>
-      ${!sub && m.Trainees ? `<span class="pt-done" title="Passed the whole module">${m.Completed}/${m.Trainees}</span>` : ''}${!sub ? `<button class="btn sec sm" type="button" data-act="ptSub" data-id="${esc(m.ModuleID)}">+ Part</button>` : ''}<button class="pf-edit" type="button" data-act="ptEdit" data-id="${esc(m.ModuleID)}">${I('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>')}<span>Edit</span></button></li>
+      ${!sub && m.Trainees ? `<span class="pt-done" title="Passed the whole module">${m.Completed}/${m.Trainees}</span>` : ''}${!sub ? `${addBtn('Part', `data-act="ptSub" data-id="${esc(m.ModuleID)}"`, '', true)}` : ''}<button class="pf-edit" type="button" data-act="ptEdit" data-id="${esc(m.ModuleID)}">${I('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>')}<span>Edit</span></button></li>
       ${(m.Subs || []).map(s => row(s, true)).join('')}`;
   const brands2 = c.brandList.filter(b => !brands.includes(b)); // added by an Admin, no modules yet
-  return `<div class="row"><span class="sp"></span>${c.canAddBrand ? '<button class="btn sec sm" data-act="ptBrandAdd">+ Brand</button>' : ''}${c.brandList.length ? '<button class="btn sm" data-act="ptAdd">+ Module</button>' : ''}</div>
-    ${brands.length ? brands.map((b, i) => `<div class="card ${i === 0 ? 'lead' : ''}"><div class="pf-ch"><div><div class="eyebrow">${c.modules.filter(m => m.Brand === b).length} modules</div><h2 class="h2">${esc(b)}</h2></div><button class="btn sec sm" data-act="ptAdd" data-b="${esc(b)}">+ Module</button></div>
+  return `<div class="row"><span class="sp"></span>${c.canAddBrand ? addBtn('Add brand', 'data-act="ptBrandAdd"', '', true) : ''}${c.brandList.length ? addBtn('Add module', 'data-act="ptAdd"') : ''}</div>
+    ${brands.length ? brands.map((b, i) => `<div class="card ${i === 0 ? 'lead' : ''}"><div class="pf-ch"><div><div class="eyebrow">${c.modules.filter(m => m.Brand === b).length} modules</div><h2 class="h2">${esc(b)}</h2></div>${addBtn('Add module', `data-act="ptAdd" data-b="${esc(b)}"`, '', true)}</div>
       <ul class="list pt-mods">${c.modules.filter(m => m.Brand === b).map(m => row(m)).join('')}</ul></div>`).join('')
       : ''}
-    ${brands2.map(b => `<div class="card"><div class="pf-ch"><div><div class="eyebrow">No modules yet</div><h2 class="h2">${esc(b)}</h2></div><button class="btn sec sm" data-act="ptAdd" data-b="${esc(b)}">+ Module</button></div></div>`).join('')}
+    ${brands2.map(b => `<div class="card"><div class="pf-ch"><div><div class="eyebrow">No modules yet</div><h2 class="h2">${esc(b)}</h2></div>${addBtn('Add module', `data-act="ptAdd" data-b="${esc(b)}"`, '', true)}</div></div>`).join('')}
     ${!c.brandList.length ? `<div class="card lead">${nothing('No brands yet', c.canAddBrand ? 'Add your brands first. Then the trainer adds each brand’s modules, and parts under them like 1.1, 1.2.' : 'An Admin adds the brands. Once they do, you can add each brand’s modules here.', c.canAddBrand ? '<button class="btn" data-act="ptBrandAdd">Add a brand</button>' : '')}</div>` : ''}`;
 });
 /* One person: every brand, every module and part, every attempt */
@@ -6854,7 +7061,7 @@ async function productPerson(id, name) {
   if (!d.brands.length) return `<div class="card lead">${nothing('No product modules yet', 'The trainer sets up brands and modules under Training → Product training.')}</div>`;
   const st = x => !x || !x.Result ? '<span class="pt-c none">–</span>' : x.Result === 'Passed' ? `<span class="pt-c ok">${x.Score ?? '✓'}</span>` : x.Result === 'Attended' ? '<span class="pt-c ok">✓</span>' : `<span class="pt-c bad">${x.Score}</span>`;
   const leaf = (x, title) => `<li><span class="pt-code">${esc(x.Code || '')}</span><div class="grow"><b>${esc(title || x.Title)}</b><span class="meta">${x.Result ? `${x.Result === 'Not yet' ? 'Not passed yet' : x.Result} · ${fd(x.Date)}${x.Tries > 1 ? ` · ${x.Tries} tries` : ''}` : 'Not taken'}</span></div>${st(x)}</li>`;
-  return `${d.canEdit ? `<div class="row"><span class="sp"></span><a class="btn sm" href="#/team/product/record/${esc(id)}">Record a score</a></div>` : ''}
+  return `${d.canEdit ? `<div class="row"><span class="sp"></span>${addBtn('Record a score', '', `#/team/product/record/${esc(id)}`)}</div>` : ''}
   <div class="grid g2 pt-person">${d.brands.map((b, i) => `<div class="card ${i === 0 ? 'lead' : ''}"><div class="pf-ch"><div><div class="eyebrow">${b.ModulesDone} of ${b.Modules} modules passed</div><h2 class="h2">${esc(b.Brand)}</h2></div><span class="pt-pct">${b.Total ? Math.round(b.Done / b.Total * 100) : 0}%</span></div>
       <div style="margin:8px 0 4px">${ptBar(b.Done, b.Total)}</div>
       <ul class="list pt-mods">${b.Items.map(m => m.Subs.length ? `<li class="pt-mod"><span class="pt-code">${esc(m.Code || '•')}</span><div class="grow"><b>${esc(m.Title)}</b><span class="meta">${m.Done} of ${m.Of} parts</span></div>${m.Done === m.Of ? '<span class="pt-c ok">✓</span>' : `<span class="pt-c ${m.Done ? 'part' : 'none'}">${m.Done ? m.Done + '/' + m.Of : '–'}</span>`}</li>${m.Subs.map(s => leaf(s).replace('<li>', '<li class="pt-mod sub">')).join('')}` : leaf(m.Self, m.Title).replace('<li>', '<li class="pt-mod">')).join('')}</ul></div>`).join('')}</div>
@@ -6965,7 +7172,7 @@ on(/^myteam\/([^/]+)(?:\/([a-z]+))?(?:\/([^/]+))?$/, async (id, tab = '', evalId
   let body = '';
   if (tab === '') body = p.Agency ? agencyCard(p, null) : await profileView(id);
   else if (tab === 'leave') { const lv = await api('leave', { empId: id }), direct = p.Depth === 1;
-    body = `${direct ? logLeaveCard(lv, id, p.Name) + absenceCard(lv, id, p.Name) : ''}<div class="card lead"><div class="eyebrow">${new Date().getFullYear()}</div><h2 class="h2">${T('Balances')}</h2>${balanceTable(lv.balances)}</div><div class="card"><div class="eyebrow">History</div><h2 class="h2">${T('Requests')}</h2>${requestTable(lv.requests, false, direct)}</div>`; }
+    body = personLeave(lv, id, p.Name, direct, direct); }
   else if (tab === 'attendance') body = await attendanceView(id);
   else if (tab === 'training') body = `<div class="card lead"><div class="eyebrow">Courses</div><h2 class="h2">${T('Training plan')}</h2>${trainingTable(await api('training', { empId: id }), false)}</div>`;
   else if (tab === 'product') body = await productPerson(id, p.Name);
@@ -6973,8 +7180,8 @@ on(/^myteam\/([^/]+)(?:\/([a-z]+))?(?:\/([^/]+))?$/, async (id, tab = '', evalId
     const ev = await api('evals', { empId: id });
     const mine = p.Depth === 1;
     if (evalId) { const e = ev.find(x => x.EvalID === evalId); if (!e) throw new Error('Evaluation not found.'); body = evalDetail(e) + peerSection(e, true); }
-    else body = `<div class="card lead"><div class="pf-ch"><div><div class="eyebrow">${mine ? T('Hidden from them until you release it') : T('Written by their supervisor or HR')}</div><h2 class="h2">${T('Evaluations')}</h2></div>${mine ? `<a class="btn sm" href="#/myteam/${esc(id)}/review/new">${T('New evaluation')}</a>` : ''}</div>
-      ${evalTable(ev, r => mine && !r.AcknowledgedAt ? `#/myteam/${id}/review/edit/${r.EvalID}` : `#/myteam/${id}/reviews/${r.EvalID}`, nothing(T('No evaluations yet'), mine ? T('Start one with “New evaluation”. You can ask peers for feedback before you release it.') : T('Their supervisor or HR starts evaluations.')))}</div>`;
+    else body = `<div class="card lead">${cardHead(mine ? T('Hidden from them until you release it') : T('Written by their supervisor or HR'), T('Evaluations'), mine ? addBtn(T('New evaluation'), '', `#/myteam/${esc(id)}/review/new`) : '')}
+      ${evalTable(ev, r => mine && !r.AcknowledgedAt ? `#/myteam/${id}/review/edit/${r.EvalID}` : `#/myteam/${id}/reviews/${r.EvalID}`, nothing(T('No evaluations yet'), mine ? T('You can ask peers for feedback before you release it.') : T('Their supervisor or HR starts evaluations.')))}</div>`;
   }
   return nav + body;
 });
@@ -7007,7 +7214,7 @@ let ST = null;
 on(/^team\/stores$/, async () => {
   hero('Team', 'Stores');
   const d = await api('stores', { date: todayISO() }); ST = d;
-  if (!d.stores.length) return `<div class="card lead">${nothing('No stores yet', 'Add each store with its region, island and coordinator. Then assign merchandisers to see coverage and gaps.', '<button class="btn" data-act="storeEdit">Add a store</button>')}</div>`;
+  if (!d.stores.length) return `<div class="card lead">${nothing('No stores yet', 'Add each store with its region, island and coordinator. Then assign merchandisers to see coverage and gaps.', addBtn('Add a store', 'data-act="storeEdit"') + '')}</div>`;
   const t = d.totals, F = STF;
   const islands = [...new Set(d.stores.map(x => x.Island).filter(Boolean))].sort(), regions = [...new Set(d.stores.map(x => x.Region).filter(Boolean))].sort();
   const coords = [...new Map(d.stores.filter(x => x.CoordinatorID).map(x => [x.CoordinatorID, x.Coordinator || x.CoordinatorID])).entries()].sort((x, y) => x[1].localeCompare(y[1]));
@@ -7025,8 +7232,7 @@ on(/^team\/stores$/, async () => {
     <div class="co-grid">${d.teams.map(g => `<button class="co-t" type="button" data-act="stCoord" data-id="${esc(g.EmpID)}">${avatar(g.Name, g.Thumb, 'sm')}<span class="co-b"><b>${esc(g.Name)}</b><span class="meta">${esc(g.Position || '')}</span><span class="co-n"><em>${g.Stores || 0}</em> store${g.Stores === 1 ? '' : 's'} <span class="meta">· ${g.People.length} merchandiser${g.People.length === 1 ? '' : 's'}</span></span></span></button>`).join('')}</div>
     ${d.noSupervisor.length ? `<div class="callout w" style="margin-top:16px"><b>Merchandisers not under a coordinator:</b> ${d.noSupervisor.map(p => `<a href="#/team/person/${esc(p.EmpID)}">${esc(p.Name)}</a>`).join(', ')}</div>` : ''}</div>` : ''}
   <div class="card">
-    <div class="row"><div><div class="eyebrow">Who’s assigned where</div><h2 class="h2">Coverage</h2></div><span class="sp"></span>
-      <button class="btn sec sm" data-act="storeEdit">Add store</button><button class="btn sm" data-act="rosterEdit">Assign merchandiser</button></div>
+    ${cardHead('Who’s assigned where', 'Coverage', addBtn('Add store', 'data-act="storeEdit"', '', true) + addBtn('Assign merchandiser', 'data-act="rosterEdit"'))}
     <form id="stF" class="filters" onsubmit="return false">
       <input class="input" name="q" placeholder="Search store" value="${esc(F.q || '')}">
       <select class="input" name="island"><option value="">All islands</option>${islands.map(x => `<option ${F.island === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>
@@ -7095,7 +7301,7 @@ on(/^team\/hiring$/, async () => {
   hero('Team', 'Hiring');
   const q = new URLSearchParams(location.hash.split('?')[1] || ''), op = q.get('op') || '', showClosed = q.get('closed') === '1';
   const d = await api('pipeline'); PIPE = d;
-  if (!d.openings.length && !d.candidates.length) return `<div class="card lead">${nothing('No openings yet', 'Open a position, then add applicants as they come in. Move them across stages, and turn a hire into an employee record in one step.', '<button class="btn" data-act="openingEdit">Open a position</button>')}</div>`;
+  if (!d.openings.length && !d.candidates.length) return `<div class="card lead">${nothing('No openings yet', 'Open a position, then add applicants as they come in. Move them across stages, and turn a hire into an employee record in one step.', addBtn('Open a position', 'data-act="openingEdit"'))}</div>`;
   const opN = {}; d.openings.forEach(o => opN[o.OpeningID] = o);
   const cands = d.candidates.filter(c => !op || c.OpeningID === op), closed = cands.filter(c => !LANES.includes(c.Stage));
   const card = c => { const i = LANES.indexOf(c.Stage), nx = LANES[i + 1];
@@ -7104,8 +7310,7 @@ on(/^team\/hiring$/, async () => {
       <div class="row">${c.Stage === 'Hired' ? (c.EmpID ? `<a class="link" href="#/team/person/${esc(c.EmpID)}">Employee record</a>` : `<button class="btn sm" data-act="candHire" data-id="${esc(c.CandID)}">Create employee</button>`) :
         `${nx ? `<button class="btn sec sm" data-act="candMove" data-id="${esc(c.CandID)}" data-to="${nx}">${nx === 'Hired' ? 'Hire' : 'Move to ' + nx}</button>` : ''}<button class="link" data-act="candMove" data-id="${esc(c.CandID)}" data-to="Rejected">Reject</button>`}
         <span class="sp"></span><button class="link" data-act="candEdit" data-id="${esc(c.CandID)}">Details</button></div></div>`; };
-  return `<div class="row"><span class="sp"></span><button class="btn sec sm" data-act="openingEdit">Open a position</button><button class="btn sm" data-act="candEdit">Add applicant</button></div>
-  <div class="card lead"><div class="eyebrow">${d.openings.filter(o => o.Status === 'Open').length} open</div><h2 class="h2">Openings</h2>
+  return `<div class="card lead">${cardHead(`${d.openings.filter(o => o.Status === 'Open').length} open`, 'Openings', addBtn('Open a position', 'data-act="openingEdit"', '', true) + addBtn('Add applicant', 'data-act="candEdit"'))}
     ${d.openings.length ? `<ul class="list">${d.openings.map(o => `<li class="${o.OpeningID === op ? 'sel' : ''}"><div class="grow"><a href="#/team/hiring${o.OpeningID === op ? '' : '?op=' + esc(o.OpeningID)}"><b>${esc(o.Position)}</b></a><span class="meta">${esc([o.Department, o.Location].filter(Boolean).join(' · '))} · opened ${fdShort(o.OpenedDate)} · ${o.Active} in process · hired ${o.Hired}/${o.Headcount}</span></div>${pill(o.Status)}<button class="link" data-act="openingEdit" data-id="${esc(o.OpeningID)}">Edit</button></li>`).join('')}</ul>` : nothing('No openings', 'Applicants can still be tracked without one.')}
     ${op ? `<p class="meta" style="margin:12px 0 0">Showing applicants for <b>${esc((opN[op] || {}).Position || op)}</b> · <a href="#/team/hiring">Show all</a></p>` : ''}</div>
   <div class="board">${LANES.map(l => { const c = cands.filter(x => x.Stage === l); return `<section class="lane"><h3>${l} <span>${c.length}</span></h3>${c.map(card).join('') || '<p class="meta">—</p>'}</section>`; }).join('')}</div>
@@ -7181,15 +7386,14 @@ const recTable = (rows, withName) => tbl([].concat(withName ? [{ k: 'Name', l: '
   { k: 'DocType', l: 'Document', f: (v, r) => `<b>${esc(v)}</b>${r.Number ? `<div class="meta">${esc(r.Number)}</div>` : ''}` }, { k: 'IssueDate', l: 'Issued', h: 1, f: fd },
   { k: 'ExpiryDate', l: 'Expires', f: fd }, { k: 'State', l: 'State', f: v => pill(v) },
   { k: 'FileURL', l: '', f: (v, r) => `${v ? `<a href="${esc(v)}" target="_blank" rel="noopener">File</a> · ` : ''}${r.DocID ? `<button class="link" data-act="recEdit" data-id="${esc(r.DocID)}">Edit</button>` : ''}${r.State === 'Expired' || r.State === 'Expiring' || r.State === 'Missing' ? `${r.DocID ? ' · ' : ''}<button class="link" data-act="recEdit" data-emp="${esc(r.EmpID)}" data-type="${esc(r.DocType)}">${r.State === 'Missing' ? 'Add' : 'Renew'}</button>` : ''}` }]), rows,
-  { none: nothing(withName ? 'Nothing expiring' : 'No records yet', withName ? 'Clearances, medicals, health cards and contracts that expire within the warning window show up here.' : 'Track clearances, medicals, health cards and contracts with their expiry dates.', '<button class="btn sm" data-act="recEdit">Add a record</button>') });
+  { none: nothing(withName ? 'Nothing expiring' : 'No records yet', withName ? 'Clearances, medicals, health cards and contracts that expire within the warning window show up here.' : 'Track clearances, medicals, health cards and contracts with their expiry dates.') });
 on(/^team\/records$/, async () => {
   hero('Team', 'Records & expiries');
   RECORDS = await api('docRecords', { expiring: true });
-  return `<div class="row"><p class="meta" style="margin:0;flex:1;min-width:min(260px,100%)">Expired and expiring records for active staff, plus Contractual and Project staff with no valid contract on file.</p><button class="btn sm" data-act="recEdit">Add a record</button></div>
-  <div class="grid g3"><div class="card lead stat"><div class="num">${cnt(RECORDS.filter(r => r.State === 'Expired').length, 'int')}</div><div class="eyebrow">Expired</div></div>
+  return `  <div class="grid g3"><div class="card lead stat"><div class="num">${cnt(RECORDS.filter(r => r.State === 'Expired').length, 'int')}</div><div class="eyebrow">Expired</div></div>
     <div class="card stat"><div class="num">${cnt(RECORDS.filter(r => r.State === 'Expiring').length, 'int')}</div><div class="eyebrow">Expiring soon</div></div>
     <div class="card stat"><div class="num">${cnt(RECORDS.filter(r => r.State === 'Missing').length, 'int')}</div><div class="eyebrow">Missing contract</div></div></div>
-  <div class="card"><div class="eyebrow">Needs attention</div><h2 class="h2">Renew or file</h2>${recTable(RECORDS, true)}</div>`;
+  <div class="card">${cardHead('Needs attention', 'Renew or file', addBtn('Add a record', 'data-act="recEdit"'))}<p class="meta" style="margin:4px 0 16px">Expired and expiring records for active staff, plus Contractual and Project staff with no valid contract on file.</p>${recTable(RECORDS, true)}</div>`;
 });
 ACT.recEdit = async a => {
   const r = RECORDS.find(x => x.DocID && x.DocID === a.dataset.id) || { EmpID: a.dataset.emp || (PROFILE && PROFILE.empId) || '', DocType: a.dataset.type || '' }, edit = !!(r.DocID && a.dataset.id);
@@ -7216,17 +7420,16 @@ const caseTable = (rows, withName) => tbl([].concat(withName ? [{ k: 'Name', l: 
   { k: 'Stage', l: 'Stage', f: (v, r) => pill(v) + (r.Decision ? `<div class="meta">${esc(r.Decision)}${r.SuspensionDays ? ' · ' + r.SuspensionDays + ' d' : ''}</div>` : '') },
   { k: 'ExplanationDue', l: 'Next step', f: (v, r) => (r.Overdue ? pill('Overdue') + ' ' : '') + `<span class="meta">${caseNext(r)}</span>` },
   { k: 'CaseID', l: '', f: v => `<button class="link" data-act="caseEdit" data-id="${esc(v)}">Open</button>` }]), rows,
-  { none: nothing('No cases', 'Record incidents here. The system walks you through the twin-notice steps and blocks a decision before the employee has had at least 5 days to explain.', '<button class="btn sm" data-act="caseEdit">Record an incident</button>') });
+  { none: nothing('No cases', 'Record incidents here. The system walks you through the twin-notice steps and blocks a decision before the employee has had at least 5 days to explain.') });
 on(/^team\/cases$/, async () => {
   hero('Team', 'Incidents & discipline');
   CASES = await api('cases');
   const open = CASES.filter(c => c.Stage !== 'Closed');
-  return `<div class="row"><span class="sp"></span><button class="btn sm" data-act="caseEdit">Record an incident</button></div>
-  <div class="grid g4"><div class="card lead stat"><div class="num">${cnt(open.filter(c => c.Stage !== 'Decided').length, 'int')}</div><div class="eyebrow">Open</div></div>
+  return `<div class="grid g4"><div class="card lead stat"><div class="num">${cnt(open.filter(c => c.Stage !== 'Decided').length, 'int')}</div><div class="eyebrow">Open</div></div>
     <div class="card stat"><div class="num">${cnt(CASES.filter(c => c.Stage === 'NTE issued').length, 'int')}</div><div class="eyebrow">Waiting on explanation</div></div>
     <div class="card stat"><div class="num">${cnt(CASES.filter(c => c.Overdue).length, 'int')}</div><div class="eyebrow">Explanation period over</div></div>
     <div class="card stat"><div class="num">${cnt(CASES.filter(c => c.Stage === 'Decided').length, 'int')}</div><div class="eyebrow">Decided, not closed</div></div></div>
-  <div class="card"><div class="eyebrow">${open.length} active</div><h2 class="h2">Cases</h2>${caseTable(CASES, true)}</div>
+  <div class="card">${cardHead(`${open.length} active`, 'Cases', addBtn('Record an incident', 'data-act="caseEdit"'))}${caseTable(CASES, true)}</div>
   <div class="callout"><b>Due process (twin notice).</b> 1. Notice to Explain with the specific charge. 2. At least 5 calendar days for a written explanation. 3. Hearing or conference if the employee asks or facts are disputed. 4. Written decision. Attach signed copies via the file link.</div>`;
 });
 ACT.caseEdit = async a => {
