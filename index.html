@@ -1214,6 +1214,46 @@ html[data-theme=dark] .back-btn{color:#c9d8f2;box-shadow:inset 0 0 0 1.5px #3a3a
 @media (max-width:640px){.fu-card .fu-acts{width:100%;min-width:0}}
 .rv-state>.rv-acts{display:flex;flex-direction:row;gap:10px;margin-left:auto;flex:none}.rv-acts .btn{min-height:48px;width:auto}
 @media (max-width:640px){.rv-state>.rv-acts{flex:1 1 100%;flex-direction:column}.rv-acts .btn{width:100%}}
+/* ---------- Buttons: one family, with motion ---------- */
+.btn{position:relative;overflow:hidden;isolation:isolate;transition:transform .25s var(--ease),box-shadow .25s var(--ease),background .25s var(--ease),color .25s var(--ease)}
+.btn:not(.sec):not(.danger)::after{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(110deg,transparent 35%,rgba(255,255,255,.28) 50%,transparent 65%);transform:translateX(-130%);transition:transform .7s var(--ease);pointer-events:none}
+.btn:not(.sec):not(.danger):hover::after{transform:translateX(130%)}
+.btn:active,.link:active,.add:active,.back-btn:active{transform:scale(.96)!important;transition-duration:.08s}
+.btn:focus-visible,.link:focus-visible{outline:3px solid var(--g300);outline-offset:3px}
+.btn svg,.link svg{transition:transform .25s var(--ease)}
+.btn:hover svg{transform:translateX(2px)}
+/* Quiet actions (Edit, Withdraw, Delete…) are soft pills, never bare text */
+.link{display:inline-flex;align-items:center;gap:8px;min-height:38px;padding:0 16px;border-radius:999px;background:var(--b50);color:var(--blue);font:700 14px/1 var(--mont);letter-spacing:-.005em;white-space:nowrap;text-decoration:none!important;vertical-align:middle;transition:background .2s var(--ease),box-shadow .2s var(--ease),transform .2s var(--ease),color .2s var(--ease)}
+.link:hover{text-decoration:none;background:var(--b100);transform:translateY(-1px);box-shadow:0 8px 18px -10px var(--blue)}
+.link+.link{margin-left:6px}
+.link.strong{font:700 15px/1.2 var(--mont);background:transparent;padding:0;min-height:0;border-radius:0;white-space:normal}
+.link.strong:hover{background:transparent;box-shadow:none;color:var(--g700);transform:translateX(2px)}
+.link.danger{background:var(--red50);color:var(--red700)}
+.link.danger:hover{background:var(--red700);color:#fff;box-shadow:0 8px 18px -10px var(--red700)}
+.link.del i{display:inline-flex;width:18px;height:18px}.link.del svg{width:18px;height:18px}
+.link.del:hover svg{animation:binShake .4s var(--ease)}
+@keyframes binShake{0%,100%{transform:rotate(0)}30%{transform:rotate(-12deg)}60%{transform:rotate(9deg)}}
+.add .plus,.add>i:first-child{transition:transform .3s var(--ease)}
+.add:hover .plus,.add:hover>i:first-child{transform:rotate(90deg)}
+html[data-theme=dark] .link{background:#1e2738;color:#c9d8f2}html[data-theme=dark] .link:hover{background:#273452}
+html[data-theme=dark] .link.danger{background:#3a1e1c;color:#ff8f86}html[data-theme=dark] .link.danger:hover{background:#A52A24;color:#fff}
+html[data-theme=dark] .link.strong{background:transparent}
+.pf-head .link{background:rgba(255,255,255,.12);color:#fff}.pf-head .link:hover{background:rgba(255,255,255,.22);box-shadow:none}.pf-head .link.danger{background:rgba(214,60,52,.25);color:#ffd9d6}
+@media (max-width:640px){.link{padding:0 12px;font-size:13px}.link+.link{margin-left:4px}}
+.tk-acts{display:inline-flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:flex-end}.tk-acts .btn{margin:0}.tk-acts .link+.link{margin:0}
+/* Names and titles are never cut off: they wrap instead */
+.me b,.gs .gs-hit .gs-t,.pf-fact b,.pt .pt-p b,.td-t b{white-space:normal!important;overflow:visible;text-overflow:clip;overflow-wrap:break-word}
+.drop{position:relative;display:flex;align-items:center;gap:16px;padding:18px 20px;border-radius:16px;border:2px dashed var(--b100);background:var(--b50);cursor:pointer;transition:border-color .25s var(--ease),background .25s var(--ease),transform .25s var(--ease)}
+.drop input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.drop:hover,.drop.over{border-color:var(--green);background:var(--g50);transform:translateY(-1px)}
+.drop-i{flex:none;width:48px;height:48px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--blue);color:#fff;transition:transform .3s var(--ease),background .3s var(--ease)}
+.drop-i svg{width:22px;height:22px}
+.drop:hover .drop-i,.drop.over .drop-i{background:var(--g700);transform:translateY(-3px)}
+.drop.has .drop-i{background:var(--g700)}
+.drop-t{display:flex;flex-direction:column;gap:4px;min-width:0}.drop-t b{font:700 16px/1.3 var(--mont);color:var(--carbon);overflow-wrap:anywhere}.drop-t small{font-size:13px;color:var(--muted)}
+.drop-cur{position:relative;z-index:1;font:600 13px var(--mont);color:var(--blue);margin-top:2px}
+html[data-theme=dark] .drop{background:#1e2738;border-color:#33415e}html[data-theme=dark] .drop-t b{color:#ededed}
+@media (prefers-reduced-motion:reduce){.btn,.link,.add,.back-btn,.btn::after,.btn svg,.link svg{transition:none!important;animation:none!important}.btn:hover,.link:hover{transform:none}}
 </style>
 </head>
 <body>
@@ -1461,7 +1501,7 @@ var SETTINGS_DEFAULTS = [
   ['ThirteenthMonthExempt', '90000', 'Tax-exempt ceiling for 13th month and other benefits.'],
   ['ProbationMonths', '6', 'Drives regularization reminders.'],
   ['LeaveGoLive', '2026-01-01', 'Leave is accrued from this date. Enter balances carried in from before it as LeaveAdjustments dated on this date.'],
-  ['DriveRootFolderId', '', 'Folder holding one subfolder per employee. Paste the ID from the folder’s URL.'],
+  ['DriveRootFolderId', '', 'Folder holding one subfolder per employee. Left blank, People Hub makes “People Hub – Employee files” next to this Sheet.'],
   ['DocSubfolders', 'Onboarding,Memos,Contracts,Offboarding,_HR Only', 'Made inside each employee folder. Folders starting with _ are hidden from the employee.'],
   ['SessionHours', '6', 'Login length. Max 6.'],
   ['BackupFolderId', '', 'Filled in by HR System → Turn on daily backup.'],
@@ -1651,6 +1691,7 @@ var ACTIONS = {
   updateTask: A_(updateTask_, { write: true }),
   docRecords: A_(docRecords_),
   saveDocRecord: A_(saveDocRecord_, { role: 'HR', write: true }),
+  uploadRecordFile: A_(uploadRecordFile_, { role: 'HR', write: true }),
   pipeline: A_(pipeline_, { role: 'HR' }),
   saveOpening: A_(saveOpening_, { role: 'HR', write: true }),
   saveCandidate: A_(saveCandidate_, { role: 'HR', write: true }),
@@ -2189,9 +2230,14 @@ function session_(token) {
   var s = JSON.parse(raw), e;
   try { e = emp_(s.empId); } catch (x) { fail_('Account not found. Please log in again.', true); }
   if (e.PortalRole === 'Disabled') fail_('Portal access is disabled. Contact HR.', true);
+  if (leftCo_(e)) fail_(LEFT_MSG_(e), true);
   if (noLogin_(e)) fail_(NO_LOGIN_MSG, true);
   return { empId: e.EmpID, role: role_(e), name: name_(e), token: token };
 }
+
+/** Access ends the day after the last day. Admins are never locked out. */
+function leftCo_(e) { return !!e.SeparationDate && isIso_(e.SeparationDate) && e.SeparationDate < today_() && role_(e) !== 'Admin'; }
+function LEFT_MSG_(e) { return 'Your access ended after your last day (' + ld_(e.SeparationDate) + '). For a payslip or certificate, contact HR.'; }
 
 function userInfo_(e) {
   var s = summary_(e, false);
@@ -2209,6 +2255,7 @@ function login_(req) {
   var ok = e && e.PasswordHash && e.PasswordSalt && hashPw_(pw, e.PasswordSalt) === e.PasswordHash;
   if (!ok) { cache.put(fk, String(fails + 1), 900); if (admin && fails >= 5) Utilities.sleep(Math.min(8000, 1000 * (fails - 3))); fail_('Employee ID or password is incorrect.'); }
   if (e.PortalRole === 'Disabled') fail_('Portal access is disabled. Contact HR.');
+  if (leftCo_(e)) fail_(LEFT_MSG_(e));
   if (noLogin_(e)) fail_(NO_LOGIN_MSG);
   cache.remove(fk);
   var token = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
@@ -2935,7 +2982,7 @@ function uploadMedCert_(req, user) {
   var data = String(req.data || ''), mime = String(req.mime || '');
   if (!data) fail_('Pick a photo or PDF of the certificate.');
   if (!/^image\/|^application\/pdf$/.test(mime)) fail_('Upload a photo or a PDF.');
-  if (data.length > 11 * 1024 * 1024) fail_('That file is over 8 MB. Take a smaller photo or a PDF.');
+  if (data.length > 14 * 1024 * 1024) fail_('That file is over 10 MB. Take a smaller photo or a PDF.');
   var name = r.EmpID + ' ' + r.StartDate + ' medical certificate' + (/pdf/.test(mime) ? '.pdf' : /png/.test(mime) ? '.png' : '.jpg');
   var file = certFolder_().createFile(Utilities.newBlob(Utilities.base64Decode(data), mime, name));
   update_('LeaveRequests', r, { MedCert: 'Uploaded', MedCertFile: file.getId() });
@@ -4236,6 +4283,7 @@ function addEmployee_(req, user) {
   append_('ChangeLog', [{ ChangedAt: now_(), EmpID: id, Field: 'Created', OldValue: '', NewValue: name_(row), ChangedBy: user.empId }]);
   MEMO = {};
   var made = makeChecklist_(emp_(id), 'Onboarding', user);
+  try { empFolder_(emp_(id)); MEMO = {}; } catch (x) { if (x && x.server) throw x; } // their Drive folder, ready for records
   return { empId: id, tasks: made, noLogin: noLogin_(emp_(id)) };
 }
 
@@ -4476,7 +4524,7 @@ function forgotPassword_(req) {
   if (n >= 3) fail_('Too many reset requests. Try again in an hour, or ask HR.');
   cache.put(k, String(n + 1), 3600);
   var e = people_().filter(function (p) { return p.EmpID.toUpperCase() === id; })[0];
-  if (!e || e.PortalRole === 'Disabled' || noLogin_(e) || mailBlock_(e)) return generic; // never reset a password we can't deliver
+  if (!e || e.PortalRole === 'Disabled' || leftCo_(e) || noLogin_(e) || mailBlock_(e)) return generic; // never reset a password we can't deliver
   var pw = tempPassword_();
   var r = withLock_(function () { MEMO = {}; var fresh = emp_(e.EmpID); setPassword_(fresh, pw, true); return notify_(fresh, 'Your People Hub temporary password',
     'Hi ' + fresh.FirstName + ',<br><br>Someone asked to reset your People Hub password. Your temporary password is:<br><br><b style="font-size:20px;letter-spacing:2px">' + pw +
@@ -5331,7 +5379,7 @@ function seedDefaults_() {
     ['Onboarding', 'Company orientation training assigned', 'HR', 1], ['Onboarding', '3rd month evaluation scheduled', 'Supervisor', 85],
     ['Offboarding', 'Resignation letter or notice on file', 'HR', -30], ['Offboarding', 'Turnover of tasks, files and store keys', 'Supervisor', -1],
     ['Offboarding', 'Return of company ID, uniform and equipment', 'HR', 0], ['Offboarding', 'Clearance of cash advances and loans', 'Accounting', 0],
-    ['Offboarding', 'Exit interview', 'HR', 0], ['Offboarding', 'Disable People Hub access', 'HR', 0], ['Offboarding', 'Certificate of employment issued', 'HR', 3],
+    ['Offboarding', 'Exit interview', 'HR', 0], ['Offboarding', 'Certificate of employment issued', 'HR', 3],
     ['Offboarding', 'Final pay computed and released', 'Accounting', 30], ['Offboarding', 'BIR 2316 issued', 'HR', 30]
   ].map(function (r, i) { return { Type: r[0], Item: r[1], Owner: r[2], DueDays: r[3], AppliesTo: 'All', Order: i + 1 }; }));
   if (!rows_('RequiredDocs').length) append_('RequiredDocs', [
@@ -5434,19 +5482,46 @@ function turnOnDailyBackup() {
     ss_().getName() + ' backups” folder next to it. Copies older than 30 days are deleted. The first copy was just made.');
 }
 
+/* ---------- One Drive folder per employee, made automatically ----------
+   The root is DriveRootFolderId, or a "People Hub – Employee files" folder next to the Sheet (made on first use). */
+function rootFolder_() {
+  var id = folderId_(S_('DriveRootFolderId')) || S_('DriveRootFolderId');
+  if (id) try { return DriveApp.getFolderById(id); } catch (x) { }
+  var parent; try { var ps = DriveApp.getFileById(SpreadsheetApp.getActive().getId()).getParents(); parent = ps.hasNext() ? ps.next() : null; } catch (x) { }
+  var f = (parent || DriveApp.getRootFolder()).createFolder('People Hub – Employee files');
+  setSetting_('DriveRootFolderId', f.getId());
+  return f;
+}
+function subFolder_(f, name) { var it = f.getFoldersByName(name); return it.hasNext() ? it.next() : f.createFolder(name); }
+function empFolder_(e) {
+  var id = folderId_(e.DriveFolderURL);
+  if (id) try { return DriveApp.getFolderById(id); } catch (x) { }
+  var root = rootFolder_(), name = e.EmpID + ' — ' + (e.LastName || '') + ', ' + (e.FirstName || '');
+  var f = subFolder_(root, name);
+  String(S_('DocSubfolders') || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean).concat(['Records']).forEach(function (s) { subFolder_(f, s); });
+  if (!e._agency) update_('Employees', e, { DriveFolderURL: f.getUrl() });
+  return f;
+}
+/** Saves a scan into the employee's folder (Contracts or Records) and returns its link for the record. */
+function uploadRecordFile_(req, user) {
+  var e = emp_(req.empId), data = String(req.data || ''), mime = String(req.mime || '');
+  if (!data) fail_('Pick a file to upload.');
+  if (!/^image\/|^application\/pdf$/.test(mime)) fail_('Upload a PDF or a photo.');
+  if (data.length > 14 * 1024 * 1024) fail_('That file is over 10 MB. Try a smaller scan.');
+  var type = String(req.docType || 'Record').replace(/[\\/:*?"<>|]/g, '-');
+  var ext = /pdf/.test(mime) ? '.pdf' : /png/.test(mime) ? '.png' : '.jpg';
+  var folder = subFolder_(empFolder_(e), /contract/i.test(type) ? 'Contracts' : 'Records');
+  var file = folder.createFile(Utilities.newBlob(Utilities.base64Decode(data), mime, e.EmpID + ' ' + type + ' ' + today_() + ext));
+  return { url: file.getUrl(), name: file.getName() };
+}
+
 function createDriveFolders() { try { return createDriveFolders__.apply(this, arguments); } finally { bumpAll_(); } }
 function createDriveFolders__() {
   MEMO = {}; FAST = false; dropAllTabs_();
-  var rootId = S_('DriveRootFolderId');
-  if (!rootId) { SpreadsheetApp.getUi().alert('Add the DriveRootFolderId in the Settings tab first.'); return; }
-  var root = DriveApp.getFolderById(rootId), subs = String(S_('DocSubfolders')).split(',').map(function (s) { return s.trim(); }).filter(Boolean);
   var made = 0;
   people_().forEach(function (e) {
     if (e.DriveFolderURL || !e.EmpID || e._agency) return;
-    var f = root.createFolder(e.EmpID + ' — ' + e.LastName + ', ' + e.FirstName);
-    subs.forEach(function (s) { f.createFolder(s); });
-    update_('Employees', e, { DriveFolderURL: f.getUrl() });
-    made++;
+    empFolder_(e); made++;
   });
   SpreadsheetApp.getUi().alert(made + ' folder(s) created.');
 }
@@ -5691,8 +5766,8 @@ async function api(action, params = {}) {
    change at once (the sheet's rows plus every change still on its way). Google runs the same check; if it says no,
    the change is taken back off the page and a notice says what wasn't saved. Payroll, passwords, photos, imports
    and year-end payouts wait for Google instead. */
-const WAIT_FOR_GOOGLE = new Set(['changePassword', 'resetPassword', 'computePayroll', 'finalizePayroll', 'reopenPayroll', 'importAttendance', 'saveYearEnd', 'uploadPhoto', 'removePhoto', 'uploadMedCert', 'saveSurvey', 'submitSurvey']);
-const SAVE_WHAT = { fileRequest: 'your request', handleRequest: 'the request update', deleteRequest: 'the deletion', saveSurvey: 'the survey', deleteSurvey: 'the deletion', submitSurvey: 'your answers', fileLeave: 'your leave request', reopenLeave: 'the reopened request', deleteLeave: 'the deletion', deleteEval: 'the deletion', withdrawPeer: 'the withdrawn request', deleteEvalPeriod: 'the deletion', deleteTraining: 'the removal', cancelChecklist: 'the cancelled tasks', deleteTask: 'the deletion', deleteCase: 'the deletion', deleteCandidate: 'the deletion', deleteOpening: 'the deletion', deleteRun: 'the deletion', editLeave: 'the leave change', shortenLeave: 'the shortened leave', setMedCert: 'the certificate status', uploadMedCert: 'the medical certificate', logAbsence: 'the absence', deleteAbsence: 'the removed absence', cancelLeave: 'the leave cancellation', decideLeave: 'the leave decision', updateProfile: 'the profile change', addEmployee: 'the new employee',
+const WAIT_FOR_GOOGLE = new Set(['changePassword', 'resetPassword', 'computePayroll', 'finalizePayroll', 'reopenPayroll', 'importAttendance', 'saveYearEnd', 'uploadPhoto', 'removePhoto', 'uploadMedCert', 'uploadRecordFile', 'saveSurvey', 'submitSurvey']);
+const SAVE_WHAT = { uploadRecordFile: 'the file', fileRequest: 'your request', handleRequest: 'the request update', deleteRequest: 'the deletion', saveSurvey: 'the survey', deleteSurvey: 'the deletion', submitSurvey: 'your answers', fileLeave: 'your leave request', reopenLeave: 'the reopened request', deleteLeave: 'the deletion', deleteEval: 'the deletion', withdrawPeer: 'the withdrawn request', deleteEvalPeriod: 'the deletion', deleteTraining: 'the removal', cancelChecklist: 'the cancelled tasks', deleteTask: 'the deletion', deleteCase: 'the deletion', deleteCandidate: 'the deletion', deleteOpening: 'the deletion', deleteRun: 'the deletion', editLeave: 'the leave change', shortenLeave: 'the shortened leave', setMedCert: 'the certificate status', uploadMedCert: 'the medical certificate', logAbsence: 'the absence', deleteAbsence: 'the removed absence', cancelLeave: 'the leave cancellation', decideLeave: 'the leave decision', updateProfile: 'the profile change', addEmployee: 'the new employee',
   addHistory: 'the role change', fixRole: 'the role correction', saveEval: 'the evaluation', releaseEval: 'releasing the evaluation', requestPeers: 'the feedback request', submitPeer: 'your feedback',
   acknowledgeEval: 'your acknowledgement', saveMerch: 'the merchandiser', saveStore: 'the store', saveRoster: 'the store assignment', endRoster: 'ending the store assignment', recordTraining: 'the training scores',
   deleteTrainingRec: 'removing the training score', saveModule: 'the module', addBrand: 'the brand', assignTraining: 'the training assignment', updateTraining: 'the training update', startChecklist: 'the checklist',
@@ -6436,7 +6511,7 @@ function certCell(r, staff) {
   if (r.MedCert === 'Received') return `<div class="meta">${T('Certificate received')}${undo}</div>`;
   if (r.HasCert) return `<button class="link" type="button" data-act="viewCert" data-id="${esc(r.ReqID)}">${T('Certificate')}</button>`;
   if (!r.CertNeeded) return '';
-  return staff ? `<button class="link" type="button" data-act="certMark" data-s="Received" data-id="${esc(r.ReqID)}">Got it on paper</button> · <button class="link" type="button" data-act="certMark" data-s="Waived" data-id="${esc(r.ReqID)}">Waive</button>`
+  return staff ? `<button class="link" type="button" data-act="certMark" data-s="Received" data-id="${esc(r.ReqID)}">Got it on paper</button><button class="link" type="button" data-act="certMark" data-s="Waived" data-id="${esc(r.ReqID)}">Waive</button>`
     : `<button class="btn sm" type="button" data-act="certUpload" data-id="${esc(r.ReqID)}">${T('Upload medical certificate')}</button>`;
 }
 function leaveActions(r, own, staff) {
@@ -6463,7 +6538,7 @@ async function delThing(what, action, params, after) {
 }
 /* The one way back: a big, clear button, not a small text link (easy to miss, hard to tap). */
 const backBtn = (href, label) => `<div class="back-row noprint"><a class="back-btn" href="${href}"><i aria-hidden="true">${I('<path d="M19 12H5M11 6l-6 6 6 6"/>')}</i>${T('Back to')} ${esc(String(label).replace(/^(\w)(?=[a-z])/, c => c.toLowerCase()))}</a></div>`;
-const delBtn = (act, attrs, label = 'Delete') => `<button type="button" class="link danger" data-act="${act}" ${attrs}>${label}</button>`;
+const delBtn = (act, attrs, label = 'Delete') => `<button type="button" class="link danger del" data-act="${act}" ${attrs}><i aria-hidden="true">${I('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>')}</i>${label}</button>`;
 let LV_CTX = null; // the leave page's data, for the change and log dialogs
 ACT.editLeave = a => {
   const r = LV_CTX.requests.find(x => x.ReqID === a.dataset.id), types = LV_CTX.balances.filter(b => !b.RequiresBalance || b.Eligible);
@@ -6480,11 +6555,12 @@ ACT.certMark = async a => { await api('setMedCert', { reqId: a.dataset.id, statu
 ACT.reopenLeave = async a => { if (!await confirmBox('Reopen this request?', 'It goes back to Pending so it can be approved or rejected again. Balance and overlap checks run again.', 'Reopen')) return; await api('reopenLeave', { reqId: a.dataset.id }); toast('Reopened. It’s pending again.'); route(); };
 ACT.delLeave = a => delThing('this leave request', 'deleteLeave', { reqId: a.dataset.id });
 ACT.certUpload = a => {
-  formModal(`<div class="eyebrow">${T('Sick leave')}</div><h2 class="h2">${T('Medical certificate')}</h2><p class="meta">${T('A clear photo or a PDF, up to 8 MB. Only HR and your supervisor can see it.')}</p>
-    <form id="mForm" class="form"><label class="field"><span>${T('File')}</span><input type="file" name="file" accept="image/*,application/pdf" required></label>${mFoot(T('Upload'))}</form>`,
-    async (d, b, f) => { const file = f.file.files[0]; if (!file) throw new Error(T('Pick a file.')); if (file.size > 8 * 1024 * 1024) throw new Error(T('That file is over 8 MB.'));
+  formModal(`<div class="eyebrow">${T('Sick leave')}</div><h2 class="h2">${T('Medical certificate')}</h2><p class="meta">${T('Only HR and your supervisor can see it.')}</p>
+    <form id="mForm" class="form">${fileDrop('file')}${mFoot(T('Upload'))}</form>`,
+    async (d, b, f) => { const file = f.file.files[0]; if (!file) throw new Error(T('Pick a file.')); if (file.size > 10 * 1024 * 1024) throw new Error(T('That file is over 10 MB.'));
       const data = await new Promise((ok, no) => { const rd = new FileReader(); rd.onload = () => ok(String(rd.result).split(',')[1]); rd.onerror = no; rd.readAsDataURL(file); });
       await api('uploadMedCert', { reqId: a.dataset.id, mime: file.type, data }); closeModal(); burst(b); toast(T('Uploaded. Thank you.')); route(); });
+  wireDrop($('#mForm'));
 };
 ACT.viewCert = async a => { const f = await api('medCert', { reqId: a.dataset.id }); const url = URL.createObjectURL(new Blob([Uint8Array.from(atob(f.data), c => c.charCodeAt(0))], { type: f.mime })); window.open(url, '_blank'); };
 function requestTable(reqs, canCancel, canRevoke) {
@@ -7156,7 +7232,7 @@ on(/^team\/surveys$/, async () => {
     ${tbl([{ k: 'Title', l: 'Survey', f: (v, r) => `<b>${esc(v)}</b><div class="meta">${esc(r.Audience || 'All')}${r.Closes ? ' · closes ' + fd(r.Closes) : ''}</div>` },
       { k: 'Responses', l: 'Answered', f: (v, r) => `<div style="min-width:140px"><b>${v || 0}</b> of ${r.Eligible || 0}<div class="prog" style="margin-top:6px"><i style="width:${r.Eligible ? Math.round((v || 0) / r.Eligible * 100) : 0}%"></i></div></div>` },
       { k: 'Status', l: 'Status', f: (v, r) => pill(r.IsOpen ? 'Open' : v === 'Open' ? 'Scheduled' : v, r.IsOpen ? 'ok' : '') },
-      { k: 'SurveyID', l: '', f: (v, r) => `<span class="nowrap"><a class="link" href="#/survey/${esc(v)}">Preview</a> · <a class="link" href="${esc(r.FormURL)}" target="_blank" rel="noopener">Form</a> · <button class="link" data-act="svEdit" data-id="${esc(v)}">Edit</button> · <button class="link" data-act="svStatus" data-id="${esc(v)}" data-s="${r.Status === 'Closed' ? 'Open' : 'Closed'}">${r.Status === 'Closed' ? 'Reopen' : 'Close'}</button>${isStaff('Manager') ? ' · ' + delBtn('svDel', `data-id="${esc(v)}"`) : ''}</span>` }], list,
+      { k: 'SurveyID', l: '', f: (v, r) => `<span class="nowrap"><a class="link" href="#/survey/${esc(v)}">Preview</a><a class="link" href="${esc(r.FormURL)}" target="_blank" rel="noopener">Form</a><button class="link" data-act="svEdit" data-id="${esc(v)}">Edit</button><button class="link" data-act="svStatus" data-id="${esc(v)}" data-s="${r.Status === 'Closed' ? 'Open' : 'Closed'}">${r.Status === 'Closed' ? 'Reopen' : 'Close'}</button>${isStaff('Manager') ? ' · ' + delBtn('svDel', `data-id="${esc(v)}"`) : ''}</span>` }], list,
       { none: nothing('No surveys yet', 'Make the Form in Google Forms, then add it here with its edit link. Turn off “Collect email addresses” and “Limit to 1 response” in the Form’s settings: the hub keeps track of who answered.') })}</div>`;
 });
 on(/^survey\/([^/]+)$/, async id => {
@@ -7652,7 +7728,7 @@ function periodsCard(W) {
     ${windowNote(W)}
     ${W.periods.length ? tbl([{ k: 'Name', l: 'Period', f: (v, r) => `<b>${esc(v)}</b>${r.Notes ? `<div class="meta">${esc(r.Notes)}</div>` : ''}` }, { k: 'Type', l: 'For', f: v => esc(v || 'Quarterly and Annual') }, { k: 'Opens', l: 'Opens', f: fd }, { k: 'Closes', l: 'Closes', f: fd },
       { k: 'State', l: 'Status', f: v => pill(v, PSTATE[v]) },
-      { k: 'PeriodID', l: '', f: (v, r) => `<button class="link" data-act="epEdit" data-id="${esc(v)}">Edit</button> · <button class="link" data-act="epLock" data-id="${esc(v)}">${r.Locked === 'Y' ? 'Reopen' : 'Lock'}</button> · ${delBtn('epDel', `data-id="${esc(v)}"`)}` }], W.periods) : ''}</div>`;
+      { k: 'PeriodID', l: '', f: (v, r) => `<button class="link" data-act="epEdit" data-id="${esc(v)}">Edit</button><button class="link" data-act="epLock" data-id="${esc(v)}">${r.Locked === 'Y' ? 'Reopen' : 'Lock'}</button> · ${delBtn('epDel', `data-id="${esc(v)}"`)}` }], W.periods) : ''}</div>`;
 }
 FORM.evalFilter = (f, d) => { location.hash = '#/team/evalreport?' + new URLSearchParams({ type: d.type || '', from: d.from || '', to: d.to || '', drafts: d.drafts || '' }).toString(); };
 const EVAL_TYPES = ['New hire probation', 'PIP', 'Quarterly', 'Annual'];
@@ -8198,7 +8274,7 @@ on(/^team\/stores$/, async () => {
   ${d.roster.some(r => !/^AG-/.test(r.RosterID)) ? `<div class="card"><div class="eyebrow">Relievers and second stores</div><h2 class="h2">Extra assignments</h2>
     ${tbl([{ k: 'Name', l: 'Person', f: v => `<b>${esc(v)}</b>` }, { k: 'StoreName', l: 'Store' },
       { k: 'From', l: 'From', h: 1, f: fd }, { k: 'To', l: 'Until', f: v => v ? fd(v) : '<span class="meta">Ongoing</span>' },
-      { k: 'RosterID', l: '', f: (v, r) => `<button class="link" data-act="rosterEdit" data-id="${esc(v)}">Edit</button> · <button class="link" data-act="rosterEnd" data-id="${esc(v)}" data-name="${esc(r.Name)}">End</button>` }], d.roster.filter(r => !/^AG-/.test(r.RosterID)))}</div>` : ''}`;
+      { k: 'RosterID', l: '', f: (v, r) => `<button class="link" data-act="rosterEdit" data-id="${esc(v)}">Edit</button><button class="link" data-act="rosterEnd" data-id="${esc(v)}" data-name="${esc(r.Name)}">End</button>` }], d.roster.filter(r => !/^AG-/.test(r.RosterID)))}</div>` : ''}`;
 });
 const STF = {};
 function drawStores() {
@@ -8313,7 +8389,7 @@ function taskTable(list, withName) {
   return tbl([].concat(withName ? [{ k: 'Name', l: 'Employee', f: (v, r) => `<a href="#/team/person/${esc(r.EmpID)}/checklist"><b>${esc(v)}</b></a><div class="meta">${esc(r.Type)}</div>` }] : [{ k: 'Type', l: 'Checklist', f: v => `<b>${esc(v)}</b>` }],
     [{ k: 'Item', l: 'Task', f: (v, r) => esc(v) + (r.Notes ? `<div class="meta">${esc(r.Notes)}</div>` : '') }, { k: 'Owner', l: 'Owner', f: v => pill(v, v === 'HR' ? 'info' : '') },
       { k: 'DueDate', l: 'Due', f: (v, r) => fd(v) + (r.Overdue ? ' ' + pill('Overdue') : '') },
-      { k: 'Status', l: '', f: (v, r) => (v === 'Open' ? `<span class="nowrap"><button class="btn sm" data-act="taskDone" data-id="${esc(r.TaskID)}" data-s="Done">Done</button> <button class="link" data-act="taskDone" data-id="${esc(r.TaskID)}" data-s="N/A">N/A</button></span>`
+      { k: 'Status', l: '', f: (v, r) => (v === 'Open' ? `<span class="tk-acts"><button class="btn sm" data-act="taskDone" data-id="${esc(r.TaskID)}" data-s="Done">Done</button> <button class="link" data-act="taskDone" data-id="${esc(r.TaskID)}" data-s="N/A">N/A</button></span>`
         : pill(v) + `<div class="meta">${r.DoneDate ? fdShort(r.DoneDate) + ' · ' : ''}<button class="link" data-act="taskDone" data-id="${esc(r.TaskID)}" data-s="Open">Reopen</button></div>`)
         + (isStaff() ? `<div>${delBtn('delTask', `data-id="${esc(r.TaskID)}"`)}</div>` : '') }]), list);
 }
@@ -8357,15 +8433,35 @@ on(/^team\/records$/, async () => {
     <div class="card stat"><div class="num">${cnt(RECORDS.filter(r => r.State === 'Missing').length, 'int')}</div><div class="eyebrow">Missing contract</div></div></div>
   <div class="card">${cardHead('Needs attention', 'Renew or file', addBtn('Add a record', 'data-act="recEdit"'))}<p class="meta" style="margin:4px 0 16px">Expired and expiring records for active staff, plus Contractual and Project staff with no valid contract on file.</p>${recTable(RECORDS, true)}</div>`;
 });
+/* Upload: a big drop zone (tap to pick, or drag a file in). Shows the chosen file, and the current one when editing. */
+const fileDrop = (name, current = '', hint = '') => `<label class="drop"><input type="file" name="${name}" accept="image/*,application/pdf">
+  <span class="drop-i" aria-hidden="true">${I('<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/>')}</span>
+  <span class="drop-t"><b data-def="${current ? 'Replace the file' : 'Upload a scan or photo'}">${current ? 'Replace the file' : 'Upload a scan or photo'}</b><small>PDF or photo, up to 10 MB. ${esc(hint)}</small>
+  ${current ? `<a class="drop-cur" href="${esc(current)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">Open the current file</a>` : ''}</span></label>`;
+function wireDrop(root) {
+  $$('.drop', root).forEach(z => { const i = z.querySelector('input'), b = z.querySelector('.drop-t b');
+    const show = () => { const f = i.files[0]; z.classList.toggle('has', !!f); b.textContent = f ? f.name : b.dataset.def; };
+    i.onchange = show;
+    ['dragenter', 'dragover'].forEach(ev => z.addEventListener(ev, e => { e.preventDefault(); z.classList.add('over'); }));
+    ['dragleave', 'drop'].forEach(ev => z.addEventListener(ev, e => { e.preventDefault(); z.classList.remove('over'); }));
+    z.addEventListener('drop', e => { if (e.dataTransfer.files.length) { i.files = e.dataTransfer.files; show(); } }); });
+}
+const readFile = file => new Promise((ok, no) => {
+  if (file.size > 10 * 1024 * 1024) return no(new Error('That file is over 10 MB. Try a smaller scan.'));
+  const rd = new FileReader(); rd.onload = () => ok({ mime: file.type, data: String(rd.result).split(',')[1] }); rd.onerror = no; rd.readAsDataURL(file); });
 ACT.recEdit = async a => {
   const r = RECORDS.find(x => x.DocID && x.DocID === a.dataset.id) || { EmpID: a.dataset.emp || (PROFILE && PROFILE.empId) || '', DocType: a.dataset.type || '' }, edit = !!(r.DocID && a.dataset.id);
   const ppl = (await people()).filter(p => p.Active || p.EmpID === r.EmpID);
   formModal(`<div class="eyebrow">Record</div><h2 class="h2">${edit ? 'Edit record' : 'Add a record'}</h2><form id="mForm" class="form"><div class="grid g2" style="gap:16px">
     ${fld('Employee', `<select name="EmpID" required>${empOpts(ppl, r.EmpID)}</select>`)}${fld('Document', `<select name="DocType" required>${opts(DOC_TYPES, r.DocType, 'Choose…')}</select>`)}
     ${fld('Number / reference', inp('Number', edit ? r.Number : ''))}${fld('Issued', inp('IssueDate', edit ? r.IssueDate : '', 'date'))}${fld('Expires', inp('ExpiryDate', edit ? r.ExpiryDate : '', 'date'))}</div>
-    ${fld('File link', inp('FileURL', edit ? r.FileURL : '', 'url', 'placeholder="Drive link to the scan"'))}${fld('Notes', inp('Notes', edit ? r.Notes : ''))}
-    <input type="hidden" name="DocID" value="${edit ? esc(r.DocID) : ''}">${mFoot('Save', edit ? '<button type="button" class="link danger" id="recDel">Delete</button>' : '')}</form>`,
-    async (d, b) => { await api('saveDocRecord', { record: d }); closeModal(); burst(b); toast('Record saved.'); route(); });
+    ${fileDrop('file', edit ? r.FileURL : '', 'Saved in their Drive folder.')}${fld('Notes', inp('Notes', edit ? r.Notes : ''))}
+    <input type="hidden" name="FileURL" value="${edit ? esc(r.FileURL || '') : ''}"><input type="hidden" name="DocID" value="${edit ? esc(r.DocID) : ''}">${mFoot('Save', edit ? delBtn('', 'id="recDel"') : '')}</form>`,
+    async (d, b, f) => {
+      const file = f.file.files[0];
+      if (file) { const up = await api('uploadRecordFile', Object.assign({ empId: d.EmpID, docType: d.DocType }, await readFile(file))); d.FileURL = up.url; }
+      delete d.file; await api('saveDocRecord', { record: d }); closeModal(); burst(b); toast(file ? 'Uploaded and saved.' : 'Record saved.'); route(); });
+  wireDrop($('#mForm'));
   const del = $('#recDel'); if (del) del.onclick = async () => { closeModal(); if (!await confirmBox('Delete this record?', 'This removes it from the list. The file in Drive stays.', 'Delete', true)) return; await api('saveDocRecord', { record: { EmpID: r.EmpID, DocID: r.DocID }, remove: true }); toast('Record deleted.'); route(); };
 };
 

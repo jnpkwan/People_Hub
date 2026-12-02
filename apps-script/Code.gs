@@ -141,7 +141,7 @@ var SETTINGS_DEFAULTS = [
   ['ThirteenthMonthExempt', '90000', 'Tax-exempt ceiling for 13th month and other benefits.'],
   ['ProbationMonths', '6', 'Drives regularization reminders.'],
   ['LeaveGoLive', '2026-01-01', 'Leave is accrued from this date. Enter balances carried in from before it as LeaveAdjustments dated on this date.'],
-  ['DriveRootFolderId', '', 'Folder holding one subfolder per employee. Paste the ID from the folder’s URL.'],
+  ['DriveRootFolderId', '', 'Folder holding one subfolder per employee. Left blank, People Hub makes “People Hub – Employee files” next to this Sheet.'],
   ['DocSubfolders', 'Onboarding,Memos,Contracts,Offboarding,_HR Only', 'Made inside each employee folder. Folders starting with _ are hidden from the employee.'],
   ['SessionHours', '6', 'Login length. Max 6.'],
   ['BackupFolderId', '', 'Filled in by HR System → Turn on daily backup.'],
@@ -331,6 +331,7 @@ var ACTIONS = {
   updateTask: A_(updateTask_, { write: true }),
   docRecords: A_(docRecords_),
   saveDocRecord: A_(saveDocRecord_, { role: 'HR', write: true }),
+  uploadRecordFile: A_(uploadRecordFile_, { role: 'HR', write: true }),
   pipeline: A_(pipeline_, { role: 'HR' }),
   saveOpening: A_(saveOpening_, { role: 'HR', write: true }),
   saveCandidate: A_(saveCandidate_, { role: 'HR', write: true }),
@@ -869,9 +870,14 @@ function session_(token) {
   var s = JSON.parse(raw), e;
   try { e = emp_(s.empId); } catch (x) { fail_('Account not found. Please log in again.', true); }
   if (e.PortalRole === 'Disabled') fail_('Portal access is disabled. Contact HR.', true);
+  if (leftCo_(e)) fail_(LEFT_MSG_(e), true);
   if (noLogin_(e)) fail_(NO_LOGIN_MSG, true);
   return { empId: e.EmpID, role: role_(e), name: name_(e), token: token };
 }
+
+/** Access ends the day after the last day. Admins are never locked out. */
+function leftCo_(e) { return !!e.SeparationDate && isIso_(e.SeparationDate) && e.SeparationDate < today_() && role_(e) !== 'Admin'; }
+function LEFT_MSG_(e) { return 'Your access ended after your last day (' + ld_(e.SeparationDate) + '). For a payslip or certificate, contact HR.'; }
 
 function userInfo_(e) {
   var s = summary_(e, false);
@@ -889,6 +895,7 @@ function login_(req) {
   var ok = e && e.PasswordHash && e.PasswordSalt && hashPw_(pw, e.PasswordSalt) === e.PasswordHash;
   if (!ok) { cache.put(fk, String(fails + 1), 900); if (admin && fails >= 5) Utilities.sleep(Math.min(8000, 1000 * (fails - 3))); fail_('Employee ID or password is incorrect.'); }
   if (e.PortalRole === 'Disabled') fail_('Portal access is disabled. Contact HR.');
+  if (leftCo_(e)) fail_(LEFT_MSG_(e));
   if (noLogin_(e)) fail_(NO_LOGIN_MSG);
   cache.remove(fk);
   var token = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
@@ -1615,7 +1622,7 @@ function uploadMedCert_(req, user) {
   var data = String(req.data || ''), mime = String(req.mime || '');
   if (!data) fail_('Pick a photo or PDF of the certificate.');
   if (!/^image\/|^application\/pdf$/.test(mime)) fail_('Upload a photo or a PDF.');
-  if (data.length > 11 * 1024 * 1024) fail_('That file is over 8 MB. Take a smaller photo or a PDF.');
+  if (data.length > 14 * 1024 * 1024) fail_('That file is over 10 MB. Take a smaller photo or a PDF.');
   var name = r.EmpID + ' ' + r.StartDate + ' medical certificate' + (/pdf/.test(mime) ? '.pdf' : /png/.test(mime) ? '.png' : '.jpg');
   var file = certFolder_().createFile(Utilities.newBlob(Utilities.base64Decode(data), mime, name));
   update_('LeaveRequests', r, { MedCert: 'Uploaded', MedCertFile: file.getId() });
@@ -2916,6 +2923,7 @@ function addEmployee_(req, user) {
   append_('ChangeLog', [{ ChangedAt: now_(), EmpID: id, Field: 'Created', OldValue: '', NewValue: name_(row), ChangedBy: user.empId }]);
   MEMO = {};
   var made = makeChecklist_(emp_(id), 'Onboarding', user);
+  try { empFolder_(emp_(id)); MEMO = {}; } catch (x) { if (x && x.server) throw x; } // their Drive folder, ready for records
   return { empId: id, tasks: made, noLogin: noLogin_(emp_(id)) };
 }
 
@@ -3156,7 +3164,7 @@ function forgotPassword_(req) {
   if (n >= 3) fail_('Too many reset requests. Try again in an hour, or ask HR.');
   cache.put(k, String(n + 1), 3600);
   var e = people_().filter(function (p) { return p.EmpID.toUpperCase() === id; })[0];
-  if (!e || e.PortalRole === 'Disabled' || noLogin_(e) || mailBlock_(e)) return generic; // never reset a password we can't deliver
+  if (!e || e.PortalRole === 'Disabled' || leftCo_(e) || noLogin_(e) || mailBlock_(e)) return generic; // never reset a password we can't deliver
   var pw = tempPassword_();
   var r = withLock_(function () { MEMO = {}; var fresh = emp_(e.EmpID); setPassword_(fresh, pw, true); return notify_(fresh, 'Your People Hub temporary password',
     'Hi ' + fresh.FirstName + ',<br><br>Someone asked to reset your People Hub password. Your temporary password is:<br><br><b style="font-size:20px;letter-spacing:2px">' + pw +
@@ -4011,7 +4019,7 @@ function seedDefaults_() {
     ['Onboarding', 'Company orientation training assigned', 'HR', 1], ['Onboarding', '3rd month evaluation scheduled', 'Supervisor', 85],
     ['Offboarding', 'Resignation letter or notice on file', 'HR', -30], ['Offboarding', 'Turnover of tasks, files and store keys', 'Supervisor', -1],
     ['Offboarding', 'Return of company ID, uniform and equipment', 'HR', 0], ['Offboarding', 'Clearance of cash advances and loans', 'Accounting', 0],
-    ['Offboarding', 'Exit interview', 'HR', 0], ['Offboarding', 'Disable People Hub access', 'HR', 0], ['Offboarding', 'Certificate of employment issued', 'HR', 3],
+    ['Offboarding', 'Exit interview', 'HR', 0], ['Offboarding', 'Certificate of employment issued', 'HR', 3],
     ['Offboarding', 'Final pay computed and released', 'Accounting', 30], ['Offboarding', 'BIR 2316 issued', 'HR', 30]
   ].map(function (r, i) { return { Type: r[0], Item: r[1], Owner: r[2], DueDays: r[3], AppliesTo: 'All', Order: i + 1 }; }));
   if (!rows_('RequiredDocs').length) append_('RequiredDocs', [
@@ -4114,19 +4122,46 @@ function turnOnDailyBackup() {
     ss_().getName() + ' backups” folder next to it. Copies older than 30 days are deleted. The first copy was just made.');
 }
 
+/* ---------- One Drive folder per employee, made automatically ----------
+   The root is DriveRootFolderId, or a "People Hub – Employee files" folder next to the Sheet (made on first use). */
+function rootFolder_() {
+  var id = folderId_(S_('DriveRootFolderId')) || S_('DriveRootFolderId');
+  if (id) try { return DriveApp.getFolderById(id); } catch (x) { }
+  var parent; try { var ps = DriveApp.getFileById(SpreadsheetApp.getActive().getId()).getParents(); parent = ps.hasNext() ? ps.next() : null; } catch (x) { }
+  var f = (parent || DriveApp.getRootFolder()).createFolder('People Hub – Employee files');
+  setSetting_('DriveRootFolderId', f.getId());
+  return f;
+}
+function subFolder_(f, name) { var it = f.getFoldersByName(name); return it.hasNext() ? it.next() : f.createFolder(name); }
+function empFolder_(e) {
+  var id = folderId_(e.DriveFolderURL);
+  if (id) try { return DriveApp.getFolderById(id); } catch (x) { }
+  var root = rootFolder_(), name = e.EmpID + ' — ' + (e.LastName || '') + ', ' + (e.FirstName || '');
+  var f = subFolder_(root, name);
+  String(S_('DocSubfolders') || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean).concat(['Records']).forEach(function (s) { subFolder_(f, s); });
+  if (!e._agency) update_('Employees', e, { DriveFolderURL: f.getUrl() });
+  return f;
+}
+/** Saves a scan into the employee's folder (Contracts or Records) and returns its link for the record. */
+function uploadRecordFile_(req, user) {
+  var e = emp_(req.empId), data = String(req.data || ''), mime = String(req.mime || '');
+  if (!data) fail_('Pick a file to upload.');
+  if (!/^image\/|^application\/pdf$/.test(mime)) fail_('Upload a PDF or a photo.');
+  if (data.length > 14 * 1024 * 1024) fail_('That file is over 10 MB. Try a smaller scan.');
+  var type = String(req.docType || 'Record').replace(/[\\/:*?"<>|]/g, '-');
+  var ext = /pdf/.test(mime) ? '.pdf' : /png/.test(mime) ? '.png' : '.jpg';
+  var folder = subFolder_(empFolder_(e), /contract/i.test(type) ? 'Contracts' : 'Records');
+  var file = folder.createFile(Utilities.newBlob(Utilities.base64Decode(data), mime, e.EmpID + ' ' + type + ' ' + today_() + ext));
+  return { url: file.getUrl(), name: file.getName() };
+}
+
 function createDriveFolders() { try { return createDriveFolders__.apply(this, arguments); } finally { bumpAll_(); } }
 function createDriveFolders__() {
   MEMO = {}; FAST = false; dropAllTabs_();
-  var rootId = S_('DriveRootFolderId');
-  if (!rootId) { SpreadsheetApp.getUi().alert('Add the DriveRootFolderId in the Settings tab first.'); return; }
-  var root = DriveApp.getFolderById(rootId), subs = String(S_('DocSubfolders')).split(',').map(function (s) { return s.trim(); }).filter(Boolean);
   var made = 0;
   people_().forEach(function (e) {
     if (e.DriveFolderURL || !e.EmpID || e._agency) return;
-    var f = root.createFolder(e.EmpID + ' — ' + e.LastName + ', ' + e.FirstName);
-    subs.forEach(function (s) { f.createFolder(s); });
-    update_('Employees', e, { DriveFolderURL: f.getUrl() });
-    made++;
+    empFolder_(e); made++;
   });
   SpreadsheetApp.getUi().alert(made + ' folder(s) created.');
 }
