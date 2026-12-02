@@ -686,6 +686,13 @@ html[data-theme=dark] .wk i.ok{color:#9fdcb3}html[data-theme=dark] .wk i.short{c
 .add.quiet:hover i{background:var(--green);color:var(--white)}
 #mForm .grid.g4{grid-template-columns:repeat(2,minmax(0,1fr))}
 .lv-acts{line-height:1.9}
+.cc-d{display:flex;gap:16px;padding:14px 0;border-bottom:1px solid var(--silver)}.cc-d:last-child{border-bottom:0}
+.cc-date{flex:none;width:56px;display:grid;justify-items:center;padding:6px 0;border-radius:12px;background:var(--b50);color:var(--blue);font:700 10px/1.3 var(--mont);letter-spacing:.12em;text-transform:uppercase}
+.cc-date b{font:800 22px/1.1 var(--mont);letter-spacing:-.02em}
+.cc-d.now .cc-date{background:var(--blue);color:var(--white)}
+.cc-evs{flex:1;min-width:0;display:grid;gap:8px;align-content:center}
+.cc-ev b{display:block;font:600 15px/1.35 var(--os);color:var(--carbon)}.cc-ev .meta{font-size:13px}
+.cc-rel{font:700 10px/1 var(--mont);letter-spacing:.16em;text-transform:uppercase;color:var(--g700)}
 .also-off{margin-top:8px;padding:8px 12px;border-radius:8px;background:var(--y50);font-size:13px;line-height:1.45}
 @media (prefers-reduced-motion:reduce){.add,.add i{transition:none}.add:hover i{transform:none}}
 .pf-kv{margin-top:20px}
@@ -1674,7 +1681,7 @@ function sync_(req, user) {
     if (!full && have[n] === v) return;
     out.tabs[n] = { h: tabHead_(n), r: scopeTab_(n, c) };
   });
-  if (c.rank >= 2) out.cal = calEvents_();
+  out.cal = calEvents_(); // the company calendar shows on everyone's Home and My leaves
   out.user = userInfo_(emp_(user.empId));
   return out;
 }
@@ -4251,7 +4258,7 @@ function bir2316_(req) {
 function calEvents_() {
   var ids = String(S_('CalendarId') || '').split(/[,\s]+/).filter(Boolean), t = today_(), horizon = addDays_(t, 30);
   if (!ids.length) return { events: [], note: '' };
-  var key = 'CAL:' + t + ':' + ids.join(',');
+  var key = 'CAL2:' + t + ':' + ids.join(',');
   try { var hit = CacheService.getScriptCache().get(key); if (hit) return JSON.parse(hit); } catch (x) { }
   var events = [], note = [];
   ids.forEach(function (cid) {
@@ -4265,7 +4272,7 @@ function calEvents_() {
         if (last < s0) last = s0;
         var days = dayList_(s0, last), when = allDay ? 'All day' : Utilities.formatDate(ev.getStartTime(), TZ, 'h:mm a');
         days.forEach(function (d, n) { if (d < t || d > horizon) return;
-          events.push({ d: d, title: ev.getTitle(), detail: (days.length > 1 ? 'Day ' + (n + 1) + ' of ' + days.length + ' · ' : '') + (n === 0 || allDay ? when : 'Continues') + ' · ' + label }); });
+          events.push({ d: d, title: ev.getTitle(), detail: (days.length > 1 ? 'Day ' + (n + 1) + ' of ' + days.length + ' · ' : '') + (n === 0 || allDay ? when : 'Continues') + ' · ' + label, s: s0, e: last, when: when, cal: label }); });
       });
     } catch (x) { note.push('Calendar ' + cid + ': ' + x.message); }
   });
@@ -5740,14 +5747,26 @@ on(/^home$/, async () => {
     ${h.tasks.length ? `<div class="card lead"><div class="eyebrow">${T('To-do')}</div><h2 class="h2">${T('Things HR needs from you')}</h2><ul class="list">${h.tasks.map(t => taskItem(t, true)).join('')}</ul></div>` : ''}
     ${h.stores.length ? `<div class="card"><div class="eyebrow">${T('This week')}</div><h2 class="h2">${T('My stores')}</h2><ul class="list">${h.stores.map(s => `<li><div class="grow"><b>${esc(s.StoreName)}</b><span class="meta">${esc(s.Region || '')}</span></div><span class="days-mini">${dayDots(s.Days)}</span></li>`).join('')}</ul></div>` : ''}
   </div>` : ''}
-  <div>
-    <div class="card"><div class="eyebrow">Leave</div><h2 class="h2">${T('Requests & holidays')}</h2>
-      ${pending.length || lv.holidays.length ? `<ul class="list">${pending.map(r => `<li><div class="grow"><b>${esc(r.TypeName)} · ${num(r.Days)} ${T(r.Days == 1 ? 'day' : 'days')}</b><span class="meta">${fd(r.StartDate)}${r.EndDate !== r.StartDate ? ' – ' + fd(r.EndDate) : ''}</span></div>${pill('Pending')}</li>`).join('')}
-      ${lv.holidays.slice(0, 4).map(h => `<li><div class="grow"><b>${esc(h.Name)}</b><span class="meta">${fd(h.Date)}</span></div>${pill(h.Type === 'Regular' ? 'Regular holiday' : 'Special day', 'info')}</li>`).join('')}</ul>` : nothing(T('Nothing pending'), T('Requests you file and coming holidays show up here.'), `<a class="btn sec sm" href="#/leave">${T('File leave')}</a>`)}
-    </div>
-  </div>
+  ${pending.length ? `<div class="card">${cardHead(T('Waiting for a decision'), T('My leave requests'), addBtn(T('File a leave'), '', '#/leave'))}<ul class="list">${pending.map(r => `<li><div class="grow"><b>${esc(r.TypeName)} · ${num(r.Days)} ${T(r.Days == 1 ? 'day' : 'days')}</b><span class="meta">${fd(r.StartDate)}${r.EndDate !== r.StartDate ? ' – ' + fd(r.EndDate) : ''}${partLbl(r)}</span></div>${pill('Pending')}</li>`).join('')}</ul></div>` : ''}
+  ${companyCal(5)}
   ${card}`;
 });
+/* Company calendar and events: what's on the linked Google Calendars (Settings → CalendarId), next 30 days. */
+function companyCal(limit = 8) {
+  // One line per event, on its first day from today on; a multi-day event shows its date range instead of repeating.
+  const t = todayISO(), seen = new Set(), ev = ((DB.cal || {}).events || []).filter(x => x.d >= t).sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : 0)
+    .filter(x => { const k = x.title + '|' + (x.s || x.d) + '|' + (x.cal || ''); if (seen.has(k)) return false; seen.add(k); return true; })
+    .map(x => x.s ? Object.assign({}, x, { detail: (x.e > x.s ? `${fdShort(x.s)} – ${fd(x.e)} · ` : '') + x.when + ' · ' + x.cal }) : x);
+  const days = [...new Set(ev.map(x => x.d))].slice(0, limit), more = new Set(ev.map(x => x.d)).size - days.length;
+  const rel = d => { const n = Math.round((new Date(d + 'T00:00:00') - new Date(t + 'T00:00:00')) / 864e5); return n === 0 ? T('Today') : n === 1 ? T('Tomorrow') : ''; };
+  const body = days.length ? `<div class="cc">${days.map(d => { const x = new Date(d + 'T00:00:00');
+    return `<div class="cc-d${d === t ? ' now' : ''}"><div class="cc-date"><span>${x.toLocaleDateString('en-PH', { weekday: 'short' })}</span><b>${x.getDate()}</b><span>${MON[x.getMonth()].slice(0, 3)}</span></div>
+      <div class="cc-evs">${rel(d) ? `<div class="cc-rel">${rel(d)}</div>` : ''}${ev.filter(e => e.d === d).map(e => `<div class="cc-ev"><b>${esc(e.title)}</b><span class="meta">${esc(e.detail)}</span></div>`).join('')}</div></div>`; }).join('')}</div>
+    ${more > 0 ? `<p class="meta" style="margin:12px 0 0">${more} ${T(more === 1 ? 'more day with events in the next 30 days.' : 'more days with events in the next 30 days.')}</p>` : ''}`
+    : nothing(T('Nothing on the calendar'), T('Company events for the next 30 days show up here.'));
+  const note = (DB.cal || {}).note && isStaff() ? `<p class="note" style="margin-top:12px">${esc(DB.cal.note)}</p>` : '';
+  return `<div class="card">${cardHead(T('Next 30 days'), T('Company calendar and events'))}${body}${note}</div>`;
+}
 function greeting() { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'; }
 const dayDots = days => { const on = String(days || '').split(/[,\s]+/).map(d => d.slice(0, 3)); return ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => `<i class="${on.includes(d) ? 'on' : ''}" title="${d}">${d[0]}</i>`).join(''); };
 function taskItem(t, mine) {
@@ -5857,11 +5876,9 @@ on(/^leave$/, async () => {
   ${other.some(b => b.RequiresBalance) ? `<div class="grid g2">
     <div class="card"><div class="eyebrow">${T('When they apply')}</div><h2 class="h2">${T('Other leave')}</h2>
       <ul class="list">${other.filter(b => b.RequiresBalance).map(b => `<li><div class="grow"><b>${esc(b.Name)}</b>${b.Paid ? '' : `<span class="meta">${T('(unpaid)')}</span>`}</div><span class="meta">${b.RequiresBalance ? left(b) : T('As needed')}</span></li>`).join('')}</ul></div>
-    <div class="card"><div class="eyebrow">${new Date().getFullYear()}</div><h2 class="h2">${T('Coming holidays')}</h2>
-      ${lv.holidays.length ? `<ul class="list">${lv.holidays.slice(0, 5).map(h => `<li><div class="grow"><b>${esc(h.Name)}</b><span class="meta">${fd(h.Date)}</span></div>${pill(h.Type === 'Regular' ? 'Regular' : 'Special', 'info')}</li>`).join('')}</ul>` : nothing(T('No holidays coming up'))}</div>
+    ${companyCal()}
   </div>` : `
-    <div class="card"><div class="eyebrow">${new Date().getFullYear()}</div><h2 class="h2">${T('Coming holidays')}</h2>
-      ${lv.holidays.length ? `<ul class="list">${lv.holidays.slice(0, 5).map(h => `<li><div class="grow"><b>${esc(h.Name)}</b><span class="meta">${fd(h.Date)}</span></div>${pill(h.Type === 'Regular' ? 'Regular' : 'Special', 'info')}</li>`).join('')}</ul>` : nothing(T('No holidays coming up'))}</div>
+    ${companyCal()}
   `}
   <details class="card fold"><summary><span class="eyebrow">${T('The math')}</span><span class="h3">${T('How each balance is counted')}</span></summary>
     <div style="margin-top:16px">${balanceTable(lv.balances)}</div>

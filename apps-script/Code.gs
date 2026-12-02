@@ -511,7 +511,7 @@ function sync_(req, user) {
     if (!full && have[n] === v) return;
     out.tabs[n] = { h: tabHead_(n), r: scopeTab_(n, c) };
   });
-  if (c.rank >= 2) out.cal = calEvents_();
+  out.cal = calEvents_(); // the company calendar shows on everyone's Home and My leaves
   out.user = userInfo_(emp_(user.empId));
   return out;
 }
@@ -3088,7 +3088,7 @@ function bir2316_(req) {
 function calEvents_() {
   var ids = String(S_('CalendarId') || '').split(/[,\s]+/).filter(Boolean), t = today_(), horizon = addDays_(t, 30);
   if (!ids.length) return { events: [], note: '' };
-  var key = 'CAL:' + t + ':' + ids.join(',');
+  var key = 'CAL2:' + t + ':' + ids.join(',');
   try { var hit = CacheService.getScriptCache().get(key); if (hit) return JSON.parse(hit); } catch (x) { }
   var events = [], note = [];
   ids.forEach(function (cid) {
@@ -3102,7 +3102,7 @@ function calEvents_() {
         if (last < s0) last = s0;
         var days = dayList_(s0, last), when = allDay ? 'All day' : Utilities.formatDate(ev.getStartTime(), TZ, 'h:mm a');
         days.forEach(function (d, n) { if (d < t || d > horizon) return;
-          events.push({ d: d, title: ev.getTitle(), detail: (days.length > 1 ? 'Day ' + (n + 1) + ' of ' + days.length + ' · ' : '') + (n === 0 || allDay ? when : 'Continues') + ' · ' + label }); });
+          events.push({ d: d, title: ev.getTitle(), detail: (days.length > 1 ? 'Day ' + (n + 1) + ' of ' + days.length + ' · ' : '') + (n === 0 || allDay ? when : 'Continues') + ' · ' + label, s: s0, e: last, when: when, cal: label }); });
       });
     } catch (x) { note.push('Calendar ' + cid + ': ' + x.message); }
   });
