@@ -71,6 +71,25 @@ Merchandisers and roving merchandisers on Acacia's own payroll **don't log in** 
 - Their government IDs, contact details and photos are entered by HR on their profile.
 - No passwords, no emails, no "can't log in yet" flags. Onboarding skips the portal tasks (password, headshot, fill in your details) and gives the employee's own tasks to HR.
 
+## Closing the loop
+
+Every open item can be finished, reopened, cancelled or deleted. Deleting is for entries made by mistake; each deletion is written to the ChangeLog tab.
+
+| Item | Finish | Reopen | Cancel | Delete | Reminder |
+|---|---|---|---|---|---|
+| Leave request | Approve / reject (or approve some days) | HR or supervisor reopens a rejected or cancelled one | Employee (pending), HR or supervisor (pending or approved, or Back early) | Manager, unless it's in a finalized payroll | To-do drawer (waiting, stuck with a supervisor), email to supervisor |
+| Medical certificate | Uploaded, Received or Waived | Undo | Waive | — | Employee's drawer and Home, HR drawer |
+| Absence / undertime | Deducted in payroll | — | Remove until that payroll is final | Remove | — |
+| Evaluation | Finish → release → employee acknowledges | Edit until acknowledged | — | HR (not started or draft), Manager (any) | Evaluator's drawer and email, HR drawer (to open, draft, not released, not acknowledged) |
+| Peer feedback request | Submitted or declined; closes on release | — | Withdraw | Goes with the evaluation | Reviewer's drawer and email, HR drawer after a week |
+| Evaluation period | Closes on its date | Reopen | Lock | Admin | Drawer before it closes |
+| Assigned course | Completed | Set back to Assigned | Waived | Remove (Training → Courses or person) | HR drawer when overdue |
+| Onboarding / offboarding task | Done or N/A | Reopen | Cancel open tasks (whole checklist) | HR | Owner's drawer, HR drawer when overdue |
+| Record (clearance, medical, contract) | Renew (new expiry) | Edit | — | Delete | HR drawer (expired, expiring) |
+| Case | Decide, then Close | Edit the stage | — | Manager | HR drawer (no NTE, ready to decide) |
+| Opening / applicant | Filled / Hired | Change status or stage | Cancelled / Rejected / Withdrawn | HR (not an opening with applicants, not a hired applicant with a record) | HR drawer (untouched a week, hired with no record) |
+| Payroll run | Finalize | Admin reopens | — | Delete draft | HR drawer (not computed, not finalized) |
+
 ## Who approves leave
 
 A person's supervisor, or HR (Associates and up). A Manager's or Admin's leave can only be decided by another Manager or Admin, and it's emailed to them. Nobody approves their own leave: it doesn't appear in their own Approvals list. The one exception is a Manager or Admin when there's no other active Manager or Admin; then they can decide it, and the decision is noted as self-approved.

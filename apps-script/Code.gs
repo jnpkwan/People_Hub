@@ -241,6 +241,18 @@ var ACTIONS = {
 
   evals: A_(evals_),
   evalCriteria: A_(evalCriteria_),
+  reopenLeave: A_(reopenLeave_, { write: true }),
+  deleteLeave: A_(deleteLeave_, { role: 'Manager', write: true }),
+  deleteEval: A_(deleteEval_, { write: true }),
+  withdrawPeer: A_(withdrawPeer_, { write: true }),
+  deleteEvalPeriod: A_(deleteEvalPeriod_, { role: 'Admin', write: true }),
+  deleteTraining: A_(deleteTraining_, { role: 'Training', write: true }),
+  cancelChecklist: A_(cancelChecklist_, { role: 'HR', write: true }),
+  deleteTask: A_(deleteTask_, { role: 'HR', write: true }),
+  deleteCase: A_(deleteCase_, { role: 'Manager', write: true }),
+  deleteCandidate: A_(deleteCandidate_, { role: 'HR', write: true }),
+  deleteOpening: A_(deleteOpening_, { role: 'HR', write: true }),
+  deleteRun: A_(deleteRun_, { role: 'Manager', write: true }),
   evalScore: A_(function (req) { return scoreEval_(criteria_(req.type), req.scores || {}); }),
   saveEval: A_(saveEval_, { write: true }),
   releaseEval: A_(releaseEval_, { write: true }),
@@ -1275,6 +1287,106 @@ function editLeave_(req, user) {
   return { ReqID: r.ReqID, Days: c.days };
 }
 /** Unpaid leave on dates already in a finalized payroll isn't deducted by the system: say so. */
+/* ---------- Closing the loop: reopen, cancel and delete for every kind of open item. Deletes are for mistakes and are written to ChangeLog. ---------- */
+function logDel_(user, empId, what) { try { append_('ChangeLog', [{ ChangedAt: now_(), EmpID: empId || '', Field: 'Deleted', OldValue: String(what).slice(0, 300), NewValue: '', ChangedBy: user.empId }]); } catch (x) { } }
+function reopenLeave_(req, user) {
+  var r = rows_('LeaveRequests').filter(function (x) { return x.ReqID === req.reqId; })[0];
+  if (!r) fail_('Request not found.');
+  var e = emp_(r.EmpID);
+  if (!canDecideLeave_(user, e)) fail_('Only HR or ' + name_(e) + '’s supervisor can reopen this.');
+  if (r.Status !== 'Rejected' && r.Status !== 'Cancelled') fail_('Only a rejected or cancelled request can be reopened.');
+  checkLeave_(e, { code: r.LeaveCode, start: r.StartDate, end: r.EndDate, halfDay: r.HalfDay === 'Y', halfDayPart: r.HalfDayPart || (r.HalfDay === 'Y' ? 'AM' : ''), reason: r.Reason || 'Reopened' }, user, false, r.ReqID);
+  update_('LeaveRequests', r, { Status: 'Pending', DecidedBy: '', DecidedAt: '', DecisionNote: 'Reopened by ' + user.name + ' on ' + ld_(today_()) + '.' });
+  return { ReqID: r.ReqID, Status: 'Pending' };
+}
+function deleteLeave_(req, user) {
+  var r = rows_('LeaveRequests').filter(function (x) { return x.ReqID === req.reqId; })[0];
+  if (!r) fail_('Request not found.');
+  if (r.Status === 'Approved' && dayList_(r.StartDate, r.EndDate || r.StartDate).some(paidPeriod_)) fail_('Part of this leave is in a finalized payroll. Cancel it instead, and fix pay with a PayAdjustment.');
+  rewrite_('LeaveRequests', function (x) { return x.ReqID !== r.ReqID; }, []);
+  logDel_(user, r.EmpID, 'Leave ' + r.LeaveCode + ' ' + r.StartDate + (r.EndDate && r.EndDate !== r.StartDate ? ' to ' + r.EndDate : '') + ' (' + r.Status + ')');
+  return true;
+}
+function deleteEval_(req, user) {
+  var v = rows_('Evaluations').filter(function (x) { return x.EvalID === req.evalId; })[0];
+  if (!v) fail_('Evaluation not found.');
+  var early = v.Status === 'Open' || (v.Status === 'Draft' && v.Released !== 'Y');
+  if (!(isMgr_(user) || (isStaff_(user) && early))) fail_(early ? 'Only HR can delete an evaluation.' : 'Only a manager can delete a finished or released evaluation.');
+  var peers = rows_('PeerReviews').filter(function (p) { return p.EvalID === v.EvalID; }).map(function (p) { return p.PeerID; }), gone = {}; gone[v.EvalID] = 1; peers.forEach(function (id) { gone[id] = 1; });
+  rewrite_('EvalScores', function (x) { return !gone[x.EvalID]; }, []);
+  rewrite_('PeerReviews', function (x) { return x.EvalID !== v.EvalID; }, []);
+  rewrite_('Evaluations', function (x) { return x.EvalID !== v.EvalID; }, []);
+  logDel_(user, v.EmpID, v.Type + ' evaluation ' + (v.EvalDate || '') + ' (' + v.Status + (v.Released === 'Y' ? ', released' : '') + (v.AcknowledgedAt ? ', acknowledged' : '') + ')');
+  return true;
+}
+function withdrawPeer_(req, user) {
+  var p = rows_('PeerReviews').filter(function (x) { return x.PeerID === req.peerId; })[0];
+  if (!p) fail_('Request not found.');
+  if (!managesEval_(user, p.EmpID) && !isStaff_(user)) fail_('Only HR or the evaluator can withdraw this.');
+  if (p.Status !== 'Requested') fail_('Only an unanswered request can be withdrawn.');
+  update_('PeerReviews', p, { Status: 'Closed', SubmittedAt: now_() });
+  return true;
+}
+function deleteEvalPeriod_(req, user) {
+  var p = periodRows_().filter(function (x) { return x.PeriodID === req.periodId; })[0];
+  if (!p) fail_('Period not found.');
+  rewrite_('EvalPeriods', function (x) { return x.PeriodID !== p.PeriodID; }, []);
+  logDel_(user, '', 'Evaluation period ' + p.Name + ' (' + p.Opens + ' to ' + p.Closes + ')');
+  return true;
+}
+function deleteTraining_(req, user) {
+  var x = rows_('TrainingPlan').filter(function (r) { return r.ItemID === req.itemId; })[0];
+  if (!x) fail_('Training item not found.');
+  rewrite_('TrainingPlan', function (r) { return r.ItemID !== x.ItemID; }, []);
+  logDel_(user, x.EmpID, 'Training ' + x.CourseID + ' (' + x.Status + ')');
+  return true;
+}
+function cancelChecklist_(req, user) {
+  var open = rows_('Tasks').filter(function (x) { return x.EmpID === req.empId && x.Type === req.type && x.Status === 'Open'; });
+  if (!open.length) fail_('No open ' + String(req.type || '').toLowerCase() + ' tasks to cancel.');
+  open.forEach(function (x) { update_('Tasks', x, { Status: 'N/A', DoneDate: today_(), DoneBy: user.empId, Notes: (x.Notes ? x.Notes + ' ' : '') + 'Checklist cancelled.' }); });
+  return { cancelled: open.length };
+}
+function deleteTask_(req, user) {
+  var x = rows_('Tasks').filter(function (r) { return r.TaskID === req.taskId; })[0];
+  if (!x) fail_('Task not found.');
+  rewrite_('Tasks', function (r) { return r.TaskID !== x.TaskID; }, []);
+  logDel_(user, x.EmpID, x.Type + ' task: ' + x.Item);
+  return true;
+}
+function deleteCase_(req, user) {
+  var c = rows_('Incidents').filter(function (x) { return x.CaseID === req.caseId; })[0];
+  if (!c) fail_('Case not found.');
+  rewrite_('Incidents', function (x) { return x.CaseID !== c.CaseID; }, []);
+  logDel_(user, c.EmpID, 'Case ' + c.CaseID + ' ' + (c.Category || '') + ' ' + (c.IncidentDate || '') + ' (' + c.Stage + ')');
+  return true;
+}
+function deleteCandidate_(req, user) {
+  var c = rows_('Candidates').filter(function (x) { return x.CandID === req.candId; })[0];
+  if (!c) fail_('Applicant not found.');
+  if (c.EmpID) fail_('This applicant already has an employee record. Move them to Withdrawn instead.');
+  rewrite_('Candidates', function (x) { return x.CandID !== c.CandID; }, []);
+  logDel_(user, '', 'Applicant ' + c.Name + ' (' + c.Stage + ')');
+  return true;
+}
+function deleteOpening_(req, user) {
+  var o = rows_('Openings').filter(function (x) { return x.OpeningID === req.openingId; })[0];
+  if (!o) fail_('Opening not found.');
+  var n = rows_('Candidates').filter(function (c) { return c.OpeningID === o.OpeningID; }).length;
+  if (n) fail_('This opening has ' + n + ' applicant' + (n === 1 ? '' : 's') + '. Set it to Cancelled or Filled instead, or delete the applicants first.');
+  rewrite_('Openings', function (x) { return x.OpeningID !== o.OpeningID; }, []);
+  logDel_(user, '', 'Opening ' + o.Position);
+  return true;
+}
+function deleteRun_(req, user) {
+  var r = rows_('PayrollRuns').filter(function (x) { return x.RunID === req.runId; })[0];
+  if (!r) fail_('Payroll run not found.');
+  if (r.Status !== 'Draft') fail_('Only a draft can be deleted. An Admin can reopen a final run first.');
+  rewrite_('Payslips', function (x) { return x.RunID !== r.RunID; }, []);
+  rewrite_('PayrollRuns', function (x) { return x.RunID !== r.RunID; }, []);
+  logDel_(user, '', 'Payroll draft ' + r.PeriodStart + ' to ' + r.PeriodEnd + ' (' + r.Type + ')');
+  return true;
+}
 function finalWarn_(r) {
   var t = leaveTypes_().filter(function (x) { return x.Code === r.LeaveCode; })[0];
   if (!t || t.Paid) return '';
@@ -1326,8 +1438,8 @@ function setMedCert_(req, user) {
   var r = rows_('LeaveRequests').filter(function (x) { return x.ReqID === req.reqId; })[0];
   if (!r) fail_('Request not found.');
   if (ROLE_RANK[user.role] < ROLE_RANK.HR) fail_('Only HR can do that.');
-  var st = req.status === 'Waived' ? 'Waived' : req.status === 'Received' ? 'Received' : '';
-  if (!st) fail_('Bad status.');
+  var st = req.status === 'Waived' ? 'Waived' : req.status === 'Received' ? 'Received' : req.status === 'Reset' ? (r.MedCertFile ? 'Uploaded' : '') : null;
+  if (st === null) fail_('Bad status.');
   update_('LeaveRequests', r, { MedCert: st });
   return { MedCert: st };
 }
@@ -3282,13 +3394,16 @@ function inbox_(req, user) {
     if (toRelease.length) F('med', 'People', plural(toRelease.length, 'finished evaluation') + ' not released yet', 'The employee can’t see it until the manager or HR releases it.', '#/team/reviews', 'Release', toRelease.map(function (v) { return nm[v.EmpID] + ' · ' + v.Type; }));
     var peerWait = rows_('PeerReviews').filter(function (p) { return p.Status === 'Requested' && String(p.RequestedAt || '').slice(0, 10) <= addDays_(t, -7) && nm[p.ReviewerID]; });
     if (peerWait.length) F('low', 'People', plural(peerWait.length, 'peer feedback request') + ' waiting over a week', '', '#/team/reviews', 'Open', peerWait.map(function (p) { return nm[p.ReviewerID] + ' → ' + (nm[p.EmpID] || p.EmpID); }));
-    var draftEv = evals.filter(function (v) { return v.Status === 'Draft' && nm[v.EmpID]; });
+    var draftEv = evals.filter(function (v) { return (v.Status === 'Draft' || v.Status === 'Open') && nm[v.EmpID]; });
     if (draftEv.length) F('low', 'People', plural(draftEv.length, 'evaluation') + ' still in draft', 'Released evaluations need the employee’s acknowledgment.', '#/team/reviews?drafts=1', 'Finish', draftEv.map(function (v) { return nm[v.EmpID] + ' · ' + v.Type; }));
     var unack = evals.filter(function (v) { return v.Status === 'Final' && v.Released !== 'N' && !v.AcknowledgedAt && nm[v.EmpID] && v.EvalDate && days(v.EvalDate, t) > 7; });
     if (unack.length) F('low', 'People', plural(unack.length, 'evaluation') + ' not acknowledged after a week', 'Remind them to open it in My evaluations.', '#/team/reviews', 'Open', unack.map(function (v) { return nm[v.EmpID]; }));
     // ---- Onboarding, records, cases, hiring
     var tk = tasks_({ all: true }, user), tkOver = tk.filter(function (x) { return x.Overdue; });
     if (tkOver.length) F('med', 'People', plural(tkOver.length, 'onboarding/offboarding task') + ' overdue', '', '#/team/checklists', 'Open', tkOver.map(function (x) { return x.Name + ' · ' + x.Item; }));
+    // ---- Assigned courses past their due date
+    var cmap = courseMap_(), trOver = rows_('TrainingPlan').filter(function (x) { return nm[x.EmpID] && trainingItem_(x, cmap, t).Overdue; });
+    if (trOver.length) F('med', 'Training', plural(trOver.length, 'assigned course') + ' overdue', 'Mark them Completed, move the due date, or Waive them.', '#/team/training', 'Open', trOver.map(function (x) { return nm[x.EmpID] + ' · ' + ((cmap[x.CourseID] || {}).Title || x.CourseID) + ' · due ' + fmt(x.DueDate); }));
     var ex = docRecords_({ expiring: true }, user), expd = ex.filter(function (r) { return r.State === 'Expired' || r.State === 'Missing'; }), soonEx = ex.filter(function (r) { return r.State === 'Expiring'; });
     if (expd.length) F('high', 'Records', plural(expd.length, 'record') + ' expired or missing', 'Stores may refuse entry without valid clearances and health cards.', '#/team/records', 'Renew', expd.map(function (r) { return r.Name + ' · ' + r.DocType; }));
     if (soonEx.length) F('med', 'Records', plural(soonEx.length, 'record') + ' expiring within ' + SN_('ExpiryWarningDays') + ' days', '', '#/team/records', 'Renew', soonEx.map(function (r) { return r.Name + ' · ' + r.DocType + ' ' + fmt(r.ExpiryDate); }));

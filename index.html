@@ -686,6 +686,7 @@ html[data-theme=dark] .wk i.ok{color:#9fdcb3}html[data-theme=dark] .wk i.short{c
 .add.quiet:hover i{background:var(--green);color:var(--white)}
 #mForm .grid.g4{grid-template-columns:repeat(2,minmax(0,1fr))}
 .lv-acts{line-height:1.9}
+.link.danger{color:var(--red700)}html[data-theme=dark] .link.danger{color:#f08a84}
 .cc-d{display:flex;gap:16px;padding:14px 0;border-bottom:1px solid var(--silver)}.cc-d:last-child{border-bottom:0}
 .cc-date{flex:none;width:56px;display:grid;justify-items:center;padding:6px 0;border-radius:12px;background:var(--b50);color:var(--blue);font:700 10px/1.3 var(--mont);letter-spacing:.12em;text-transform:uppercase}
 .cc-date b{font:800 22px/1.1 var(--mont);letter-spacing:-.02em}
@@ -1482,6 +1483,18 @@ var ACTIONS = {
 
   evals: A_(evals_),
   evalCriteria: A_(evalCriteria_),
+  reopenLeave: A_(reopenLeave_, { write: true }),
+  deleteLeave: A_(deleteLeave_, { role: 'Manager', write: true }),
+  deleteEval: A_(deleteEval_, { write: true }),
+  withdrawPeer: A_(withdrawPeer_, { write: true }),
+  deleteEvalPeriod: A_(deleteEvalPeriod_, { role: 'Admin', write: true }),
+  deleteTraining: A_(deleteTraining_, { role: 'Training', write: true }),
+  cancelChecklist: A_(cancelChecklist_, { role: 'HR', write: true }),
+  deleteTask: A_(deleteTask_, { role: 'HR', write: true }),
+  deleteCase: A_(deleteCase_, { role: 'Manager', write: true }),
+  deleteCandidate: A_(deleteCandidate_, { role: 'HR', write: true }),
+  deleteOpening: A_(deleteOpening_, { role: 'HR', write: true }),
+  deleteRun: A_(deleteRun_, { role: 'Manager', write: true }),
   evalScore: A_(function (req) { return scoreEval_(criteria_(req.type), req.scores || {}); }),
   saveEval: A_(saveEval_, { write: true }),
   releaseEval: A_(releaseEval_, { write: true }),
@@ -2516,6 +2529,106 @@ function editLeave_(req, user) {
   return { ReqID: r.ReqID, Days: c.days };
 }
 /** Unpaid leave on dates already in a finalized payroll isn't deducted by the system: say so. */
+/* ---------- Closing the loop: reopen, cancel and delete for every kind of open item. Deletes are for mistakes and are written to ChangeLog. ---------- */
+function logDel_(user, empId, what) { try { append_('ChangeLog', [{ ChangedAt: now_(), EmpID: empId || '', Field: 'Deleted', OldValue: String(what).slice(0, 300), NewValue: '', ChangedBy: user.empId }]); } catch (x) { } }
+function reopenLeave_(req, user) {
+  var r = rows_('LeaveRequests').filter(function (x) { return x.ReqID === req.reqId; })[0];
+  if (!r) fail_('Request not found.');
+  var e = emp_(r.EmpID);
+  if (!canDecideLeave_(user, e)) fail_('Only HR or ' + name_(e) + '’s supervisor can reopen this.');
+  if (r.Status !== 'Rejected' && r.Status !== 'Cancelled') fail_('Only a rejected or cancelled request can be reopened.');
+  checkLeave_(e, { code: r.LeaveCode, start: r.StartDate, end: r.EndDate, halfDay: r.HalfDay === 'Y', halfDayPart: r.HalfDayPart || (r.HalfDay === 'Y' ? 'AM' : ''), reason: r.Reason || 'Reopened' }, user, false, r.ReqID);
+  update_('LeaveRequests', r, { Status: 'Pending', DecidedBy: '', DecidedAt: '', DecisionNote: 'Reopened by ' + user.name + ' on ' + ld_(today_()) + '.' });
+  return { ReqID: r.ReqID, Status: 'Pending' };
+}
+function deleteLeave_(req, user) {
+  var r = rows_('LeaveRequests').filter(function (x) { return x.ReqID === req.reqId; })[0];
+  if (!r) fail_('Request not found.');
+  if (r.Status === 'Approved' && dayList_(r.StartDate, r.EndDate || r.StartDate).some(paidPeriod_)) fail_('Part of this leave is in a finalized payroll. Cancel it instead, and fix pay with a PayAdjustment.');
+  rewrite_('LeaveRequests', function (x) { return x.ReqID !== r.ReqID; }, []);
+  logDel_(user, r.EmpID, 'Leave ' + r.LeaveCode + ' ' + r.StartDate + (r.EndDate && r.EndDate !== r.StartDate ? ' to ' + r.EndDate : '') + ' (' + r.Status + ')');
+  return true;
+}
+function deleteEval_(req, user) {
+  var v = rows_('Evaluations').filter(function (x) { return x.EvalID === req.evalId; })[0];
+  if (!v) fail_('Evaluation not found.');
+  var early = v.Status === 'Open' || (v.Status === 'Draft' && v.Released !== 'Y');
+  if (!(isMgr_(user) || (isStaff_(user) && early))) fail_(early ? 'Only HR can delete an evaluation.' : 'Only a manager can delete a finished or released evaluation.');
+  var peers = rows_('PeerReviews').filter(function (p) { return p.EvalID === v.EvalID; }).map(function (p) { return p.PeerID; }), gone = {}; gone[v.EvalID] = 1; peers.forEach(function (id) { gone[id] = 1; });
+  rewrite_('EvalScores', function (x) { return !gone[x.EvalID]; }, []);
+  rewrite_('PeerReviews', function (x) { return x.EvalID !== v.EvalID; }, []);
+  rewrite_('Evaluations', function (x) { return x.EvalID !== v.EvalID; }, []);
+  logDel_(user, v.EmpID, v.Type + ' evaluation ' + (v.EvalDate || '') + ' (' + v.Status + (v.Released === 'Y' ? ', released' : '') + (v.AcknowledgedAt ? ', acknowledged' : '') + ')');
+  return true;
+}
+function withdrawPeer_(req, user) {
+  var p = rows_('PeerReviews').filter(function (x) { return x.PeerID === req.peerId; })[0];
+  if (!p) fail_('Request not found.');
+  if (!managesEval_(user, p.EmpID) && !isStaff_(user)) fail_('Only HR or the evaluator can withdraw this.');
+  if (p.Status !== 'Requested') fail_('Only an unanswered request can be withdrawn.');
+  update_('PeerReviews', p, { Status: 'Closed', SubmittedAt: now_() });
+  return true;
+}
+function deleteEvalPeriod_(req, user) {
+  var p = periodRows_().filter(function (x) { return x.PeriodID === req.periodId; })[0];
+  if (!p) fail_('Period not found.');
+  rewrite_('EvalPeriods', function (x) { return x.PeriodID !== p.PeriodID; }, []);
+  logDel_(user, '', 'Evaluation period ' + p.Name + ' (' + p.Opens + ' to ' + p.Closes + ')');
+  return true;
+}
+function deleteTraining_(req, user) {
+  var x = rows_('TrainingPlan').filter(function (r) { return r.ItemID === req.itemId; })[0];
+  if (!x) fail_('Training item not found.');
+  rewrite_('TrainingPlan', function (r) { return r.ItemID !== x.ItemID; }, []);
+  logDel_(user, x.EmpID, 'Training ' + x.CourseID + ' (' + x.Status + ')');
+  return true;
+}
+function cancelChecklist_(req, user) {
+  var open = rows_('Tasks').filter(function (x) { return x.EmpID === req.empId && x.Type === req.type && x.Status === 'Open'; });
+  if (!open.length) fail_('No open ' + String(req.type || '').toLowerCase() + ' tasks to cancel.');
+  open.forEach(function (x) { update_('Tasks', x, { Status: 'N/A', DoneDate: today_(), DoneBy: user.empId, Notes: (x.Notes ? x.Notes + ' ' : '') + 'Checklist cancelled.' }); });
+  return { cancelled: open.length };
+}
+function deleteTask_(req, user) {
+  var x = rows_('Tasks').filter(function (r) { return r.TaskID === req.taskId; })[0];
+  if (!x) fail_('Task not found.');
+  rewrite_('Tasks', function (r) { return r.TaskID !== x.TaskID; }, []);
+  logDel_(user, x.EmpID, x.Type + ' task: ' + x.Item);
+  return true;
+}
+function deleteCase_(req, user) {
+  var c = rows_('Incidents').filter(function (x) { return x.CaseID === req.caseId; })[0];
+  if (!c) fail_('Case not found.');
+  rewrite_('Incidents', function (x) { return x.CaseID !== c.CaseID; }, []);
+  logDel_(user, c.EmpID, 'Case ' + c.CaseID + ' ' + (c.Category || '') + ' ' + (c.IncidentDate || '') + ' (' + c.Stage + ')');
+  return true;
+}
+function deleteCandidate_(req, user) {
+  var c = rows_('Candidates').filter(function (x) { return x.CandID === req.candId; })[0];
+  if (!c) fail_('Applicant not found.');
+  if (c.EmpID) fail_('This applicant already has an employee record. Move them to Withdrawn instead.');
+  rewrite_('Candidates', function (x) { return x.CandID !== c.CandID; }, []);
+  logDel_(user, '', 'Applicant ' + c.Name + ' (' + c.Stage + ')');
+  return true;
+}
+function deleteOpening_(req, user) {
+  var o = rows_('Openings').filter(function (x) { return x.OpeningID === req.openingId; })[0];
+  if (!o) fail_('Opening not found.');
+  var n = rows_('Candidates').filter(function (c) { return c.OpeningID === o.OpeningID; }).length;
+  if (n) fail_('This opening has ' + n + ' applicant' + (n === 1 ? '' : 's') + '. Set it to Cancelled or Filled instead, or delete the applicants first.');
+  rewrite_('Openings', function (x) { return x.OpeningID !== o.OpeningID; }, []);
+  logDel_(user, '', 'Opening ' + o.Position);
+  return true;
+}
+function deleteRun_(req, user) {
+  var r = rows_('PayrollRuns').filter(function (x) { return x.RunID === req.runId; })[0];
+  if (!r) fail_('Payroll run not found.');
+  if (r.Status !== 'Draft') fail_('Only a draft can be deleted. An Admin can reopen a final run first.');
+  rewrite_('Payslips', function (x) { return x.RunID !== r.RunID; }, []);
+  rewrite_('PayrollRuns', function (x) { return x.RunID !== r.RunID; }, []);
+  logDel_(user, '', 'Payroll draft ' + r.PeriodStart + ' to ' + r.PeriodEnd + ' (' + r.Type + ')');
+  return true;
+}
 function finalWarn_(r) {
   var t = leaveTypes_().filter(function (x) { return x.Code === r.LeaveCode; })[0];
   if (!t || t.Paid) return '';
@@ -2567,8 +2680,8 @@ function setMedCert_(req, user) {
   var r = rows_('LeaveRequests').filter(function (x) { return x.ReqID === req.reqId; })[0];
   if (!r) fail_('Request not found.');
   if (ROLE_RANK[user.role] < ROLE_RANK.HR) fail_('Only HR can do that.');
-  var st = req.status === 'Waived' ? 'Waived' : req.status === 'Received' ? 'Received' : '';
-  if (!st) fail_('Bad status.');
+  var st = req.status === 'Waived' ? 'Waived' : req.status === 'Received' ? 'Received' : req.status === 'Reset' ? (r.MedCertFile ? 'Uploaded' : '') : null;
+  if (st === null) fail_('Bad status.');
   update_('LeaveRequests', r, { MedCert: st });
   return { MedCert: st };
 }
@@ -4523,13 +4636,16 @@ function inbox_(req, user) {
     if (toRelease.length) F('med', 'People', plural(toRelease.length, 'finished evaluation') + ' not released yet', 'The employee can’t see it until the manager or HR releases it.', '#/team/reviews', 'Release', toRelease.map(function (v) { return nm[v.EmpID] + ' · ' + v.Type; }));
     var peerWait = rows_('PeerReviews').filter(function (p) { return p.Status === 'Requested' && String(p.RequestedAt || '').slice(0, 10) <= addDays_(t, -7) && nm[p.ReviewerID]; });
     if (peerWait.length) F('low', 'People', plural(peerWait.length, 'peer feedback request') + ' waiting over a week', '', '#/team/reviews', 'Open', peerWait.map(function (p) { return nm[p.ReviewerID] + ' → ' + (nm[p.EmpID] || p.EmpID); }));
-    var draftEv = evals.filter(function (v) { return v.Status === 'Draft' && nm[v.EmpID]; });
+    var draftEv = evals.filter(function (v) { return (v.Status === 'Draft' || v.Status === 'Open') && nm[v.EmpID]; });
     if (draftEv.length) F('low', 'People', plural(draftEv.length, 'evaluation') + ' still in draft', 'Released evaluations need the employee’s acknowledgment.', '#/team/reviews?drafts=1', 'Finish', draftEv.map(function (v) { return nm[v.EmpID] + ' · ' + v.Type; }));
     var unack = evals.filter(function (v) { return v.Status === 'Final' && v.Released !== 'N' && !v.AcknowledgedAt && nm[v.EmpID] && v.EvalDate && days(v.EvalDate, t) > 7; });
     if (unack.length) F('low', 'People', plural(unack.length, 'evaluation') + ' not acknowledged after a week', 'Remind them to open it in My evaluations.', '#/team/reviews', 'Open', unack.map(function (v) { return nm[v.EmpID]; }));
     // ---- Onboarding, records, cases, hiring
     var tk = tasks_({ all: true }, user), tkOver = tk.filter(function (x) { return x.Overdue; });
     if (tkOver.length) F('med', 'People', plural(tkOver.length, 'onboarding/offboarding task') + ' overdue', '', '#/team/checklists', 'Open', tkOver.map(function (x) { return x.Name + ' · ' + x.Item; }));
+    // ---- Assigned courses past their due date
+    var cmap = courseMap_(), trOver = rows_('TrainingPlan').filter(function (x) { return nm[x.EmpID] && trainingItem_(x, cmap, t).Overdue; });
+    if (trOver.length) F('med', 'Training', plural(trOver.length, 'assigned course') + ' overdue', 'Mark them Completed, move the due date, or Waive them.', '#/team/training', 'Open', trOver.map(function (x) { return nm[x.EmpID] + ' · ' + ((cmap[x.CourseID] || {}).Title || x.CourseID) + ' · due ' + fmt(x.DueDate); }));
     var ex = docRecords_({ expiring: true }, user), expd = ex.filter(function (r) { return r.State === 'Expired' || r.State === 'Missing'; }), soonEx = ex.filter(function (r) { return r.State === 'Expiring'; });
     if (expd.length) F('high', 'Records', plural(expd.length, 'record') + ' expired or missing', 'Stores may refuse entry without valid clearances and health cards.', '#/team/records', 'Renew', expd.map(function (r) { return r.Name + ' · ' + r.DocType; }));
     if (soonEx.length) F('med', 'Records', plural(soonEx.length, 'record') + ' expiring within ' + SN_('ExpiryWarningDays') + ' days', '', '#/team/records', 'Renew', soonEx.map(function (r) { return r.Name + ' · ' + r.DocType + ' ' + fmt(r.ExpiryDate); }));
@@ -5203,7 +5319,7 @@ async function api(action, params = {}) {
    the change is taken back off the page and a notice says what wasn't saved. Payroll, passwords, photos, imports
    and year-end payouts wait for Google instead. */
 const WAIT_FOR_GOOGLE = new Set(['changePassword', 'resetPassword', 'computePayroll', 'finalizePayroll', 'reopenPayroll', 'importAttendance', 'saveYearEnd', 'uploadPhoto', 'removePhoto', 'uploadMedCert']);
-const SAVE_WHAT = { fileLeave: 'your leave request', editLeave: 'the leave change', shortenLeave: 'the shortened leave', setMedCert: 'the certificate status', uploadMedCert: 'the medical certificate', logAbsence: 'the absence', deleteAbsence: 'the removed absence', cancelLeave: 'the leave cancellation', decideLeave: 'the leave decision', updateProfile: 'the profile change', addEmployee: 'the new employee',
+const SAVE_WHAT = { fileLeave: 'your leave request', reopenLeave: 'the reopened request', deleteLeave: 'the deletion', deleteEval: 'the deletion', withdrawPeer: 'the withdrawn request', deleteEvalPeriod: 'the deletion', deleteTraining: 'the removal', cancelChecklist: 'the cancelled tasks', deleteTask: 'the deletion', deleteCase: 'the deletion', deleteCandidate: 'the deletion', deleteOpening: 'the deletion', deleteRun: 'the deletion', editLeave: 'the leave change', shortenLeave: 'the shortened leave', setMedCert: 'the certificate status', uploadMedCert: 'the medical certificate', logAbsence: 'the absence', deleteAbsence: 'the removed absence', cancelLeave: 'the leave cancellation', decideLeave: 'the leave decision', updateProfile: 'the profile change', addEmployee: 'the new employee',
   addHistory: 'the role change', fixRole: 'the role correction', saveEval: 'the evaluation', releaseEval: 'releasing the evaluation', requestPeers: 'the feedback request', submitPeer: 'your feedback',
   acknowledgeEval: 'your acknowledgement', saveMerch: 'the merchandiser', saveStore: 'the store', saveRoster: 'the store assignment', endRoster: 'ending the store assignment', recordTraining: 'the training scores',
   deleteTrainingRec: 'removing the training score', saveModule: 'the module', addBrand: 'the brand', assignTraining: 'the training assignment', updateTraining: 'the training update', startChecklist: 'the checklist',
@@ -5593,7 +5709,7 @@ const SECTIONS = [
   [['team/people', 'Directory', 'Training'], ['team/org', 'Org chart', 'Training'], ['team/checklists', 'Onboarding', 'HR'], ['team/records', 'Records', 'HR'], ['team/cases', 'Cases', 'Manager']],
   [['team/leave', 'Approvals', 'HR'], ['team/attendance', 'Attendance upload', 'HR'], ['team/yearend', 'Year-end', 'Manager']],
   [['team/payroll', 'Payroll runs', 'Manager'], ['team/govt', 'Government & tax', 'Manager']],
-  [['team/product', 'Product training', 'Training'], ['team/product/modules', 'Modules', 'Training']],
+  [['team/product', 'Product training', 'Training'], ['team/product/modules', 'Modules', 'Training'], ['team/training', 'Courses', 'Training']],
   [['team/reviews', 'Evaluations', 'Manager'], ['team/openeval', 'Open evaluations', 'HR'], ['team/evalreport', 'Report', 'Manager']]];
 const BADGE = {};
 function setBadge(k, n) { if ((BADGE[k] || 0) === (n || 0)) return; BADGE[k] = n || 0; const a = $(`#nav a[data-k="${k}"]`); if (!a) return; let b = $('.nbadge', a); if (!n) { if (b) b.remove(); return; } if (!b) { b = document.createElement('i'); b.className = 'nbadge'; a.appendChild(b); } b.textContent = n; }
@@ -5941,8 +6057,9 @@ const leavePayload = d => ({ code: d.code, start: d.start, end: d.halfDay ? d.st
 const partLbl = r => r.HalfDay === 'Y' ? ` (${r.HalfDayPart === 'PM' ? T('afternoon') : r.HalfDayPart === 'AM' ? T('morning') : T('half day')})` : '';
 /* own: the employee's view (change, cancel, upload a certificate). staff: an approver's view (back early, cancel, certificates). */
 function certCell(r, staff) {
-  if (r.MedCert === 'Waived') return `<div class="meta">${T('Certificate waived')}</div>`;
-  if (r.MedCert === 'Received') return `<div class="meta">${T('Certificate received')}</div>`;
+  const undo = staff ? ` · <button class="link" type="button" data-act="certMark" data-s="Reset" data-id="${esc(r.ReqID)}">Undo</button>` : '';
+  if (r.MedCert === 'Waived') return `<div class="meta">${T('Certificate waived')}${undo}</div>`;
+  if (r.MedCert === 'Received') return `<div class="meta">${T('Certificate received')}${undo}</div>`;
   if (r.HasCert) return `<button class="link" type="button" data-act="viewCert" data-id="${esc(r.ReqID)}">${T('Certificate')}</button>`;
   if (!r.CertNeeded) return '';
   return staff ? `<button class="link" type="button" data-act="certMark" data-s="Received" data-id="${esc(r.ReqID)}">Got it on paper</button> · <button class="link" type="button" data-act="certMark" data-s="Waived" data-id="${esc(r.ReqID)}">Waive</button>`
@@ -5953,6 +6070,8 @@ function leaveActions(r, own, staff) {
   if (own && r.Status === 'Pending') a.push(`<button class="link" data-act="editLeave" data-id="${esc(r.ReqID)}">${T('Change')}</button>`, `<button class="link" data-act="cancelLeave" data-id="${esc(r.ReqID)}">${T('Cancel')}</button>`);
   if (staff && r.Status === 'Approved' && end >= t) { if (end > r.StartDate && r.HalfDay !== 'Y') a.push(`<button class="link" data-act="shortenLeave" data-id="${esc(r.ReqID)}" data-s="${esc(r.StartDate)}" data-e="${esc(end)}">Back early</button>`); a.push(`<button class="link" data-act="decide" data-d="Cancelled" data-id="${esc(r.ReqID)}">Cancel</button>`); }
   if (staff && r.Status === 'Pending') a.push(`<button class="link" data-act="decide" data-d="Cancelled" data-id="${esc(r.ReqID)}">Cancel</button>`);
+  if (staff && (r.Status === 'Rejected' || r.Status === 'Cancelled')) a.push(`<button class="link" data-act="reopenLeave" data-id="${esc(r.ReqID)}">Reopen</button>`);
+  if (staff && isStaff('Manager')) a.push(delBtn('delLeave', `data-id="${esc(r.ReqID)}"`));
   const c = certCell(r, staff && isStaff());
   return `<div class="lv-acts">${a.join(' · ')}${c ? (a.length ? '<br>' : '') + c : ''}</div>`;
 }
@@ -5963,6 +6082,12 @@ function headsUp(msg) {
   item.innerHTML = `<b>${T('Heads up')}</b><span>${esc(msg)}</span><button class="link" type="button">${T('Got it')}</button>`;
   item.querySelector('button').onclick = () => item.remove(); box.appendChild(item);
 }
+/* One way to delete anything: confirm, call, say so, refresh. */
+async function delThing(what, action, params, after) {
+  if (!await confirmBox(`Delete ${what}?`, 'This removes it for good. Use it for entries made by mistake; the deletion is noted in the ChangeLog tab.', 'Delete', true)) return false;
+  await api(action, params); closeModal(); toast('Deleted.'); if (after) after(); else route(); return true;
+}
+const delBtn = (act, attrs, label = 'Delete') => `<button type="button" class="link danger" data-act="${act}" ${attrs}>${label}</button>`;
 let LV_CTX = null; // the leave page's data, for the change and log dialogs
 ACT.editLeave = a => {
   const r = LV_CTX.requests.find(x => x.ReqID === a.dataset.id), types = LV_CTX.balances.filter(b => !b.RequiresBalance || b.Eligible);
@@ -5975,7 +6100,9 @@ ACT.shortenLeave = a => {
     <form id="mForm" class="form"><label class="field"><span>Last day of leave</span><input type="date" name="end" required min="${s}" max="${addDays(e, -1)}" value="${def < s ? s : def}"></label>${mFoot('Shorten')}</form>`,
     async (d, b) => { const x = await api('shortenLeave', { reqId: a.dataset.id, end: d.end }); closeModal(); burst(b); toast(`Shortened to ${num(x.Days)} day${x.Days == 1 ? '' : 's'}.`); if (x.warning) headsUp(x.warning); route(); });
 };
-ACT.certMark = async a => { await api('setMedCert', { reqId: a.dataset.id, status: a.dataset.s }); toast(a.dataset.s === 'Waived' ? 'Certificate waived.' : 'Marked received.'); route(); };
+ACT.certMark = async a => { await api('setMedCert', { reqId: a.dataset.id, status: a.dataset.s }); toast(a.dataset.s === 'Waived' ? 'Certificate waived.' : a.dataset.s === 'Reset' ? 'Undone. It’s waiting for a certificate again.' : 'Marked received.'); route(); };
+ACT.reopenLeave = async a => { if (!await confirmBox('Reopen this request?', 'It goes back to Pending so it can be approved or rejected again. Balance and overlap checks run again.', 'Reopen')) return; await api('reopenLeave', { reqId: a.dataset.id }); toast('Reopened. It’s pending again.'); route(); };
+ACT.delLeave = a => delThing('this leave request', 'deleteLeave', { reqId: a.dataset.id });
 ACT.certUpload = a => {
   formModal(`<div class="eyebrow">${T('Sick leave')}</div><h2 class="h2">${T('Medical certificate')}</h2><p class="meta">${T('A clear photo or a PDF, up to 8 MB. Only HR and your supervisor can see it.')}</p>
     <form id="mForm" class="form"><label class="field"><span>${T('File')}</span><input type="file" name="file" accept="image/*,application/pdf" required></label>${mFoot(T('Upload'))}</form>`,
@@ -6141,10 +6268,11 @@ function trainingTable(tr, edit) {
   return tbl([{ k: 'Title', l: 'Course', f: (v, r) => `<b>${esc(v)}</b><div class="meta">${esc([r.Category, r.Provider, r.DurationHours ? r.DurationHours + ' hr' : ''].filter(Boolean).join(' · '))}</div>` },
     { k: 'DueDate', l: 'Due', f: fd }, { k: 'DisplayStatus', l: 'Status', f: (v, r) => edit ? statusSelect(r) : pill(v) },
     { k: 'CompletedDate', l: T('Completed'), h: 1, f: fd }, { k: 'Score', l: 'Score', n: 1, h: 1 },
-    { k: 'CertificateURL', l: 'Certificate', f: v => v ? `<a href="${esc(v)}" target="_blank" rel="noopener">${T('View')}</a>` : '—' }], tr,
+    { k: 'CertificateURL', l: 'Certificate', f: v => v ? `<a href="${esc(v)}" target="_blank" rel="noopener">${T('View')}</a>` : '—' }].concat(edit ? [{ k: 'ItemID', l: '', f: v => delBtn('delTraining', `data-id="${esc(v)}"`, 'Remove') }] : []), tr,
     { none: edit ? nothing('No training assigned', 'Use “Assign required training” on the Overview tab, or assign a course from Team → Training.') : nothing(T('No training assigned yet'), T('When HR assigns a course, it shows up here with a due date.')) });
 }
 function statusSelect(r) { return `<select class="input" style="padding:6px 8px;font-size:14px;width:auto" data-item="${esc(r.ItemID)}" onchange="ACT.trStatus(this)">${['Assigned', 'In Progress', 'Completed', 'Waived'].map(s => `<option ${s === r.Status ? 'selected' : ''}>${s}</option>`).join('')}</select>${r.Overdue ? ' ' + pill('Overdue') : ''}`; }
+ACT.delTraining = a => delThing('this course assignment', 'deleteTraining', { itemId: a.dataset.id });
 ACT.trStatus = async sel => { try { await api('updateTraining', { itemId: sel.dataset.item, fields: { Status: sel.value } }); if (sel.value === 'Completed') burst(sel); toast('Training updated.'); } catch (e) { fail(e); route(); } };
 
 on(/^reviews$/, async () => {
@@ -6654,8 +6782,10 @@ on(/^team\/person\/([^/]+)(?:\/([a-z]+))?$/, async (id, tab = '') => {
   } else if (tab === 'docs') body = await docsView(id);
   else if (tab === 'checklist') {
     const list = await api('tasks', { empId: id });
+    ACT.cancelCl = async a => { if (!await confirmBox(`Cancel the open ${a.dataset.type.toLowerCase()} tasks?`, 'Each open task is marked N/A, for example when a new hire doesn’t start. You can reopen any of them.', 'Cancel tasks', true)) return; const r = await api('cancelChecklist', { empId: id, type: a.dataset.type }); toast(`${r.cancelled} task${r.cancelled === 1 ? '' : 's'} cancelled.`); route(); };
     ACT.startCl1 = async a => { const r = await api('startChecklist', { empId: id, type: a.dataset.type }); toast(r.added ? r.added + ' tasks added.' : 'That checklist already has every task.'); route(); };
     body = `<div class="card lead">${cardHead(list.length ? `${list.filter(t => t.Status === 'Open').length} open · ${list.filter(t => t.Status !== 'Open').length} done` : 'Onboarding and offboarding', 'Checklist', addBtn('Start offboarding', 'data-act="startCl1" data-type="Offboarding"', '', true) + addBtn('Start onboarding', 'data-act="startCl1" data-type="Onboarding"'))}
+      ${['Onboarding', 'Offboarding'].filter(ty => list.some(t => t.Type === ty && t.Status === 'Open')).map(ty => `<button type="button" class="link danger" data-act="cancelCl" data-type="${ty}">Cancel open ${ty.toLowerCase()} tasks</button>`).join(' · ')}
       ${list.length ? `<div class="prog" style="margin:8px 0 16px"><i style="width:${list.filter(t => t.Status !== 'Open').length / list.length * 100}%"></i></div>${taskTable(list, false)}` : nothing('No checklist yet', 'Tasks come from the ChecklistItems template.')}</div>`;
   } else if (tab === 'records') {
     RECORDS = await api('docRecords', { empId: id });
@@ -6846,11 +6976,12 @@ on(/^team\/run\/([^/]+)$/, async runId => {
   ACT.printAll = () => printHTML(R.slips.map(s => payslipHTML({ run, slip: s, company: R.company, employee: {} })).join(''));
   ACT.finalize = async () => { if (!await confirmBox('Finalize this run?', 'Employees will see these payslips. Only an Admin can reopen it.', 'Finalize')) return; const r = await api('finalizePayroll', { runId }); burst($('[data-act=finalize]')); toast(`Run finalized. Payslips released${r && r.emailed !== undefined ? ` · ${r.emailed} emailed${r.notEmailed ? `, ${r.notEmailed} without email` : ''}` : ''}.`); route(); };
   ACT.reopen = async () => { if (!await confirmBox('Reopen this run?', 'Employees will stop seeing these payslips until it’s finalized again.', 'Reopen', true)) return; await api('reopenPayroll', { runId }); toast('Run reopened as draft.'); route(); };
+  ACT.delRun = () => delThing('this draft payroll run', 'deleteRun', { runId }, () => { location.hash = '#/team/payroll'; });
   ACT.recompute = async () => { const r = await api('computePayroll', { type: run.Type, start: run.PeriodStart, end: run.PeriodEnd, payDate: run.PayDate }); toast('Recomputed.'); route(); };
   const admin = S.user.role === 'Admin';
   return `<div class="row noprint"><a class="link" href="#/team/payroll">← All runs</a><span class="sp"></span>
     <button class="btn sec sm" data-act="exportRun">Export Excel</button><button class="btn sec sm" data-act="printAll">Print all payslips</button>
-    ${run.Status === 'Draft' ? `<button class="btn sec sm" data-act="recompute">Recompute</button>${admin ? '<button class="btn sm" data-act="finalize">Finalize</button>' : ''}` : admin ? '<button class="btn danger sm" data-act="reopen">Reopen</button>' : ''}</div>
+    ${run.Status === 'Draft' ? `<button class="btn danger sm" data-act="delRun">Delete draft</button><button class="btn sec sm" data-act="recompute">Recompute</button>${admin ? '<button class="btn sm" data-act="finalize">Finalize</button>' : ''}` : admin ? '<button class="btn danger sm" data-act="reopen">Reopen</button>' : ''}</div>
   <div class="grid g4">
     <div class="card lead stat"><div class="num m">${cnt(t.NetPay, 'money')}</div><div class="eyebrow">Net pay · ${R.slips.length} people</div></div>
     <div class="card stat"><div class="num m">${cnt(t.GrossPay, 'money')}</div><div class="eyebrow">Gross</div></div>
@@ -6992,15 +7123,16 @@ function periodsCard(W) {
       <label class="field"><span>Notes</span><input name="Notes" value="${esc(p.Notes || '')}" placeholder="Optional"></label>${mFoot('Save')}</form>`,
     async (d, b) => { await api('saveEvalPeriod', { period: Object.assign({ PeriodID: p.PeriodID || '' }, d) }); closeModal(); burst(b); toast('Saved.'); route(); });
   ACT.epNew = () => edit();
+  ACT.epDel = a => delThing('this evaluation period', 'deleteEvalPeriod', { periodId: a.dataset.id });
   ACT.epEdit = a => edit(W.periods.find(x => x.PeriodID === a.dataset.id));
   ACT.epLock = async a => { const p = W.periods.find(x => x.PeriodID === a.dataset.id), lock = p.Locked !== 'Y';
     if (lock && !await confirmBox(`Lock ${esc(p.Name)}?`, `No one can write, score or give peer feedback on ${esc((p.Type || 'quarterly and annual').toLowerCase())} evaluations until you reopen it. Probation and PIP evaluations aren’t affected.`, 'Lock', true)) return;
     await api('saveEvalPeriod', { period: { PeriodID: p.PeriodID }, lock }); burst(a); toast(lock ? 'Locked.' : 'Reopened.'); route(); };
-  return `<div class="card"><div class="row"><div><div class="eyebrow">Only Admins change these</div><h2 class="h2">Evaluation periods</h2></div><span class="sp"></span><button class="btn sm" data-act="epNew" type="button">Open a period</button></div>
+  return `<div class="card"><div class="row"><div><div class="eyebrow">Only Admins change these</div><h2 class="h2">Evaluation periods</h2></div><span class="sp"></span>${addBtn('Open a period', 'data-act="epNew"')}</div>
     ${windowNote(W)}
     ${W.periods.length ? tbl([{ k: 'Name', l: 'Period', f: (v, r) => `<b>${esc(v)}</b>${r.Notes ? `<div class="meta">${esc(r.Notes)}</div>` : ''}` }, { k: 'Type', l: 'For', f: v => esc(v || 'Quarterly and Annual') }, { k: 'Opens', l: 'Opens', f: fd }, { k: 'Closes', l: 'Closes', f: fd },
       { k: 'State', l: 'Status', f: v => pill(v, PSTATE[v]) },
-      { k: 'PeriodID', l: '', f: (v, r) => `<button class="link" data-act="epEdit" data-id="${esc(v)}">Edit</button> · <button class="link" data-act="epLock" data-id="${esc(v)}">${r.Locked === 'Y' ? 'Reopen' : 'Lock'}</button>` }], W.periods) : ''}</div>`;
+      { k: 'PeriodID', l: '', f: (v, r) => `<button class="link" data-act="epEdit" data-id="${esc(v)}">Edit</button> · <button class="link" data-act="epLock" data-id="${esc(v)}">${r.Locked === 'Y' ? 'Reopen' : 'Lock'}</button> · ${delBtn('epDel', `data-id="${esc(v)}"`)}` }], W.periods) : ''}</div>`;
 }
 FORM.evalFilter = (f, d) => { location.hash = '#/team/evalreport?' + new URLSearchParams({ type: d.type || '', from: d.from || '', to: d.to || '', drafts: d.drafts || '' }).toString(); };
 const EVAL_TYPES = ['New hire probation', 'PIP', 'Quarterly', 'Annual'];
@@ -7060,7 +7192,9 @@ async function evalEditor(ctx, mode, empId, evalId, presetType) {
   ACT.releaseEval = async btn => { if (!await confirmBox('Release this evaluation?', `${esc(ev.Name)} will see your evaluation${subm.length ? ` and ${subm.length} peer response${subm.length === 1 ? '' : 's'} (without names)` : ''}. Open peer requests will close.`, 'Release')) return;
     const r = await api('releaseEval', { evalId: ev.EvalID }); burst(btn); toast('Released' + (r && r.emailed === 'sent' ? ' and emailed.' : '.')); route(); };
   ACT.askPeers = () => peerPicker(ev, peers);
-  if (ev.AcknowledgedAt) return `<div class="row"><a class="link" href="${back}">← Evaluations</a></div>${state}${evalDetail(ev)}${peerSection(ev, true)}`;
+  const canDel = ev.EvalID && (isStaff('Manager') || (isStaff() && (ev.Status === 'Open' || (ev.Status === 'Draft' && !ev.Released))));
+  ACT.delEval = () => delThing(`this ${ev.Type || ''} evaluation`, 'deleteEval', { evalId: ev.EvalID }, () => { location.hash = back; });
+  if (ev.AcknowledgedAt) return `<div class="row"><a class="link" href="${back}">← Evaluations</a><span class="sp"></span>${canDel ? delBtn('delEval', '', 'Delete evaluation') : ''}</div>${state}${evalDetail(ev)}${peerSection(ev, true)}`;
   const opt = (arr, v) => arr.map(x => `<option ${x === v ? 'selected' : ''}>${esc(x)}</option>`).join('');
   const choices = lead ? plist : plist.filter(p => p.Active || p.EmpID === ev.EmpID);
   // An opened evaluation keeps its type. A new one: whichever periods are open, plus probation (HR) and PIP (HR managers).
@@ -7095,12 +7229,13 @@ async function evalEditor(ctx, mode, empId, evalId, presetType) {
   <div class="card rv-scores"><div id="rvLegend">${cardHead(scaleLegend(cr.scheme), 'Your scores')}</div><div id="rvCrit">${critBlock(cr, sc, pa)}</div></div>
   <div class="rv-score" id="rvScore" aria-live="polite"></div>
   <div class="card rv-narr">${cardHead('In your words', 'Narrative')}<div id="rvNarr">${narrBlock(ev.Type, ev)}</div></div>
-  <div class="row"><span class="meta">${ev.Released ? 'The employee already sees this evaluation. Changes show right away.' : 'Saving never shows it to the employee. You release it separately.'}</span><span class="sp"></span>${ev.Released ? '' : '<button class="btn sec" name="Status" value="Draft">Save draft</button>'}<button class="btn" name="Status" value="Final">${ev.Released ? 'Save changes' : 'Finish evaluation'}</button></div>
+  <div class="row">${canDel ? delBtn('delEval', '', 'Delete evaluation') + '<span style="width:16px"></span>' : ''}<span class="meta">${ev.Released ? 'The employee already sees this evaluation. Changes show right away.' : 'Saving never shows it to the employee. You release it separately.'}</span><span class="sp"></span>${ev.Released ? '' : '<button class="btn sec" name="Status" value="Draft">Save draft</button>'}<button class="btn" name="Status" value="Final">${ev.Released ? 'Save changes' : 'Finish evaluation'}</button></div>
   </form>`;
 }
 function peerSection(ev, readOnly) {
   const peers = ev.Peers || [], subm = peers.filter(x => x.Status === 'Submitted');
-  const rows = peers.map(x => `<li><div class="grow"><b>${esc(x.Reviewer)}</b><span class="meta">${x.Status === 'Submitted' ? 'Answered ' + fd(x.SubmittedAt) : x.Status === 'Requested' ? 'Asked ' + fd(x.RequestedAt) : x.Status}</span></div>${pill(x.Status === 'Requested' ? 'Waiting' : x.Status, x.Status === 'Submitted' ? 'ok' : x.Status === 'Requested' ? 'warn' : '')}</li>`).join('');
+  ACT.withdrawPeer = async a => { if (!await confirmBox('Withdraw this request?', 'They won’t be asked for feedback anymore.', 'Withdraw', true)) return; await api('withdrawPeer', { peerId: a.dataset.id }); toast('Request withdrawn.'); route(); };
+  const rows = peers.map(x => `<li><div class="grow"><b>${esc(x.Reviewer)}</b><span class="meta">${x.Status === 'Submitted' ? 'Answered ' + fd(x.SubmittedAt) : x.Status === 'Requested' ? 'Asked ' + fd(x.RequestedAt) : x.Status === 'Closed' ? 'Withdrawn or closed' : x.Status}</span></div>${!readOnly && !ev.Released && x.Status === 'Requested' ? `<button class="link" type="button" data-act="withdrawPeer" data-id="${esc(x.PeerID)}">Withdraw</button>` : ''}${pill(x.Status === 'Requested' ? 'Waiting' : x.Status, x.Status === 'Submitted' ? 'ok' : x.Status === 'Requested' ? 'warn' : '')}</li>`).join('');
   return `<div class="card rv-peers">${cardHead(`Only you${ev.Released ? '' : ' and HR'} see names`, 'Peer feedback', !readOnly && !ev.Released ? addBtn('Ask peers', 'data-act="askPeers"') : '')}
     ${peers.length ? `<ul class="list">${rows}</ul>` : nothing('No peers asked yet', 'Ask two or three colleagues who work with them. Each gets a short form; their answers stay hidden from the employee until you release the evaluation, and then show without names.')}
     ${subm.length ? `<details class="rv-said"><summary>Read what peers said (${subm.length})</summary>${subm.map(x => `<div class="rv-quote"><b>${esc(x.Reviewer)}</b>${x.Strengths ? `<p><span>Strengths</span>${esc(x.Strengths)}</p>` : ''}${x.Improvements ? `<p><span>To improve</span>${esc(x.Improvements)}</p>` : ''}</div>`).join('')}</details>` : ''}</div>`;
@@ -7591,9 +7726,11 @@ ACT.openingEdit = a => {
     ${fld('Position', inp('Position', o.Position, 'text', 'required placeholder="e.g. Store Merchandiser"'))}${fld('Department', inp('Department', o.Department))}
     ${fld('Location / store', inp('Location', o.Location))}${fld('Headcount', inp('Headcount', o.Headcount || 1, 'number', 'min="1"'))}
     ${fld('Status', `<select name="Status">${opts(['Open', 'On hold', 'Filled', 'Cancelled'], o.Status || 'Open')}</select>`)}${fld('Opened', inp('OpenedDate', o.OpenedDate || todayISO(), 'date'))}</div>
-    ${fld('Notes', inp('Notes', o.Notes))}<input type="hidden" name="OpeningID" value="${esc(o.OpeningID || '')}">${mFoot('Save')}</form>`,
+    ${fld('Notes', inp('Notes', o.Notes))}<input type="hidden" name="OpeningID" value="${esc(o.OpeningID || '')}">${mFoot('Save', o.OpeningID ? delBtn('delOpening', `data-id="${esc(o.OpeningID)}"`) : '')}</form>`,
     async (d, b) => { await api('saveOpening', { opening: d }); closeModal(); burst(b); toast('Opening saved.'); route(); });
 };
+ACT.delCand = a => delThing('this applicant', 'deleteCandidate', { candId: a.dataset.id });
+ACT.delOpening = a => delThing('this opening', 'deleteOpening', { openingId: a.dataset.id });
 ACT.candEdit = a => {
   const c = (PIPE && PIPE.candidates.find(x => x.CandID === a.dataset.id)) || { OpeningID: new URLSearchParams(location.hash.split('?')[1] || '').get('op') || '' };
   formModal(`<div class="eyebrow">Applicant</div><h2 class="h2">${c.CandID ? esc(c.Name) : 'Add applicant'}</h2><form id="mForm" class="form"><div class="grid g2" style="gap:16px">
@@ -7602,7 +7739,7 @@ ACT.candEdit = a => {
     ${fld('Source', `<select name="Source">${opts(SOURCES, c.Source, '—')}</select>`)}${fld('Stage', `<select name="Stage">${opts(STAGES, c.Stage || 'Applied')}</select>`)}
     ${fld('Applied', inp('AppliedDate', c.AppliedDate || todayISO(), 'date'))}${fld('Rating', `<select name="Rating">${opts(['1', '2', '3', '4', '5'], String(c.Rating || ''), '—')}</select>`)}</div>
     ${fld('Résumé link', inp('ResumeURL', c.ResumeURL, 'url', 'placeholder="Drive link"'))}${fld('Notes', `<textarea name="Notes">${esc(c.Notes || '')}</textarea>`)}
-    <input type="hidden" name="CandID" value="${esc(c.CandID || '')}">${mFoot('Save', c.ResumeURL ? `<a class="btn sec sm" href="${esc(c.ResumeURL)}" target="_blank" rel="noopener">Open résumé</a>` : '')}</form>`,
+    <input type="hidden" name="CandID" value="${esc(c.CandID || '')}">${mFoot('Save', (c.CandID ? delBtn('delCand', `data-id="${esc(c.CandID)}"`) + ' ' : '') + (c.ResumeURL ? `<a class="btn sec sm" href="${esc(c.ResumeURL)}" target="_blank" rel="noopener">Open résumé</a>` : ''))}</form>`,
     async (d, b) => { if (!d.CandID) delete d.CandID; await api('saveCandidate', { candidate: d }); closeModal(); burst(b); toast('Applicant saved.'); route(); });
 };
 ACT.candMove = async a => {
@@ -7621,11 +7758,14 @@ ACT.candHire = async a => {
 /* =====================================================================
    CHECKLISTS (onboarding / offboarding)
    ===================================================================== */
+ACT.delTask = a => delThing('this task', 'deleteTask', { taskId: a.dataset.id });
 function taskTable(list, withName) {
   return tbl([].concat(withName ? [{ k: 'Name', l: 'Employee', f: (v, r) => `<a href="#/team/person/${esc(r.EmpID)}/checklist"><b>${esc(v)}</b></a><div class="meta">${esc(r.Type)}</div>` }] : [{ k: 'Type', l: 'Checklist', f: v => `<b>${esc(v)}</b>` }],
     [{ k: 'Item', l: 'Task', f: (v, r) => esc(v) + (r.Notes ? `<div class="meta">${esc(r.Notes)}</div>` : '') }, { k: 'Owner', l: 'Owner', f: v => pill(v, v === 'HR' ? 'info' : '') },
       { k: 'DueDate', l: 'Due', f: (v, r) => fd(v) + (r.Overdue ? ' ' + pill('Overdue') : '') },
-      { k: 'Status', l: '', f: (v, r) => v === 'Open' ? `<span class="nowrap"><button class="btn sm" data-act="taskDone" data-id="${esc(r.TaskID)}" data-s="Done">Done</button> <button class="link" data-act="taskDone" data-id="${esc(r.TaskID)}" data-s="N/A">N/A</button></span>` : pill(v) + (r.DoneDate ? `<div class="meta">${fdShort(r.DoneDate)}</div>` : '') }]), list);
+      { k: 'Status', l: '', f: (v, r) => (v === 'Open' ? `<span class="nowrap"><button class="btn sm" data-act="taskDone" data-id="${esc(r.TaskID)}" data-s="Done">Done</button> <button class="link" data-act="taskDone" data-id="${esc(r.TaskID)}" data-s="N/A">N/A</button></span>`
+        : pill(v) + `<div class="meta">${r.DoneDate ? fdShort(r.DoneDate) + ' · ' : ''}<button class="link" data-act="taskDone" data-id="${esc(r.TaskID)}" data-s="Open">Reopen</button></div>`)
+        + (isStaff() ? `<div>${delBtn('delTask', `data-id="${esc(r.TaskID)}"`)}</div>` : '') }]), list);
 }
 on(/^team\/checklists$/, async () => {
   hero('Team', 'Onboarding & offboarding');
@@ -7699,6 +7839,7 @@ on(/^team\/cases$/, async () => {
   <div class="card">${cardHead(`${open.length} active`, 'Cases', addBtn('Record an incident', 'data-act="caseEdit"'))}${caseTable(CASES, true)}</div>
   <div class="callout"><b>Due process (twin notice).</b> 1. Notice to Explain with the specific charge. 2. At least 5 calendar days for a written explanation. 3. Hearing or conference if the employee asks or facts are disputed. 4. Written decision. Attach signed copies via the file link.</div>`;
 });
+ACT.delCase = a => delThing('this case', 'deleteCase', { caseId: a.dataset.id });
 ACT.caseEdit = async a => {
   const c = CASES.find(x => x.CaseID === a.dataset.id) || { EmpID: a.dataset.emp || '', IncidentDate: todayISO() }, edit = !!c.CaseID;
   const ppl = (await people()).filter(p => p.Active || p.EmpID === c.EmpID);
@@ -7713,7 +7854,7 @@ ACT.caseEdit = async a => {
     <div class="grid g2" style="gap:16px">${fld('Decision', `<select name="Decision">${opts(DECISIONS, c.Decision, 'Not yet')}</select>`)}${fld('Decision date', inp('DecisionDate', c.DecisionDate, 'date'))}
     ${fld('Suspension days', inp('SuspensionDays', c.SuspensionDays, 'number', 'min="1"'))}${fld('File link', inp('FileURL', c.FileURL, 'url', 'placeholder="Drive folder with NTE, reply, decision"'))}</div>
     ${fld('Notes', inp('Notes', c.Notes))}${edit && c.Stage !== 'Closed' ? '<label class="check"><input type="checkbox" name="close" value="1"> Close this case</label>' : ''}
-    <input type="hidden" name="CaseID" value="${esc(c.CaseID || '')}">${mFoot(edit ? 'Save' : 'Record')}</form>`,
+    <input type="hidden" name="CaseID" value="${esc(c.CaseID || '')}">${mFoot(edit ? 'Save' : 'Record', edit ? delBtn('delCase', `data-id="${esc(c.CaseID)}"`) : '')}</form>`,
     async (d, b) => { if (d.close) d.Stage = 'Closed'; delete d.close; if (!d.CaseID) delete d.CaseID; if (edit && c.Stage === 'Closed') d.Stage = 'Closed'; await api('saveCase', { case: d }); closeModal(); burst(b); toast('Case saved.'); route(); });
 };
 
