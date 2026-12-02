@@ -319,6 +319,7 @@ var ACTIONS = {
   addHistory: A_(addHistory_, { role: 'Manager', write: true }),
   fixRole: A_(fixRole_, { role: 'HR', write: true }),
   report: A_(report_, { role: 'Training' }),
+  ceoReport: A_(ceoReport_, { role: 'Manager' }),
   home: A_(home_),
   forgotPassword: A_(forgotPassword_, { pub: true }),
   myTeam: A_(myTeam_),
@@ -3371,6 +3372,27 @@ function updateTask_(req, user) {
 // ===========================================================================
 // EMPLOYEE RECORDS WITH EXPIRY (clearances, medicals, contracts)
 // ===========================================================================
+
+/** One page for the CEO: store coverage, labor cost and compliance risk for a month. Nothing here is a new computation:
+    it reads the same numbers as the Store coverage, Labor cost and Expiring records reports. */
+function ceoReport_(req, user) {
+  var t = today_(), mo = /^\d{4}-\d{2}$/.test(req.month || '') ? req.month : t.slice(0, 7);
+  var from = mo + '-01', end = addDays_(addMonths_(from, 1), -1), asOf = end < t ? end : t;
+  var pm = addMonths_(from, -1), pend = addDays_(from, -1);
+  var labor = function (a, b) { var r = report_({ type: 'laborCost', from: a, to: b }, user).rows; return { rows: r, total: r2_(sum_(r, function (x) { return x.Total; })), gross: r2_(sum_(r, function (x) { return x.Gross; })), employer: r2_(sum_(r, function (x) { return x.Employer; })) }; };
+  var lc = labor(from, end), prev = labor(pm, pend);
+  var st = stores_({ date: asOf }), act = st.stores.filter(function (x) { return x.Active; });
+  var short = act.filter(function (x) { return x.Gap > 0; }).map(function (x) { return { StoreName: x.StoreName, Region: x.Region, Required: x.Required, Assigned: x.Assigned, Gap: x.Gap }; })
+    .sort(function (a, b) { return b.Gap - a.Gap || String(a.StoreName).localeCompare(String(b.StoreName)); });
+  var recs = docRecords_({ expiring: true }, user);
+  var cnt = function (k) { return recs.filter(function (r) { return r.State === k; }).length; };
+  return {
+    month: mo, from: from, to: end, asOf: asOf, today: t, company: S_('CompanyName') || 'Acacia Home Builders Corporation', preparedBy: user.name,
+    coverage: { stores: act.length, staffed: act.length - short.length, short: short, peopleShort: sum_(short, function (x) { return x.Gap; }), merchandisers: uniq_(st.roster.filter(function (r) { return !r.To || r.To >= asOf; }).map(function (r) { return r.EmpID; })).length },
+    labor: { total: lc.total, gross: lc.gross, employer: lc.employer, prevTotal: prev.total, prevMonth: pm.slice(0, 7), rows: lc.rows.sort(function (a, b) { return b.Total - a.Total; }).slice(0, 6), places: lc.rows.length },
+    records: { expired: cnt('Expired'), expiring: cnt('Expiring'), missing: cnt('Missing'), list: recs.slice(0, 8).map(function (r) { return { Name: r.Name, DocType: r.DocType, State: r.State, ExpiryDate: r.ExpiryDate || '' }; }), more: Math.max(0, recs.length - 8) }
+  };
+}
 
 function docRecords_(req, user) {
   var t = today_(), warn = addDays_(t, SN_('ExpiryWarningDays')), names = {};

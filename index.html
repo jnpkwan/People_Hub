@@ -1253,6 +1253,31 @@ html[data-theme=dark] .link.strong{background:transparent}
 .drop-t{display:flex;flex-direction:column;gap:4px;min-width:0}.drop-t b{font:700 16px/1.3 var(--mont);color:var(--carbon);overflow-wrap:anywhere}.drop-t small{font-size:13px;color:var(--muted)}
 .drop-cur{position:relative;z-index:1;font:600 13px var(--mont);color:var(--blue);margin-top:2px}
 html[data-theme=dark] .drop{background:#1e2738;border-color:#33415e}html[data-theme=dark] .drop-t b{color:#ededed}
+.ceo-cta{display:flex;align-items:center;gap:18px;padding:22px 26px;margin-bottom:24px;border-radius:20px;background:linear-gradient(120deg,var(--navy,#14213d),#1B4DA0);color:#fff;text-decoration:none!important;box-shadow:0 18px 40px -24px #1B4DA0;transition:transform .3s var(--ease),box-shadow .3s var(--ease)}
+.ceo-cta:hover{transform:translateY(-3px);box-shadow:0 24px 48px -24px #1B4DA0}
+.ceo-cta-i{flex:none;width:52px;height:52px;border-radius:14px;display:flex;align-items:center;justify-content:center;background:rgba(171,222,186,.18);color:#ABDEBA}.ceo-cta-i svg{width:26px;height:26px}
+.ceo-cta>span:nth-child(2){flex:1;display:flex;flex-direction:column;gap:4px}.ceo-cta b{font:800 20px/1.2 var(--mont)}.ceo-cta small{font-size:14px;color:#c9d8f2}
+.ceo-cta>i{flex:none;width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#22A749;transition:transform .3s var(--ease)}.ceo-cta>i svg{width:20px;height:20px}
+.ceo-cta:hover>i{transform:translateX(4px)}
+.ceo-bar{align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:20px}.ceo-mo{display:flex;align-items:center;gap:10px;font:700 12px var(--mont);letter-spacing:.16em;text-transform:uppercase;color:var(--g700)}.ceo-mo select{min-height:48px;min-width:200px}
+.ceo-paper{background:#fff;border-radius:6px;box-shadow:0 30px 60px -30px rgba(20,33,61,.35),0 0 0 1px rgba(20,33,61,.06);max-width:8.5in;margin:0 auto;padding:.6in .65in}
+.ceo{color:#14213d;font:14px/1.55 'Open Sans',var(--os),sans-serif}
+.ceo-h{display:flex;align-items:center;gap:14px;padding-bottom:18px;border-bottom:3px solid #14213d}
+.ceo-h img{width:52px;height:auto}.ceo-h div{flex:1;display:flex;flex-direction:column}.ceo-h b{font:800 13px/1.3 var(--mont);letter-spacing:.14em;text-transform:uppercase;color:#1A713E}
+.ceo-h span{font:800 30px/1.15 var(--mont);color:#1B4DA0;letter-spacing:-.01em}.ceo-h em{font:600 16px/1.3 var(--mont);font-style:normal;color:#14213d;margin-top:2px}.ceo-bar .btn{white-space:nowrap;min-height:52px}.ceo-bar .btn svg{width:20px;height:20px;flex:none}
+.ceo-h small{text-align:right;font-size:12px;color:#5F6B7A;line-height:1.4}
+.ceo-s{display:grid;grid-template-columns:190px 1fr;gap:28px;padding:22px 0;border-bottom:1px solid #dfe3ea;break-inside:avoid}
+.ceo-k span{display:block;font:700 11px var(--mont);letter-spacing:.18em;text-transform:uppercase;color:#1A713E}
+.ceo-k b{display:block;font:800 40px/1.05 var(--mont);color:#14213d;margin-top:8px;letter-spacing:-.02em;overflow-wrap:anywhere}.ceo-k b small{font-size:22px;color:#8a94a6}.ceo-k b.bad{color:#A52A24}
+.ceo-k em{display:block;font-style:normal;font-size:13px;color:#5F6B7A;margin-top:4px}
+.ceo-b p{margin:0 0 10px}.ceo-b table{width:100%;border-collapse:collapse;font-size:13px}
+.ceo-b th{text-align:left;font:700 10.5px var(--mont);letter-spacing:.12em;text-transform:uppercase;color:#5F6B7A;padding:6px 8px;border-bottom:1.5px solid #14213d}
+.ceo-b td{padding:6px 8px;border-bottom:1px solid #eef0f4}.ceo-b .n{text-align:right;font-variant-numeric:tabular-nums}
+.ceo-more{font-size:12px;color:#5F6B7A;margin:6px 0 0!important}
+.ceo-f{padding-top:14px;font:600 10.5px var(--mont);letter-spacing:.16em;text-transform:uppercase;color:#8a94a6;text-align:center}
+@media (max-width:700px){.ceo-paper{padding:24px 18px}.ceo-s{grid-template-columns:1fr;gap:12px}.ceo-h span{font-size:24px}.ceo-cta{padding:18px}}
+@media print{.ceo{font-size:12.5px}.ceo-s{padding:16px 0}.ceo-k b{font-size:34px}}
+html[data-theme=dark] .ceo-paper{background:#fff}
 @media (prefers-reduced-motion:reduce){.btn,.link,.add,.back-btn,.btn::after,.btn svg,.link svg{transition:none!important;animation:none!important}.btn:hover,.link:hover{transform:none}}
 </style>
 </head>
@@ -1679,6 +1704,7 @@ var ACTIONS = {
   addHistory: A_(addHistory_, { role: 'Manager', write: true }),
   fixRole: A_(fixRole_, { role: 'HR', write: true }),
   report: A_(report_, { role: 'Training' }),
+  ceoReport: A_(ceoReport_, { role: 'Manager' }),
   home: A_(home_),
   forgotPassword: A_(forgotPassword_, { pub: true }),
   myTeam: A_(myTeam_),
@@ -4732,6 +4758,27 @@ function updateTask_(req, user) {
 // EMPLOYEE RECORDS WITH EXPIRY (clearances, medicals, contracts)
 // ===========================================================================
 
+/** One page for the CEO: store coverage, labor cost and compliance risk for a month. Nothing here is a new computation:
+    it reads the same numbers as the Store coverage, Labor cost and Expiring records reports. */
+function ceoReport_(req, user) {
+  var t = today_(), mo = /^\d{4}-\d{2}$/.test(req.month || '') ? req.month : t.slice(0, 7);
+  var from = mo + '-01', end = addDays_(addMonths_(from, 1), -1), asOf = end < t ? end : t;
+  var pm = addMonths_(from, -1), pend = addDays_(from, -1);
+  var labor = function (a, b) { var r = report_({ type: 'laborCost', from: a, to: b }, user).rows; return { rows: r, total: r2_(sum_(r, function (x) { return x.Total; })), gross: r2_(sum_(r, function (x) { return x.Gross; })), employer: r2_(sum_(r, function (x) { return x.Employer; })) }; };
+  var lc = labor(from, end), prev = labor(pm, pend);
+  var st = stores_({ date: asOf }), act = st.stores.filter(function (x) { return x.Active; });
+  var short = act.filter(function (x) { return x.Gap > 0; }).map(function (x) { return { StoreName: x.StoreName, Region: x.Region, Required: x.Required, Assigned: x.Assigned, Gap: x.Gap }; })
+    .sort(function (a, b) { return b.Gap - a.Gap || String(a.StoreName).localeCompare(String(b.StoreName)); });
+  var recs = docRecords_({ expiring: true }, user);
+  var cnt = function (k) { return recs.filter(function (r) { return r.State === k; }).length; };
+  return {
+    month: mo, from: from, to: end, asOf: asOf, today: t, company: S_('CompanyName') || 'Acacia Home Builders Corporation', preparedBy: user.name,
+    coverage: { stores: act.length, staffed: act.length - short.length, short: short, peopleShort: sum_(short, function (x) { return x.Gap; }), merchandisers: uniq_(st.roster.filter(function (r) { return !r.To || r.To >= asOf; }).map(function (r) { return r.EmpID; })).length },
+    labor: { total: lc.total, gross: lc.gross, employer: lc.employer, prevTotal: prev.total, prevMonth: pm.slice(0, 7), rows: lc.rows.sort(function (a, b) { return b.Total - a.Total; }).slice(0, 6), places: lc.rows.length },
+    records: { expired: cnt('Expired'), expiring: cnt('Expiring'), missing: cnt('Missing'), list: recs.slice(0, 8).map(function (r) { return { Name: r.Name, DocType: r.DocType, State: r.State, ExpiryDate: r.ExpiryDate || '' }; }), more: Math.max(0, recs.length - 8) }
+  };
+}
+
 function docRecords_(req, user) {
   var t = today_(), warn = addDays_(t, SN_('ExpiryWarningDays')), names = {};
   people_().forEach(function (e) { names[e.EmpID] = name_(e); });
@@ -7204,6 +7251,39 @@ function coeHTML(c) {
     <p>Issued this ${fd(c.today)} in ${esc(city)}, Philippines.</p>
     <div class="coe-sign"><div class="coe-line"></div><b>${esc(c.signatory)}</b><span>${esc(c.signatoryPosition)}</span></div></div>`;
 }
+/* ===================== CEO People Report (one page) ===================== */
+const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
+function ceoHTML(d) {
+  const mo = new Date(d.from + 'T00:00:00').toLocaleDateString('en-PH', { month: 'long', year: 'numeric' }), cv = d.coverage, lb = d.labor, rc = d.records;
+  const prevName = new Date(lb.prevMonth + '-01T00:00:00').toLocaleDateString('en-PH', { month: 'long' });
+  const delta = lb.prevTotal ? Math.round((lb.total - lb.prevTotal) / lb.prevTotal * 1000) / 10 : null;
+  const risk = rc.expired + rc.missing;
+  return `<article class="ceo">
+  <header class="ceo-h"><img alt="" src="${TREE}"><div><b>${esc(d.company)}</b><span>People Report</span><em>${esc(mo)}</em></div><small>Prepared ${ldt(d.today)}<br>by ${esc(d.preparedBy)}</small></header>
+  <section class="ceo-s"><div class="ceo-k"><span>Store coverage</span><b>${cv.staffed}<small>/${cv.stores}</small></b><em>stores fully staffed</em></div>
+    <div class="ceo-b"><p>${cv.short.length ? `${cv.short.length} store${cv.short.length === 1 ? ' is' : 's are'} short by ${cv.peopleShort} merchandiser${cv.peopleShort === 1 ? '' : 's'}. An unstaffed store isn’t selling our lines.` : 'Every active store has the merchandisers it needs.'} ${cv.merchandisers} people are assigned to stores as of ${ldt(d.asOf)}.</p>
+    ${cv.short.length ? `<table><thead><tr><th>Short store</th><th>Region</th><th class="n">Needed</th><th class="n">Assigned</th></tr></thead><tbody>${cv.short.slice(0, 6).map(x => `<tr><td>${esc(x.StoreName)}</td><td>${esc(x.Region || '—')}</td><td class="n">${x.Required}</td><td class="n">${x.Assigned}</td></tr>`).join('')}</tbody></table>${cv.short.length > 6 ? `<p class="ceo-more">and ${cv.short.length - 6} more</p>` : ''}` : ''}</div></section>
+  <section class="ceo-s"><div class="ceo-k"><span>Labor cost</span><b>${lb.total ? money(lb.total) : '—'}</b><em>${lb.total ? (delta === null ? 'first month on record' : `${delta > 0 ? '+' : ''}${delta}% vs ${esc(prevName)}`) : 'no finalized payroll yet'}</em></div>
+    <div class="ceo-b">${lb.total ? `<p>Gross pay ${money(lb.gross)} plus employer contributions ${money(lb.employer)}, from finalized payroll for ${esc(mo)}.</p>
+    <table><thead><tr><th>Biggest costs</th><th class="n">People</th><th class="n">Total</th><th class="n">Share</th></tr></thead><tbody>${lb.rows.map(x => `<tr><td>${esc(x.Name)}</td><td class="n">${x.Headcount}</td><td class="n">${money(x.Total)}</td><td class="n">${pct(x.Total, lb.total)}%</td></tr>`).join('')}</tbody></table>`
+      : `<p>This fills in once payroll for ${esc(mo)} is finalized in People Hub.</p>`}</div></section>
+  <section class="ceo-s"><div class="ceo-k"><span>Compliance risk</span><b class="${risk ? 'bad' : ''}">${risk}</b><em>expired or missing</em></div>
+    <div class="ceo-b"><p>${rc.expired} expired, ${rc.missing} missing, ${rc.expiring} expiring within 30 days. Stores can refuse entry without valid clearances and health cards.</p>
+    ${rc.list.length ? `<table><thead><tr><th>Person</th><th>Document</th><th>Status</th></tr></thead><tbody>${rc.list.map(x => `<tr><td>${esc(x.Name)}</td><td>${esc(x.DocType)}</td><td>${esc(x.State)}${x.ExpiryDate ? ' · ' + ldt(x.ExpiryDate) : ''}</td></tr>`).join('')}</tbody></table>${rc.more ? `<p class="ceo-more">and ${rc.more} more</p>` : ''}` : ''}</div></section>
+  <footer class="ceo-f">Confidential · ${esc(d.company)} · Human Resources</footer></article>`;
+}
+on(/^team\/ceo-report(?:\/(\d{4}-\d{2}))?$/, async m => {
+  const t = todayISO(), last = addDays(t.slice(0, 8) + '01', -1).slice(0, 7), mo = m || last;
+  hero('Reports', 'Monthly People Report', 'One page for the CEO and stockholders.');
+  const d = await api('ceoReport', { month: mo });
+  const months = Array.from({ length: 12 }, (_, i) => { const x = new Date(t.slice(0, 8) + '01T00:00:00'); x.setMonth(x.getMonth() - i); return x.toISOString().slice(0, 7); });
+  ACT.ceoPrint = () => printHTML(ceoHTML(d));
+  after(() => { const sel = $('#ceoMo'); if (sel) sel.onchange = () => { location.hash = '#/team/ceo-report/' + sel.value; }; });
+  return `<div class="row ceo-bar">${backBtn('#/team/reports', 'Reports')}<span class="sp"></span>
+    <label class="ceo-mo"><span>Month</span><select id="ceoMo" class="input">${months.map(x => `<option value="${x}" ${x === mo ? 'selected' : ''}>${new Date(x + '-01T00:00:00').toLocaleDateString('en-PH', { month: 'long', year: 'numeric' })}</option>`).join('')}</select></label>
+    <button class="btn" data-act="ceoPrint">${I('<path d="M6 9V3h12v6M6 18H4v-7h16v7h-2M8 14h8v7H8z"/>')}Print or save PDF</button></div>
+  <div class="ceo-paper">${ceoHTML(d)}</div>`;
+});
 /* ===================== 201 file ===================== */
 function file201Card(f, empId) {
   const st = i => i.State === 'On file' ? `<span class="f201-ok">${I('<path d="M20 6 9 17l-5-5"/>')}</span>` : `<span class="f201-no">${i.State === 'Expired' ? '!' : ''}</span>`;
@@ -7937,7 +8017,7 @@ const REPORTS = [
   ['Stores and cost', 'store', [
     ['roster', 'Store coverage', 'Required headcount, who’s assigned, and the gap per store.', 'HR', ''],
     ['merchandisers', 'Agency merchandisers', 'Every merchandiser with agency, store, region and coordinator.', 'HR', ''],
-    ['laborCost', 'Labor cost per store', 'Gross pay plus employer contributions from finalized payroll, split by rostered days.', 'Manager', 'range']]],
+    ['laborCost', 'Labor cost per store', 'Gross pay plus employer contributions from finalized payroll, split evenly across each person’s stores.', 'Manager', 'range']]],
   ['Leave and time', 'leave', [
     ['leaveBalances', 'Leave balances', 'Carried in, earned, used, pending and available days per person, as of today.', 'HR', ''],
     ['leaveRequests', 'Leave requests', 'Every request overlapping the period, with status and decision.', 'HR', 'range'],
@@ -7947,7 +8027,6 @@ const REPORTS = [
     ['reviews', 'Performance evaluations', 'Scores, ratings and recommendations for evaluations dated in the period.', 'Manager', 'range']]],
   ['Records and compliance', 'records', [
     ['expiring', 'Expiring records', 'Clearances, medicals and contracts that are expired, expiring or missing.', 'HR', ''],
-    ['checklists', 'Open onboarding tasks', 'Open onboarding and offboarding tasks, with owner and due date.', 'HR', ''],
     ['cases', 'Incidents and discipline', 'Every case with NTE, explanation, hearing and decision dates.', 'Manager', ''],
     ['changes', 'Profile change log', 'Who changed which detail, when, and what it was before.', 'Manager', '']]]];
 const DL = I('<path d="M12 4v11M7 10l5 5 5-5"/><path d="M5 20h14"/>');
@@ -7972,7 +8051,8 @@ on(/^team\/reports$/, async () => {
       ${r[0] === 'directory' ? '<label class="check rp-opt"><input type="checkbox" name="includeSeparated" value="1"> Include people who have left</label>' : ''}</div>
       <span class="rp-scope">${r[4] === 'range' ? '<span class="rp-range"></span>' : 'As of today'}</span>
       <button class="btn sec sm rp-dl" data-act="runRep" data-type="${r[0]}" ${r[4] === 'range' ? 'data-range="1"' : ''} aria-label="Download ${esc(r[1])}">${DL}<span>Excel</span></button></li>`;
-  return `<div class="card lead rp-period"><div><div class="eyebrow">Period</div><p class="meta" style="margin:4px 0 0">Used by the reports marked with dates. The rest are a snapshot of today.</p></div>
+  return `${isStaff('Manager') ? `<a class="ceo-cta" href="#/team/ceo-report"><span class="ceo-cta-i" aria-hidden="true">${I('<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/>')}</span><span><b>Monthly People Report</b><small>One page for the CEO and stockholders: store coverage, labor cost and compliance risk. Print it or save as PDF.</small></span><i aria-hidden="true">${I('<path d="M5 12h14M13 6l6 6-6 6"/>')}</i></a>` : ''}
+    <div class="card lead rp-period"><div><div class="eyebrow">Period</div><p class="meta" style="margin:4px 0 0">Used by the reports marked with dates. The rest are a snapshot of today.</p></div>
       <div class="rp-ctl"><div class="rp-seg">${[['month', 'This month'], ['last', 'Last month'], ['quarter', 'This quarter'], ['year', 'This year']].map((p, i) => `<button type="button" class="${i === 0 ? 'on' : ''}" data-act="rpPre" data-p="${p[0]}">${p[1]}</button>`).join('')}</div>
       <div class="rp-dates"><input class="input" type="date" id="rpFrom" value="${PRE.month[0]}" aria-label="From"><span>to</span><input class="input" type="date" id="rpTo" value="${t}" aria-label="To"></div></div></div>
     <div class="rp-groups">${groups.map(g => `<section class="rp-group"><header><span class="rp-ic">${ICON[g[1]] || ICON.reports || ''}</span><h2 class="h3">${g[0]}</h2></header><ul class="list rp-list">${g[2].map(row).join('')}</ul></section>`).join('')}
