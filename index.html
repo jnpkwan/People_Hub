@@ -4036,7 +4036,8 @@ function inbox_(req, user) {
     act.forEach(function (e) {
       try { balances_(e, t).forEach(function (b) {
         if (!b.RequiresBalance || !b.Eligible) return;
-        if (b.Available < 0 || b.Available - b.Pending < 0) over.push(nm[e.EmpID] + ' · ' + b.Code + ' ' + r2_(b.Available - b.Pending) + (b.Pending ? ' after pending' : ''));
+        // Available is already the balance minus pending requests.
+        if (b.Available < 0) over.push(nm[e.EmpID] + ' · ' + b.Code + ' ' + r2_(b.Available) + (b.Pending ? ' after pending' : ''));
         else if (b.Available <= low && (b.Used > 0 || b.Pending > 0)) near.push(nm[e.EmpID] + ' · ' + b.Code + ' ' + r2_(b.Available) + ' left');
       }); } catch (x) { }
     });
