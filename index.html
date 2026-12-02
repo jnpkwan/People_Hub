@@ -999,6 +999,7 @@ html[data-theme=dark] .nav a:hover{background:rgba(34,167,73,.18)}
 .pt thead th,.pt thead td{transform:translateY(var(--pty,0px));will-change:transform}
 .pt thead th,.pt thead td{background:var(--surface)}.pt thead .pt-sum td{background:var(--mist)}
 .ye td{vertical-align:middle}
+.dec-days{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.dec-day input{position:absolute;opacity:0}.dec-day span{display:block;padding:8px 12px;border-radius:999px;border:1.5px solid var(--silver);font:600 13px var(--mont);color:var(--muted);cursor:pointer;transition:background .2s,border-color .2s,color .2s}.dec-day input:checked+span{background:var(--g50);border-color:var(--green);color:var(--g800)}.dec-day input:not(:checked)+span{text-decoration:line-through;opacity:.65;background:transparent;border-color:var(--silver);color:var(--muted)}.dec-day input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
 .field[hidden]{display:none!important}
 .callout.ep-open{background:var(--g50)}.card .callout.ep-open,.card .callout.w{margin-top:14px}
 .pt thead .pt-p{z-index:4}
@@ -1391,6 +1392,7 @@ var ACTIONS = {
   saveEvalPeriod: A_(saveEvalPeriod_, { role: 'Admin', write: true }),
   openEval: A_(openEval_, { role: 'HR', write: true }),
   logAbsence: A_(logAbsence_, { write: true }),
+  leaveDates: A_(requestDates_),
   deleteAbsence: A_(deleteAbsence_, { write: true }),
   evalOpenings: A_(evalOpenings_, { role: 'HR' }),
   saveYearEnd: A_(saveYearEnd_, { role: 'Manager', write: true }),
@@ -2397,6 +2399,39 @@ function canDecideLeave_(user, e) {
 function decidable_(user) {
   return memo_('decide:' + user.empId, function () { var m = {}; people_().forEach(function (p) { if (canDecideLeave_(user, p)) m[p.EmpID] = 1; }); return m; });
 }
+/** The working days in a request, for approving some of them. */
+function workDates_(e, s, en) { var wd = workdays_(e), hol = holidays_(); return dayList_(s, en || s).filter(function (d) { return wd[dow_(d)] && !hol[d]; }); }
+function requestDates_(req, user) {
+  var r = rows_('LeaveRequests').filter(function (x) { return x.ReqID === req.reqId; })[0];
+  if (!r) fail_('Request not found.');
+  var e = emp_(r.EmpID);
+  if (!canDecideLeave_(user, e)) fail_('You don’t have access to that.');
+  return { dates: yes_(r.HalfDay) ? [r.StartDate] : workDates_(e, r.StartDate, r.EndDate), halfDay: yes_(r.HalfDay) };
+}
+/** Approve only the ticked days. The request is split: each unbroken run of days becomes its own row, approved or rejected. */
+function approveSome_(r, e, req, user) {
+  var all = workDates_(e, r.StartDate, r.EndDate), pick = {}; req.days.forEach(function (x) { pick[x] = 1; });
+  var sel = all.filter(function (x) { return pick[x]; }), note = String(req.note || '').trim();
+  if (!sel.length) fail_('Tick at least one day, or reject the request.');
+  if (sel.length === all.length) return null; // every day ticked: a plain approval
+  if (!note) fail_('Add a note saying why the other days aren’t approved.');
+  var b = balances_(e, today_()).filter(function (x) { return x.Code === r.LeaveCode; })[0];
+  if (b && b.RequiresBalance && sel.length > b.Balance) fail_('Balance is only ' + b.Balance + ' day(s). Approve fewer days, or add a LeaveAdjustment first.');
+  var runs = [];
+  all.forEach(function (x) { var on = !!pick[x], last = runs[runs.length - 1]; if (last && last.on === on) last.days.push(x); else runs.push({ on: on, days: [x] }); });
+  var at = now_(), rows = runs.map(function (u) {
+    return { StartDate: u.days[0], EndDate: u.days[u.days.length - 1], Days: u.days.length, Status: u.on ? 'Approved' : 'Rejected', DecidedBy: user.empId, DecidedAt: at,
+      DecisionNote: (u.on ? 'Approved ' + sel.length + ' of ' + all.length + ' days. ' : 'Not approved. ') + note };
+  });
+  update_('LeaveRequests', r, rows[0]);
+  append_('LeaveRequests', rows.slice(1).map(function (x) { return Object.assign({ ReqID: id_('LV'), EmpID: r.EmpID, LeaveCode: r.LeaveCode, HalfDay: 'N', Reason: r.Reason, FiledAt: r.FiledAt }, x); }));
+  var tn = {}; leaveTypes_().forEach(function (x) { tn[x.Code] = x.Name; });
+  var span = function (u) { return u.days[0] + (u.days.length > 1 ? ' to ' + u.days[u.days.length - 1] : ''); };
+  var mail = notify_(e, 'Your ' + (tn[r.LeaveCode] || 'leave') + ' was partly approved',
+    'Hi ' + e.FirstName + ',<br><br>' + user.name + ' approved <b>' + sel.length + ' of ' + all.length + ' days</b> of your ' + (tn[r.LeaveCode] || 'leave') + ' request.<br>Approved: ' +
+    runs.filter(function (u) { return u.on; }).map(span).join(', ') + '<br>Not approved: ' + runs.filter(function (u) { return !u.on; }).map(span).join(', ') + '<br>Note: ' + note.replace(/</g, '&lt;'));
+  return { emailed: mail, approved: sel.length, of: all.length };
+}
 function leaveQueue_(req, user) {
   var t = today_(), since = addDays_(t, -60), cache = {}, hr = isStaff_(user);
   var mine = {}; people_().forEach(function (p) { if (p.SupervisorID === user.empId) mine[p.EmpID] = 1; });
@@ -2432,9 +2467,10 @@ function decideLeave_(req, user) {
   var reqEmp = emp_(r.EmpID), can = canDecideLeave_(user, reqEmp);
   if (!can) fail_(r.EmpID === user.empId ? 'Someone else has to decide your own leave.' : ROLE_RANK[role_(reqEmp)] >= ROLE_RANK.Manager && isStaff_(user)
     ? 'A Manager’s or Admin’s leave is decided by another Manager or Admin.' : 'Only HR or this person’s supervisor can decide this leave.');
+  if (d === 'Approved' && Array.isArray(req.days) && !yes_(r.HalfDay)) { var part = approveSome_(r, reqEmp, req, user); if (part) return part; }
   if (d === 'Approved') {
     var b = balances_(emp_(r.EmpID), today_()).filter(function (x) { return x.Code === r.LeaveCode; })[0];
-    if (b && b.RequiresBalance && num_(r.Days, 0) > b.Balance) fail_('Balance is only ' + b.Balance + ' day(s). Reject it, or add a LeaveAdjustment first.');
+    if (b && b.RequiresBalance && num_(r.Days, 0) > b.Balance) fail_('Balance is only ' + b.Balance + ' day(s). Approve some days, reject it, or add a LeaveAdjustment first.');
   }
   if (d === 'Rejected' && !String(req.note || '').trim()) fail_('Add a reason when rejecting.');
   var note = String(req.note || '').trim();
@@ -6239,10 +6275,21 @@ function decidedTable(rows) {
 }
 ACT.decide = async a => {
   const d = a.dataset.d;
+  // Approving a request of several days: the approver can untick days; those are rejected with the note.
+  const dates = d === 'Approved' ? await api('leaveDates', { reqId: a.dataset.id }).then(x => x.halfDay ? [] : x.dates).catch(() => []) : [];
+  const dayLbl = x => new Date(x + 'T00:00:00').toLocaleDateString('en-PH', { weekday: 'short', month: 'short', day: 'numeric' });
   modal(`<div class="eyebrow">${d === 'Approved' ? 'Approve' : d === 'Rejected' ? 'Reject' : 'Cancel approved leave'}</div><h2 class="h2">${d === 'Approved' ? 'Approve this leave?' : d === 'Rejected' ? 'Reject this leave?' : 'Cancel this leave?'}</h2>
-    <form class="form" id="decForm"><label class="field"><span>Note to employee${d === 'Rejected' ? '' : ' (optional)'}</span><textarea name="note" ${d === 'Rejected' ? 'required' : ''}></textarea></label>
+    <form class="form" id="decForm">${dates.length > 1 ? `<div class="field"><span>Days to approve · <b id="decCount">${dates.length} of ${dates.length}</b></span>
+      <div class="dec-days">${dates.map(x => `<label class="dec-day"><input type="checkbox" name="day" value="${x}" checked><span>${dayLbl(x)}</span></label>`).join('')}</div>
+      <p class="meta" id="decHint" hidden>Unticked days are rejected. Say why in the note.</p></div>` : ''}
+    <label class="field"><span id="decNoteL">Note to employee${d === 'Rejected' ? '' : ' (optional)'}</span><textarea name="note" ${d === 'Rejected' ? 'required' : ''}></textarea></label>
     <div class="row"><span class="sp"></span><button type="button" class="btn sec" onclick="closeModal()">Back</button><button class="btn ${d === 'Approved' ? '' : 'danger'}">${d === 'Approved' ? 'Approve' : d === 'Rejected' ? 'Reject' : 'Cancel leave'}</button></div></form>`);
-  $('#decForm').onsubmit = async ev => { ev.preventDefault(); const b = ev.submitter; b.disabled = true; try { const r = await api('decideLeave', { reqId: a.dataset.id, decision: d, note: ev.target.note.value }); if (d === 'Approved') burst(b); closeModal(); toast((d === 'Approved' ? 'Approved.' : d === 'Rejected' ? 'Rejected.' : 'Cancelled.') + (r && r.emailed === 'sent' ? ' Employee emailed.' : '')); route(); } catch (e) { b.disabled = false; fail(e); } };
+  const f0 = $('#decForm'), boxes = () => [...f0.querySelectorAll('input[name=day]')];
+  f0.addEventListener('change', () => { const on = boxes().filter(x => x.checked).length, some = on < dates.length; if (!$('#decCount')) return;
+    $('#decCount').textContent = `${on} of ${dates.length}`; $('#decHint').hidden = !some; f0.note.required = some; $('#decNoteL').textContent = some ? 'Why the other days aren’t approved' : 'Note to employee (optional)'; f0.querySelector('button.btn:not(.sec)').textContent = some ? `Approve ${on} day${on === 1 ? '' : 's'}` : 'Approve'; });
+  $('#decForm').onsubmit = async ev => { ev.preventDefault(); const b = ev.submitter; b.disabled = true; try { const picked = boxes().filter(x => x.checked).map(x => x.value);
+    if (dates.length > 1 && !picked.length) { b.disabled = false; return toast('Tick at least one day, or reject the request.', true); }
+    const r = await api('decideLeave', Object.assign({ reqId: a.dataset.id, decision: d, note: ev.target.note.value }, picked.length && picked.length < dates.length ? { days: picked } : {})); if (d === 'Approved') burst(b); closeModal(); toast((r && r.of ? `Approved ${r.approved} of ${r.of} days; the rest rejected.` : d === 'Approved' ? 'Approved.' : d === 'Rejected' ? 'Rejected.' : 'Cancelled.') + (r && r.emailed === 'sent' ? ' Employee emailed.' : '')); route(); } catch (e) { b.disabled = false; fail(e); } };
 };
 
 /* ----- Attendance upload ----- */
