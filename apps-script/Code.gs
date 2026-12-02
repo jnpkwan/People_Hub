@@ -348,7 +348,7 @@ function tbl_(name) {
     var o = { _row: r + 1, _raw: vals[r] }, any = false;
     for (var c = 0; c < headers.length; c++) {
       var h = headers[c];
-      if (!h) continue;
+      if (!h || headers.indexOf(h) !== c) continue; // a repeated header never overwrites the first column of that name
       var v = (disp && (TIME_COLS[h] || name === 'Settings')) ? disp[r][c] : vals[r][c];
       v = norm_(h, v);
       if (v !== '') any = true;
