@@ -1298,8 +1298,8 @@ var FAST = false, TAB_TTL = 300, TAB_CHUNK = 90000, TAB_MAX = 20, NO_TAB_CACHE =
 var SCHEMA = {
   Employees: ['EmpID', 'FirstName', 'MiddleName', 'LastName', 'Sex', 'Email', 'Mobile', 'Birthdate', 'Address',
     'EmploymentStatus', 'HireDate', 'RegularizationDate', 'SeparationDate', 'SeparationReason', 'SupervisorID',
-    'PortalRole', 'WorkDays', 'ShiftStart', 'ShiftEnd', 'TIN', 'SSS', 'PhilHealth', 'PagIBIG', 'BankName',
-    'BankAccount', 'EmergencyContact', 'EmergencyPhone', 'DriveFolderURL', 'Notes', 'PasswordHash', 'PasswordSalt', 'MustChangePassword'],
+    'PortalRole', 'WorkDays', 'ShiftStart', 'ShiftEnd', 'TIN', 'SSS', 'PhilHealth', 'PagIBIG',
+    'EmergencyContact', 'EmergencyPhone', 'DriveFolderURL', 'Notes', 'PasswordHash', 'PasswordSalt', 'MustChangePassword'],
   History: ['EmpID', 'EffectiveDate', 'Position', 'Level', 'Department', 'Location', 'PayType', 'BasicRate', 'Allowance', 'Reason', 'Notes'],
   LeaveTypes: ['Code', 'Name', 'Paid', 'RequiresBalance', 'AccrualPerMonth', 'AnnualGrant', 'EligibleFrom', 'CarryoverMax', 'ForSex', 'Notes'],
   LeaveRequests: ['ReqID', 'EmpID', 'LeaveCode', 'StartDate', 'EndDate', 'HalfDay', 'Days', 'Reason', 'Status', 'FiledAt', 'DecidedBy', 'DecidedAt', 'DecisionNote', 'HalfDayPart', 'MedCert', 'MedCertFile'],
@@ -1342,7 +1342,7 @@ var SCHEMA = {
 
 // Columns kept as plain text so Sheets never turns "0012" into 12, an SSS number into 1.2E+10, or "08:00" into a time.
 var TEXT_COLS = { ModuleID: 1, ParentID: 1, RecID: 1, PersonID: 1, TrainerID: 1, MerchID: 1, CoordinatorID: 1, StoreCode: 1, RosterID: 1, TaskID: 1, DocID: 1, OpeningID: 1, CandID: 1, CaseID: 1, Days: 1, Number: 1, EmpID: 1, ReqID: 1, RunID: 1, EvalID: 1, ItemID: 1, CourseID: 1, Code: 1, LeaveCode: 1, SupervisorID: 1,
-  TIN: 1, SSS: 1, PhilHealth: 1, PagIBIG: 1, BankAccount: 1, Mobile: 1, EmergencyPhone: 1, TimeIn: 1, TimeOut: 1,
+  TIN: 1, SSS: 1, PhilHealth: 1, PagIBIG: 1, Mobile: 1, EmergencyPhone: 1, TimeIn: 1, TimeOut: 1,
   ShiftStart: 1, ShiftEnd: 1, WorkDays: 1, PasswordHash: 1, PasswordSalt: 1, Lines: 1, Thumb: 1, Photo: 1 };
 var TIME_COLS = { TimeIn: 1, TimeOut: 1, ShiftStart: 1, ShiftEnd: 1 };
 
@@ -1720,8 +1720,9 @@ function scopeTab_(name, c) {
     switch (name) {
       case 'Employees':
         o.PasswordHash = o.PasswordHash ? 'set' : ''; o.PasswordSalt = '';
+        delete o.BankName; delete o.BankAccount; // bank details are kept outside the system, even if old columns remain in the Sheet
         if (r >= 4) return out.push(o);
-        if (r >= 2 || id === c.me) return out.push(blankCols_(o, id === c.me ? [] : ['BankName', 'BankAccount']));
+        if (r >= 2 || id === c.me) return out.push(o);
         if (c.down[id]) { blankCols_(o, TEAM_HIDE); o.DriveFolderURL = o.DriveFolderURL ? 'set' : ''; return out.push(o); }
         var d = keepCols_(o, DIR_COLS); d.PasswordHash = o.PasswordHash; return out.push(d);
       case 'History':
@@ -2194,7 +2195,7 @@ function profile_(req, user) {
   var seePay = self || isMgr_(user);
   var base = summary_(e, seePay);
   if (self || hr) {
-    ['MiddleName', 'Sex', 'Birthdate', 'Address', 'TIN', 'SSS', 'PhilHealth', 'PagIBIG', 'BankName', 'BankAccount',
+    ['MiddleName', 'Sex', 'Birthdate', 'Address', 'TIN', 'SSS', 'PhilHealth', 'PagIBIG',
       'EmergencyContact', 'EmergencyPhone', 'WorkDays', 'ShiftStart', 'ShiftEnd', 'SeparationReason']
       .forEach(function (k) { base[k] = e[k] === undefined ? '' : e[k]; });
     base.WorkDays = e.WorkDays || S_('WorkDays');
@@ -2202,7 +2203,7 @@ function profile_(req, user) {
     base.ShiftEnd = e.ShiftEnd || S_('ShiftEnd');
   }
   if (hr) { base.Notes = e.Notes; base.DriveFolderURL = e.DriveFolderURL; base.MustChangePassword = yes_(e.MustChangePassword); }
-  if (!self && !isMgr_(user)) { delete base.BankName; delete base.BankAccount; }
+  delete base.BankName; delete base.BankAccount; // kept outside the system
   var history = e._hist.map(function (h) {
     var o = { EffectiveDate: h.EffectiveDate, Position: h.Position, Level: h.Level, Department: h.Department, Location: h.Location, Reason: h.Reason, Notes: h.Notes };
     if (seePay) { o.PayType = h.PayType; o.BasicRate = h.BasicRate; o.Allowance = h.Allowance; }
@@ -2211,7 +2212,6 @@ function profile_(req, user) {
   base.Photo = photo_(e.EmpID);
   base.CanEditPhoto = self || hr;
   base.Editable = hr ? HR_FIELDS.concat(user.role === 'Admin' ? ['PortalRole'] : []) : (self ? SELF_FIELDS : []);
-  if (!self && !isMgr_(user)) base.Editable = base.Editable.filter(function (k) { return k !== 'BankName' && k !== 'BankAccount'; });
   if (hr) { base.MiddleName = e.MiddleName; base.SupervisorID = e.SupervisorID; }
   return { employee: base, history: history, canSeePay: seePay };
 }
@@ -3628,7 +3628,7 @@ function dashboard_(req, user) {
 // SELF-SERVICE & HR DATA ENTRY (every change is written to ChangeLog)
 // ===========================================================================
 
-var SELF_FIELDS = ['Email', 'Mobile', 'Birthdate', 'Address', 'EmergencyContact', 'EmergencyPhone', 'TIN', 'SSS', 'PhilHealth', 'PagIBIG', 'BankName', 'BankAccount'];
+var SELF_FIELDS = ['Email', 'Mobile', 'Birthdate', 'Address', 'EmergencyContact', 'EmergencyPhone', 'TIN', 'SSS', 'PhilHealth', 'PagIBIG']; // bank details are kept outside the system
 var HR_FIELDS = SELF_FIELDS.concat(['FirstName', 'MiddleName', 'LastName', 'Sex', 'EmploymentStatus', 'HireDate', 'RegularizationDate', 'SeparationDate',
   'SeparationReason', 'SupervisorID', 'WorkDays', 'ShiftStart', 'ShiftEnd', 'DriveFolderURL', 'Notes']);
 var DATE_FIELDS = { Birthdate: 1, HireDate: 1, RegularizationDate: 1, SeparationDate: 1, EffectiveDate: 1 };
@@ -3660,7 +3660,6 @@ function logChanges_(empId, before, after, by) {
 function updateProfile_(req, user) {
   var id = target_(req, user, 'HR'), e = emp_(id), f = req.fields || {};
   var allowed = isStaff_(user) ? HR_FIELDS.slice() : SELF_FIELDS.slice();
-  if (isStaff_(user) && !isMgr_(user) && id !== user.empId) allowed = allowed.filter(function (k) { return k !== 'BankName' && k !== 'BankAccount'; });
   if (user.role === 'Admin') allowed.push('PortalRole');
   if (f.SupervisorID && String(f.SupervisorID).toUpperCase() === e.EmpID.toUpperCase()) fail_('Someone can’t report to themselves.');
   var ch = {};
@@ -3949,10 +3948,10 @@ function report_(req, user) {
       C('Position', 'Position'), C('Level', 'Level'), C('Department', 'Department'), C('Location', 'Location'), C('EmploymentStatus', 'Status'),
       C('HireDate', 'Hired', 'date'), C('RegularizationDate', 'Regularized', 'date'), C('SeparationDate', 'Separated', 'date'), C('Tenure', 'Tenure'), C('Supervisor', 'Supervisor'),
       C('Email', 'Email'), C('Mobile', 'Mobile'), C('Birthdate', 'Birthdate', 'date'), C('Address', 'Address'), C('EmergencyContact', 'Emergency contact'), C('EmergencyPhone', 'Emergency phone'),
-      C('TIN', 'TIN'), C('SSS', 'SSS'), C('PhilHealth', 'PhilHealth'), C('PagIBIG', 'Pag-IBIG'), C('BankName', 'Bank'), C('BankAccount', 'Bank account'),
+      C('TIN', 'TIN'), C('SSS', 'SSS'), C('PhilHealth', 'PhilHealth'), C('PagIBIG', 'Pag-IBIG'),
       C('PayType', 'Pay type'), C('BasicRate', 'Basic rate', 'money'), C('Allowance', 'Allowance', 'money'), C('PortalRole', 'Portal role')],
-      rows: act.map(function (e) { var s = summary_(e, true); ['MiddleName', 'Birthdate', 'Address', 'EmergencyContact', 'EmergencyPhone', 'TIN', 'SSS', 'PhilHealth', 'PagIBIG', 'BankName', 'BankAccount'].forEach(function (k) { s[k] = e[k]; }); return s; }) };
-    if (!isMgr_(user)) { var payCols = ['BankName', 'BankAccount', 'PayType', 'BasicRate', 'Allowance'];
+      rows: act.map(function (e) { var s = summary_(e, true); ['MiddleName', 'Birthdate', 'Address', 'EmergencyContact', 'EmergencyPhone', 'TIN', 'SSS', 'PhilHealth', 'PagIBIG'].forEach(function (k) { s[k] = e[k]; }); return s; }) };
+    if (!isMgr_(user)) { var payCols = ['PayType', 'BasicRate', 'Allowance'];
       out.columns = out.columns.filter(function (c) { return payCols.indexOf(c.k) < 0; }); out.rows.forEach(function (r) { payCols.forEach(function (k) { delete r[k]; }); }); }
   } else if (type === 'product') {
     var cu = curriculum_(false), bs = bestScores_(), rowsP = [];
@@ -4991,7 +4990,7 @@ function seedDefaults_() {
   ].map(function (r) { return { Frequency: r[0], Over: r[1], BaseTax: r[2], Rate: r[3] }; }));
   if (!rows_('ChecklistItems').length) append_('ChecklistItems', [
     ['Onboarding', 'Signed job offer and employment contract', 'HR', 0], ['Onboarding', 'Issue People Hub password', 'HR', 0],
-    ['Onboarding', 'Fill in contact, emergency contact, government IDs and bank in People Hub', 'Employee', 3], ['Onboarding', 'Upload a headshot in People Hub', 'Employee', 3],
+    ['Onboarding', 'Fill in contact, emergency contact and government IDs in People Hub', 'Employee', 3], ['Onboarding', 'Upload a headshot in People Hub', 'Employee', 3],
     ['Onboarding', 'First-day orientation and introductions', 'Supervisor', 0], ['Onboarding', 'Assign store or work area and schedule', 'Supervisor', 1],
     ['Onboarding', 'NBI or police clearance on file', 'HR', 7], ['Onboarding', 'Pre-employment medical results on file', 'HR', 7], ['Onboarding', 'Company ID issued', 'HR', 7],
     ['Onboarding', 'Added to payroll and bank enrollment', 'Accounting', 7], ['Onboarding', 'SSS, PhilHealth and Pag-IBIG registration or update', 'HR', 30],
@@ -6371,7 +6370,6 @@ const FIELD_GROUPS = [
   ['Contact', [['Email', 'Email', 'email'], ['Mobile', 'Mobile', 'tel'], ['Address', 'Address'], ['Birthdate', 'Birthdate', 'date']]],
   ['Emergency contact', [['EmergencyContact', 'Name'], ['EmergencyPhone', 'Phone', 'tel']]],
   ['Government IDs', [['TIN', 'TIN'], ['SSS', 'SSS'], ['PhilHealth', 'PhilHealth'], ['PagIBIG', 'Pag-IBIG']]],
-  ['Bank', [['BankName', 'Bank'], ['BankAccount', 'Account number']]],
   ['Name', [['FirstName', 'First name'], ['MiddleName', 'Middle'], ['LastName', 'Last name']]],
   ['Employment', [['EmploymentStatus', 'Status', 'status'], ['Sex', 'Sex', 'sex'], ['SupervisorID', 'Supervisor', 'sup'], ['HireDate', 'Hired', 'date'], ['RegularizationDate', 'Regularized', 'date'],
     ['SeparationDate', 'Separated', 'date'], ['SeparationReason', 'Separation reason'], ['PortalRole', 'Portal access', 'role']]],
@@ -6380,7 +6378,7 @@ const STATUSES = ['Probationary', 'Regular', 'Contractual', 'Project', 'Resigned
 let PROFILE = null;
 /* ----- Profile: a record header, then main facts left and personal details right ----- */
 const PERSONAL_FIELDS = [['Email', 'Contact'], ['Mobile', 'Contact'], ['Address', 'Contact'], ['Birthdate', 'Contact'], ['EmergencyContact', 'Emergency contact'], ['EmergencyPhone', 'Emergency contact'],
-  ['TIN', 'Government IDs'], ['SSS', 'Government IDs'], ['PhilHealth', 'Government IDs'], ['PagIBIG', 'Government IDs'], ['BankName', 'Bank'], ['BankAccount', 'Bank']];
+  ['TIN', 'Government IDs'], ['SSS', 'Government IDs'], ['PhilHealth', 'Government IDs'], ['PagIBIG', 'Government IDs']];
 const PF_ICON = {
   Contact: I('<path d="M4 6h16v12H4z"/><path d="m4 7 8 6 8-6"/>'), 'Emergency contact': I('<path d="M12 21s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.5-7 10-7 10z"/>'),
   'Government IDs': I('<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M6 16c.6-1.4 1.7-2 3-2s2.4.6 3 2M14 10h4M14 13h3"/>'), Bank: I('<path d="M3 10 12 4l9 6"/><path d="M5 10v8M9 10v8M15 10v8M19 10v8M3 20h18"/>'),
@@ -6401,14 +6399,14 @@ async function profileView(empId) {
   PROFILE = { p, empId };
   const ed = e.Editable || [], can = k => ed.includes(k), canGrp = g => FIELD_GROUPS.find(x => x[0] === g)[1].some(f => can(f[0]));
   const editLink = g => canGrp(g) ? `<button class="pf-edit" data-act="editGroup" data-g="${esc(g)}" aria-label="Edit ${esc(g)}">${I('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>')}<span>${T('Edit')}</span></button>` : '';
-  const copyable = { TIN: 1, SSS: 1, PhilHealth: 1, PagIBIG: 1, BankAccount: 1, Email: 1, Mobile: 1, EmergencyPhone: 1 };
+  const copyable = { TIN: 1, SSS: 1, PhilHealth: 1, PagIBIG: 1, Email: 1, Mobile: 1, EmergencyPhone: 1 };
   const val = (k, v, g) => !blank(v) ? (copyable[k] ? `<button class="pf-v copy" data-act="copy" data-v="${esc(v)}" title="Copy">${esc(v)}</button>` : `<span class="pf-v">${esc(v)}</span>`)
     : canGrp(g) ? `<button class="pf-add" data-act="editGroup" data-g="${esc(g)}">+ ${T('Add')}</button>` : `<span class="pf-none">${T('Not on file')}</span>`;
   const LBL = { Email: 'Email', Mobile: 'Mobile', Address: 'Address', Birthdate: 'Birthday', EmergencyContact: 'Name', EmergencyPhone: 'Phone', TIN: 'TIN', SSS: 'SSS', PhilHealth: 'PhilHealth', PagIBIG: 'Pag-IBIG', BankName: 'Bank', BankAccount: 'Account no.' };
   const show = e.TIN !== undefined;
   const filled = PERSONAL_FIELDS.filter(([k]) => !blank(e[k])).length, pct = Math.round(filled / PERSONAL_FIELDS.length * 100);
   const ring = `<svg class="ring ${pct >= 80 ? 'ok' : pct >= 50 ? 'mid' : 'low'}" viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="18"/><circle class="arc" cx="22" cy="22" r="18" style="--p:${pct}"/></svg>`;
-  const groups = ['Contact', 'Emergency contact', 'Government IDs', 'Bank'].map(g => `<section class="pf-grp"><header>${PF_ICON[g]}<h3>${T(g)}</h3>${editLink(g)}</header>
+  const groups = ['Contact', 'Emergency contact', 'Government IDs'].map(g => `<section class="pf-grp"><header>${PF_ICON[g]}<h3>${T(g)}</h3>${editLink(g)}</header>
     ${PERSONAL_FIELDS.filter(x => x[1] === g).map(([k]) => `<div class="pf-row"><span>${T(LBL[k])}</span>${val(k, k === 'Birthdate' && e[k] ? fd(e[k]).replace(/<[^>]+>/g, '') : e[k], g)}</div>`).join('')}</section>`).join('');
   const regTxt = e.RegularizationDate ? fd(e.RegularizationDate) : e.RegAssumed ? fd(e.RegAssumed) : '';
   const fact = (ic, label, value, sub, tone) => `<div class="pf-fact ${tone || ''}" title="${esc(String(value || '').replace(/<[^>]+>/g, ''))}"><span class="pf-fi">${PF_ICON[ic]}</span><div><small>${label}</small><b>${value || '—'}</b>${sub ? `<em>${sub}</em>` : ''}</div></div>`;
@@ -6753,7 +6751,7 @@ function addEmployeeModal(list, pre = {}, done) {
       <label class="field"><span>Pay type</span><select name="h_PayType"><option>Monthly</option><option>Daily</option></select></label>
       <label class="field"><span>Basic rate (₱)</span><input name="h_BasicRate" inputmode="decimal"></label>
     </div>
-    <p class="meta" style="margin:0">Government IDs, bank and emergency contact: the employee can fill those in from their own profile.</p>
+    <p class="meta" style="margin:0">Government IDs and emergency contact: the employee can fill those in from their own profile.</p>
     <div class="err hidden" id="aeErr"></div>
     <div class="row"><span class="sp"></span><button type="button" class="btn sec" onclick="closeModal()">Cancel</button><button class="btn">Add employee</button></div></form>`);
   $('#aeForm').onsubmit = async ev => {
@@ -7324,7 +7322,7 @@ ACT.peerDecline = async a => { if (!await confirmBox(T('Decline this request?'),
 /* ----- Reports ----- */
 const REPORTS = [
   ['People', 'people', [
-    ['directory', 'Employee directory', 'Position, level, department, supervisor, contact and government IDs. Managers also get bank and current pay.', 'HR', ''],
+    ['directory', 'Employee directory', 'Position, level, department, supervisor, contact and government IDs. Managers also get current pay.', 'HR', ''],
     ['headcount', 'Headcount', 'Active people by department and level.', 'HR', ''],
     ['history', 'Role and pay history', 'Every hire, promotion, transfer and raise on record.', 'Manager', '']]],
   ['Stores and cost', 'store', [

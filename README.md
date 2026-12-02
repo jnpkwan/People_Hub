@@ -129,7 +129,7 @@ Anyone can switch their own pages to **Taglish** in Profile → Language. **Dark
 
 The portal works like the Accounting Hub. At login, Google sends each person the rows they're allowed to see, and the browser keeps them (cleared at logout). Every page is worked out in the browser with the same code Google runs, so switching pages never waits on the network. A save is one short trip: Google checks the rules, writes the rows and sends back only the rows it changed. Other people's changes come in when the app comes back into view and every two minutes while it's open; only tabs that changed are sent.
 
-What each role receives: employees get their own records plus a names-only staff list; supervisors also get their team's leave, attendance, training and released evaluations (no pay or government IDs); HR associates and trainers get everyone's records without pay, bank details or evaluation contents; managers and admins get everything. Password hashes never leave Google.
+What each role receives: employees get their own records plus a names-only staff list; supervisors also get their team's leave, attendance, training and released evaluations (no pay or government IDs); HR associates and trainers get everyone's records without pay or evaluation contents; managers and admins get everything. Password hashes never leave Google.
 
 Saves show on the page straight away. The browser runs the same rules Google does, then sends the change; a small pill in the corner says **Saving…**, then **All changes saved**. If Google refuses a change (say someone else changed the same thing a moment earlier), it's taken back off the page and a notice explains what wasn't saved. With no connection the pill says so and the change goes through once the device is back online; closing the tab while something is still saving asks first. Payroll, passwords, photos, attendance imports and year-end payouts wait for Google's answer instead.
 
@@ -189,7 +189,7 @@ In the Sheet: **HR System → Turn on daily backup (keeps 30 days)**. Every nigh
 
 ## Everyday data entry (no Sheet editing needed)
 
-- **Employees update their own** contact details, emergency contact, government IDs and bank from Profile → Edit, and upload a headshot.
+- **Employees update their own** contact details, emergency contact and government IDs from Profile → Edit. Bank details are kept outside the system, and upload a headshot.
 - **HR** adds new hires (Team → People → Add employee), edits employment details, and records promotions, transfers and raises (person → Record a change).
 - Every change lands in the **ChangeLog** tab: who, what, before and after.
 
@@ -207,8 +207,8 @@ Portal access is set by **PortalRole** in Employees, not by job level. Rule of t
 | Employee | Own leave, payslips (final runs only), attendance, training, evaluations, documents, role & pay history, records |
 | Supervisor (any role) | + My team: read-only leave, attendance, training and released evaluations of everyone below them; approve direct reports' leave |
 | Training | + directory (no pay), To-do drawer, assign/update training, reports without pay |
-| Associate | + leave approvals, stores, agency merchandisers, onboarding, records, documents, password resets. **No** pay, bank details, payslips, payroll, government & tax, performance reviews, discipline cases or change log |
-| Manager | + everything an associate can't see: pay and bank, payroll drafts, government & tax, evaluations (and releasing them), cases, pay reports, year-end leave carry-over and payouts |
+| Associate | + leave approvals, stores, agency merchandisers, onboarding, records, documents, password resets. **No** pay, payslips, payroll, government & tax, performance reviews, discipline cases or change log |
+| Manager | + everything an associate can't see: pay, payroll drafts, government & tax, evaluations (and releasing them), cases, pay reports, year-end leave carry-over and payouts |
 | Admin | + finalize/reopen payroll, open and lock evaluation periods, change anyone's PortalRole, reset Manager/Admin passwords |
 
 ## Payroll, semi-monthly
