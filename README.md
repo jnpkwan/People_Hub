@@ -46,9 +46,11 @@ Then:
 - Everyone else: Portal → Team → People → person → **Issue password**. The portal shows a one-time temporary password; they choose their own on first login.
 - **HR System → Create missing Drive folders** makes `EmpID — Last, First` with Onboarding / Memos / Contracts / Offboarding / _HR Only. Employees download through the portal (no Google account needed). Folders starting with `_` are hidden from them.
 
-## Today: the HR team's daily workspace
+## Home and the To-do drawer
 
-Team → **Today** is the first page HR sees, and the only dashboard. A strip across the top gives the pulse: staff and agency headcount, stores staffed, leave to approve, overdue training, records to renew. Each subject keeps one colour everywhere on the page (green people, blue leave, teal stores, yellow payroll, red records and cases), so a to-do, a date and a number about the same thing read as related. Below that, the to-do list ranks everything that needs someone, ranked **Do today / This week / When you can**, and each item has a button that goes straight to the fix. Items clear themselves once the data is fixed. The sidebar badge shows how many are open.
+Everyone lands on the same **Home**: their leave balances and latest pay, anything waiting on them, **Coming up** (the next 30 days) and their pending requests. Employees' Coming up shows the company calendar and their own approved leave. HR, trainers and managers also see what HR tracks there (birthdays, anniversaries, regularizations, expiries and so on), with a filter per area.
+
+HR, trainers and managers also get a **To-do** button on Home (the number is also on the Home badge in the sidebar). It opens a drawer with the pulse (headcount, stores staffed, leave to approve, regularizations, records) and everything that needs someone, ranked **Do today / This week / When you can**. Each item has a button that goes straight to the fix, and items clear themselves once the data is fixed. Old `#/team` links open Home with the drawer open.
 
 It flags: leave waiting for approval (urgent if it starts within 2 days or was filed 3+ days ago) · people over or nearly out of leave (`LeaveLowDays`) · stores with no merchandiser, stores short today, short days this week, approved leave that leaves a store uncovered · merchandisers with no store or no coordinator · payroll not computed near cutoff, drafts not finalized, attendance not uploaded · 13th month (December) · remittance/1601-C reminder (`RemittanceDueDay`) · missing government IDs · regularizations and probation evaluations due · draft or unacknowledged evaluations · overdue onboarding tasks · expired/expiring records · cases ready for decision or missing an NTE · stale applicants and hires with no employee record · overdue training · people who can't log in yet.
 
@@ -79,7 +81,7 @@ Anyone with people reporting to them (Supervisor field on the profile) gets **My
 
 ## Sidebar
 
-Everyone sees the same personal pages in the same order: Home (leave balances, latest pay, requests, holidays), My profile, My leaves, My payslips, My evaluations, and My team if people report to them. HR, Training and Managers also get an **HR work** list (**Training work** for trainers) below it (Today, People, Stores, Approvals, Payroll, Training, Reports), filtered by role. Staff land on Today after login.
+Everyone sees the same personal pages in the same order: Home (leave balances, latest pay, requests, Coming up), My profile, My leaves, My payslips, My evaluations, and My team if people report to them. HR, Training and Managers also get an **HR work** list (**Training work** for trainers) below it (People, Stores, Approvals, Payroll, Training, Evaluations, Reports), filtered by role. Staff land on Today after login.
 
 ## Stores, onboarding, records, cases
 
@@ -125,30 +127,30 @@ Settings → `UseAttendance` = **N** (default). Attendance pages are hidden and 
 ## Leave rules
 
 - **Vacation Leave** is filed at least `VLNoticeDays` (3) days ahead when the employee files it. HR or the supervisor logging it for them can use any date.
-- **Sick Leave** can be filed the same day. Once they're back, it needs a medical certificate (`MedCertTypes` = SL): the employee uploads a photo or PDF from My leaves (saved to a Drive folder only HR and the sheet owner see; `MedCertFolderId` fills itself). HR can mark one **Received** (on paper) or **Waive** it. Today lists sick leave still missing one.
+- **Sick Leave** can be filed the same day. Once they're back, it needs a medical certificate (`MedCertTypes` = SL): the employee uploads a photo or PDF from My leaves (saved to a Drive folder only HR and the sheet owner see; `MedCertFolderId` fills itself). HR can mark one **Received** (on paper) or **Waive** it. The To-do drawer lists sick leave still missing one.
 - **Half day**: pick morning or afternoon.
 - **Borrowing**: accruing types (VL, SL) can go up to `LeaveBorrowDays` (2) days below zero. It still counts against their allocation; a negative balance carries into next year as is.
 - **Change a request**: the employee can change or cancel a pending request. Once decided, only HR or the supervisor can change it.
 - **Back early**: HR or the supervisor shortens approved leave from its Requests row; the days after go back to the balance.
 - **Who else is off**: approvers see teammates (same supervisor or department) already off or pending on those dates, on the approval list and in the approve box.
 - **Final payroll**: unpaid leave logged or shortened inside a finalized cutoff shows a heads-up to add the deduction (or refund) as a PayAdjustment.
-- **Supervisor away**: a request pending `LeaveEscalateDays` (2) days, or starting within 2 days, shows on HR's Today so HR can decide it.
+- **Supervisor away**: a request pending `LeaveEscalateDays` (2) days, or starting within 2 days, shows in HR's To-do drawer so HR can decide it.
 
 ## Regular employees and leave
 
-VL, SL and Birthday Leave start at regularization. VL and SL are 5 days a year each, earned monthly: 5 ÷ 12 (0.42 day) for every full month after regularization, so a full year adds up to exactly 5. Change the rate in LeaveTypes → AccrualPerMonth. If Status = Regular but **RegularizationDate** is blank, the system assumes hire date + `ProbationMonths` (or today, if that's later). Today lists everyone on an assumed date; enter the real dates under Employment → Edit to be exact. Solo Parent, Paternity and Maternity Leave are hidden for now (Settings → `HiddenLeaveTypes` = `SPL,PAT,MAT`; write `None` to show them again). When shown, Maternity Leave appears only for employees with Sex = F and Paternity only for Sex = M (Employment → Edit); neither appears until Sex is set. The LeaveTypes `ForSex` column controls this. **Birthday Leave**: 1 day a year for regular staff, taken in the birthday month (checked when a birthdate is on file), no carry-over.
+VL, SL and Birthday Leave start at regularization. VL and SL are 5 days a year each, earned monthly: 5 ÷ 12 (0.42 day) for every full month after regularization, so a full year adds up to exactly 5. Change the rate in LeaveTypes → AccrualPerMonth. If Status = Regular but **RegularizationDate** is blank, the system assumes hire date + `ProbationMonths` (or today, if that's later). The To-do drawer lists everyone on an assumed date; enter the real dates under Employment → Edit to be exact. Solo Parent, Paternity and Maternity Leave are hidden for now (Settings → `HiddenLeaveTypes` = `SPL,PAT,MAT`; write `None` to show them again). When shown, Maternity Leave appears only for employees with Sex = F and Paternity only for Sex = M (Employment → Edit); neither appears until Sex is set. The LeaveTypes `ForSex` column controls this. **Birthday Leave**: 1 day a year for regular staff, taken in the birthday month (checked when a birthdate is on file), no carry-over.
 
 ## Year-end leave (Managers and Admins)
 
 Leave → **Year-end** lists every regular employee with their Vacation and Sick Leave balance as of Dec 31. Each one starts with **5 days paid out** (Settings → `YearEndPayoutDays`) and **the rest carried** into next year. Change any person's Carry or Pay out before saving; anything left after both lapses.
 
-Pick the payroll date the payouts go with (default Dec 30), then **Save decisions**. Payouts become PayAdjustments rows (days × daily rate as of Dec 31), labelled “Leave conversion <year> · VL/SL”. Saving again replaces them until that payroll is finalized; after that the payout is locked. Next year's opening balance is the carry-over saved here. If nothing is saved for a year, the whole balance carries. Decisions live in the **LeaveYearEnd** tab. Today reminds you from Dec 10 if nothing's saved yet.
+Pick the payroll date the payouts go with (default Dec 30), then **Save decisions**. Payouts become PayAdjustments rows (days × daily rate as of Dec 31), labelled “Leave conversion <year> · VL/SL”. Saving again replaces them until that payroll is finalized; after that the payout is locked. Next year's opening balance is the carry-over saved here. If nothing is saved for a year, the whole balance carries. Decisions live in the **LeaveYearEnd** tab. The To-do drawer reminds you from Dec 10 if nothing's saved yet.
 
 ## Evaluation types
 
 | Type | Who opens it | When |
 |---|---|---|
-| **New hire probation** | HR (Associate and up) | At 90 days. Today warns two weeks before and again on the day. |
+| **New hire probation** | HR (Associate and up) | At 90 days. The To-do drawer warns two weeks before and again on the day. |
 | **PIP** | HR Manager or Admin | From a case: the person needs an open case first. |
 | **Quarterly** and **Annual** | Admin | By opening a period (name, Quarterly or Annual, opens, closes). Lock it early or reopen it any time. |
 
@@ -185,7 +187,7 @@ Portal access is set by **PortalRole** in Employees, not by job level. Rule of t
 |---|---|
 | Employee | Own leave, payslips (final runs only), attendance, training, evaluations, documents, role & pay history, records |
 | Supervisor (any role) | + My team: read-only leave, attendance, training and released evaluations of everyone below them; approve direct reports' leave |
-| Training | + directory (no pay), Today, assign/update training, reports without pay |
+| Training | + directory (no pay), To-do drawer, assign/update training, reports without pay |
 | Associate | + leave approvals, stores, agency merchandisers, onboarding, records, documents, password resets. **No** pay, bank details, payslips, payroll, government & tax, performance reviews, discipline cases or change log |
 | Manager | + everything an associate can't see: pay and bank, payroll drafts, government & tax, evaluations (and releasing them), cases, pay reports, year-end leave carry-over and payouts |
 | Admin | + finalize/reopen payroll, open and lock evaluation periods, change anyone's PortalRole, reset Manager/Admin passwords |
@@ -214,7 +216,7 @@ Dates as YYYY-MM-DD or MM/DD/YYYY. Re-uploading a day replaces it but keeps OT a
 
 ## Data checks
 
-Today flags anyone with **no role on file** (no History row) and any **History row whose EmpID isn't in Employees**, which is usually a typo. Roles, levels and pay only show when the IDs match exactly.
+The To-do drawer flags anyone with **no role on file** (no History row) and any **History row whose EmpID isn't in Employees**, which is usually a typo. Roles, levels and pay only show when the IDs match exactly.
 
 ## Rules for the Sheet
 
@@ -230,11 +232,11 @@ HR managers and a person's **direct supervisor** write evaluations (Performance 
 2. **Finish evaluation** once every criterion is scored. It's still hidden. Peer averages show next to your scores, and you can read what each peer wrote (with names).
 3. **Release to employee** when you're ready. Open peer requests close, the employee gets an email, and they can read the evaluation plus peer feedback **without names** ("Peer 1"), then acknowledge it.
 
-Today flags finished evaluations that haven't been released and peer requests waiting more than a week.
+The To-do drawer flags finished evaluations that haven't been released and peer requests waiting more than a week.
 
 ## Holidays
 
-The Holidays tab has an **Observed** column (Y/N). Set N for national holidays you stay open on: they disappear from Home, Leave and the calendar as days off, leave filed on them counts as a work day, and payroll pays the legal premium to anyone who works (200% regular, 130% special). Each October, Today reminds you to load next year: **HR System → Add next year's holidays** copies this year's list and your Observed choices, moves Holy Week, Heroes Day and Chinese New Year, and leaves the Eid dates for you to add from the proclamation.
+The Holidays tab has an **Observed** column (Y/N). Set N for national holidays you stay open on: they disappear from Home, Leave and the calendar as days off, leave filed on them counts as a work day, and payroll pays the legal premium to anyone who works (200% regular, 130% special). Each October, The To-do drawer reminds you to load next year: **HR System → Add next year's holidays** copies this year's list and your Observed choices, moves Holy Week, Heroes Day and Chinese New Year, and leaves the Eid dates for you to add from the proclamation.
 
 ## Birthdays without a year
 
