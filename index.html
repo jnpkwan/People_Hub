@@ -5876,7 +5876,7 @@ on(/^home$/, async () => {
     launch = todoLaunch(d); cal = d.calendar.filter(c => !['Payroll', 'Remittance', 'BIR'].includes(c.kind)); note = d.calendarNote || '';
     if (/[?&]todo\b/.test(location.hash)) after(() => ACT.openTodo());
   } else cal = myComingUp(lv);
-  return stats + launch + asks + comingUp(cal, todayISO(), note) + rest + card;
+  return stats + launch + asks + rest + comingUp(cal, todayISO(), note) + card;
 });
 /* Company calendar and events: what's on the linked Google Calendars (Settings → CalendarId), next 30 days. */
 function companyCal(limit = 8) {
