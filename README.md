@@ -102,7 +102,11 @@ Anyone can switch their own pages to **Taglish** in Profile → Language. **Dark
 
 ## Speed
 
-Right after login, one request loads every page the person can open (a few seconds, in the background). From then on, switching pages and person tabs takes well under a tenth of a second because nothing waits on Google. The data stays on the device until logout, so reopening the app is instant too, then refreshes itself. Saving a change refetches the page you're on; the rest refresh together in one background request. On the server, sheet reads are cached for 5 minutes; changes made in the portal or typed in the Sheet clear that cache straight away.
+The portal works like the Accounting Hub. At login, Google sends each person the rows they're allowed to see, and the browser keeps them (cleared at logout). Every page is worked out in the browser with the same code Google runs, so switching pages never waits on the network. A save is one short trip: Google checks the rules, writes the rows and sends back only the rows it changed. Other people's changes come in when the app comes back into view and every two minutes while it's open; only tabs that changed are sent.
+
+What each role receives: employees get their own records plus a names-only staff list; supervisors also get their team's leave, attendance, training and released evaluations (no pay or government IDs); HR associates and trainers get everyone's records without pay, bank details or evaluation contents; managers and admins get everything. Password hashes never leave Google.
+
+Typing in the Sheet is picked up automatically. If you paste a lot of data in at once or edit with another tool, use **HR System → Refresh everyone's portal**.
 
 ## Attendance (off for now)
 
