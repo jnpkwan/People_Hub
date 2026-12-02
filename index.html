@@ -1122,7 +1122,7 @@ const S = { token: null, user: null, mode: 'me' };
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => Array.from(el.querySelectorAll(s));
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const blank = v => v === '' || v === null || v === undefined;
 const money = v => blank(v) || isNaN(+v) ? '—' : (+v < 0 ? '−₱' : '₱') + Math.abs(+v).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const amt = v => blank(v) || isNaN(+v) ? '—' : (+v < 0 ? '−' : '') + Math.abs(+v).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -2246,6 +2246,9 @@ function balances_(e, asOf) {
 /** Year-end decisions (LeaveYearEnd tab). Read safely so balances still work before setup adds the tab. */
 function yeRows_() { try { return rows_('LeaveYearEnd'); } catch (x) { return []; } }
 function yeTypes_() { return leaveTypes_().filter(function (t) { return t.Paid && t.RequiresBalance && t.Accrual !== null; }); }
+/** Dates people read: "December 5, 2026". ISO stays in the Sheet and in code. */
+var LMON_ = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+function ld_(s) { s = String(s || ''); var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s); return m ? LMON_[+m[2] - 1] + ' ' + (+m[3]) + ', ' + m[1] : s; }
 function paidPeriod_(d) {
   return rows_('PayrollRuns').some(function (r) { return r.Status === 'Final' && r.Type !== '13th Month' && r.PeriodStart <= d && d <= r.PeriodEnd; });
 }
@@ -2284,7 +2287,7 @@ function saveYearEnd_(req, user) {
   var payingNew = input.some(function (x) { var p = idx[x.EmpID], r = p && p.rows[x.LeaveCode]; return r && !r.Locked && num_(x.PayOut, 0) > 0; });
   if (payingNew) {
     if (!isIso_(payDate)) fail_('Pick the payroll date the payouts go out with.');
-    if (paidPeriod_(payDate)) fail_('The payroll covering ' + payDate + ' is already finalized. Pick a later cutoff.');
+    if (paidPeriod_(payDate)) fail_('The payroll covering ' + ld_(payDate) + ' is already finalized. Pick a later cutoff.');
   }
   input.forEach(function (x) {
     var p = idx[x.EmpID], r = p && p.rows[x.LeaveCode];
@@ -2345,13 +2348,13 @@ function logAbsence_(req, user) {
   var date = String(req.date || ''), kind = req.kind === 'Undertime' ? 'Undertime' : 'Absent';
   if (!isIso_(date)) fail_('Pick the date.');
   if (date > today_()) fail_('The date can’t be in the future.');
-  if (paidPeriod_(date)) fail_('The payroll for ' + date + ' is already finalized.');
+  if (paidPeriod_(date)) fail_('The payroll for ' + ld_(date) + ' is already finalized.');
   var mins = kind === 'Undertime' ? Math.round(num_(req.minutes, 0)) : '';
   if (kind === 'Undertime' && !(mins > 0 && mins < 600)) fail_('Enter the minutes short, e.g. 45.');
-  if (kind === 'Absent' && absRows_().some(function (a) { return a.EmpID === e.EmpID && a.Date === date && a.Kind === 'Absent'; })) fail_(name_(e) + ' is already logged absent on ' + date + '.');
+  if (kind === 'Absent' && absRows_().some(function (a) { return a.EmpID === e.EmpID && a.Date === date && a.Kind === 'Absent'; })) fail_(name_(e) + ' is already logged absent on ' + ld_(date) + '.');
   // A day can be leave or an absence, not both.
   var lv = rows_('LeaveRequests').filter(function (r) { return r.EmpID === e.EmpID && (r.Status === 'Approved' || r.Status === 'Pending') && r.StartDate <= date && (r.EndDate || r.StartDate) >= date; })[0];
-  if (lv && (kind === 'Absent' || !yes_(lv.HalfDay))) fail_(name_(e) + ' has ' + (lv.Status === 'Pending' ? 'pending ' : '') + 'leave on ' + date + '. ' + (lv.Status === 'Pending' ? 'Decide the leave first.' : 'Cancel the leave first if they were absent instead.'));
+  if (lv && (kind === 'Absent' || !yes_(lv.HalfDay))) fail_(name_(e) + ' has ' + (lv.Status === 'Pending' ? 'pending ' : '') + 'leave on ' + ld_(date) + '. ' + (lv.Status === 'Pending' ? 'Decide the leave first.' : 'Cancel the leave first if they were absent instead.'));
   var row = { AbsID: id_('AB'), EmpID: e.EmpID, Date: date, Kind: kind, Minutes: mins, Notes: String(req.notes || '').trim().slice(0, 300), EnteredBy: user.empId, EnteredAt: now_() };
   append_('Absences', [row]);
   return row;
@@ -2379,20 +2382,20 @@ function checkLeave_(e, req, user, selfFiled, exceptId) {
   if (half && !req.halfDayPart) fail_('Pick which half: morning or afternoon.');
   // Vacation Leave needs notice when the employee files it; HR or a supervisor logging it on their behalf can enter any date.
   var notice = num_(S_('VLNoticeDays'), 0);
-  if (selfFiled && code === 'VL' && notice > 0 && start < addDays_(t, notice)) fail_('Vacation Leave is filed at least ' + notice + ' days ahead. The earliest you can start is ' + addDays_(t, notice) + '. For a sudden need, ask HR or your supervisor.');
+  if (selfFiled && code === 'VL' && notice > 0 && start < addDays_(t, notice)) fail_('Vacation Leave is filed at least ' + notice + ' days ahead. The earliest you can start is ' + ld_(addDays_(t, notice)) + '. For a sudden need, ask HR or your supervisor.');
   if (code === 'BL' && bmd_(e) && (start.slice(5, 7) !== bmd_(e).slice(0, 2) || end.slice(5, 7) !== bmd_(e).slice(0, 2)))
     fail_('Birthday Leave is taken in your birthday month (' + ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][+bmd_(e).slice(0, 2) - 1] + ').');
   var logged = absRows_().filter(function (a) { return a.EmpID === e.EmpID && a.Date >= start && a.Date <= end && (a.Kind === 'Absent' || !half); })[0];
-  if (logged) fail_(e.EmpID === user.empId ? 'You’re logged ' + (logged.Kind === 'Absent' ? 'absent' : 'with undertime') + ' on ' + logged.Date + '. Ask HR or your supervisor to remove it if it should be leave.'
-    : name_(e) + ' is logged ' + (logged.Kind === 'Absent' ? 'absent' : 'with undertime') + ' on ' + logged.Date + '. Remove that entry first if it should be leave instead.');
+  if (logged) fail_(e.EmpID === user.empId ? 'You’re logged ' + (logged.Kind === 'Absent' ? 'absent' : 'with undertime') + ' on ' + ld_(logged.Date) + '. Ask HR or your supervisor to remove it if it should be leave.'
+    : name_(e) + ' is logged ' + (logged.Kind === 'Absent' ? 'absent' : 'with undertime') + ' on ' + ld_(logged.Date) + '. Remove that entry first if it should be leave instead.');
   var days = leaveDays_(e, start, end, half);
   if (!days) fail_('No working days in that range (rest days and holidays don’t count).');
   var clash = rows_('LeaveRequests').filter(function (r) {
     return r.EmpID === e.EmpID && r.ReqID !== exceptId && (r.Status === 'Pending' || r.Status === 'Approved') && r.StartDate <= end && r.EndDate >= start;
   })[0];
-  if (clash) fail_('Overlaps ' + (e.EmpID === user.empId ? 'your ' : name_(e) + '’s ') + clash.Status.toLowerCase() + ' leave on ' + clash.StartDate + '.');
+  if (clash) fail_('Overlaps ' + (e.EmpID === user.empId ? 'your ' : name_(e) + '’s ') + clash.Status.toLowerCase() + ' leave on ' + ld_(clash.StartDate) + '.');
   if (bal.RequiresBalance) {
-    if (!bal.Eligible) fail_(bal.Name + ' becomes available ' + (bal.EligibleOn ? 'on ' + bal.EligibleOn : 'after regularization') + '.');
+    if (!bal.Eligible) fail_(bal.Name + ' becomes available ' + (bal.EligibleOn ? 'on ' + ld_(bal.EligibleOn) : 'after regularization') + '.');
     var mine = exceptId ? rows_('LeaveRequests').filter(function (r) { return r.ReqID === exceptId && r.Status === 'Pending'; })[0] : null;
     var avail = r2_(bal.Available + (mine && mine.LeaveCode === code ? num_(mine.Days, 0) : 0)), can = r2_(avail + borrow_(bal));
     if (days > can) fail_('Not enough ' + bal.Name + '. Available: ' + avail + ' day(s)' + (borrow_(bal) ? ' (plus ' + borrow_(bal) + ' you can borrow)' : '') + ', requested: ' + days + '.');
@@ -2416,7 +2419,7 @@ function fileLeave_(req, user) {
   if (byLead) { row.Status = 'Approved'; row.DecidedBy = user.empId; row.DecidedAt = now_(); row.DecisionNote = 'Logged and approved by ' + user.name; }
   append_('LeaveRequests', [row]);
   if (byLead) { var w = finalWarn_(row); if (w) row.warning = w; return row; }
-  var msg = name_(e) + ' filed <b>' + row.Days + ' day/s</b> of ' + bal.Name + ' for ' + start + (end !== start ? ' to ' + end : '') + '.<br>Reason: ' + row.Reason.replace(/</g, '&lt;');
+  var msg = name_(e) + ' filed <b>' + row.Days + ' day/s</b> of ' + bal.Name + ' for ' + ld_(start) + (end !== start ? ' to ' + ld_(end) : '') + '.<br>Reason: ' + row.Reason.replace(/</g, '&lt;');
   var told = {};
   if (e.SupervisorID) { try { var sup = emp_(e.SupervisorID); told[sup.EmpID] = 1; notify_(sup, name_(e) + ' filed a leave', msg + '<br><br>Approve or reject it in People Hub → My team.'); } catch (x) {} }
   // A Manager's or Admin's leave also goes to the other Managers and Admins, who are the ones allowed to decide it.
@@ -2438,7 +2441,7 @@ function finalWarn_(r) {
   var t = leaveTypes_().filter(function (x) { return x.Code === r.LeaveCode; })[0];
   if (!t || t.Paid) return '';
   var paid = dayList_(r.StartDate, r.EndDate || r.StartDate).filter(paidPeriod_);
-  return paid.length ? 'Payroll for ' + paid[0] + (paid.length > 1 ? ' to ' + paid[paid.length - 1] : '') + ' is already final, so these unpaid days weren’t deducted. Add the deduction as a PayAdjustment in the next cutoff.' : '';
+  return paid.length ? 'Payroll for ' + ld_(paid[0]) + (paid.length > 1 ? ' to ' + ld_(paid[paid.length - 1]) : '') + ' is already final, so these unpaid days weren’t deducted. Add the deduction as a PayAdjustment in the next cutoff.' : '';
 }
 /** Back early: end an approved leave sooner. The unused days go back to the balance. */
 function shortenLeave_(req, user) {
@@ -2448,13 +2451,13 @@ function shortenLeave_(req, user) {
   if (!canDecideLeave_(user, e)) fail_('Only HR or ' + name_(e) + '’s supervisor can change approved leave.');
   if (r.Status !== 'Approved') fail_('Only approved leave can be shortened.');
   var end = String(req.end || '');
-  if (!isIso_(end) || end < r.StartDate || end >= (r.EndDate || r.StartDate)) fail_('Pick a last day between ' + r.StartDate + ' and the day before ' + (r.EndDate || r.StartDate) + '.');
+  if (!isIso_(end) || end < r.StartDate || end >= (r.EndDate || r.StartDate)) fail_('Pick a last day between ' + ld_(r.StartDate) + ' and the day before ' + ld_(r.EndDate || r.StartDate) + '.');
   var days = leaveDays_(e, r.StartDate, end, false);
-  if (!days) fail_('There are no working days up to ' + end + '. Cancel the leave instead.');
+  if (!days) fail_('There are no working days up to ' + ld_(end) + '. Cancel the leave instead.');
   var was = r.EndDate, paid = dayList_(addDays_(end, 1), was).filter(paidPeriod_);
-  update_('LeaveRequests', r, { EndDate: end, Days: days, DecisionNote: (r.DecisionNote ? r.DecisionNote + ' ' : '') + 'Back early: shortened from ' + was + ' to ' + end + ' by ' + user.name + '.' });
+  update_('LeaveRequests', r, { EndDate: end, Days: days, DecisionNote: (r.DecisionNote ? r.DecisionNote + ' ' : '') + 'Back early: shortened from ' + ld_(was) + ' to ' + ld_(end) + ' by ' + user.name + '.' });
   var t = leaveTypes_().filter(function (x) { return x.Code === r.LeaveCode; })[0];
-  return { Days: days, warning: paid.length && t && !t.Paid ? 'Payroll for ' + paid[0] + ' onward is already final; those unpaid days were deducted there. Refund them as a PayAdjustment.' : '' };
+  return { Days: days, warning: paid.length && t && !t.Paid ? 'Payroll for ' + ld_(paid[0]) + ' onward is already final; those unpaid days were deducted there. Refund them as a PayAdjustment.' : '' };
 }
 
 /* Medical certificates for Sick Leave: uploaded by the employee once they're back; HR can mark one received on paper or waived. */
@@ -2610,7 +2613,7 @@ function decideLeave_(req, user) {
   if (can === 'self') note = 'Self-' + d.toLowerCase() + ': no other Manager or Admin to decide it.' + (note ? ' ' + note : '');
   update_('LeaveRequests', r, { Status: d, DecidedBy: user.empId, DecidedAt: now_(), DecisionNote: note });
   var tn = {}; leaveTypes_().forEach(function (x) { tn[x.Code] = x.Name; });
-  var span = r.StartDate + (r.EndDate && r.EndDate !== r.StartDate ? ' to ' + r.EndDate : '');
+  var span = ld_(r.StartDate) + (r.EndDate && r.EndDate !== r.StartDate ? ' to ' + ld_(r.EndDate) : '');
   var mail = notify_(reqEmp, 'Your ' + (tn[r.LeaveCode] || 'leave') + ' was ' + d.toLowerCase(),
     'Hi ' + reqEmp.FirstName + ',<br><br>Your ' + (tn[r.LeaveCode] || 'leave') + ' request for <b>' + span + '</b> (' + r.Days + ' day/s) was <b>' + d.toLowerCase() + '</b> by ' + user.name + '.' +
     (req.note ? '<br>Note: ' + String(req.note).replace(/</g, '&lt;') : ''));
@@ -2752,7 +2755,7 @@ function payrollCtx_(start, end) {
 
 function slipRegular_(e, start, end, ctx) {
   var c = compAsOf_(e, end);
-  if (!c) return { skip: 'No History row effective on or before ' + end };
+  if (!c) return { skip: 'No History row effective on or before ' + ld_(end) };
   var rate = num_(c.BasicRate, NaN);
   if (isNaN(rate) || rate <= 0) return { skip: 'BasicRate is blank or invalid in History' };
   var W = [], daily = dailyRate_(c), hourly = daily / SN_('HoursPerDay'), perMin = hourly / 60;
@@ -2870,7 +2873,7 @@ function slip13th_(e, start, end, ctx) {
     BasicPay: 0, AbsenceDeduction: 0, TardinessDeduction: 0, OvertimePay: 0, HolidayPay: 0, RestDayPay: 0, Allowance: 0,
     OtherEarnings: amt, GrossPay: amt, SSS_EE: 0, PhilHealth_EE: 0, PagIBIG_EE: 0, TaxableIncome: taxablePart, WithholdingTax: 0,
     OtherDeductions: 0, NetPay: amt, SSS_ER: 0, SSS_EC: 0, PhilHealth_ER: 0, PagIBIG_ER: 0,
-    Lines: [{ kind: 'Earning', taxable: taxablePart > 0, description: '13th month pay (' + start + ' to ' + end + ')', amount: amt }],
+    Lines: [{ kind: 'Earning', taxable: taxablePart > 0, description: '13th month pay (' + ld_(start) + ' to ' + ld_(end) + ')', amount: amt }],
     Warnings: W
   };
 }
@@ -2938,7 +2941,7 @@ function finalizePayroll_(req, user) {
   rows_('Payslips').forEach(function (p) {
     if (p.RunID !== run.RunID) return;
     var e; try { e = emp_(p.EmpID); } catch (x) { return; }
-    if (notify_(e, 'Your payslip for ' + run.PeriodStart + ' to ' + run.PeriodEnd + ' is ready', 'Hi ' + e.FirstName + ',<br><br>Your payslip for <b>' + run.PeriodStart + ' to ' + run.PeriodEnd + '</b> (pay date ' + run.PayDate + ') is ready in People Hub.') === 'sent') sent++; else skipped++;
+    if (notify_(e, 'Your payslip for ' + ld_(run.PeriodStart) + ' to ' + ld_(run.PeriodEnd) + ' is ready', 'Hi ' + e.FirstName + ',<br><br>Your payslip for <b>' + ld_(run.PeriodStart) + ' to ' + ld_(run.PeriodEnd) + '</b> (pay date ' + ld_(run.PayDate) + ') is ready in People Hub.') === 'sent') sent++; else skipped++;
   });
   return { emailed: sent, notEmailed: skipped };
 }
@@ -3043,7 +3046,7 @@ function needOpen_(type, user, empId, existing) {
     return;
   }
   var w = evalWindow_();
-  if (!w.byType[k]) fail_(k + ' evaluations are closed right now' + (w.nextByType[k] ? '. ' + w.nextByType[k].Name + ' opens ' + w.nextByType[k].Opens : '. An Admin opens the period') + '.');
+  if (!w.byType[k]) fail_(k + ' evaluations are closed right now' + (w.nextByType[k] ? '. ' + w.nextByType[k].Name + ' opens ' + ld_(w.nextByType[k].Opens) : '. An Admin opens the period') + '.');
 }
 /** HR opens a probation or PIP evaluation; it lands with the person's supervisor (or a manager) to fill in. */
 function openEval_(req, user) {
@@ -3094,7 +3097,7 @@ function saveEvalPeriod_(req, user) {
   if (!isIso_(x.Opens) || !isIso_(x.Closes)) fail_('Pick the opening and closing dates.');
   if (x.Opens > x.Closes) fail_('The closing date is before the opening date.');
   var clash = all.filter(function (p) { return p.PeriodID !== x.PeriodID && (!p.Type || p.Type === x.Type) && p.Opens <= x.Closes && p.Closes >= x.Opens; })[0];
-  if (clash) fail_('Overlaps ' + clash.Name + ' (' + clash.Opens + ' to ' + clash.Closes + ').');
+  if (clash) fail_('Overlaps ' + clash.Name + ' (' + ld_(clash.Opens) + ' to ' + ld_(clash.Closes) + ').');
   var type = x.Type === 'Quarterly' ? 'Quarterly' : x.Type === 'Annual' ? 'Annual' : '';
   if (!type) fail_('Pick whether this period is for Quarterly or Annual evaluations.');
   var row = { Name: name, Type: type, Opens: x.Opens, Closes: x.Closes, Notes: String(x.Notes || '').slice(0, 300), UpdatedBy: user.empId, UpdatedAt: now_() };
@@ -3734,7 +3737,7 @@ function report_(req, user) {
   } else if (type === 'leaveBalances') {
     var rowsLB = [];
     act.forEach(function (e) { var s = summary_(e, false); balances_(e, t).forEach(function (b) { if (b.RequiresBalance) rowsLB.push({ EmpID: e.EmpID, Name: s.Name, Department: s.Department, Leave: b.Name,
-      Eligible: b.Eligible ? 'Yes' : (b.EligibleOn ? 'From ' + b.EligibleOn : 'After regularization'), CarriedIn: b.Opening + b.Adjustments, Earned: b.Earned, Used: b.Used, Pending: b.Pending, Available: b.Available }); }); });
+      Eligible: b.Eligible ? 'Yes' : (b.EligibleOn ? 'From ' + ld_(b.EligibleOn) : 'After regularization'), CarriedIn: b.Opening + b.Adjustments, Earned: b.Earned, Used: b.Used, Pending: b.Pending, Available: b.Available }); }); });
     out = { title: 'Leave balances as of ' + t, columns: [C('EmpID', 'Employee ID'), C('Name', 'Name'), C('Department', 'Department'), C('Leave', 'Leave type'), C('Eligible', 'Eligible'),
       C('CarriedIn', 'Carried in', 'num'), C('Earned', 'Earned', 'num'), C('Used', 'Used', 'num'), C('Pending', 'Pending', 'num'), C('Available', 'Available', 'num')], rows: rowsLB };
   } else if (type === 'leaveRequests') {
@@ -3807,7 +3810,7 @@ function report_(req, user) {
         .sort(function (a, b) { return b.Total - a.Total; }) };
   } else if (type === 'roster') {
     var st2 = stores_({});
-    out = { title: 'Store coverage ' + st2.date, columns: [C('StoreName', 'Store'), C('Island', 'Island'), C('Region', 'Region'), C('Coordinator', 'Coordinator'), C('Required', 'Required per day', 'num')]
+    out = { title: 'Store coverage ' + ld_(st2.date), columns: [C('StoreName', 'Store'), C('Island', 'Island'), C('Region', 'Region'), C('Coordinator', 'Coordinator'), C('Required', 'Required per day', 'num')]
       .concat(DAYS.map(function (d) { return C(d, d, 'num'); })).concat([C('WeekGaps', 'Days short this week', 'num'), C('People', 'Assigned')]),
       rows: st2.stores.map(function (x) { var o = { StoreName: x.StoreName, Island: x.Island, Region: x.Region, Coordinator: x.Coordinators.join(', '), Required: x.Required, WeekGaps: x.WeekGaps,
         People: st2.roster.filter(function (r) { return r.StoreCode === x.StoreCode; }).map(function (r) { return r.Name + ' (' + r.Days + ')'; }).join('; ') }; DAYS.forEach(function (d) { o[d] = x.Week[d]; }); return o; }) };
@@ -4294,7 +4297,7 @@ function inbox_(req, user) {
   var days = function (a, b) { return Math.round((D_(b) - D_(a)) / 864e5); };
   var plural = function (n, w, ws) { return n + ' ' + (n === 1 ? w : (ws || w + 's')); };
   var MO = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-  var fmt = function (s) { return MO[+s.slice(5, 7) - 1].slice(0, 3) + ' ' + +s.slice(8, 10); };
+  var fmt = ld_;
 
   if (hr) {
     // ---- Leave approvals
