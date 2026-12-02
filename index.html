@@ -1203,6 +1203,14 @@ html[data-theme=dark] .add i{background:var(--g700)}
 .rv-ta:focus,.rv-note:focus{border-color:var(--green);box-shadow:0 0 0 4px var(--g50,#e8f6ec)}
 tbody tr.click:hover td:first-child b{color:var(--g700)}
 .td-row:hover .td-go{color:var(--g700)}
+.back-row{display:flex;margin:0 0 4px}
+.back-btn{display:inline-flex;align-items:center;gap:12px;min-height:52px;padding:6px 24px 6px 6px;border-radius:999px;background:var(--surface);box-shadow:0 10px 30px rgba(16,33,59,.10),inset 0 0 0 1.5px var(--b100);color:var(--blue);font:700 17px/1.2 var(--mont);text-decoration:none!important;transition:transform .2s var(--ease),box-shadow .2s var(--ease)}
+.back-btn i{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--blue);color:#fff;flex:none;transition:transform .25s var(--ease),background .2s}
+.back-btn i svg{width:20px;height:20px}
+.back-btn:hover{transform:translateX(-3px);box-shadow:0 14px 34px rgba(16,33,59,.16),inset 0 0 0 1.5px var(--green)}
+.back-btn:hover i{background:var(--g700);transform:translateX(-2px)}
+.back-btn:focus-visible{outline:3px solid var(--green);outline-offset:3px}
+html[data-theme=dark] .back-btn{color:#c9d8f2;box-shadow:inset 0 0 0 1.5px #3a3a3a}html[data-theme=dark] .back-btn i{background:#3b6fd0}
 </style>
 </head>
 <body>
@@ -6382,6 +6390,8 @@ async function delThing(what, action, params, after) {
   if (!await confirmBox(`Delete ${what}?`, 'This removes it for good. Use it for entries made by mistake; the deletion is noted in the ChangeLog tab.', 'Delete', true)) return false;
   await api(action, params); closeModal(); toast('Deleted.'); if (after) after(); else route(); return true;
 }
+/* The one way back: a big, clear button, not a small text link (easy to miss, hard to tap). */
+const backBtn = (href, label) => `<div class="back-row noprint"><a class="back-btn" href="${href}"><i aria-hidden="true">${I('<path d="M19 12H5M11 6l-6 6 6 6"/>')}</i>${T('Back to')} ${esc(String(label).replace(/^(\w)(?=[a-z])/, c => c.toLowerCase()))}</a></div>`;
 const delBtn = (act, attrs, label = 'Delete') => `<button type="button" class="link danger" data-act="${act}" ${attrs}>${label}</button>`;
 let LV_CTX = null; // the leave page's data, for the change and log dialogs
 ACT.editLeave = a => {
@@ -6494,7 +6504,7 @@ on(/^payslip\/([^/]+)$/, async runId => {
   const p = await api('payslip', { runId });
   hero('Payslip', `${fdShort(p.run.PeriodStart)} – ${fd(p.run.PeriodEnd)}`, T('Paid') + ' ' + fd(p.run.PayDate));
   ACT.printSlip = () => printHTML(payslipHTML(p));
-  return `<div class="row noprint"><a class="link" href="#/payslips">← ${T('All payslips')}</a><span class="sp"></span><button class="btn sec" data-act="printSlip">Print / Save PDF</button></div>${payslipHTML(p)}`;
+  return `<div class="row noprint">${backBtn(`#/payslips`, T('All payslips'))}<span class="sp"></span><button class="btn sec" data-act="printSlip">Print / Save PDF</button></div>${payslipHTML(p)}`;
 });
 
 function payslipHTML(p) {
@@ -6588,7 +6598,7 @@ on(/^review\/([^/]+)$/, async id => {
   if (!ev) throw new Error('Evaluation not found.');
   hero('Performance evaluation', ev.Type, fd(ev.EvalDate));
   ACT.printEval = () => printHTML(`<div class="stack">${evalDetail(ev)}</div>`);
-  return `<div class="row noprint"><a class="link" href="#/reviews">← ${T('My evaluations')}</a><span class="sp"></span><button class="btn sec" data-act="printEval">Print</button></div>${evalDetail(ev)}${peerAnon(ev)}
+  return `<div class="row noprint">${backBtn(`#/reviews`, T('My evaluations'))}<span class="sp"></span><button class="btn sec" data-act="printEval">Print</button></div>${evalDetail(ev)}${peerAnon(ev)}
   ${!ev.AcknowledgedAt ? `<div class="card"><div class="eyebrow">${T('Your turn')}</div><h2 class="h2">${T('Acknowledge this evaluation')}</h2><form class="form" data-form="ack" data-id="${esc(id)}"><label class="field"><span>${T('Comment (optional)')}</span><textarea name="comment" maxlength="1000"></textarea></label><p class="meta">${T('Acknowledging means you’ve read it, not that you agree with every point.')}</p><button class="btn">${T('Acknowledge')}</button></form></div>` : ''}`;
 });
 FORM.ack = async (f, d, sub) => { await api('acknowledgeEval', { evalId: f.dataset.id, comment: d.comment }); burst(sub); toast(T('Thanks. Evaluation acknowledged.')); route(); };
@@ -7147,7 +7157,7 @@ on(/^team\/person\/([^/]+)(?:\/([a-z]+))?$/, async (id, tab = '') => {
   const p = list.find(x => x.EmpID === id) || {};
   hero([p.Position, p.Department].filter(Boolean).join(' · ') || 'Employee', p.Name || id, [id, p.Location, p.Tenure].filter(Boolean).join(' · '));
   const AG_TABS = ['', 'leave', 'product', 'records', 'cases'], field = p.Agency || isField(p);
-  const nav = `<div class="subtabs noprint"><a href="#/team/people" class="back">← People</a>${PTABS.filter(t => isStaff(t[2]) && (t[0] !== 'attendance' || attOn()) && (!p.Agency || AG_TABS.includes(t[0])) && (t[0] !== 'product' || field)).map(t => `<a href="#/team/person/${esc(id)}${t[0] ? '/' + t[0] : ''}" class="${t[0] === tab ? 'on' : ''}">${t[1]}</a>`).join('')}</div>`;
+  const nav = `${backBtn('#/team/people', 'People')}<div class="subtabs noprint">${PTABS.filter(t => isStaff(t[2]) && (t[0] !== 'attendance' || attOn()) && (!p.Agency || AG_TABS.includes(t[0])) && (t[0] !== 'product' || field)).map(t => `<a href="#/team/person/${esc(id)}${t[0] ? '/' + t[0] : ''}" class="${t[0] === tab ? 'on' : ''}">${t[1]}</a>`).join('')}</div>`;
   let body = '';
   if (tab === '') {
     body = p.Agency ? agencyCard(p, list) : await profileView(id);
@@ -7187,7 +7197,7 @@ on(/^team\/slip\/([^/]+)\/([^/]+)$/, async (runId, empId) => {
   const p = await api('payslip', { runId, empId });
   hero('Payslip', p.slip.Name, `${fdShort(p.run.PeriodStart)} – ${fd(p.run.PeriodEnd)}`.replace(/<[^>]+>/g, ''));
   ACT.printSlip = () => printHTML(payslipHTML(p));
-  return `<div class="row noprint"><a class="link" href="#/team/run/${esc(runId)}">← Register</a><span class="sp"></span><button class="btn sec" data-act="printSlip">Print / Save PDF</button></div>${payslipHTML(p)}`;
+  return `<div class="row noprint">${backBtn(`#/team/run/${esc(runId)}`, 'Register')}<span class="sp"></span><button class="btn sec" data-act="printSlip">Print / Save PDF</button></div>${payslipHTML(p)}`;
 });
 
 /* ----- Leave approvals ----- */
@@ -7366,7 +7376,7 @@ on(/^team\/run\/([^/]+)$/, async runId => {
   ACT.delRun = () => delThing('this draft payroll run', 'deleteRun', { runId }, () => { location.hash = '#/team/payroll'; });
   ACT.recompute = async () => { const r = await api('computePayroll', { type: run.Type, start: run.PeriodStart, end: run.PeriodEnd, payDate: run.PayDate }); toast('Recomputed.'); route(); };
   const admin = S.user.role === 'Admin';
-  return `<div class="row noprint"><a class="link" href="#/team/payroll">← All runs</a><span class="sp"></span>
+  return `<div class="row noprint">${backBtn(`#/team/payroll`, 'All runs')}<span class="sp"></span>
     <button class="btn sec sm" data-act="exportRun">Export Excel</button><button class="btn sec sm" data-act="printAll">Print all payslips</button>
     ${run.Status === 'Draft' ? `<button class="btn danger sm" data-act="delRun">Delete draft</button><button class="btn sec sm" data-act="recompute">Recompute</button>${admin ? '<button class="btn sm" data-act="finalize">Finalize</button>' : ''}` : admin ? '<button class="btn danger sm" data-act="reopen">Reopen</button>' : ''}</div>
   <div class="grid g4">
@@ -7599,7 +7609,7 @@ async function evalEditor(ctx, mode, empId, evalId, presetType) {
   ACT.askPeers = () => peerPicker(ev, peers);
   const canDel = ev.EvalID && (isStaff('Manager') || (isStaff() && (ev.Status === 'Open' || (ev.Status === 'Draft' && !ev.Released))));
   ACT.delEval = () => delThing(`this ${ev.Type || ''} evaluation`, 'deleteEval', { evalId: ev.EvalID }, () => { location.hash = back; });
-  if (ev.AcknowledgedAt) return `<div class="row"><a class="link" href="${back}">← Evaluations</a><span class="sp"></span>${canDel ? delBtn('delEval', '', 'Delete evaluation') : ''}</div>${state}${evalDetail(ev)}${peerSection(ev, true)}`;
+  if (ev.AcknowledgedAt) return `<div class="row">${backBtn(`${back}`, 'Evaluations')}<span class="sp"></span>${canDel ? delBtn('delEval', '', 'Delete evaluation') : ''}</div>${state}${evalDetail(ev)}${peerSection(ev, true)}`;
   const opt = (arr, v) => arr.map(x => `<option ${x === v ? 'selected' : ''}>${esc(x)}</option>`).join('');
   const choices = lead ? plist : plist.filter(p => p.Active || p.EmpID === ev.EmpID);
   // An opened evaluation keeps its type. A new one: whichever periods are open, plus probation (HR) and PIP (HR managers).
@@ -7620,8 +7630,8 @@ async function evalEditor(ctx, mode, empId, evalId, presetType) {
       if (e.target.name === 'EmpID' && evKind(ty()) === 'probation') { const keep = { Strengths: f.Strengths.value, Improvements: f.Improvements.value, Goals: f.Goals.value }; $('#rvNarr').innerHTML = narrBlock(ty(), keep, hireOf(e.target.value)); }
     });
   });
-  if (!ev.EvalID && !types.length) return `<div class="row"><a class="link" href="${back}">← Evaluations</a></div>${windowNote(W)}<div class="card lead">${nothing('Nothing to write right now', 'Quarterly and Annual evaluations open when an Admin opens a period. New hire probation and PIP evaluations are opened by HR; once one is open for your team, it shows on your Home.')}</div>`;
-  return `<div class="row"><a class="link" href="${back}">← Evaluations</a></div>
+  if (!ev.EvalID && !types.length) return `<div class="row">${backBtn(`${back}`, 'Evaluations')}</div>${windowNote(W)}<div class="card lead">${nothing('Nothing to write right now', 'Quarterly and Annual evaluations open when an Admin opens a period. New hire probation and PIP evaluations are opened by HR; once one is open for your team, it shows on your Home.')}</div>`;
+  return `<div class="row">${backBtn(`${back}`, 'Evaluations')}</div>
   ${PERIOD_KINDS.includes(evKind(ev.Type)) || !ev.EvalID ? windowNote(W) : ''}
   ${state}
   <form class="stack" data-form="saveEval" data-id="${esc(ev.EvalID || '')}" data-ctx="${ctx}">
@@ -7688,7 +7698,7 @@ on(/^feedback\/([^/]+)$/, async id => {
   hero(T('Peer feedback'), x.Name, [x.Position, x.Type].filter(Boolean).join(' · '));
   const sc = {}; (x.Scores || []).forEach(s => sc[s.Code] = s.Score);
   const done = x.Status !== 'Requested' || x.Locked;
-  return `<div class="row"><a class="link" href="#/reviews">← ${T('Evaluations')}</a></div>
+  return `<div class="row">${backBtn(`#/reviews`, T('Evaluations'))}</div>
   <div class="callout">${T('Your manager and HR see your name. The employee sees your answers without your name, and only after their manager releases the evaluation.')}</div>
   <form class="stack" data-form="peerSubmit" data-id="${esc(id)}">
   <div class="card lead rv-scores">${cardHead(scaleLegend(cr.scheme), `${T('How does')} ${esc(x.Name.split(' ')[0])} ${T('do?')}`)}${critBlock(cr, sc, {}, done, false)}</div>
@@ -7812,7 +7822,7 @@ on(/^team\/product\/record(?:\/([^/]+))?$/, async pre => {
     $('#ptRq').oninput = filt; if ($('#ptRc')) $('#ptRc').onchange = filt; sync(); filt();
   });
   ACT.ptAll = () => { $$('#ptRec .pt-r:not([hidden]) input[type=checkbox]').forEach(i => i.checked = true); $('#ptN').textContent = `Save ${$$('#ptRec .pt-r input[type=checkbox]:checked').length} scores`; };
-  return `<div class="row"><a class="link" href="#/team/product">← Product training</a></div>
+  return `<div class="row">${backBtn(`#/team/product`, 'Product training')}</div>
   <form class="stack" id="ptRec" data-form="ptRecord">
     <div class="card lead"><div class="grid g3" style="gap:16px">
       <label class="field" style="grid-column:span 2"><span>Module</span><select name="moduleId" required>${brands.map(b => `<optgroup label="${esc(b)}">${leaves.filter(l => l.brand === b).map(l => `<option value="${esc(l.id)}" ${l.brand === PT_BRAND && !pre && l === leaves.find(x => x.brand === PT_BRAND) ? 'selected' : ''}>${esc(l.label)}</option>`).join('')}</optgroup>`).join('')}</select></label>
@@ -7970,13 +7980,13 @@ on(/^myteam$/, async () => {
 `;
 });
 on(/^myteam\/([^/]+)\/review\/(new|edit)(?:\/([^/]+))?$/, async (id, mode, evalId) => evalEditor('lead', mode, id, evalId || null, ''));
-on(/^myteam\/product$/, async () => { hero('My HR', T('Product training'), T('Your merchandisers’ progress, module by module.')); return `<div class="row"><a class="link" href="#/myteam">← ${T('My team')}</a></div>` + await productMatrixView('myteam'); });
+on(/^myteam\/product$/, async () => { hero('My HR', T('Product training'), T('Your merchandisers’ progress, module by module.')); return `<div class="row">${backBtn(`#/myteam`, T('My team'))}</div>` + await productMatrixView('myteam'); });
 const MTABS = [['', 'Overview'], ['leave', 'Leave'], ['attendance', 'Attendance'], ['product', 'Product training'], ['reviews', 'Evaluations']];
 on(/^myteam\/([^/]+)(?:\/([a-z]+))?(?:\/([^/]+))?$/, async (id, tab = '', evalId) => {
   const d = await api('myTeam'), p = d.people.find(x => x.EmpID === id);
   if (!p) throw new Error('That person isn’t in your team.');
   hero(p.Position || 'Team member', p.Name, [p.Supervisor && p.Depth > 1 ? T('under') + ' ' + p.Supervisor : '', p.Stores].filter(Boolean).join(' · '));
-  const nav = `<div class="subtabs noprint"><a href="#/myteam" class="back">← ${T('My team')}</a>${MTABS.filter(t => (t[0] !== 'attendance' || attOn()) && (t[0] !== 'product' || p.Agency || isField(p)) && (!p.Agency || ['', 'leave', 'product'].includes(t[0]))).map(t => `<a href="#/myteam/${esc(id)}${t[0] ? '/' + t[0] : ''}" class="${t[0] === tab ? 'on' : ''}">${T(t[1])}</a>`).join('')}</div>`;
+  const nav = `${backBtn('#/myteam', T('My team'))}<div class="subtabs noprint">${MTABS.filter(t => (t[0] !== 'attendance' || attOn()) && (t[0] !== 'product' || p.Agency || isField(p)) && (!p.Agency || ['', 'leave', 'product'].includes(t[0]))).map(t => `<a href="#/myteam/${esc(id)}${t[0] ? '/' + t[0] : ''}" class="${t[0] === tab ? 'on' : ''}">${T(t[1])}</a>`).join('')}</div>`;
   let body = '';
   if (tab === '') body = p.Agency ? agencyCard(p, null) : await profileView(id);
   else if (tab === 'leave') { const lv = await api('leave', { empId: id }), direct = p.Depth === 1;
@@ -8301,7 +8311,7 @@ on(/^team\/2316\/(\d{4})(?:\/([^/]+))?$/, async (year, empId) => {
   const d = await api('bir2316', { year, empId });
   hero('BIR Form 2316 data', `${year} · ${d.people.length} employee${d.people.length === 1 ? '' : 's'}`, d.company);
   ACT.print2316 = () => printHTML(d.people.map(p => f2316(p, d)).join(''));
-  const back = `<div class="row noprint"><a class="link" href="#/team/govt">← Government &amp; tax</a><span class="sp"></span>${d.people.length ? '<button class="btn sec" data-act="print2316">Print all</button>' : ''}</div>`;
+  const back = `<div class="row noprint">${backBtn(`#/team/govt`, 'Government & tax')}<span class="sp"></span>${d.people.length ? '<button class="btn sec" data-act="print2316">Print all</button>' : ''}</div>`;
   if (!d.people.length) return back + `<div class="card lead">${nothing('No finalized payroll in ' + year, 'The 2316 figures come from finalized payslips. Finalize the year’s runs first.')}</div>`;
   return back + (d.companyTIN ? '' : '<div class="callout w">Company TIN is blank. Add CompanyTIN and CompanyAddress in the Settings tab.</div>') + d.people.map(p => f2316(p, d)).join('');
 });
