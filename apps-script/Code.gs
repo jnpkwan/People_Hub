@@ -273,6 +273,7 @@ var ACTIONS = {
   evalScore: A_(function (req) { return scoreEval_(criteria_(req.type), req.scores || {}); }),
   saveEval: A_(saveEval_, { write: true }),
   closeFollowUp: A_(closeFollowUp_, { role: 'Manager', write: true }),
+  reopenEval: A_(reopenEval_, { write: true }),
   releaseEval: A_(releaseEval_, { write: true }),
   requestPeers: A_(requestPeers_, { write: true }),
   myFeedback: A_(myFeedback_),
@@ -767,8 +768,9 @@ function empUpdate_(e, ch) {
 /** Store assignments: the Roster tab plus each agency merchandiser's home store (StoreCode in their tab). */
 function rosterRows_() {
   return memo_('roster', function () {
-    return rows_('Roster').concat(agency_().filter(function (a) { return a.StoreCode; }).map(function (a) {
-      return { RosterID: 'AG-' + a.EmpID, EmpID: a.EmpID, StoreCode: a.StoreCode, Days: a.WorkDays || S_('WorkDays'), From: a.HireDate || '', To: a.SeparationDate || '', Notes: 'Home store (Merchandisers tab)' };
+    // Assignments have no days: someone assigned to a store covers it, full stop.
+    return rows_('Roster').map(function (r) { var o = Object.assign({}, r); o.Days = DAYS.join(','); return o; }).concat(agency_().filter(function (a) { return a.StoreCode; }).map(function (a) {
+      return { RosterID: 'AG-' + a.EmpID, EmpID: a.EmpID, StoreCode: a.StoreCode, Days: DAYS.join(','), From: a.HireDate || '', To: a.SeparationDate || '', Notes: 'Home store (Merchandisers tab)' };
     }));
   });
 }
@@ -2309,6 +2311,7 @@ function saveEval_(req, user) {
   }
   var existing = v.EvalID ? rows_('Evaluations').filter(function (x) { return x.EvalID === v.EvalID; })[0] : null;
   if (existing && existing.AcknowledgedAt) fail_('The employee already acknowledged this evaluation. It can’t be edited.');
+  if (existing && existing.Status === 'Final') fail_('This evaluation is finished and locked. Reopen it to make changes.');
   var evalId = existing ? existing.EvalID : id_('EV');
   var row = { EvalID: evalId, EmpID: e.EmpID, Type: v.Type, PeriodFrom: v.PeriodFrom || '', PeriodTo: v.PeriodTo || '',
     Evaluator: v.Evaluator || user.name, EvalDate: v.EvalDate, OverallScore: overall, Rating: sc2.rating,
@@ -2366,6 +2369,18 @@ function closeFollowUp_(req, user) {
   update_('Evaluations', v, { FollowUp: how, FollowUpAt: now_(), FollowUpBy: user.empId });
   append_('ChangeLog', [{ ChangedAt: now_(), EmpID: v.EmpID, Field: 'Evaluation follow-up', OldValue: v.Recommendation, NewValue: how, ChangedBy: user.empId }]);
   return { closed: how };
+}
+
+/** A finished evaluation is locked. Reopening puts it back to draft (and hides it again if it was released). */
+function reopenEval_(req, user) {
+  var v = rows_('Evaluations').filter(function (x) { return x.EvalID === req.evalId; })[0];
+  if (!v) fail_('Evaluation not found.');
+  if (!managesEval_(user, v.EmpID)) fail_('Only HR or the direct supervisor can reopen this evaluation.');
+  if (v.AcknowledgedAt) fail_('The employee already acknowledged this evaluation. It can’t be reopened.');
+  if (v.Status !== 'Final') fail_('This evaluation isn’t finished.');
+  update_('Evaluations', v, { Status: 'Draft', Released: 'N', ReleasedAt: '', ReleasedBy: '' });
+  append_('ChangeLog', [{ ChangedAt: now_(), EmpID: v.EmpID, Field: 'Evaluation reopened', OldValue: v.Type, NewValue: 'Draft', ChangedBy: user.empId }]);
+  return { reopened: true, wasReleased: v.Released === 'Y' };
 }
 
 /** The employee sees the review (and anonymized peer feedback) only after this. */
@@ -3027,7 +3042,7 @@ function report_(req, user) {
     };
     slipsL.forEach(function (p) {
       var ps = p._run.PeriodStart, pe = p._run.PeriodEnd, w = {};
-      rows_('Roster').forEach(function (r) { if (r.EmpID === p.EmpID && (!r.From || r.From <= pe) && (!r.To || r.To >= ps)) w[r.StoreCode] = (w[r.StoreCode] || 0) + Object.keys(daySet_(r.Days)).length; });
+      rows_('Roster').forEach(function (r) { if (r.EmpID === p.EmpID && (!r.From || r.From <= pe) && (!r.To || r.To >= ps)) w[r.StoreCode] = (w[r.StoreCode] || 0) + 1; });
       var tot = sum_(Object.keys(w), function (k) { return w[k]; });
       if (tot) Object.keys(w).forEach(function (k) { add(k, (sm2[k] || {}).StoreName || k, 'Store', p.EmpID, w[k] / tot, p); });
       else add('DEPT:' + (p.Department || 'Unassigned'), p.Department || 'Unassigned', 'Department (no store)', p.EmpID, 1, p);
@@ -3037,10 +3052,9 @@ function report_(req, user) {
         .sort(function (a, b) { return b.Total - a.Total; }) };
   } else if (type === 'roster') {
     var st2 = stores_({});
-    out = { title: 'Store coverage ' + ld_(st2.date), columns: [C('StoreName', 'Store'), C('Island', 'Island'), C('Region', 'Region'), C('Coordinator', 'Coordinator'), C('Required', 'Required per day', 'num')]
-      .concat(DAYS.map(function (d) { return C(d, d, 'num'); })).concat([C('WeekGaps', 'Days short this week', 'num'), C('People', 'Assigned')]),
-      rows: st2.stores.map(function (x) { var o = { StoreName: x.StoreName, Island: x.Island, Region: x.Region, Coordinator: x.Coordinators.join(', '), Required: x.Required, WeekGaps: x.WeekGaps,
-        People: st2.roster.filter(function (r) { return r.StoreCode === x.StoreCode; }).map(function (r) { return r.Name + ' (' + r.Days + ')'; }).join('; ') }; DAYS.forEach(function (d) { o[d] = x.Week[d]; }); return o; }) };
+    out = { title: 'Store coverage ' + ld_(st2.date), columns: [C('StoreName', 'Store'), C('Island', 'Island'), C('Region', 'Region'), C('Coordinator', 'Coordinator'), C('Required', 'Merchandisers needed', 'num'), C('Assigned', 'Assigned', 'num'), C('Gap', 'Short by', 'num'), C('People', 'People')],
+      rows: st2.stores.map(function (x) { var o = { StoreName: x.StoreName, Island: x.Island, Region: x.Region, Coordinator: x.Coordinators.join(', '), Required: x.Required, Assigned: x.Assigned, Gap: x.Gap,
+        People: st2.roster.filter(function (r) { return r.StoreCode === x.StoreCode; }).map(function (r) { return r.Name; }).join('; ') }; return o; }) };
   } else if (type === 'expiring') {
     out = { title: 'Expiring and missing records', columns: [C('EmpID', 'Employee ID'), C('Name', 'Name'), C('DocType', 'Document'), C('State', 'State'), C('ExpiryDate', 'Expires', 'date'), C('Number', 'Number')], rows: docRecords_({ expiring: true }, user) };
   } else if (type === 'pipeline') {
@@ -3185,7 +3199,7 @@ function myTeam_(req, user) {
   rows_('Evaluations').forEach(function (v) { if (down[v.EmpID] && v.Status === 'Final' && (!last[v.EmpID] || last[v.EmpID].EvalDate < v.EvalDate)) last[v.EmpID] = v; });
   return {
     people: all.map(function (e) { var s = summary_(e, false); s.Thumb = th[e.EmpID.toUpperCase()] || ''; s.OnLeaveUntil = onLeave[e.EmpID] || ''; s.Depth = down[e.EmpID];
-      s.Stores = myStores_(e, t).map(function (x) { return x.StoreName + ' (' + x.Days + ')'; }).join(', ');
+      s.Stores = myStores_(e, t).map(function (x) { return x.StoreName; }).join(', ');
       s.PendingLeave = pend[e.EmpID] || 0; var a = tr[e.EmpID] || { done: 0, total: 0, overdue: 0 }; s.TrainingDone = a.done; s.TrainingTotal = a.total; s.TrainingOverdue = a.overdue;
       var lv = last[e.EmpID]; s.LastReview = lv ? { Type: lv.Type, EvalDate: lv.EvalDate, Score: lv.OverallScore, Rating: lv.Rating } : null; return s; })
       .sort(function (a, b) { return a.Depth - b.Depth || levelRank_(a.Level) - levelRank_(b.Level) || String(a.Name).localeCompare(String(b.Name)); }),
@@ -3278,16 +3292,15 @@ function saveStore_(req, user) {
 function saveRoster_(req, user) {
   var f = req.roster || {}, e = emp_(f.EmpID), code = String(f.StoreCode || '').trim().toUpperCase();
   if (!storeMap_()[code]) fail_('Pick a store.');
-  var days = Object.keys(daySet_(f.Days)); if (!days.length) fail_('Pick at least one day.');
   var from = isIso_(f.From) ? f.From : today_(), to = isIso_(f.To) ? f.To : '';
   if (to && to < from) fail_('End date is before start date.');
   if (String(f.RosterID || '').indexOf('AG-') === 0) { // an agency merchandiser's home store lives in their tab
-    update_('Merchandisers', e._src, { StoreCode: code, WorkDays: days.join(',') }); return { RosterID: f.RosterID, EmpID: e.EmpID, StoreCode: code, Days: days.join(',') };
+    update_('Merchandisers', e._src, { StoreCode: code }); return { RosterID: f.RosterID, EmpID: e.EmpID, StoreCode: code };
   }
-  var clash = rosterRows_().filter(function (r) { return r.EmpID === e.EmpID && r.RosterID !== f.RosterID && (!r.To || r.To >= from) && (!to || !r.From || r.From <= to); })
-    .filter(function (r) { var d = daySet_(r.Days); return days.some(function (x) { return d[x]; }); })[0];
-  if (clash) fail_(name_(e) + ' is already assigned to ' + clash.StoreCode + ' on some of those days. End that assignment first.');
-  var row = { RosterID: f.RosterID || id_('RS'), EmpID: e.EmpID, StoreCode: code, Days: days.join(','), From: from, To: to, Notes: String(f.Notes || '').trim() };
+  // Rovers cover several stores, so only the same store twice is a clash.
+  var clash = rosterRows_().filter(function (r) { return r.EmpID === e.EmpID && r.StoreCode === code && r.RosterID !== f.RosterID && (!r.To || r.To >= from) && (!to || !r.From || r.From <= to); })[0];
+  if (clash) fail_(name_(e) + ' is already assigned to this store for those dates.');
+  var row = { RosterID: f.RosterID || id_('RS'), EmpID: e.EmpID, StoreCode: code, Days: '', From: from, To: to, Notes: String(f.Notes || '').trim() };
   var ex = f.RosterID ? rows_('Roster').filter(function (r) { return r.RosterID === f.RosterID; })[0] : null;
   if (ex) update_('Roster', ex, row); else append_('Roster', [row]);
   return row;

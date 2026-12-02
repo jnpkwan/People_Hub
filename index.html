@@ -463,9 +463,6 @@ nav.tabs a{border-bottom:0!important;padding-bottom:16px}
 .list li.sel{background:var(--b50);margin:0 -12px;padding-left:12px;padding-right:12px;border-radius:8px}
 .cov{display:inline-block;min-width:38px;padding:3px 6px;border-radius:6px;font:700 12px/1.4 var(--mont);text-align:center}
 .cov.ok{background:var(--sage);color:var(--g700)}.cov.short{background:var(--red50);color:var(--red700)}.cov.off{background:var(--mist);color:var(--grey500)}
-.days-mini{display:inline-flex;gap:3px;flex-wrap:wrap}
-.days-mini i{font:700 10px/18px var(--mont);font-style:normal;width:18px;height:18px;text-align:center;border-radius:4px;background:var(--mist);color:var(--grey300)}
-.days-mini i.on{background:var(--g700);color:var(--white)}
 .scale.days{flex-wrap:wrap}.scale.days label{flex:1 0 44px}
 .seg{display:inline-flex;background:var(--mist);border-radius:999px;padding:4px;gap:4px;margin-top:8px}
 .seg button{border:0;background:none;padding:8px 18px;border-radius:999px;font:700 13px var(--mont);color:var(--muted);cursor:pointer}
@@ -597,7 +594,6 @@ html[data-theme=dark] .cand{box-shadow:none;border:1px solid #2e2e2e}
 html[data-theme=dark] .stars i{color:#3a3a3a}
 html[data-theme=dark] .seg button.on,html[data-theme=dark] .chips button.on{background:#ededed;color:#1a1a1a}
 html[data-theme=dark] .f2316 .sign i{border-top-color:#d4d4d4}
-html[data-theme=dark] .days-mini i.on{background:#1A713E}
 html[data-theme=dark] ::-webkit-scrollbar{background:#1a1a1a}html[data-theme=dark] ::-webkit-scrollbar-thumb{background:#3a3a3a;border-radius:8px}
 }
 
@@ -1216,6 +1212,8 @@ html[data-theme=dark] .back-btn{color:#c9d8f2;box-shadow:inset 0 0 0 1.5px #3a3a
 .fu-card .fu-body{flex:1 1 340px;min-width:0}.fu-card .eyebrow{color:var(--tt)}.fu-card .h2{margin:6px 0 8px}.fu-card p{margin:0;font-size:16px}
 .fu-card .fu-acts{display:flex;flex-direction:column;gap:10px;min-width:240px}.fu-card .fu-acts .btn{min-height:52px;font-size:16px;justify-content:center}
 @media (max-width:640px){.fu-card .fu-acts{width:100%;min-width:0}}
+.rv-state>.rv-acts{display:flex;flex-direction:row;gap:10px;margin-left:auto;flex:none}.rv-acts .btn{min-height:48px;width:auto}
+@media (max-width:640px){.rv-state>.rv-acts{flex:1 1 100%;flex-direction:column}.rv-acts .btn{width:100%}}
 </style>
 </head>
 <body>
@@ -1595,6 +1593,7 @@ var ACTIONS = {
   evalScore: A_(function (req) { return scoreEval_(criteria_(req.type), req.scores || {}); }),
   saveEval: A_(saveEval_, { write: true }),
   closeFollowUp: A_(closeFollowUp_, { role: 'Manager', write: true }),
+  reopenEval: A_(reopenEval_, { write: true }),
   releaseEval: A_(releaseEval_, { write: true }),
   requestPeers: A_(requestPeers_, { write: true }),
   myFeedback: A_(myFeedback_),
@@ -2089,8 +2088,9 @@ function empUpdate_(e, ch) {
 /** Store assignments: the Roster tab plus each agency merchandiser's home store (StoreCode in their tab). */
 function rosterRows_() {
   return memo_('roster', function () {
-    return rows_('Roster').concat(agency_().filter(function (a) { return a.StoreCode; }).map(function (a) {
-      return { RosterID: 'AG-' + a.EmpID, EmpID: a.EmpID, StoreCode: a.StoreCode, Days: a.WorkDays || S_('WorkDays'), From: a.HireDate || '', To: a.SeparationDate || '', Notes: 'Home store (Merchandisers tab)' };
+    // Assignments have no days: someone assigned to a store covers it, full stop.
+    return rows_('Roster').map(function (r) { var o = Object.assign({}, r); o.Days = DAYS.join(','); return o; }).concat(agency_().filter(function (a) { return a.StoreCode; }).map(function (a) {
+      return { RosterID: 'AG-' + a.EmpID, EmpID: a.EmpID, StoreCode: a.StoreCode, Days: DAYS.join(','), From: a.HireDate || '', To: a.SeparationDate || '', Notes: 'Home store (Merchandisers tab)' };
     }));
   });
 }
@@ -3631,6 +3631,7 @@ function saveEval_(req, user) {
   }
   var existing = v.EvalID ? rows_('Evaluations').filter(function (x) { return x.EvalID === v.EvalID; })[0] : null;
   if (existing && existing.AcknowledgedAt) fail_('The employee already acknowledged this evaluation. It can’t be edited.');
+  if (existing && existing.Status === 'Final') fail_('This evaluation is finished and locked. Reopen it to make changes.');
   var evalId = existing ? existing.EvalID : id_('EV');
   var row = { EvalID: evalId, EmpID: e.EmpID, Type: v.Type, PeriodFrom: v.PeriodFrom || '', PeriodTo: v.PeriodTo || '',
     Evaluator: v.Evaluator || user.name, EvalDate: v.EvalDate, OverallScore: overall, Rating: sc2.rating,
@@ -3688,6 +3689,18 @@ function closeFollowUp_(req, user) {
   update_('Evaluations', v, { FollowUp: how, FollowUpAt: now_(), FollowUpBy: user.empId });
   append_('ChangeLog', [{ ChangedAt: now_(), EmpID: v.EmpID, Field: 'Evaluation follow-up', OldValue: v.Recommendation, NewValue: how, ChangedBy: user.empId }]);
   return { closed: how };
+}
+
+/** A finished evaluation is locked. Reopening puts it back to draft (and hides it again if it was released). */
+function reopenEval_(req, user) {
+  var v = rows_('Evaluations').filter(function (x) { return x.EvalID === req.evalId; })[0];
+  if (!v) fail_('Evaluation not found.');
+  if (!managesEval_(user, v.EmpID)) fail_('Only HR or the direct supervisor can reopen this evaluation.');
+  if (v.AcknowledgedAt) fail_('The employee already acknowledged this evaluation. It can’t be reopened.');
+  if (v.Status !== 'Final') fail_('This evaluation isn’t finished.');
+  update_('Evaluations', v, { Status: 'Draft', Released: 'N', ReleasedAt: '', ReleasedBy: '' });
+  append_('ChangeLog', [{ ChangedAt: now_(), EmpID: v.EmpID, Field: 'Evaluation reopened', OldValue: v.Type, NewValue: 'Draft', ChangedBy: user.empId }]);
+  return { reopened: true, wasReleased: v.Released === 'Y' };
 }
 
 /** The employee sees the review (and anonymized peer feedback) only after this. */
@@ -4349,7 +4362,7 @@ function report_(req, user) {
     };
     slipsL.forEach(function (p) {
       var ps = p._run.PeriodStart, pe = p._run.PeriodEnd, w = {};
-      rows_('Roster').forEach(function (r) { if (r.EmpID === p.EmpID && (!r.From || r.From <= pe) && (!r.To || r.To >= ps)) w[r.StoreCode] = (w[r.StoreCode] || 0) + Object.keys(daySet_(r.Days)).length; });
+      rows_('Roster').forEach(function (r) { if (r.EmpID === p.EmpID && (!r.From || r.From <= pe) && (!r.To || r.To >= ps)) w[r.StoreCode] = (w[r.StoreCode] || 0) + 1; });
       var tot = sum_(Object.keys(w), function (k) { return w[k]; });
       if (tot) Object.keys(w).forEach(function (k) { add(k, (sm2[k] || {}).StoreName || k, 'Store', p.EmpID, w[k] / tot, p); });
       else add('DEPT:' + (p.Department || 'Unassigned'), p.Department || 'Unassigned', 'Department (no store)', p.EmpID, 1, p);
@@ -4359,10 +4372,9 @@ function report_(req, user) {
         .sort(function (a, b) { return b.Total - a.Total; }) };
   } else if (type === 'roster') {
     var st2 = stores_({});
-    out = { title: 'Store coverage ' + ld_(st2.date), columns: [C('StoreName', 'Store'), C('Island', 'Island'), C('Region', 'Region'), C('Coordinator', 'Coordinator'), C('Required', 'Required per day', 'num')]
-      .concat(DAYS.map(function (d) { return C(d, d, 'num'); })).concat([C('WeekGaps', 'Days short this week', 'num'), C('People', 'Assigned')]),
-      rows: st2.stores.map(function (x) { var o = { StoreName: x.StoreName, Island: x.Island, Region: x.Region, Coordinator: x.Coordinators.join(', '), Required: x.Required, WeekGaps: x.WeekGaps,
-        People: st2.roster.filter(function (r) { return r.StoreCode === x.StoreCode; }).map(function (r) { return r.Name + ' (' + r.Days + ')'; }).join('; ') }; DAYS.forEach(function (d) { o[d] = x.Week[d]; }); return o; }) };
+    out = { title: 'Store coverage ' + ld_(st2.date), columns: [C('StoreName', 'Store'), C('Island', 'Island'), C('Region', 'Region'), C('Coordinator', 'Coordinator'), C('Required', 'Merchandisers needed', 'num'), C('Assigned', 'Assigned', 'num'), C('Gap', 'Short by', 'num'), C('People', 'People')],
+      rows: st2.stores.map(function (x) { var o = { StoreName: x.StoreName, Island: x.Island, Region: x.Region, Coordinator: x.Coordinators.join(', '), Required: x.Required, Assigned: x.Assigned, Gap: x.Gap,
+        People: st2.roster.filter(function (r) { return r.StoreCode === x.StoreCode; }).map(function (r) { return r.Name; }).join('; ') }; return o; }) };
   } else if (type === 'expiring') {
     out = { title: 'Expiring and missing records', columns: [C('EmpID', 'Employee ID'), C('Name', 'Name'), C('DocType', 'Document'), C('State', 'State'), C('ExpiryDate', 'Expires', 'date'), C('Number', 'Number')], rows: docRecords_({ expiring: true }, user) };
   } else if (type === 'pipeline') {
@@ -4507,7 +4519,7 @@ function myTeam_(req, user) {
   rows_('Evaluations').forEach(function (v) { if (down[v.EmpID] && v.Status === 'Final' && (!last[v.EmpID] || last[v.EmpID].EvalDate < v.EvalDate)) last[v.EmpID] = v; });
   return {
     people: all.map(function (e) { var s = summary_(e, false); s.Thumb = th[e.EmpID.toUpperCase()] || ''; s.OnLeaveUntil = onLeave[e.EmpID] || ''; s.Depth = down[e.EmpID];
-      s.Stores = myStores_(e, t).map(function (x) { return x.StoreName + ' (' + x.Days + ')'; }).join(', ');
+      s.Stores = myStores_(e, t).map(function (x) { return x.StoreName; }).join(', ');
       s.PendingLeave = pend[e.EmpID] || 0; var a = tr[e.EmpID] || { done: 0, total: 0, overdue: 0 }; s.TrainingDone = a.done; s.TrainingTotal = a.total; s.TrainingOverdue = a.overdue;
       var lv = last[e.EmpID]; s.LastReview = lv ? { Type: lv.Type, EvalDate: lv.EvalDate, Score: lv.OverallScore, Rating: lv.Rating } : null; return s; })
       .sort(function (a, b) { return a.Depth - b.Depth || levelRank_(a.Level) - levelRank_(b.Level) || String(a.Name).localeCompare(String(b.Name)); }),
@@ -4600,16 +4612,15 @@ function saveStore_(req, user) {
 function saveRoster_(req, user) {
   var f = req.roster || {}, e = emp_(f.EmpID), code = String(f.StoreCode || '').trim().toUpperCase();
   if (!storeMap_()[code]) fail_('Pick a store.');
-  var days = Object.keys(daySet_(f.Days)); if (!days.length) fail_('Pick at least one day.');
   var from = isIso_(f.From) ? f.From : today_(), to = isIso_(f.To) ? f.To : '';
   if (to && to < from) fail_('End date is before start date.');
   if (String(f.RosterID || '').indexOf('AG-') === 0) { // an agency merchandiser's home store lives in their tab
-    update_('Merchandisers', e._src, { StoreCode: code, WorkDays: days.join(',') }); return { RosterID: f.RosterID, EmpID: e.EmpID, StoreCode: code, Days: days.join(',') };
+    update_('Merchandisers', e._src, { StoreCode: code }); return { RosterID: f.RosterID, EmpID: e.EmpID, StoreCode: code };
   }
-  var clash = rosterRows_().filter(function (r) { return r.EmpID === e.EmpID && r.RosterID !== f.RosterID && (!r.To || r.To >= from) && (!to || !r.From || r.From <= to); })
-    .filter(function (r) { var d = daySet_(r.Days); return days.some(function (x) { return d[x]; }); })[0];
-  if (clash) fail_(name_(e) + ' is already assigned to ' + clash.StoreCode + ' on some of those days. End that assignment first.');
-  var row = { RosterID: f.RosterID || id_('RS'), EmpID: e.EmpID, StoreCode: code, Days: days.join(','), From: from, To: to, Notes: String(f.Notes || '').trim() };
+  // Rovers cover several stores, so only the same store twice is a clash.
+  var clash = rosterRows_().filter(function (r) { return r.EmpID === e.EmpID && r.StoreCode === code && r.RosterID !== f.RosterID && (!r.To || r.To >= from) && (!to || !r.From || r.From <= to); })[0];
+  if (clash) fail_(name_(e) + ' is already assigned to this store for those dates.');
+  var row = { RosterID: f.RosterID || id_('RS'), EmpID: e.EmpID, StoreCode: code, Days: '', From: from, To: to, Notes: String(f.Notes || '').trim() };
   var ex = f.RosterID ? rows_('Roster').filter(function (r) { return r.RosterID === f.RosterID; })[0] : null;
   if (ex) update_('Roster', ex, row); else append_('Roster', [row]);
   return row;
@@ -6357,7 +6368,7 @@ on(/^home$/, async () => {
   const rest = `
   ${h.tasks.length || h.stores.length ? `<div class="grid g2">
     ${h.tasks.length ? `<div class="card lead"><div class="eyebrow">${T('To-do')}</div><h2 class="h2">${T('Things HR needs from you')}</h2><ul class="list">${h.tasks.map(t => taskItem(t, true)).join('')}</ul></div>` : ''}
-    ${h.stores.length ? `<div class="card"><div class="eyebrow">${T('This week')}</div><h2 class="h2">${T('My stores')}</h2><ul class="list">${h.stores.map(s => `<li><div class="grow"><b>${esc(s.StoreName)}</b><span class="meta">${esc(s.Region || '')}</span></div><span class="days-mini">${dayDots(s.Days)}</span></li>`).join('')}</ul></div>` : ''}
+    ${h.stores.length ? `<div class="card"><div class="eyebrow">${T('Assigned to you')}</div><h2 class="h2">${T('My stores')}</h2><ul class="list">${h.stores.map(s => `<li><div class="grow"><b>${esc(s.StoreName)}</b><span class="meta">${esc(s.Region || '')}</span></div></li>`).join('')}</ul></div>` : ''}
   </div>` : ''}
   ${pending.length ? `<div class="card">${cardHead(T('Waiting for a decision'), T('My leave requests'), addBtn(T('File a leave'), '', '#/leave'))}<ul class="list">${pending.map(r => `<li><div class="grow"><b>${esc(r.TypeName)} · ${num(r.Days)} ${T(r.Days == 1 ? 'day' : 'days')}</b><span class="meta">${fd(r.StartDate)}${r.EndDate !== r.StartDate ? ' – ' + fd(r.EndDate) : ''}${partLbl(r)}</span></div>${pill('Pending')}</li>`).join('')}</ul></div>` : ''}
 `;
@@ -6387,7 +6398,6 @@ function companyCal(limit = 8) {
   return `<div class="card">${cardHead(T('Next 30 days'), T('Company calendar and events'))}${body}${note}</div>`;
 }
 function greeting() { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'; }
-const dayDots = days => { const on = String(days || '').split(/[,\s]+/).map(d => d.slice(0, 3)); return ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => `<i class="${on.includes(d) ? 'on' : ''}" title="${d}">${d[0]}</i>`).join(''); };
 function taskItem(t, mine) {
   return `<li><div class="grow"><b>${esc(t.Item)}</b><span class="meta">${mine ? '' : `${esc(t.Owner)} · `}Due ${fd(t.DueDate)}${t.Notes ? ' · ' + esc(t.Notes) : ''}</span></div>${t.Overdue ? pill('Overdue') : ''}
     ${t.Status === 'Open' ? `<button class="btn sm" data-act="taskDone" data-id="${esc(t.TaskID)}" data-s="Done">${T('Done')}</button>` : pill(t.Status === 'Done' ? 'Done' : 'N/A')}</li>`;
@@ -7715,7 +7725,7 @@ async function evalEditor(ctx, mode, empId, evalId, presetType) {
   hero('Performance evaluation', mode === 'new' ? 'New evaluation' : (ev.Name || 'Evaluation'), mode === 'edit' ? ev.Type : '');
   const peers = ev.Peers || [], subm = peers.filter(x => x.Status === 'Submitted');
   const state = !ev.EvalID ? '' : ev.Released ? `<div class="rv-state ok">${I('<path d="M20 6 9 17l-5-5"/>')}<div><b>Released ${ev.ReleasedAt ? fd(ev.ReleasedAt) : ''}</b><span>${ev.AcknowledgedAt ? 'Acknowledged ' + fd(ev.AcknowledgedAt) : 'Waiting for the employee to acknowledge it.'}</span></div></div>`
-    : ev.Status === 'Final' ? `<div class="rv-state ready">${I('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>')}<div><b>Finished, hidden from ${esc((ev.Name || '').split(' ')[0] || 'the employee')}</b><span>${subm.length} of ${peers.length} peer${peers.length === 1 ? '' : 's'} answered. Release when you’re ready; open peer requests close then.</span></div><button class="btn" type="button" data-act="releaseEval" data-id="${esc(ev.EvalID)}">Release to employee</button></div>`
+    : ev.Status === 'Final' ? `<div class="rv-state ready">${I('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>')}<div><b>Finished, hidden from ${esc((ev.Name || '').split(' ')[0] || 'the employee')}</b><span>${subm.length} of ${peers.length} peer${peers.length === 1 ? '' : 's'} answered. Release when you’re ready; open peer requests close then.</span></div><div class="rv-acts"><button class="btn" type="button" data-act="releaseEval" data-id="${esc(ev.EvalID)}">Release to employee</button></div></div>`
     : ev.Status === 'Open' ? `<div class="rv-state draft">${I('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>')}<div><b>Opened by HR, not started</b><span>Fill it in and save. It stays hidden from ${esc((ev.Name || '').split(' ')[0] || 'the employee')} until it’s released.</span></div></div>`
     : `<div class="rv-state draft">${I('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>')}<div><b>Draft, hidden from the employee</b><span>Only you${lead ? ', HR' : ' and the supervisor'} can see this. Peers never see it.</span></div></div>`;
   ACT.releaseEval = async btn => { if (!await confirmBox('Release this evaluation?', `${esc(ev.Name)} will see your evaluation${subm.length ? ` and ${subm.length} peer response${subm.length === 1 ? '' : 's'} (without names)` : ''}. Open peer requests will close.`, 'Release')) return;
@@ -7724,6 +7734,11 @@ async function evalEditor(ctx, mode, empId, evalId, presetType) {
   const canDel = ev.EvalID && (isStaff('Manager') || (isStaff() && (ev.Status === 'Open' || (ev.Status === 'Draft' && !ev.Released))));
   ACT.delEval = () => delThing(`this ${ev.Type || ''} evaluation`, 'deleteEval', { evalId: ev.EvalID }, () => { location.hash = back; });
   if (ev.AcknowledgedAt) return `<div class="row">${backBtn(`${back}`, 'Evaluations')}<span class="sp"></span>${canDel ? delBtn('delEval', '', 'Delete evaluation') : ''}</div>${state}${evalDetail(ev)}${peerSection(ev, true)}`;
+  // Finished = locked. Reopening puts it back to draft; a released one is hidden from the employee again.
+  ACT.reopenEval = async () => {
+    if (!await confirmBox('Reopen this evaluation?', ev.Released ? `It goes back to draft and ${esc((ev.Name || '').split(' ')[0])} won’t see it until you release it again.` : 'It goes back to draft so you can change it. Finish it again when you’re done.', 'Reopen')) return;
+    await api('reopenEval', { evalId: ev.EvalID }); toast('Reopened as a draft.'); route(); };
+  if (ev.Status === 'Final') return `<div class="row">${backBtn(`${back}`, 'Evaluations')}<span class="sp"></span>${canDel ? delBtn('delEval', '', 'Delete evaluation') : ''}</div>${(state.includes('rv-acts') ? state.replace('<div class="rv-acts">', '<div class="rv-acts"><button class="btn sec" type="button" data-act="reopenEval">Reopen to edit</button>') : state.replace(/<\/div>$/, '<div class="rv-acts"><button class="btn sec" type="button" data-act="reopenEval">Reopen to edit</button></div></div>'))}${evalDetail(ev)}${peerSection(ev, !!ev.Released)}`;
   const opt = (arr, v) => arr.map(x => `<option ${x === v ? 'selected' : ''}>${esc(x)}</option>`).join('');
   const choices = lead ? plist : plist.filter(p => p.Active || p.EmpID === ev.EmpID);
   // An opened evaluation keeps its type. A new one: whichever periods are open, plus probation (HR) and PIP (HR managers).
@@ -8064,7 +8079,6 @@ const opts = (arr, v, blankLabel) => (blankLabel !== undefined ? `<option value=
 const fld = (label, inner, wide) => `<label class="field${wide ? ' wide' : ''}"><span>${label}</span>${inner}</label>`;
 const inp = (name, v = '', type = 'text', attrs = '') => `<input name="${name}" type="${type}" value="${esc(blank(v) ? '' : v)}" ${attrs}>`;
 const empOpts = (list, v) => opts(list.map(p => [p.EmpID, p.Name + (p.Position ? ' · ' + p.Position : '')]), v, 'Choose…');
-const WEEK = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const DOC_TYPES = ['Employment contract', 'NBI clearance', 'Police clearance', 'Barangay clearance', 'Medical certificate', 'Health card', 'Birth certificate (PSA)', 'Resume', 'Diploma or transcript', '2x2 ID photo', 'Store ID / gate pass', 'Driver’s license', 'Training certificate', 'Other'];
 const STAGES = ['Applied', 'Screening', 'Interview', 'Offer', 'Hired', 'Rejected', 'Withdrawn'], LANES = STAGES.slice(0, 5);
 const SOURCES = ['Referral', 'Walk-in', 'Job board', 'Facebook', 'Agency', 'Other'];
@@ -8222,14 +8236,12 @@ ACT.storeEdit = async a => {
 ACT.rosterEdit = async a => {
   if (!ST) ST = await api('stores', { date: todayISO() });
   const r = (ST && ST.roster.find(x => x.RosterID === a.dataset.id)) || {}, field = ST && ST.field.length ? ST.field : (await people()).filter(p => p.Active);
-  const on = r.Days ? r.Days.split(',') : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   formModal(`<div class="eyebrow">Roster</div><h2 class="h2">${r.RosterID ? 'Edit assignment' : 'Assign to a store'}</h2><form id="mForm" class="form">
     ${fld('Person', `<select name="EmpID" required ${r.RosterID ? 'disabled' : ''}>${empOpts(field, r.EmpID || a.dataset.emp)}</select>${r.RosterID ? `<input type="hidden" name="EmpID" value="${esc(r.EmpID)}">` : ''}`)}
     ${fld('Store', `<select name="StoreCode" required>${opts(ST.stores.map(s => [s.StoreCode, s.StoreName]), r.StoreCode || a.dataset.store, 'Choose…')}</select>`)}
-    <div class="field"><span>Days</span><div class="scale days">${WEEK.map(w => `<label><input type="checkbox" name="d_${w}" ${on.includes(w) ? 'checked' : ''}><span>${w}</span></label>`).join('')}</div></div>
     <div class="grid g2" style="gap:16px">${fld('From', inp('From', r.From || todayISO(), 'date'))}${fld('Until (blank = ongoing)', inp('To', r.To, 'date'))}</div>
     ${fld('Notes', inp('Notes', r.Notes))}<input type="hidden" name="RosterID" value="${esc(r.RosterID || '')}">${mFoot('Save')}</form>`,
-    async (d, b) => { d.Days = WEEK.filter(w => d['d_' + w]).join(','); WEEK.forEach(w => delete d['d_' + w]); await api('saveRoster', { roster: d }); closeModal(); burst(b); toast('Assignment saved.'); route(); });
+    async (d, b) => { await api('saveRoster', { roster: d }); closeModal(); burst(b); toast('Assignment saved.'); route(); });
 };
 ACT.rosterEnd = async a => { if (!await confirmBox('End this assignment?', `${esc(a.dataset.name)} stops counting toward this store from today. The history stays.`, 'End assignment', true)) return; await api('endRoster', { rosterId: a.dataset.id }); toast('Assignment ended.'); route(); };
 
