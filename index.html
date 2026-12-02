@@ -2316,6 +2316,9 @@ function logAbsence_(req, user) {
   var mins = kind === 'Undertime' ? Math.round(num_(req.minutes, 0)) : '';
   if (kind === 'Undertime' && !(mins > 0 && mins < 600)) fail_('Enter the minutes short, e.g. 45.');
   if (kind === 'Absent' && absRows_().some(function (a) { return a.EmpID === e.EmpID && a.Date === date && a.Kind === 'Absent'; })) fail_(name_(e) + ' is already logged absent on ' + date + '.');
+  // A day can be leave or an absence, not both.
+  var lv = rows_('LeaveRequests').filter(function (r) { return r.EmpID === e.EmpID && (r.Status === 'Approved' || r.Status === 'Pending') && r.StartDate <= date && (r.EndDate || r.StartDate) >= date; })[0];
+  if (lv && (kind === 'Absent' || !yes_(lv.HalfDay))) fail_(name_(e) + ' has ' + (lv.Status === 'Pending' ? 'pending ' : '') + 'leave on ' + date + '. ' + (lv.Status === 'Pending' ? 'Decide the leave first.' : 'Cancel the leave first if they were absent instead.'));
   var row = { AbsID: id_('AB'), EmpID: e.EmpID, Date: date, Kind: kind, Minutes: mins, Notes: String(req.notes || '').trim().slice(0, 300), EnteredBy: user.empId, EnteredAt: now_() };
   append_('Absences', [row]);
   return row;
@@ -2347,6 +2350,9 @@ function fileLeave_(req, user) {
   if (!String(req.reason || '').trim()) fail_('Add a short reason.');
   if (code === 'BL' && bmd_(e) && (start.slice(5, 7) !== bmd_(e).slice(0, 2) || end.slice(5, 7) !== bmd_(e).slice(0, 2)))
     fail_('Birthday Leave is taken in your birthday month (' + ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][+bmd_(e).slice(0, 2) - 1] + ').');
+  var logged = absRows_().filter(function (a) { return a.EmpID === e.EmpID && a.Date >= start && a.Date <= end && (a.Kind === 'Absent' || !half); })[0];
+  if (logged) fail_(e.EmpID === user.empId ? 'You’re logged ' + (logged.Kind === 'Absent' ? 'absent' : 'with undertime') + ' on ' + logged.Date + '. Ask HR or your supervisor to remove it if it should be leave.'
+    : name_(e) + ' is logged ' + (logged.Kind === 'Absent' ? 'absent' : 'with undertime') + ' on ' + logged.Date + '. Remove that entry first if it should be leave instead.');
   var days = leaveDays_(e, start, end, half);
   if (!days) fail_('No working days in that range (rest days and holidays don’t count).');
   var clash = rows_('LeaveRequests').filter(function (r) {
@@ -5599,6 +5605,10 @@ on(/^leave$/, async () => {
       <div class="row"><label class="check"><input type="checkbox" name="halfDay" value="1"> Half day</label><span class="meta">${T('Rest days and holidays aren’t counted.')}</span><span class="sp"></span><button class="btn" type="submit">${T('Submit request')}</button></div>
     </form></div>
   <div class="card"><div class="eyebrow">History</div><h2 class="h2">${T('My requests')}</h2>${requestTable(lv.requests, true)}</div>
+  ${(lv.absences || []).length ? `<div class="card"><div class="eyebrow">${T('Deducted from pay')}</div><h2 class="h2">${T('Absences and undertime')}</h2>
+    <p class="meta" style="margin:4px 0 12px">${T('Logged by HR or your supervisor. Each is deducted in the cutoff it falls in. Ask them if something looks wrong.')}</p>
+    ${tbl([{ k: 'Date', l: T('Date'), f: fd }, { k: 'Kind', l: T('What'), f: (v, r) => v === 'Undertime' ? `${T('Undertime')} · ${num(r.Minutes)} min` : T('Absent, whole day') }, { k: 'Notes', l: T('Note') },
+      { k: 'Paid', l: '', f: v => v ? pill(T('Deducted'), 'ok') : pill(T('Next payroll'), 'info') }], lv.absences)}</div>` : ''}
   ${other.some(b => b.RequiresBalance) ? `<div class="grid g2">
     <div class="card"><div class="eyebrow">${T('When they apply')}</div><h2 class="h2">${T('Other leave')}</h2>
       <ul class="list">${other.filter(b => b.RequiresBalance).map(b => `<li><div class="grow"><b>${esc(b.Name)}</b>${b.Paid ? '' : `<span class="meta">${T('(unpaid)')}</span>`}</div><span class="meta">${b.RequiresBalance ? left(b) : T('As needed')}</span></li>`).join('')}</ul></div>
