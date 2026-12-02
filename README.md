@@ -114,6 +114,10 @@ Saves show on the page straight away. The browser runs the same rules Google doe
 
 Typing in the Sheet is picked up automatically. If you paste a lot of data in at once or edit with another tool, use **HR System → Refresh everyone's portal**.
 
+## Absences and undertime (deducted from pay)
+
+Until attendance comes from the fingerprint machine, HR (any person) or the direct supervisor logs these on the person's **Leave** tab → **Absences and undertime**: a date, then either *Absent, whole day* or *Undertime* with the minutes short, and an optional note. Every entry is deducted in the cutoff its date falls in: a day at monthly rate × 12 ÷ 313, a minute at that day ÷ 8 ÷ 60. Entries can be removed until that payroll is finalized. They live in the **Absences** tab.
+
 ## Attendance (off for now)
 
 Settings → `UseAttendance` = **N** (default). Attendance pages are hidden and payroll pays everyone for every scheduled workday except unpaid leave. Put OT and holiday work in PayAdjustments. When the fingerprint machine is ready, set it to **Y**, log out and in, and upload its CSV from Leave → Attendance upload.

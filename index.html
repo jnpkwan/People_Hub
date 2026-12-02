@@ -999,6 +999,7 @@ html[data-theme=dark] .nav a:hover{background:rgba(34,167,73,.18)}
 .pt thead th,.pt thead td{transform:translateY(var(--pty,0px));will-change:transform}
 .pt thead th,.pt thead td{background:var(--surface)}.pt thead .pt-sum td{background:var(--mist)}
 .ye td{vertical-align:middle}
+.field[hidden]{display:none!important}
 .callout.ep-open{background:var(--g50)}.card .callout.ep-open,.card .callout.w{margin-top:14px}
 .pt thead .pt-p{z-index:4}
 /* Save status */
@@ -1180,6 +1181,7 @@ var SCHEMA = {
   Holidays: ['Date', 'Name', 'Type', 'Observed'],
   Attendance: ['EmpID', 'Date', 'TimeIn', 'TimeOut', 'LateMins', 'UndertimeMins', 'OTHours', 'Remarks', 'Source'],
   PayAdjustments: ['EmpID', 'Kind', 'Taxable', 'Amount', 'Description', 'From', 'To', 'EnteredBy'],
+  Absences: ['AbsID', 'EmpID', 'Date', 'Kind', 'Minutes', 'Notes', 'EnteredBy', 'EnteredAt'],
   LeaveYearEnd: ['Year', 'EmpID', 'LeaveCode', 'Balance', 'CarryOver', 'PayOut', 'Forfeit', 'PayDate', 'Amount', 'DecidedBy', 'DecidedAt'],
   PayrollRuns: ['RunID', 'Type', 'PeriodStart', 'PeriodEnd', 'PayDate', 'Status', 'Headcount', 'TotalGross', 'TotalNet', 'CreatedBy', 'CreatedAt', 'FinalizedBy', 'FinalizedAt', 'Notes'],
   Payslips: ['RunID', 'EmpID', 'Name', 'Position', 'Department', 'PayType', 'Rate', 'DailyRate', 'DaysWorked', 'PaidLeaveDays',
@@ -1228,6 +1230,7 @@ var DROPDOWNS = {
   ProductModules: { Active: ['Y', 'N'] }, ProductTraining: { Result: ['Passed', 'Not yet', 'Attended'] },
   PayAdjustments: { Kind: ['Earning', 'Deduction'], Taxable: ['Y', 'N'] },
   PayrollRuns: { Status: ['Draft', 'Final'], Type: ['Regular', '13th Month'] },
+  Absences: { Kind: ['Absent', 'Undertime'] },
   Evaluations: { Status: ['Open', 'Draft', 'Final'], Type: ['New hire probation', 'PIP', 'Quarterly', 'Annual'] }, EvalPeriods: { Type: ['Quarterly', 'Annual'] },
   TrainingPlan: { Status: ['Assigned', 'In Progress', 'Completed', 'Waived'] },
   TaxTable: { Frequency: ['SemiMonthly', 'Monthly', 'Annual'] },
@@ -1387,6 +1390,8 @@ var ACTIONS = {
   evalPeriods: A_(evalPeriods_),
   saveEvalPeriod: A_(saveEvalPeriod_, { role: 'Admin', write: true }),
   openEval: A_(openEval_, { role: 'HR', write: true }),
+  logAbsence: A_(logAbsence_, { write: true }),
+  deleteAbsence: A_(deleteAbsence_, { write: true }),
   evalOpenings: A_(evalOpenings_, { role: 'HR' }),
   saveYearEnd: A_(saveYearEnd_, { role: 'Manager', write: true }),
 
@@ -1575,7 +1580,7 @@ function scopeTab_(name, c) {
       case 'Photos':
         if (id !== c.me) o.Photo = '';
         return out.push(o);
-      case 'LeaveRequests': case 'LeaveAdjustments': case 'Attendance':
+      case 'LeaveRequests': case 'LeaveAdjustments': case 'Attendance': case 'Absences':
         if (r >= 2 || c.mine(id)) out.push(o); return;
       case 'TrainingPlan': case 'Roster':
         if (r >= 2 || c.mine(id)) out.push(o); return;
@@ -2288,7 +2293,40 @@ function leave_(req, user) {
   var hol = holidays_();
   var upcoming = Object.keys(hol).filter(function (d) { return d >= t; }).sort().slice(0, 6)
     .map(function (d) { return { Date: d, Name: hol[d].Name, Type: hol[d].Type }; });
-  return { balances: balances_(e, t), requests: requests, holidays: upcoming, workDays: e.WorkDays || S_('WorkDays') };
+  return { balances: balances_(e, t), requests: requests, holidays: upcoming, workDays: e.WorkDays || S_('WorkDays'), absences: absencesOf_(id) };
+}
+
+/* Absences and undertime logged by HR or the supervisor (until attendance comes from the fingerprint machine).
+   Every entry is deducted from pay in the cutoff its date falls in. */
+function absRows_() { try { return rows_('Absences').filter(function (a) { return a.AbsID && a.EmpID && isIso_(a.Date); }); } catch (x) { return []; } }
+function absencesOf_(id) {
+  var since = addDays_(today_(), -120);
+  return absRows_().filter(function (a) { return a.EmpID === id && a.Date >= since; }).map(function (a) { var o = clean_(a); o.Paid = paidPeriod_(a.Date); return o; })
+    .sort(function (a, b) { return a.Date < b.Date ? 1 : -1; });
+}
+function canLogAbsence_(user, e) { return ROLE_RANK[user.role] >= ROLE_RANK.HR || (e.SupervisorID === user.empId && e.EmpID !== user.empId); }
+function logAbsence_(req, user) {
+  var e = emp_(req.empId);
+  if (e._agency) fail_('Agency merchandisers are paid by their agency.');
+  if (!canLogAbsence_(user, e)) fail_('Only HR or ' + name_(e) + '’s supervisor can log this.');
+  var date = String(req.date || ''), kind = req.kind === 'Undertime' ? 'Undertime' : 'Absent';
+  if (!isIso_(date)) fail_('Pick the date.');
+  if (date > today_()) fail_('The date can’t be in the future.');
+  if (paidPeriod_(date)) fail_('The payroll for ' + date + ' is already finalized.');
+  var mins = kind === 'Undertime' ? Math.round(num_(req.minutes, 0)) : '';
+  if (kind === 'Undertime' && !(mins > 0 && mins < 600)) fail_('Enter the minutes short, e.g. 45.');
+  if (kind === 'Absent' && absRows_().some(function (a) { return a.EmpID === e.EmpID && a.Date === date && a.Kind === 'Absent'; })) fail_(name_(e) + ' is already logged absent on ' + date + '.');
+  var row = { AbsID: id_('AB'), EmpID: e.EmpID, Date: date, Kind: kind, Minutes: mins, Notes: String(req.notes || '').trim().slice(0, 300), EnteredBy: user.empId, EnteredAt: now_() };
+  append_('Absences', [row]);
+  return row;
+}
+function deleteAbsence_(req, user) {
+  var a = absRows_().filter(function (x) { return x.AbsID === req.absId; })[0];
+  if (!a) fail_('That entry is gone.');
+  if (!canLogAbsence_(user, emp_(a.EmpID))) fail_('Only HR or the supervisor can remove this.');
+  if (paidPeriod_(a.Date)) fail_('Already deducted in a finalized payroll.');
+  rewrite_('Absences', function (x) { return x.AbsID !== a.AbsID; }, []);
+  return true;
 }
 
 function fileLeave_(req, user) {
@@ -2547,6 +2585,8 @@ function slipRegular_(e, start, end, ctx) {
   var full = ws === start && we === end;
   var useA = useAtt_(), wd = workdays_(e), hol = ctx.hol, att = useA ? (ctx.att[e.EmpID] || {}) : {}, lv = leaveDates_(e, ws, we);
   var hasAtt = useA && Object.keys(att).some(function (d) { return d >= ws && d <= we; });
+  var logAbs = 0, logMins = 0; // logged by HR or the supervisor: deducted as entered
+  absRows_().forEach(function (x) { if (x.EmpID === e.EmpID && x.Date >= ws && x.Date <= we) { if (x.Kind === 'Undertime') logMins += num_(x.Minutes, 0); else logAbs++; } });
   var k = { sched: 0, schedFull: 0, worked: 0, paidLeave: 0, unpaid: 0, absent: 0, regWorked: 0, regOff: 0, specWorked: 0, restWorked: 0, late: 0, ut: 0, ot: 0 };
   dayList_(start, end).forEach(function (d) { if (wd[dow_(d)]) k.schedFull++; });
   dayList_(ws, we).forEach(function (d) {
@@ -2572,16 +2612,17 @@ function slipRegular_(e, start, end, ctx) {
   var basic, absence = 0, holidayPay;
   if (c.PayType === 'Daily') {
     basic = (k.worked + k.paidLeave) * daily;
+    absence = logAbs * daily;
     holidayPay = k.regOff * daily + k.regWorked * daily * (1 + RP) + k.specWorked * daily * (1 + SP);
     if (useA && !hasAtt) W.push('No attendance in period: daily pay is zero');
   } else {
     basic = full ? rate / 2 : daily * k.sched;
-    absence = (hasAtt ? k.absent : 0) * daily + k.unpaid * daily;
+    absence = (hasAtt ? k.absent : 0) * daily + k.unpaid * daily + logAbs * daily;
     holidayPay = k.regWorked * daily * RP + k.specWorked * daily * SP;
     if (useA && !hasAtt) W.push('No attendance in period: no absence or tardiness deductions applied');
     if (!full) W.push('Partial period (' + ws + ' to ' + we + '): basic prorated by scheduled days');
   }
-  var tardy = hasAtt ? (k.late + k.ut) * perMin : 0;
+  var tardy = (hasAtt ? (k.late + k.ut) * perMin : 0) + logMins * perMin;
   var otPay = k.ot * hourly * SN_('OTMultiplier');
   var restPay = k.restWorked * daily * (1 + RDP);
   var alw = num_(c.Allowance, 0);
@@ -2612,7 +2653,7 @@ function slipRegular_(e, start, end, ctx) {
   return {
     EmpID: e.EmpID, Name: name_(e), Position: c.Position, Department: c.Department, PayType: c.PayType || 'Monthly',
     Rate: rate, DailyRate: r2_(daily), DaysWorked: k.worked + k.regWorked + k.specWorked + k.restWorked, PaidLeaveDays: k.paidLeave,
-    AbsentDays: hasAtt ? k.absent + k.unpaid : k.unpaid, LateMins: k.late, UndertimeMins: k.ut, OTHours: k.ot,
+    AbsentDays: (hasAtt ? k.absent + k.unpaid : k.unpaid) + logAbs, LateMins: k.late, UndertimeMins: k.ut + logMins, OTHours: k.ot,
     BasicPay: r2_(basic), AbsenceDeduction: r2_(absence), TardinessDeduction: r2_(tardy), OvertimePay: r2_(otPay),
     HolidayPay: r2_(holidayPay), RestDayPay: r2_(restPay), Allowance: r2_(allowance), OtherEarnings: r2_(earnT + earnN),
     GrossPay: r2_(gross), SSS_EE: st.SSS_EE, PhilHealth_EE: st.PhilHealth_EE, PagIBIG_EE: st.PagIBIG_EE,
@@ -4839,7 +4880,7 @@ const SAVE_WHAT = { fileLeave: 'your leave request', cancelLeave: 'the leave can
   addHistory: 'the role change', fixRole: 'the role correction', saveEval: 'the evaluation', releaseEval: 'releasing the evaluation', requestPeers: 'the feedback request', submitPeer: 'your feedback',
   acknowledgeEval: 'your acknowledgement', saveMerch: 'the merchandiser', saveStore: 'the store', saveRoster: 'the store assignment', endRoster: 'ending the store assignment', recordTraining: 'the training scores',
   deleteTrainingRec: 'removing the training score', saveModule: 'the module', addBrand: 'the brand', assignTraining: 'the training assignment', updateTraining: 'the training update', startChecklist: 'the checklist',
-  updateTask: 'the task', saveDocRecord: 'the record', saveOpening: 'the opening', saveCandidate: 'the candidate', saveCase: 'the case', saveEvalPeriod: 'the evaluation period' };
+  updateTask: 'the task', logAbsence: 'the absence', deleteAbsence: 'removing the absence', saveDocRecord: 'the record', saveOpening: 'the opening', saveCandidate: 'the candidate', saveCase: 'the case', saveEvalPeriod: 'the evaluation period' };
 const PENDING = [];
 let VIEW = null;
 const current = () => VIEW || DB;
@@ -5582,6 +5623,26 @@ function logLeaveCard(lv, empId, name) {
       <label class="field"><span>Reason</span><input name="reason" required maxlength="500" placeholder="e.g. Fever, texted at 7 AM"></label></div>
       <div class="row"><label class="check"><input type="checkbox" name="halfDay" value="1"> Half day</label><span class="sp"></span><button class="btn" type="submit">Log leave</button></div></form></div>`;
 }
+/* Absences and undertime: HR or the supervisor logs them; each is deducted from pay in its cutoff. */
+function absenceCard(lv, empId, name) {
+  const rows = lv.absences || [], t = todayISO();
+  ACT.delAbs = async a => { if (!await confirmBox('Remove this entry?', 'It won’t be deducted.', 'Remove', true)) return; await api('deleteAbsence', { absId: a.dataset.id }); toast('Removed.'); route(); };
+  return `<div class="card"><div class="eyebrow">Deducted from pay</div><h2 class="h2">Absences and undertime</h2>
+    <p class="meta" style="margin:4px 0 16px">For an absence without approved leave, or time short of the shift. Each entry is deducted in the cutoff it falls in.</p>
+    <form class="form" data-form="logAbsence" data-emp="${esc(empId)}"><div class="grid g4" style="gap:16px;align-items:end">
+      <label class="field"><span>Date</span><input type="date" name="date" required value="${t}" max="${t}"></label>
+      <label class="field"><span>What</span><select name="kind" data-abs-kind><option value="Absent">Absent, whole day</option><option value="Undertime">Undertime</option></select></label>
+      <label class="field" data-abs-mins hidden><span>Minutes short</span><input type="number" name="minutes" min="1" max="599" inputmode="numeric" placeholder="e.g. 45"></label>
+      <label class="field"><span>Note</span><input name="notes" maxlength="300" placeholder="Optional"></label></div>
+      <div class="row"><span class="sp"></span><button class="btn" type="submit">Log it</button></div></form>
+    ${rows.length ? tbl([{ k: 'Date', l: 'Date', f: fd }, { k: 'Kind', l: 'What', f: (v, r) => v === 'Undertime' ? `Undertime · ${num(r.Minutes)} min` : 'Absent, whole day' }, { k: 'Notes', l: 'Note' },
+      { k: 'AbsID', l: '', f: (v, r) => r.Paid ? pill('Deducted', 'ok') : `<button class="link" type="button" data-act="delAbs" data-id="${esc(v)}">Remove</button>` }], rows) : ''}</div>`;
+}
+document.addEventListener('change', e => { const s = e.target.closest('[data-abs-kind]'); if (!s) return; const m = s.form.querySelector('[data-abs-mins]'); m.hidden = s.value !== 'Undertime'; m.querySelector('input').required = s.value === 'Undertime'; });
+FORM.logAbsence = async (f, d, sub) => {
+  await api('logAbsence', { empId: f.dataset.emp, date: d.date, kind: d.kind, minutes: d.minutes, notes: d.notes });
+  burst(sub); toast(d.kind === 'Undertime' ? `${d.minutes} minutes logged.` : 'Absence logged.'); route();
+};
 FORM.fileLeave = async (f, d, sub) => {
   const r = await api('fileLeave', { code: d.code, start: d.start, end: d.halfDay ? d.start : d.end, halfDay: !!d.halfDay, reason: d.reason, empId: f.dataset.emp || undefined });
   burst(sub); toast(r.Status === 'Approved' ? `${num(r.Days)} day${r.Days == 1 ? '' : 's'} logged and approved.` : `${num(r.Days)} ${T(r.Days == 1 ? 'day' : 'days')} · ${T('Filed. Your supervisor or HR will review it.')}`); route();
@@ -6111,7 +6172,7 @@ on(/^team\/person\/([^/]+)(?:\/([a-z]+))?$/, async (id, tab = '') => {
   } else if (tab === 'product') { body = await productPerson(id, p.Name);
   } else if (tab === 'leave') {
     const lv = await api('leave', { empId: id });
-    body = `${logLeaveCard(lv, id, p.Name || id)}<div class="card lead"><div class="eyebrow">${new Date().getFullYear()}</div><h2 class="h2">Balances</h2>${balanceTable(lv.balances)}<p class="note" style="margin-top:16px">Opening balances and corrections: add a row in the LeaveAdjustments tab.</p></div><div class="card"><div class="eyebrow">History</div><h2 class="h2">Requests</h2>${requestTable(lv.requests, false, true)}</div>`;
+    body = `${logLeaveCard(lv, id, p.Name || id)}${absenceCard(lv, id, p.Name || id)}<div class="card lead"><div class="eyebrow">${new Date().getFullYear()}</div><h2 class="h2">Balances</h2>${balanceTable(lv.balances)}<p class="note" style="margin-top:16px">Opening balances and corrections: add a row in the LeaveAdjustments tab.</p></div><div class="card"><div class="eyebrow">History</div><h2 class="h2">Requests</h2>${requestTable(lv.requests, false, true)}</div>`;
   } else if (tab === 'attendance') body = await attendanceView(id);
   else if (tab === 'pay') {
     const ps = await api('payslips', { empId: id });
@@ -6847,7 +6908,7 @@ on(/^myteam\/([^/]+)(?:\/([a-z]+))?(?:\/([^/]+))?$/, async (id, tab = '', evalId
   let body = '';
   if (tab === '') body = p.Agency ? agencyCard(p, null) : await profileView(id);
   else if (tab === 'leave') { const lv = await api('leave', { empId: id }), direct = p.Depth === 1;
-    body = `${direct ? logLeaveCard(lv, id, p.Name) : ''}<div class="card lead"><div class="eyebrow">${new Date().getFullYear()}</div><h2 class="h2">${T('Balances')}</h2>${balanceTable(lv.balances)}</div><div class="card"><div class="eyebrow">History</div><h2 class="h2">${T('Requests')}</h2>${requestTable(lv.requests, false, direct)}</div>`; }
+    body = `${direct ? logLeaveCard(lv, id, p.Name) + absenceCard(lv, id, p.Name) : ''}<div class="card lead"><div class="eyebrow">${new Date().getFullYear()}</div><h2 class="h2">${T('Balances')}</h2>${balanceTable(lv.balances)}</div><div class="card"><div class="eyebrow">History</div><h2 class="h2">${T('Requests')}</h2>${requestTable(lv.requests, false, direct)}</div>`; }
   else if (tab === 'attendance') body = await attendanceView(id);
   else if (tab === 'training') body = `<div class="card lead"><div class="eyebrow">Courses</div><h2 class="h2">${T('Training plan')}</h2>${trainingTable(await api('training', { empId: id }), false)}</div>`;
   else if (tab === 'product') body = await productPerson(id, p.Name);
