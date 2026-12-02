@@ -152,11 +152,11 @@ var SETTINGS_DEFAULTS = [
   ['VLNoticeDays', '3', 'Vacation Leave must be filed at least this many days before it starts (when the employee files it).'],
   ['LeaveBorrowDays', '2', 'Vacation and Sick Leave can go this many days below zero; the borrowed days come out of what they earn next.'],
   ['MedCertTypes', 'SL', 'Leave types that need a medical certificate uploaded once the person is back. Comma-separated codes.'],
-  ['LeaveEscalateDays', '2', 'Today flags leave still waiting on a supervisor after this many days (or starting within 2 days).'],
+  ['LeaveEscalateDays', '2', 'The To-do drawer flags leave still waiting on a supervisor after this many days (or starting within 2 days).'],
   ['MedCertFolderId', '', 'Drive folder for uploaded medical certificates. Filled in automatically on the first upload.'],
-  ['LeaveLowDays', '1', 'Today flags people with this many leave days left or fewer (and anyone over their allocation).'],
-  ['RemittanceDueDay', '10', 'Day of the month Today reminds you to remit SSS, PhilHealth, Pag-IBIG and file 1601-C for the month before. Match it to your actual due dates.'],
-  ['CalendarId', '', 'Optional. Google Calendar IDs, comma-separated (Calendar settings → Integrate calendar → Calendar ID). Calendars from other Google accounts work once shared with the account that owns this Sheet (See all event details). Next 30 days show on Today.'],
+  ['LeaveLowDays', '1', 'The To-do drawer flags people with this many leave days left or fewer (and anyone over their allocation).'],
+  ['RemittanceDueDay', '10', 'Day of the month the To-do drawer reminds you to remit SSS, PhilHealth, Pag-IBIG and file 1601-C for the month before. Match it to your actual due dates.'],
+  ['CalendarId', '', 'Optional. Google Calendar IDs, comma-separated (Calendar settings → Integrate calendar → Calendar ID). Calendars from other Google accounts work once shared with the account that owns this Sheet (See all event details). The next 30 days show under Coming up on Home.'],
   ['HiddenLeaveTypes', 'SPL,PAT,MAT', 'Leave type codes hidden everywhere (comma-separated). None = show every type in the LeaveTypes tab.'],
   ['UseAttendance', 'N', 'N = no attendance yet: payroll pays every scheduled workday, minus unpaid leave. Put OT and holiday work in PayAdjustments. Y = payroll uses uploaded fingerprint attendance (absences, lates, OT) and the portal shows attendance pages.'],
   ['NoLoginLevels', 'Merchandiser,Roving Merchandiser', 'Job levels that never log in (comma-separated; None = everyone can). Their records are kept by HR and their coordinator (supervisor), who can log their leave.'],
@@ -1881,7 +1881,7 @@ function evalFull_(ev, peers) {
 function periodRows_() { try { return rows_('EvalPeriods').filter(function (p) { return p.PeriodID; }); } catch (x) { return []; } }
 function periodState_(p, t) { return p.Locked === 'Y' ? 'Locked' : t < p.Opens ? 'Upcoming' : t > p.Closes ? 'Closed' : 'Open'; }
 /* Evaluation types and who opens them:
-   New hire probation: HR opens it when the person reaches 90 days (Today warns two weeks ahead).
+   New hire probation: HR opens it when the person reaches 90 days (the To-do drawer warns two weeks ahead).
    PIP: HR (a Manager) opens it from a case.
    Quarterly and Annual: an Admin opens a period; while it's open, managers and supervisors write them. */
 var EVAL_TYPES = ['New hire probation', 'PIP', 'Quarterly', 'Annual'];
@@ -2803,6 +2803,7 @@ function home_(req, user) {
     certs: rows_('LeaveRequests').filter(function (r) { return r.EmpID === user.empId && certNeeded_(r, t); }).map(function (r) { return { ReqID: r.ReqID, StartDate: r.StartDate, EndDate: r.EndDate }; }),
     toFill: rows_('Evaluations').filter(function (v) { return v.EvalID && (v.Status === 'Open' || v.Status === 'Draft') && (v.EvaluatorID === user.empId || (!v.EvaluatorID && supOf_(v.EmpID) === user.empId)); })
       .map(function (v) { var n = v.EmpID; try { n = name_(emp_(v.EmpID)); } catch (x) { } return { EvalID: v.EvalID, EmpID: v.EmpID, Name: n, Type: v.Type, Status: v.Status, Direct: supOf_(v.EmpID) === user.empId }; }),
+    toAck: rows_('Evaluations').filter(function (v) { return v.EmpID === user.empId && v.Status === 'Final' && v.Released === 'Y' && !v.AcknowledgedAt; }).map(function (v) { return { EvalID: v.EvalID, Type: v.Type }; }),
     teamPending: userIsSupervisor_(user.empId) ? rows_('LeaveRequests').filter(function (r) { return r.Status === 'Pending' && supOf_(r.EmpID) === user.empId; }).length : null
   };
 }
@@ -3258,7 +3259,7 @@ function inbox_(req, user) {
       var due = addMonths_(e.HireDate, probMonths);
       if (due <= addDays_(t, 30)) reg.push(nm[e.EmpID] + ' · ' + (due < t ? 'was due ' : 'due ') + fmt(due));
       C(due, 'Regularization', nm[e.EmpID] + ' reaches ' + probMonths + ' months', 'Decide: regularize or not, before this date', '#/team/person/' + e.EmpID);
-      // New hire probation evaluation: HR opens it at 90 days; Today warns two weeks ahead.
+      // New hire probation evaluation: HR opens it at 90 days; the To-do drawer warns two weeks ahead.
       var d90 = addDays_(e.HireDate, 90), opened = evals.some(function (v) { return v.EmpID === e.EmpID && evKind_(v.Type) === 'probation'; });
       if (!opened && d90 <= addDays_(t, 14)) (d90 <= t ? evDue : evSoon).push(nm[e.EmpID] + ' · 90 days ' + (d90 < t ? 'on ' : d90 === t ? 'today' : 'on ') + (d90 === t ? '' : fmt(d90)));
       if (!opened) C(d90, 'Evaluation', nm[e.EmpID] + ' reaches 90 days', 'Open the new hire probation evaluation', '#/team/openeval');

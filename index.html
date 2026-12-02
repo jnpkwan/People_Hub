@@ -895,7 +895,7 @@ table.pt{border-collapse:separate;border-spacing:0;width:max-content;min-width:1
 html[data-theme=dark] .pt-brands button{background:#232323;border-color:#3a3a3a;color:#d4d4d4}html[data-theme=dark] .pt-brands button.on{background:#1B4DA0;color:#fff}
 html[data-theme=dark] .pt-m b,html[data-theme=dark] .pt-code{color:#9fb6e0}
 
-/* ===== Today: bold dashboard ===== */
+/* ===== To-do drawer and Coming up ===== */
 body[data-page="team"] .hero .in{padding-bottom:132px}
 body[data-page="team"] .hero .title{font-size:clamp(40px,6.4vw,76px);letter-spacing:-.035em;line-height:1}
 body[data-page="team"] .hero .sub{font-size:17px;color:#c9d6ec}
@@ -922,6 +922,16 @@ body[data-page="team"] .hero .sub{font-size:17px;color:#c9d6ec}
 .dr-body .dx-grid,.dr-body .dx-grid.big{grid-template-columns:1fr}
 .dr-pulse{grid-template-columns:repeat(2,minmax(0,1fr))}.dr-pulse .pulse-t:nth-child(odd){border-left:0}.dr-pulse .pulse-t b{font-size:30px}
 body.dr-on{overflow:hidden}
+#todoTab{position:fixed;right:0;top:50%;z-index:60;transform:translateY(-50%);display:flex;flex-direction:column;align-items:center;gap:10px;padding:14px 9px 16px 11px;border:0;border-radius:16px 0 0 16px;background:var(--ink);color:#fff;cursor:pointer;box-shadow:-10px 14px 34px -14px rgba(16,33,59,.55);transition:padding .25s var(--ease),background .2s}
+#todoTab:hover{padding-right:15px;background:var(--midnight)}
+#todoTab:focus-visible{outline:3px solid var(--green);outline-offset:2px}
+#todoTab[hidden],body.dr-on #todoTab{display:none}
+.tt-n{min-width:28px;height:28px;padding:0 7px;border-radius:999px;background:var(--red);display:grid;place-items:center;font:800 13px var(--mont)}
+.tt-n.ok{background:var(--green)}.tt-n svg{width:14px;height:14px}
+.tt-l{writing-mode:vertical-rl;transform:rotate(180deg);font:700 11px var(--mont);letter-spacing:.18em;text-transform:uppercase}
+@media print{#todoTab{display:none}}
+@media (max-width:640px){#todoTab{top:auto;bottom:96px;transform:none;padding:10px 6px 12px 8px;gap:8px}.tt-n{min-width:24px;height:24px;font-size:12px}}
+html[data-theme=dark] #todoTab{background:#16213a}
 .dr-body>*{flex:none}
 @media (prefers-reduced-motion:reduce){.dr-panel,.dr-back{transition:none}}
 html[data-theme=dark] .todo-l{background:#16213a}html[data-theme=dark] .todo-l.clear{background:#232323}html[data-theme=dark] .dr-x{background:#1e2738;color:#c9d8f2}
@@ -993,7 +1003,7 @@ html[data-theme=dark] .day header b{color:#9fb6e0}html[data-theme=dark] .day.now
 html[data-theme=dark] .rib-nav{background:#232323;border-color:#3a3a3a;color:#d4d4d4}
 @media (prefers-reduced-motion:reduce){.dx-card{animation:none}}
 
-/* ===== Bold layer: the Today language across the whole site ===== */
+/* ===== Bold layer across the whole site ===== */
 .title{font-size:clamp(36px,5.6vw,64px);letter-spacing:-.035em;line-height:1.02}
 .hero .sub{font-size:17px;color:#c9d6ec}
 .card{border-radius:22px;padding:28px;box-shadow:0 14px 40px rgba(16,33,59,.09)}
@@ -1026,7 +1036,7 @@ tbody tr.click{cursor:pointer}tbody tr.click td:first-child b{transition:color .
 .grid:has(> .card.stat)>.card.click:hover{background:var(--mist)}
 .stat .num{font-size:clamp(34px,20cqi,52px);letter-spacing:-.035em}
 .stat .eyebrow{margin-top:14px}
-/* …and when a page opens with one, it rides up onto the header like Today */
+/* …and when a page opens with one, it rides up onto the header */
 body:has(#main>.stack>.grid:first-child>.card.stat) .hero .in{padding-bottom:124px}
 #main>.stack>.grid:first-child:has(>.card.stat){margin-top:-116px;position:relative;z-index:2}
 @media (max-width:640px){
@@ -1383,11 +1393,11 @@ var SETTINGS_DEFAULTS = [
   ['VLNoticeDays', '3', 'Vacation Leave must be filed at least this many days before it starts (when the employee files it).'],
   ['LeaveBorrowDays', '2', 'Vacation and Sick Leave can go this many days below zero; the borrowed days come out of what they earn next.'],
   ['MedCertTypes', 'SL', 'Leave types that need a medical certificate uploaded once the person is back. Comma-separated codes.'],
-  ['LeaveEscalateDays', '2', 'Today flags leave still waiting on a supervisor after this many days (or starting within 2 days).'],
+  ['LeaveEscalateDays', '2', 'The To-do drawer flags leave still waiting on a supervisor after this many days (or starting within 2 days).'],
   ['MedCertFolderId', '', 'Drive folder for uploaded medical certificates. Filled in automatically on the first upload.'],
-  ['LeaveLowDays', '1', 'Today flags people with this many leave days left or fewer (and anyone over their allocation).'],
-  ['RemittanceDueDay', '10', 'Day of the month Today reminds you to remit SSS, PhilHealth, Pag-IBIG and file 1601-C for the month before. Match it to your actual due dates.'],
-  ['CalendarId', '', 'Optional. Google Calendar IDs, comma-separated (Calendar settings → Integrate calendar → Calendar ID). Calendars from other Google accounts work once shared with the account that owns this Sheet (See all event details). Next 30 days show on Today.'],
+  ['LeaveLowDays', '1', 'The To-do drawer flags people with this many leave days left or fewer (and anyone over their allocation).'],
+  ['RemittanceDueDay', '10', 'Day of the month the To-do drawer reminds you to remit SSS, PhilHealth, Pag-IBIG and file 1601-C for the month before. Match it to your actual due dates.'],
+  ['CalendarId', '', 'Optional. Google Calendar IDs, comma-separated (Calendar settings → Integrate calendar → Calendar ID). Calendars from other Google accounts work once shared with the account that owns this Sheet (See all event details). The next 30 days show under Coming up on Home.'],
   ['HiddenLeaveTypes', 'SPL,PAT,MAT', 'Leave type codes hidden everywhere (comma-separated). None = show every type in the LeaveTypes tab.'],
   ['UseAttendance', 'N', 'N = no attendance yet: payroll pays every scheduled workday, minus unpaid leave. Put OT and holiday work in PayAdjustments. Y = payroll uses uploaded fingerprint attendance (absences, lates, OT) and the portal shows attendance pages.'],
   ['NoLoginLevels', 'Merchandiser,Roving Merchandiser', 'Job levels that never log in (comma-separated; None = everyone can). Their records are kept by HR and their coordinator (supervisor), who can log their leave.'],
@@ -3112,7 +3122,7 @@ function evalFull_(ev, peers) {
 function periodRows_() { try { return rows_('EvalPeriods').filter(function (p) { return p.PeriodID; }); } catch (x) { return []; } }
 function periodState_(p, t) { return p.Locked === 'Y' ? 'Locked' : t < p.Opens ? 'Upcoming' : t > p.Closes ? 'Closed' : 'Open'; }
 /* Evaluation types and who opens them:
-   New hire probation: HR opens it when the person reaches 90 days (Today warns two weeks ahead).
+   New hire probation: HR opens it when the person reaches 90 days (the To-do drawer warns two weeks ahead).
    PIP: HR (a Manager) opens it from a case.
    Quarterly and Annual: an Admin opens a period; while it's open, managers and supervisors write them. */
 var EVAL_TYPES = ['New hire probation', 'PIP', 'Quarterly', 'Annual'];
@@ -4034,6 +4044,7 @@ function home_(req, user) {
     certs: rows_('LeaveRequests').filter(function (r) { return r.EmpID === user.empId && certNeeded_(r, t); }).map(function (r) { return { ReqID: r.ReqID, StartDate: r.StartDate, EndDate: r.EndDate }; }),
     toFill: rows_('Evaluations').filter(function (v) { return v.EvalID && (v.Status === 'Open' || v.Status === 'Draft') && (v.EvaluatorID === user.empId || (!v.EvaluatorID && supOf_(v.EmpID) === user.empId)); })
       .map(function (v) { var n = v.EmpID; try { n = name_(emp_(v.EmpID)); } catch (x) { } return { EvalID: v.EvalID, EmpID: v.EmpID, Name: n, Type: v.Type, Status: v.Status, Direct: supOf_(v.EmpID) === user.empId }; }),
+    toAck: rows_('Evaluations').filter(function (v) { return v.EmpID === user.empId && v.Status === 'Final' && v.Released === 'Y' && !v.AcknowledgedAt; }).map(function (v) { return { EvalID: v.EvalID, Type: v.Type }; }),
     teamPending: userIsSupervisor_(user.empId) ? rows_('LeaveRequests').filter(function (r) { return r.Status === 'Pending' && supOf_(r.EmpID) === user.empId; }).length : null
   };
 }
@@ -4489,7 +4500,7 @@ function inbox_(req, user) {
       var due = addMonths_(e.HireDate, probMonths);
       if (due <= addDays_(t, 30)) reg.push(nm[e.EmpID] + ' · ' + (due < t ? 'was due ' : 'due ') + fmt(due));
       C(due, 'Regularization', nm[e.EmpID] + ' reaches ' + probMonths + ' months', 'Decide: regularize or not, before this date', '#/team/person/' + e.EmpID);
-      // New hire probation evaluation: HR opens it at 90 days; Today warns two weeks ahead.
+      // New hire probation evaluation: HR opens it at 90 days; the To-do drawer warns two weeks ahead.
       var d90 = addDays_(e.HireDate, 90), opened = evals.some(function (v) { return v.EmpID === e.EmpID && evKind_(v.Type) === 'probation'; });
       if (!opened && d90 <= addDays_(t, 14)) (d90 <= t ? evDue : evSoon).push(nm[e.EmpID] + ' · 90 days ' + (d90 < t ? 'on ' : d90 === t ? 'today' : 'on ') + (d90 === t ? '' : fmt(d90)));
       if (!opened) C(d90, 'Evaluation', nm[e.EmpID] + ' reaches 90 days', 'Open the new hire probation evaluation', '#/team/openeval');
@@ -5156,7 +5167,7 @@ const ME = () => ({ empId: S.user.empId, role: S.user.role, name: S.user.name, t
 const haveData = () => !!S.user && DB.u === S.user.empId && Object.keys(DB.tabs).length > 0;
 function sideEffects(a, d) {
   if (!d) return;
-  if (a === 'inbox') { setBadge('home', d.counts.total); setBadge('team/leave', d.counts.leave); }
+  if (a === 'inbox') setBadge('team/leave', d.counts.leave);
   if (a === 'home' && d.teamPending !== null) setBadge('myteam', d.teamPending);
   if (a === 'myTeam') setBadge('myteam', d.queue.pending.length);
 }
@@ -5506,6 +5517,7 @@ function signOut(expired) {
   showLogin(expired ? 'Your session ended. Please log in again.' : '');
 }
 function showLogin(msg) {
+  { const t = $('#todoTab'); if (t) t.remove(); const dr = $('#todoDr'); if (dr) dr.remove(); document.body.classList.remove('dr-on'); }
   $('#app').classList.add('hidden'); $('#login').classList.remove('hidden', 'exit');
   const e = $('#loginErr'); e.textContent = msg || ''; e.classList.toggle('hidden', !msg);
   document.title = 'People Hub · Acacia Home Builders';
@@ -5582,7 +5594,7 @@ const SECTIONS = [
   [['team/leave', 'Approvals', 'HR'], ['team/attendance', 'Attendance upload', 'HR'], ['team/yearend', 'Year-end', 'Manager']],
   [['team/payroll', 'Payroll runs', 'Manager'], ['team/govt', 'Government & tax', 'Manager']],
   [['team/product', 'Product training', 'Training'], ['team/product/modules', 'Modules', 'Training']],
-  [['team/reviews', 'Evaluations', 'Manager'], ['team/openeval', 'Open evaluations', 'HR']]];
+  [['team/reviews', 'Evaluations', 'Manager'], ['team/openeval', 'Open evaluations', 'HR'], ['team/evalreport', 'Report', 'Manager']]];
 const BADGE = {};
 function setBadge(k, n) { if ((BADGE[k] || 0) === (n || 0)) return; BADGE[k] = n || 0; const a = $(`#nav a[data-k="${k}"]`); if (!a) return; let b = $('.nbadge', a); if (!n) { if (b) b.remove(); return; } if (!b) { b = document.createElement('i'); b.className = 'nbadge'; a.appendChild(b); } b.textContent = n; }
 const staffNav = () => isStaff('Training');
@@ -5822,7 +5834,7 @@ async function route() {
       }
       LAST_HTML = html;
       hooks.forEach(h => { try { h(); } catch (e) { console.error(e); } });
-      fitTables(main);
+      fitTables(main); todoTab();
       return;
     }
   }
@@ -5873,7 +5885,7 @@ on(/^home$/, async () => {
   let launch = '', cal, note = '';
   if (staff) {
     const [d, o] = await Promise.all([api('inbox'), api('dashboard')]); TODO = { d, o };
-    launch = todoLaunch(d); cal = d.calendar.filter(c => !['Payroll', 'Remittance', 'BIR'].includes(c.kind)); note = d.calendarNote || '';
+    launch = todoLaunch(d, myTodos(h).length); cal = d.calendar.filter(c => !['Payroll', 'Remittance', 'BIR'].includes(c.kind)); note = d.calendarNote || '';
     if (/[?&]todo\b/.test(location.hash)) after(() => ACT.openTodo());
   } else cal = myComingUp(lv);
   return stats + launch + asks + rest + comingUp(cal, todayISO(), note) + card;
@@ -6415,7 +6427,7 @@ const GLYPH = {
 const KIND_GLYPH = { Birthday: 'cake', Anniversary: 'star', Holiday: 'sun', Open: 'sun', Leave: 'away', 'On leave': 'away', Start: 'door', 'Last day': 'door', Regularization: 'badge', Review: 'badge', Expires: 'alert', 'Contract ends': 'alert', Case: 'alert', Training: 'badge', Calendar: 'cal' };
 const AREA_ICON = { people: 'people', leave: 'leave', stores: 'store', pay: 'pay', rec: 'reports', misc: 'today' };
 on(/^team$/, async () => { location.replace('#/home?todo'); return ''; });
-/* Home for staff adds two things: a To-do drawer (what used to be Today's list) and the Coming up ribbon, which everyone gets. */
+/* Home for staff adds two things: a To-do drawer (HR's ranked list) and the Coming up ribbon, which everyone gets. */
 let TODO = null;
 function todoHTML(d, o) {
   const mgr = isStaff('Manager');
@@ -6452,25 +6464,54 @@ function todoHTML(d, o) {
   ${low.length ? `<div class="dx-sec"><h2 class="dx-h"><span class="dx-dot"></span>When you can<small>${low.length}</small></h2><ul class="dx-rows">${low.map(row).join('')}</ul></div>` : ''}
   ${isStaff() && o.lastBackup !== null && !o.lastBackup ? `<div class="callout w"><b>No backup yet.</b> In the Sheet, run HR System → Turn on daily backup.</div>` : ''}`;
 }
-ACT.openTodo = () => {
-  if (!TODO) return;
-  const { d, o } = TODO; let dr = $('#todoDr');
+/* What's waiting on this person, whatever their role. */
+function myTodos(h) {
+  const out = [];
+  (h.certs || []).forEach(c => out.push({ t: T('Upload your medical certificate'), d: T('For your sick leave on') + ' ' + fd(c.StartDate) + '.', href: '#/leave', a: T('Upload') }));
+  (h.toAck || []).forEach(v => out.push({ t: T('Read and acknowledge your evaluation'), d: v.Type, href: '#/reviews', a: T('Read') }));
+  (h.toFill || []).forEach(x => out.push({ t: `${x.Name} · ${x.Type}`, d: T('Evaluation opened by HR. Fill it in, then HR releases it.'), href: x.Direct && !isStaff('Manager') ? `#/myteam/${x.EmpID}/review/edit/${x.EvalID}` : `#/team/review/edit/${x.EvalID}/${x.EmpID}`, a: T('Fill in') }));
+  (h.feedback || []).forEach(x => out.push({ t: T('Feedback on') + ' ' + x.Name, d: T('A colleague’s evaluation. Takes about 3 minutes.'), href: '#/feedback/' + x.PeerID, a: T('Give feedback') }));
+  if (h.teamPending) out.push({ t: `${h.teamPending} ${T(h.teamPending === 1 ? 'leave request from your team' : 'leave requests from your team')}`, d: T('Waiting for your approval.'), href: '#/myteam', a: T('Review') });
+  (h.tasks || []).forEach(x => out.push({ task: x }));
+  return out;
+}
+async function todoData() {
+  const h = await api('home'), mine = myTodos(h);
+  if (!isStaff('Training')) return { mine };
+  const [d, o] = await Promise.all([api('inbox'), api('dashboard')]);
+  return { mine, d, o };
+}
+ACT.openTodo = async () => {
+  let dr = $('#todoDr');
   if (!dr) { dr = document.createElement('div'); dr.id = 'todoDr'; document.body.appendChild(dr); }
+  const { mine, d, o } = await todoData(), n = mine.length + (d ? d.counts.total : 0);
+  const mineHTML = mine.length ? `<div class="dx-sec"><h2 class="dx-h"><span class="dx-dot ok"></span>${T('Yours')}<small>${mine.length}</small></h2><ul class="dx-rows">${mine.map(x => x.task ? taskItem(x.task, true)
+    : `<li class="dx-row"><div class="grow"><b>${esc(x.t)}</b><span class="meta">${esc(x.d || '')}</span></div><a class="btn sec sm" href="${x.href}">${esc(x.a)}</a></li>`).join('')}</ul></div>` : '';
   dr.innerHTML = `<div class="dr-back" data-act="closeTodo"></div><aside class="dr-panel" role="dialog" aria-modal="true" aria-labelledby="drT">
-    <header class="dr-head"><div><div class="eyebrow">${esc(new Date(d.today + 'T00:00:00').toLocaleDateString('en-PH', { weekday: 'long', month: 'long', day: 'numeric' }))}</div>
-      <h2 class="h2" id="drT">To-do</h2><p class="meta">${d.flags.length ? `${d.counts.total} thing${d.counts.total === 1 ? '' : 's'} need${d.counts.total === 1 ? 's' : ''} you${d.counts.high ? ` · ${d.counts.high} today` : ''}` : 'You’re all caught up'}</p></div>
-      <button class="dr-x" type="button" data-act="closeTodo" aria-label="Close">${I('<path d="M6 6l12 12M18 6 6 18"/>')}</button></header>
-    <div class="dr-body">${todoHTML(d, o)}</div></aside>`;
+    <header class="dr-head"><div><div class="eyebrow">${esc(new Date(todayISO() + 'T00:00:00').toLocaleDateString('en-PH', { weekday: 'long', month: 'long', day: 'numeric' }))}</div>
+      <h2 class="h2" id="drT">${T('To-do')}</h2><p class="meta">${n ? `${n} ${T(n === 1 ? 'thing needs you' : 'things need you')}${d && d.counts.high ? ` · ${d.counts.high} ${T('today')}` : ''}` : T('You’re all caught up')}</p></div>
+      <button class="dr-x" type="button" data-act="closeTodo" aria-label="${esc(T('Close'))}">${I('<path d="M6 6l12 12M18 6 6 18"/>')}</button></header>
+    <div class="dr-body">${mineHTML}${d ? todoHTML(d, o) : mine.length ? '' : `<div class="dx-clear"><span>${I('<path d="M20 6 9 17l-5-5"/>')}</span><div><b>${T('Nothing needs you right now.')}</b><p>${T('Requests, evaluations and tasks for you show up here.')}</p></div></div>`}</div></aside>`;
   requestAnimationFrame(() => dr.classList.add('open')); document.body.classList.add('dr-on');
   setTimeout(() => { const x = $('.dr-x', dr); if (x) x.focus(); }, 50);
 };
+/* The handle on the right edge, on every page: shows the count and opens the drawer. */
+async function todoTab() {
+  if (!S.user) return;
+  let tab = $('#todoTab');
+  if (!tab) { tab = document.createElement('button'); tab.id = 'todoTab'; tab.type = 'button'; tab.dataset.act = 'openTodo'; document.body.appendChild(tab); }
+  const { mine, d } = await todoData().catch(() => ({ mine: [] })), n = mine.length + (d ? d.counts.total : 0);
+  tab.innerHTML = `<span class="tt-n${n ? '' : ' ok'}">${n || I('<path d="M20 6 9 17l-5-5"/>')}</span><span class="tt-l">${T('To-do')}</span>`;
+  tab.setAttribute('aria-label', `${T('To-do')}: ${n}`); setBadge('home', n);
+  tab.hidden = !!$('.todo-l'); // Home already has the big launcher
+}
 ACT.closeTodo = () => { const dr = $('#todoDr'); if (!dr || !dr.classList.contains('open')) return; dr.classList.remove('open'); document.body.classList.remove('dr-on'); };
 window.addEventListener('hashchange', () => ACT.closeTodo());
 document.addEventListener('keydown', e => { if (e.key === 'Escape') ACT.closeTodo(); });
-function todoLaunch(d) {
-  const n = d.counts.total, hi = d.counts.high;
+function todoLaunch(d, own = 0) {
+  const n = d.counts.total + own, hi = d.counts.high;
   if (!n) return `<button type="button" class="todo-l clear" data-act="openTodo"><span class="todo-n">${I('<path d="M20 6 9 17l-5-5"/>')}</span><span class="todo-t"><b>You’re all caught up</b><small>Nothing in your to-do. Tap to see the numbers.</small></span></button>`;
-  return `<button type="button" class="todo-l" data-act="openTodo"><span class="todo-n">${n}</span><span class="todo-t"><b>${n === 1 ? 'thing needs you' : 'things need you'}</b><small>${[hi ? hi + ' to handle today' : '', d.counts.total - hi ? (d.counts.total - hi) + ' this week or later' : ''].filter(Boolean).join(' · ')}</small></span><span class="todo-go">Open to-do ${I('<path d="M5 12h14M13 6l6 6-6 6"/>')}</span></button>`;
+  return `<button type="button" class="todo-l" data-act="openTodo"><span class="todo-n">${n}</span><span class="todo-t"><b>${n === 1 ? 'thing needs you' : 'things need you'}</b><small>${[own ? own + ' for you' : '', hi ? hi + ' to handle today' : '', d.counts.total - hi ? (d.counts.total - hi) + ' this week or later' : ''].filter(Boolean).join(' · ')}</small></span><span class="todo-go">Open to-do ${I('<path d="M5 12h14M13 6l6 6-6 6"/>')}</span></button>`;
 }
 /* Coming up: a ribbon of dated tiles for the next 30 days. Staff get everything HR tracks; everyone gets the company calendar and their own leave. */
 function comingUp(cal, t, note) {
@@ -6893,7 +6934,7 @@ on(/^team\/openeval$/, async () => {
     ${d.probation.length ? tbl([{ k: 'Name', l: 'Person', f: (v, r) => `<b>${esc(v)}</b><div class="meta">${r.Supervisor ? 'Supervisor: ' + esc(r.Supervisor) : 'No supervisor on file'}</div>` },
       { k: 'HireDate', l: 'Hired', f: fd }, { k: 'Day90', l: '90 days', f: fd }, { k: 'State', l: 'Status', f: v => STATE[v] || pill(v, '') },
       { k: 'EmpID', l: '', f: (v, r) => ['Due', 'Soon', 'Later'].includes(r.State) ? btn(r, 'New hire probation') : '' }], d.probation)
-      : nothing('No one on probation', 'New hires show here with their 90-day date. Today reminds you two weeks before.')}</div>
+      : nothing('No one on probation', 'New hires show here with their 90-day date. The To-do drawer reminds you two weeks before.')}</div>
   ${mgr ? `<div class="card"><div class="eyebrow">People with an open case</div><h2 class="h2">Performance improvement (PIP)</h2>
     ${d.cases.length ? tbl([{ k: 'Name', l: 'Person', f: v => `<b>${esc(v)}</b>` }, { k: 'State', l: 'PIP evaluation', f: v => STATE[v] || pill(v, '') },
       { k: 'EmpID', l: '', f: (v, r) => r.State === 'Open' || r.State === 'Draft' ? '' : btn(r, 'PIP') }], d.cases)
@@ -6904,8 +6945,19 @@ on(/^team\/openeval$/, async () => {
 });
 
 /* ----- Reviews ----- */
+/* Evaluations: every evaluation, newest first, with the period controls. The report has its own tab. */
 on(/^team\/reviews$/, async () => {
   hero('Evaluations', 'Performance evaluations');
+  const [R, W] = await Promise.all([api('evalReport', { includeDrafts: true }), api('evalPeriods')]);
+  const rows = R.rows.slice().sort((a, b) => (a.EvalDate || '') < (b.EvalDate || '') ? 1 : -1);
+  return `${periodsCard(W)}<div class="card lead">${cardHead(`${rows.length} on file`, 'All evaluations', addBtn('New evaluation', '', '#/team/review/new'))}
+    ${tbl([{ k: 'Name', l: 'Employee', f: (v, r) => `<b>${esc(v)}</b><div class="meta">${esc([r.Position, r.Department].filter(Boolean).join(' · '))}</div>` },
+      { k: 'Type', l: 'Type' }, { k: 'EvalDate', l: 'Date', f: fd }, { k: 'OverallScore', l: 'Score', n: 1, f: (v, r) => blank(v) ? '—' : `<b>${num(v)}</b> / ${r.Scheme === 'sections' ? 10 : 5}` }, { k: 'Rating', l: 'Rating' },
+      { k: 'Status', l: 'Status', f: (v, r) => r.AcknowledgedAt ? pill('Acknowledged', 'ok') : r.Released ? pill('Released', 'info') : v === 'Final' ? pill('Finished · hidden', 'warn') : v === 'Open' ? pill('Not started', 'info') : pill('Draft', '') }],
+      rows, { href: r => `#/team/review/edit/${r.EvalID}/${r.EmpID}`, none: nothing('No evaluations yet', 'Probation evaluations start from Open evaluations. Quarterly and Annual ones open with a period.') })}</div>`;
+});
+on(/^team\/evalreport$/, async () => {
+  hero('Evaluations', 'Evaluation report');
   const q = new URLSearchParams(location.hash.split('?')[1] || '');
   const [R, W] = await Promise.all([api('evalReport', { type: q.get('type') || '', from: q.get('from') || '', to: q.get('to') || '', includeDrafts: q.get('drafts') === '1' }), api('evalPeriods')]);
   const report = () => `<div class="card lead"><div class="eyebrow">${esc(R.company)}</div><h2 class="h2">Performance evaluation report</h2><p class="meta">${esc(q.get('type') || 'All evaluation types')} · ${R.from ? fd(R.from) : 'All dates'} – ${R.to ? fd(R.to) : 'today'} · ${R.rows.length} evaluation(s)</p></div>
@@ -6919,7 +6971,7 @@ on(/^team\/reviews$/, async () => {
   return `<form class="card row noprint" data-form="evalFilter"><select class="input" name="type" style="flex:1;min-width:160px"><option value="">All evaluation types</option>${R.types.map(t => `<option ${t === q.get('type') ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>
     <input class="input" type="date" name="from" value="${esc(q.get('from') || '')}" style="width:auto"><input class="input" type="date" name="to" value="${esc(q.get('to') || '')}" style="width:auto">
     <label class="check"><input type="checkbox" name="drafts" value="1" ${q.get('drafts') === '1' ? 'checked' : ''}> Drafts</label><button class="btn sec sm">Filter</button><span class="sp"></span>
-    <button type="button" class="btn sec sm" data-act="printReport">Print report</button>${addBtn('New evaluation', '', '#/team/review/new')}</form>${periodsCard(W)}${report()}`;
+    <button type="button" class="btn sec sm" data-act="printReport">Print report</button></form>${report()}`;
 });
 /* Evaluation periods: Admins open and lock them; everyone else sees whether evaluations are open. */
 const PSTATE = { Open: 'ok', Upcoming: 'info', Closed: '', Locked: 'bad' };
@@ -6950,7 +7002,7 @@ function periodsCard(W) {
       { k: 'State', l: 'Status', f: v => pill(v, PSTATE[v]) },
       { k: 'PeriodID', l: '', f: (v, r) => `<button class="link" data-act="epEdit" data-id="${esc(v)}">Edit</button> · <button class="link" data-act="epLock" data-id="${esc(v)}">${r.Locked === 'Y' ? 'Reopen' : 'Lock'}</button>` }], W.periods) : ''}</div>`;
 }
-FORM.evalFilter = (f, d) => { location.hash = '#/team/reviews?' + new URLSearchParams({ type: d.type || '', from: d.from || '', to: d.to || '', drafts: d.drafts || '' }).toString(); };
+FORM.evalFilter = (f, d) => { location.hash = '#/team/evalreport?' + new URLSearchParams({ type: d.type || '', from: d.from || '', to: d.to || '', drafts: d.drafts || '' }).toString(); };
 const EVAL_TYPES = ['New hire probation', 'PIP', 'Quarterly', 'Annual'];
 const PROB_RECS = ['For regularization', 'For salary increase', 'Status quo', 'End/terminate probationary period', 'For promotion'];
 const scaleLbl = scheme => scheme === 'sections' ? ['Poor', 'Fair', 'Good', 'Very good', 'Excellent'] : ['Unsatisfactory', 'Needs improvement', 'Meets', 'Exceeds', 'Outstanding'];
