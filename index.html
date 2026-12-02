@@ -2320,7 +2320,11 @@ function fileLeave_(req, user) {
   if (byLead) { row.Status = 'Approved'; row.DecidedBy = user.empId; row.DecidedAt = now_(); row.DecisionNote = 'Logged and approved by ' + user.name; }
   append_('LeaveRequests', [row]);
   if (byLead) return row;
-  if (e.SupervisorID) { try { var sup = emp_(e.SupervisorID); notify_(sup, name_(e) + ' filed a leave', name_(e) + ' filed <b>' + row.Days + ' day/s</b> of ' + bal.Name + ' for ' + start + (end !== start ? ' to ' + end : '') + '.<br>Reason: ' + row.Reason.replace(/</g, '&lt;') + '<br><br>Approve or reject it in People Hub → My team.'); } catch (x) {} }
+  var msg = name_(e) + ' filed <b>' + row.Days + ' day/s</b> of ' + bal.Name + ' for ' + start + (end !== start ? ' to ' + end : '') + '.<br>Reason: ' + row.Reason.replace(/</g, '&lt;');
+  var told = {};
+  if (e.SupervisorID) { try { var sup = emp_(e.SupervisorID); told[sup.EmpID] = 1; notify_(sup, name_(e) + ' filed a leave', msg + '<br><br>Approve or reject it in People Hub → My team.'); } catch (x) {} }
+  // A Manager's or Admin's leave also goes to the other Managers and Admins, who are the ones allowed to decide it.
+  if (ROLE_RANK[role_(e)] >= ROLE_RANK.Manager) seniorsBut_(e.EmpID).forEach(function (p) { if (!told[p.EmpID]) try { notify_(p, name_(e) + ' filed a leave', msg + '<br><br>Approve or reject it in People Hub → Leave → Approvals.'); } catch (x) {} });
   return row;
 }
 
@@ -2333,12 +2337,24 @@ function cancelLeave_(req, user) {
   return true;
 }
 
+/* Who decides leave: the person's supervisor, or HR (Associates and up). A Manager's or Admin's leave needs another
+   Manager or Admin. Nobody decides their own, unless they're a Manager or Admin and no one else could; then it's marked self-approved. */
+function seniorsBut_(id) { var t = today_(); return people_().filter(function (p) { return !p._agency && p.EmpID !== id && isActive_(p, t) && p.PortalRole !== 'Disabled' && ROLE_RANK[role_(p)] >= ROLE_RANK.Manager; }); }
+function canDecideLeave_(user, e) {
+  if (e.EmpID === user.empId) return ROLE_RANK[user.role] >= ROLE_RANK.Manager && !seniorsBut_(e.EmpID).length ? 'self' : false;
+  if (e.SupervisorID === user.empId) return true;
+  return ROLE_RANK[user.role] >= (ROLE_RANK[role_(e)] >= ROLE_RANK.Manager ? ROLE_RANK.Manager : ROLE_RANK.HR);
+}
+function decidable_(user) {
+  return memo_('decide:' + user.empId, function () { var m = {}; people_().forEach(function (p) { if (canDecideLeave_(user, p)) m[p.EmpID] = 1; }); return m; });
+}
 function leaveQueue_(req, user) {
   var t = today_(), since = addDays_(t, -60), cache = {}, hr = isStaff_(user);
   var mine = {}; people_().forEach(function (p) { if (p.SupervisorID === user.empId) mine[p.EmpID] = 1; });
   if (!hr && !Object.keys(mine).length) fail_('You don’t have access to that.');
   var types = leaveNames_();
-  var out = rows_('LeaveRequests').filter(function (r) { return (hr || mine[r.EmpID]) && (r.Status === 'Pending' || (r.DecidedAt && r.DecidedAt.slice(0, 10) >= since)); })
+  var can = decidable_(user);
+  var out = rows_('LeaveRequests').filter(function (r) { return r.Status === 'Pending' ? !!can[r.EmpID] : (hr || mine[r.EmpID]) && r.DecidedAt && r.DecidedAt.slice(0, 10) >= since; })
     .map(function (r) {
       var o = clean_(r), e;
       try { e = emp_(r.EmpID); } catch (x) { o.Name = r.EmpID + ' (not found)'; return o; }
@@ -2364,15 +2380,17 @@ function decideLeave_(req, user) {
   var d = req.decision;
   if (['Approved', 'Rejected', 'Cancelled'].indexOf(d) < 0) fail_('Bad decision.');
   if (d === 'Cancelled' ? ['Pending', 'Approved'].indexOf(r.Status) < 0 : r.Status !== 'Pending') fail_('This request is already ' + r.Status.toLowerCase() + '.');
-  if (r.EmpID === user.empId && user.role !== 'Admin') fail_('Someone else has to decide your own leave.');
-  var reqEmp = emp_(r.EmpID);
-  if (!isStaff_(user) && reqEmp.SupervisorID !== user.empId) fail_('Only HR or this person’s supervisor can decide this leave.');
+  var reqEmp = emp_(r.EmpID), can = canDecideLeave_(user, reqEmp);
+  if (!can) fail_(r.EmpID === user.empId ? 'Someone else has to decide your own leave.' : ROLE_RANK[role_(reqEmp)] >= ROLE_RANK.Manager && isStaff_(user)
+    ? 'A Manager’s or Admin’s leave is decided by another Manager or Admin.' : 'Only HR or this person’s supervisor can decide this leave.');
   if (d === 'Approved') {
     var b = balances_(emp_(r.EmpID), today_()).filter(function (x) { return x.Code === r.LeaveCode; })[0];
     if (b && b.RequiresBalance && num_(r.Days, 0) > b.Balance) fail_('Balance is only ' + b.Balance + ' day(s). Reject it, or add a LeaveAdjustment first.');
   }
   if (d === 'Rejected' && !String(req.note || '').trim()) fail_('Add a reason when rejecting.');
-  update_('LeaveRequests', r, { Status: d, DecidedBy: user.empId, DecidedAt: now_(), DecisionNote: String(req.note || '').trim() });
+  var note = String(req.note || '').trim();
+  if (can === 'self') note = 'Self-' + d.toLowerCase() + ': no other Manager or Admin to decide it.' + (note ? ' ' + note : '');
+  update_('LeaveRequests', r, { Status: d, DecidedBy: user.empId, DecidedAt: now_(), DecisionNote: note });
   var tn = {}; leaveTypes_().forEach(function (x) { tn[x.Code] = x.Name; });
   var span = r.StartDate + (r.EndDate && r.EndDate !== r.StartDate ? ' to ' + r.EndDate : '');
   var mail = notify_(reqEmp, 'Your ' + (tn[r.LeaveCode] || 'leave') + ' was ' + d.toLowerCase(),
@@ -3065,7 +3083,7 @@ function dashboard_(req, user) {
   return {
     today: t, product: user.role === 'Training' ? productPulse_() : null, headcount: act.length, agency: people_().filter(function (e) { return e._agency && isActive_(e, t); }).length, byDepartment: count('Department'),
     byLevel: byLevel_(sums).map(function (g) { return { Label: g.Label, Count: g.Items.length }; }), byStatus: count('EmploymentStatus'),
-    pendingLeave: isStaff_(user) ? lq.filter(function (r) { return r.Status === 'Pending'; }).length : null,
+    pendingLeave: isStaff_(user) ? lq.filter(function (r) { return r.Status === 'Pending' && decidable_(user)[r.EmpID]; }).length : null,
     onLeave: onLeave, regularization: regularization.sort(function (a, b) { return a.Due < b.Due ? -1 : 1; }),
     evalsDue: evalsDue.sort(function (a, b) { return a.Due < b.Due ? -1 : 1; }),
     trainingOverdue: overdue.sort(function (a, b) { return a.DueDate < b.DueDate ? -1 : 1; }),
@@ -4004,7 +4022,7 @@ function inbox_(req, user) {
 
   if (hr) {
     // ---- Leave approvals
-    var pend = rows_('LeaveRequests').filter(function (r) { return r.Status === 'Pending' && nm[r.EmpID]; });
+    var pend = rows_('LeaveRequests').filter(function (r) { return r.Status === 'Pending' && nm[r.EmpID] && decidable_(user)[r.EmpID]; });
     if (pend.length) {
       var oldest = pend.reduce(function (a, r) { var f = String(r.FiledAt || '').slice(0, 10); return isIso_(f) && (!a || f < a) ? f : a; }, '');
       var soonest = pend.reduce(function (a, r) { return !a || r.StartDate < a ? r.StartDate : a; }, '');
@@ -4152,7 +4170,7 @@ function inbox_(req, user) {
     cal = cal.filter(function (c) { return ['Payroll', 'Remittance', 'BIR', 'Review'].indexOf(c.kind || c.Kind) < 0; });
   }
   return { today: t, flags: flags, calendar: cal.slice(0, 80), calendarNote: calNote, counts: { high: flags.filter(function (f) { return f.sev === 'high'; }).length, total: flags.length,
-    leave: hr ? rows_('LeaveRequests').filter(function (r) { return r.Status === 'Pending' && nm[r.EmpID]; }).length : 0 } };
+    leave: hr ? rows_('LeaveRequests').filter(function (r) { return r.Status === 'Pending' && nm[r.EmpID] && decidable_(user)[r.EmpID]; }).length : 0 } };
 }
 
 // ===========================================================================

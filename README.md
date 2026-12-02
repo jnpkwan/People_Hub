@@ -69,6 +69,10 @@ Merchandisers and roving merchandisers on Acacia's own payroll **don't log in** 
 - Their government IDs, contact details and photos are entered by HR on their profile.
 - No passwords, no emails, no "can't log in yet" flags. Onboarding skips the portal tasks (password, headshot, fill in your details) and gives the employee's own tasks to HR.
 
+## Who approves leave
+
+A person's supervisor, or HR (Associates and up). A Manager's or Admin's leave can only be decided by another Manager or Admin, and it's emailed to them. Nobody approves their own leave: it doesn't appear in their own Approvals list. The one exception is a Manager or Admin when there's no other active Manager or Admin; then they can decide it, and the decision is noted as self-approved.
+
 ## Supervisors
 
 Anyone with people reporting to them (Supervisor field on the profile) gets **My team**: everyone below them, including their leads' people, with stores, pending leave, training progress and last evaluation. They can approve their **direct** reports' leave and open each person's leave, attendance, training and released evaluations (read-only, no pay or government IDs). The employee is emailed when leave is decided.
