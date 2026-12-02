@@ -797,6 +797,18 @@ html[data-theme=dark] .pf-head .link{color:#8fb1ea}
 .rv-ta{width:100%;min-height:132px;resize:none;overflow:hidden;padding:16px 18px;border-radius:16px;border:1.5px solid transparent;background:var(--page);font:15px/1.65 var(--os);color:var(--carbon);transition:border-color .2s,background .2s,box-shadow .2s}
 .rv-ta:hover{border-color:var(--b100)}.rv-ta:focus{outline:0;background:var(--surface);border-color:var(--blue);box-shadow:0 0 0 4px var(--b50)}
 .rec-chips{display:flex;flex-wrap:wrap;gap:10px;align-content:start}
+.rec-tiers{display:grid;gap:0;border-radius:16px;overflow:hidden;box-shadow:inset 0 0 0 1px var(--silver)}
+.rec-tier{display:grid;grid-template-columns:132px minmax(0,1fr);align-items:center;gap:14px;padding:12px 16px;border-top:1px solid var(--silver);position:relative}
+.rec-tier:first-child{border-top:0}
+.rec-tier::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--tc)}
+.rec-tl{font:700 11px/1.3 var(--mont);letter-spacing:.12em;text-transform:uppercase;color:var(--tt)}
+.t-up{--tc:#22A749;--tt:#1A713E;--tf:#1A713E}.t-hold{--tc:#9AA4B2;--tt:#5F6B7A;--tf:#5F6B7A}.t-watch{--tc:#E0A100;--tt:#8A5A00;--tf:#B57E00}.t-out{--tc:#D63C34;--tt:#A52A24;--tf:#A52A24}
+.rec-tier .rec-chips span{border-color:color-mix(in srgb,var(--tc) 40%,transparent);color:var(--tt)}
+.rec-tier .rec-chips label:hover span{background:color-mix(in srgb,var(--tc) 10%,transparent)}
+.rec-tier .rec-chips input:checked+span{background:var(--tf);border-color:var(--tf);color:#fff}
+.rec-tier .rec-chips input:checked+span::before{background:#fff;border-color:#fff;box-shadow:inset 0 0 0 3px var(--tf)}
+html[data-theme=dark] .t-up{--tt:#7fd39a}html[data-theme=dark] .t-hold{--tt:#b8c0cc}html[data-theme=dark] .t-watch{--tt:#e8c46a}html[data-theme=dark] .t-out{--tt:#f08a84}
+@media (max-width:640px){.rec-tier{grid-template-columns:1fr;gap:8px}}
 .rec-chips label{cursor:pointer}.rec-chips input{position:absolute;opacity:0}
 .rec-chips span{display:inline-flex;align-items:center;gap:8px;padding:11px 18px;border-radius:999px;border:1.5px solid var(--b100);font:700 14px var(--mont);color:var(--blue);transition:background .2s,border-color .2s,color .2s}
 .rec-chips span::before{content:'';width:14px;height:14px;border-radius:50%;border:1.5px solid currentColor;flex:none;transition:background .2s,box-shadow .2s}
@@ -7497,7 +7509,11 @@ function periodsCard(W) {
 }
 FORM.evalFilter = (f, d) => { location.hash = '#/team/evalreport?' + new URLSearchParams({ type: d.type || '', from: d.from || '', to: d.to || '', drafts: d.drafts || '' }).toString(); };
 const EVAL_TYPES = ['New hire probation', 'PIP', 'Quarterly', 'Annual'];
-const PROB_RECS = ['For regularization', 'Extend probation', 'For salary increase', 'Status quo', 'End/terminate probationary period', 'For promotion'];
+/* Recommendations run from best to worst outcome, in tiers, so the choice reads as a scale. */
+const PROB_RECS = ['For promotion', 'For salary increase', 'For regularization', 'Status quo', 'Extend probation', 'End/terminate probationary period'];
+const REC_TIER = { 'For promotion': 'up', 'For salary increase': 'up', 'For regularization': 'up', 'Promotion': 'up', 'Merit increase': 'up', 'Regularize': 'up',
+  'Status quo': 'hold', 'Maintain': 'hold', 'Extend probation': 'watch', 'Performance improvement plan': 'watch', 'End/terminate probationary period': 'out', 'End employment': 'out' };
+const TIERS = [['up', 'Moving up'], ['hold', 'No change'], ['watch', 'Needs more time'], ['out', 'Ending']];
 const addMonthsISO = (s, n) => { const [y, m, d] = s.split('-').map(Number), t = new Date(Date.UTC(y, m - 1 + n, 1)), last = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 0)).getUTCDate(); t.setUTCDate(Math.min(d, last)); return t.toISOString().slice(0, 10); };
 const scaleLbl = scheme => scheme === 'sections' ? ['Poor', 'Fair', 'Good', 'Very good', 'Excellent'] : ['Unsatisfactory', 'Needs improvement', 'Meets', 'Exceeds', 'Outstanding'];
 const scaleLegend = scheme => scaleLbl(scheme).map((l, i) => `${i + 1} ${l.toLowerCase()}`).join(' · ');
@@ -7540,10 +7556,10 @@ function narrBlock(type, ev, hire) {
     ${q('Improvements', prob ? T('Areas of improvement') : T('To improve'), T('Where they fell short, and what good looks like.'), ev.Improvements)}
     ${q('Goals', prob ? T('Action plan and suggested trainings') : T('Goals'), prob ? T('What they’ll do next, and which trainings would help.') : T('What they should aim for by the next evaluation.'), ev.Goals)}
     <div class="rv-q"><div class="rv-q-h"><b>${T('Recommendation')}</b><span>${prob ? T('What happens after probation.') : T('Optional.')}</span></div>
-      <div class="rec-chips">${(recs.includes(v) || !v ? recs : recs.concat(v)).map(r => `<label><input type="radio" name="Recommendation" value="${esc(r)}" ${r === v ? 'checked' : ''}><span>${esc(r)}</span></label>`).join('')}</div>
+      <div class="rec-tiers">${TIERS.map(([k, lbl]) => { const list = (recs.includes(v) || !v ? recs : recs.concat(v)).filter(r => (REC_TIER[r] || 'hold') === k); return list.length ? `<div class="rec-tier t-${k}"><span class="rec-tl">${T(lbl)}</span><div class="rec-chips">${list.map(r => `<label><input type="radio" name="Recommendation" value="${esc(r)}" ${r === v ? 'checked' : ''}><span>${esc(r)}</span></label>`).join('')}</div></div>` : ''; }).join('')}</div>
       ${prob ? `<div id="rvExt" ${v === 'Extend probation' ? '' : 'hidden'}>${extendBlock(ev, hire)}</div>` : ''}</div>`;
 }
-const RECS = ['Regularize', 'Extend probation', 'Merit increase', 'Promotion', 'Maintain', 'Performance improvement plan', 'End employment'];
+const RECS = ['Promotion', 'Merit increase', 'Regularize', 'Maintain', 'Extend probation', 'Performance improvement plan', 'End employment'];
 /* Review editor: HR (team/review/...) and direct supervisors (myteam/ID/review/...) share it. */
 on(/^team\/review\/(new|edit)(?:\/([^/]+))?(?:\/([^/]+))?$/, async (mode, a, b) => evalEditor('team', mode, mode === 'new' ? a : b, mode === 'edit' ? a : null, mode === 'new' ? b : ''));
 async function evalEditor(ctx, mode, empId, evalId, presetType) {
