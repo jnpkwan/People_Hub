@@ -7558,8 +7558,7 @@ const lvRank = l => { const i = LEVELS.indexOf(l); return i < 0 ? 99 : i; };
    MY TEAM — everyone below me in the reporting line
    ===================================================================== */
 function teamTable(people, hrefFn) {
-  return tbl([{ k: 'Name', l: T('Name'), f: (v, r) => `<div class="whocell" style="padding-left:${Math.min(r.Depth - 1, 3) * 14}px">${avatar(v, r.Thumb, 'sm')}<div><b>${esc(v)}</b><div class="meta">${esc(r.Position || '')}${r.Depth > 1 && r.Supervisor ? ` · ${T('under')} ${esc(r.Supervisor)}` : ''}</div></div></div>` },
-    { k: 'Stores', l: T('Stores'), h: 1, f: v => esc(v || '—') },
+  return tbl([{ k: 'Name', l: T('Name'), f: (v, r) => `<div class="whocell" style="padding-left:${Math.min(r.Depth - 1, 3) * 14}px">${avatar(v, r.Thumb, 'sm')}<div><b>${esc(v)}</b><div class="meta">${esc(r.Position || '')}${r.Depth > 1 && r.Supervisor ? ` · ${T('under')} ${esc(r.Supervisor)}` : ''}${r.Stores ? ` · ${esc(r.Stores)}` : ''}</div></div></div>` },
     { k: 'PendingLeave', l: 'Leave', f: (v, r) => (v ? pill(v + ' pending', 'warn') : '') + (r.OnLeaveUntil ? ' ' + pill('On leave', 'info') : '') || '<span class="meta">—</span>' },
     { k: 'TrainingTotal', l: 'Training', f: (v, r) => v ? `${r.TrainingDone}/${v}${r.TrainingOverdue ? ' ' + pill(r.TrainingOverdue + ' overdue', 'bad') : ''}` : '<span class="meta">None</span>' },
     { k: 'LastReview', l: T('Last evaluation'), f: v => v ? `<b>${num(v.Score)}</b> <span class="meta">${esc(v.Rating || '')} · ${fdShort(v.EvalDate)}</span>` : '<span class="meta">None yet</span>' }],
