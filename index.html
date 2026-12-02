@@ -1190,7 +1190,7 @@ var SCHEMA = {
   Evaluations: ['EvalID', 'EmpID', 'Type', 'PeriodFrom', 'PeriodTo', 'Evaluator', 'EvalDate', 'OverallScore', 'Rating',
     'Strengths', 'Improvements', 'Goals', 'Recommendation', 'Status', 'AcknowledgedAt', 'EmployeeComment', 'EvaluatorID', 'Released', 'ReleasedAt', 'ReleasedBy'],
   EvalScores: ['EvalID', 'Code', 'Score', 'Comment'],
-  EvalPeriods: ['PeriodID', 'Name', 'Opens', 'Closes', 'Locked', 'Notes', 'UpdatedBy', 'UpdatedAt'],
+  EvalPeriods: ['PeriodID', 'Name', 'Type', 'Opens', 'Closes', 'Locked', 'Notes', 'UpdatedBy', 'UpdatedAt'],
   PeerReviews: ['PeerID', 'EvalID', 'EmpID', 'ReviewerID', 'Status', 'RequestedAt', 'RequestedBy', 'SubmittedAt', 'Strengths', 'Improvements'],
   Courses: ['CourseID', 'Title', 'Category', 'Provider', 'DurationHours', 'DefaultDueDays', 'RequiredFor', 'Notes'],
   TrainingPlan: ['ItemID', 'EmpID', 'CourseID', 'AssignedDate', 'DueDate', 'Status', 'CompletedDate', 'Score', 'CertificateURL', 'Notes', 'AssignedBy'],
@@ -1228,7 +1228,7 @@ var DROPDOWNS = {
   ProductModules: { Active: ['Y', 'N'] }, ProductTraining: { Result: ['Passed', 'Not yet', 'Attended'] },
   PayAdjustments: { Kind: ['Earning', 'Deduction'], Taxable: ['Y', 'N'] },
   PayrollRuns: { Status: ['Draft', 'Final'], Type: ['Regular', '13th Month'] },
-  Evaluations: { Status: ['Draft', 'Final'] },
+  Evaluations: { Status: ['Open', 'Draft', 'Final'], Type: ['New hire probation', 'PIP', 'Quarterly', 'Annual'] }, EvalPeriods: { Type: ['Quarterly', 'Annual'] },
   TrainingPlan: { Status: ['Assigned', 'In Progress', 'Completed', 'Waived'] },
   TaxTable: { Frequency: ['SemiMonthly', 'Monthly', 'Annual'] },
   Stores: { Active: ['Y', 'N'] },
@@ -1385,6 +1385,8 @@ var ACTIONS = {
   yearEnd: A_(yearEnd_, { role: 'Manager' }),
   evalPeriods: A_(evalPeriods_),
   saveEvalPeriod: A_(saveEvalPeriod_, { role: 'Admin', write: true }),
+  openEval: A_(openEval_, { role: 'HR', write: true }),
+  evalOpenings: A_(evalOpenings_, { role: 'HR' }),
   saveYearEnd: A_(saveYearEnd_, { role: 'Manager', write: true }),
 
   training: A_(training_),
@@ -2169,6 +2171,13 @@ function leaveDays_(e, start, end, half) {
   return n;
 }
 
+/** Days of a leave request that fall in year y. A request over New Year counts against each year's own allocation. */
+function daysInYear_(e, r, y) {
+  var s = String(r.StartDate), en = String(r.EndDate || r.StartDate);
+  if (+s.slice(0, 4) === y && +en.slice(0, 4) === y) return num_(r.Days, 0);
+  if (+s.slice(0, 4) > y || +en.slice(0, 4) < y || !isIso_(s) || !isIso_(en)) return 0;
+  try { return leaveDays_(e, maxS_(s, y + '-01-01'), minS_(en, y + '-12-31'), false); } catch (x) { return 0; }
+}
 function balances_(e, asOf) {
   if (e._agency) return [AGENCY_OFF];
   var reqs = rows_('LeaveRequests').filter(function (r) { return r.EmpID === e.EmpID; });
@@ -2188,7 +2197,7 @@ function balances_(e, asOf) {
       var opening = y === first ? 0 : prev ? num_(prev.CarryOver, 0) : (t.Carry === null ? bal : Math.max(0, Math.min(bal, t.Carry)));
       var earned = earned_(t, accrueFrom, y, y === cur ? asOf : y + '-12-31');
       var adj = sum_(adjs.filter(function (a) { return a.LeaveCode === t.Code && +a.Date.slice(0, 4) === y; }), function (a) { return num_(a.Days, 0); });
-      var used = sum_(mine.filter(function (r) { return r.Status === 'Approved' && +String(r.StartDate).slice(0, 4) === y; }), function (r) { return num_(r.Days, 0); });
+      var used = sum_(mine.filter(function (r) { return r.Status === 'Approved'; }), function (r) { return daysInYear_(e, r, y); });
       bal = opening + earned + adj - used;
       last = { opening: opening, earned: earned, adjustments: adj, used: used };
     }
@@ -2542,14 +2551,27 @@ function slipRegular_(e, start, end, ctx) {
   var full = ws === start && we === end;
   var useA = useAtt_(), wd = workdays_(e), hol = ctx.hol, att = useA ? (ctx.att[e.EmpID] || {}) : {}, lv = leaveDates_(e, ws, we);
   var hasAtt = useA && Object.keys(att).some(function (d) { return d >= ws && d <= we; });
-  var k = { sched: 0, schedFull: 0, worked: 0, paidLeave: 0, unpaid: 0, absent: 0, regWorked: 0, regOff: 0, specWorked: 0, restWorked: 0, late: 0, ut: 0, ot: 0 };
+  var k = { sched: 0, schedFull: 0, worked: 0, paidLeave: 0, unpaid: 0, absent: 0, regWorked: 0, regOff: 0, specWorked: 0, restWorked: 0, restPay: 0, late: 0, ut: 0, ot: 0, otPay: 0 };
+  var RP = SN_('RegularHolidayPremium'), SP = SN_('SpecialHolidayPremium'), RDP = SN_('RestDayPremium');
+  // DOLE day rates: rest day 130%, regular holiday 200%, special day 130%; on a rest day: regular holiday 260%, special day 150%.
+  var dayRate = function (h, rest) {
+    if (!h) return rest ? 1 + RDP : 1;
+    if (h.Type === 'Regular') return (1 + RP) * (rest ? 1 + RDP : 1);
+    return rest ? 1.5 : 1 + SP;
+  };
   dayList_(start, end).forEach(function (d) { if (wd[dow_(d)]) k.schedFull++; });
   dayList_(ws, we).forEach(function (d) {
     var a = att[d], h = hol[d], l = lv[d];
     // No attendance: assume they worked every scheduled, non-holiday day they weren't on full-day leave.
     var present = useA ? !!(a && a.TimeIn) : (!!wd[dow_(d)] && (!h || !h.Observed) && !(l && l.frac >= 1));
-    if (a) k.ot += num_(a.OTHours, 0);
-    if (!wd[dow_(d)]) { if (present) { k.restWorked++; } return; }
+    var rest = !wd[dow_(d)], f = dayRate(h, rest), oth = a ? num_(a.OTHours, 0) : 0;
+    // Overtime: 125% on an ordinary day; on a holiday or rest day, that day's rate plus 30%.
+    if (oth) { k.ot += oth; k.otPay += oth * hourly * (f === 1 ? SN_('OTMultiplier') : f * 1.3); }
+    if (rest) {
+      if (present) { k.restWorked++; k.restPay += daily * f; }
+      else if (h && h.Type === 'Regular' && c.PayType === 'Daily') k.regOff++; // an unworked regular holiday is paid even on a rest day
+      return;
+    }
     k.sched++;
     if (h) { if (present) h.Type === 'Regular' ? k.regWorked++ : k.specWorked++; else if (h.Type === 'Regular') k.regOff++; return; }
     if (present) {
@@ -2561,9 +2583,8 @@ function slipRegular_(e, start, end, ctx) {
       if (l.frac < 1 && hasAtt) k.absent += 1 - l.frac;
     } else if (hasAtt) k.absent++;
   });
-  if (k.restWorked) W.push(k.restWorked + ' rest-day(s) worked, paid at 130%');
+  if (k.restWorked) W.push(k.restWorked + ' rest-day(s) worked, paid at the rest-day rate');
 
-  var RP = SN_('RegularHolidayPremium'), SP = SN_('SpecialHolidayPremium'), RDP = SN_('RestDayPremium');
   var basic, absence = 0, holidayPay;
   if (c.PayType === 'Daily') {
     basic = (k.worked + k.paidLeave) * daily;
@@ -2577,8 +2598,8 @@ function slipRegular_(e, start, end, ctx) {
     if (!full) W.push('Partial period (' + ws + ' to ' + we + '): basic prorated by scheduled days');
   }
   var tardy = hasAtt ? (k.late + k.ut) * perMin : 0;
-  var otPay = k.ot * hourly * SN_('OTMultiplier');
-  var restPay = k.restWorked * daily * (1 + RDP);
+  var otPay = k.otPay;
+  var restPay = k.restPay;
   var alw = num_(c.Allowance, 0);
   var allowance = c.PayType === 'Daily' ? alw * (k.worked + k.regWorked + k.specWorked + k.restWorked)
     : alw / 2 * (full ? 1 : (k.schedFull ? k.sched / k.schedFull : 0));
@@ -2795,22 +2816,73 @@ function evalFull_(ev, peers) {
    Outside an open window nobody writes, scores or gives peer feedback. Probation evaluations are tied to each person's dates, so they stay open. */
 function periodRows_() { try { return rows_('EvalPeriods').filter(function (p) { return p.PeriodID; }); } catch (x) { return []; } }
 function periodState_(p, t) { return p.Locked === 'Y' ? 'Locked' : t < p.Opens ? 'Upcoming' : t > p.Closes ? 'Closed' : 'Open'; }
+/* Evaluation types and who opens them:
+   New hire probation: HR opens it when the person reaches 90 days (Today warns two weeks ahead).
+   PIP: HR (a Manager) opens it from a case.
+   Quarterly and Annual: an Admin opens a period; while it's open, managers and supervisors write them. */
+var EVAL_TYPES = ['New hire probation', 'PIP', 'Quarterly', 'Annual'];
+function evKind_(type) { var x = String(type || ''); return /probation/i.test(x) ? 'probation' : /^pip\b|improvement/i.test(x) ? 'pip' : /quarter/i.test(x) ? 'Quarterly' : 'Annual'; }
 function evalWindow_() {
   var t = today_(), ps = periodRows_().filter(function (p) { return isIso_(p.Opens) && isIso_(p.Closes); });
-  var open = ps.filter(function (p) { return periodState_(p, t) === 'Open'; })[0] || null;
-  var next = ps.filter(function (p) { return periodState_(p, t) === 'Upcoming'; }).sort(function (a, b) { return a.Opens < b.Opens ? -1 : 1; })[0] || null;
-  var pick = function (p) { return p && { PeriodID: p.PeriodID, Name: p.Name, Opens: p.Opens, Closes: p.Closes }; };
-  return { open: pick(open), next: pick(next) };
+  var pick = function (p) { return p && { PeriodID: p.PeriodID, Name: p.Name, Type: p.Type || '', Opens: p.Opens, Closes: p.Closes }; };
+  var openFor = function (k) { return pick(ps.filter(function (p) { return periodState_(p, t) === 'Open' && (!p.Type || p.Type === k); })[0] || null); };
+  var nextFor = function (k) { return pick(ps.filter(function (p) { return periodState_(p, t) === 'Upcoming' && (!p.Type || p.Type === k); }).sort(function (a, b) { return a.Opens < b.Opens ? -1 : 1; })[0] || null); };
+  var byType = { Quarterly: openFor('Quarterly'), Annual: openFor('Annual') }, next = { Quarterly: nextFor('Quarterly'), Annual: nextFor('Annual') };
+  return { byType: byType, nextByType: next, open: byType.Quarterly || byType.Annual, next: next.Quarterly || next.Annual };
 }
-function alwaysOpen_(type) { return /^probation/i.test(String(type || '')); }
-function needOpen_(type) {
-  if (alwaysOpen_(type)) return;
+function alwaysOpen_(type) { var k = evKind_(type); return k === 'probation' || k === 'pip'; }
+function hasCase_(empId) { return rows_('Incidents').some(function (c) { return c.CaseID && c.EmpID === empId && c.Stage !== 'Closed'; }); }
+/** Can this evaluation be written now? `existing` = it was already opened (a row exists). */
+function needOpen_(type, user, empId, existing) {
+  var k = evKind_(type);
+  if (k === 'probation') { if (existing || (user && ROLE_RANK[user.role] >= ROLE_RANK.HR)) return; fail_('HR opens new hire probation evaluations. Once it’s open, you can fill it in.'); }
+  if (k === 'pip') {
+    if (existing) return;
+    if (!user || !isMgr_(user)) fail_('A PIP evaluation is opened by HR from the employee’s case.');
+    if (!hasCase_(empId)) fail_('A PIP evaluation starts from a case. Record the case first.');
+    return;
+  }
   var w = evalWindow_();
-  if (!w.open) fail_('Evaluations are closed right now' + (w.next ? '. The next period, ' + w.next.Name + ', opens ' + w.next.Opens : '') + '. Probation evaluations can still be written.');
+  if (!w.byType[k]) fail_(k + ' evaluations are closed right now' + (w.nextByType[k] ? '. ' + w.nextByType[k].Name + ' opens ' + w.nextByType[k].Opens : '. An Admin opens the period') + '.');
+}
+/** HR opens a probation or PIP evaluation; it lands with the person's supervisor (or a manager) to fill in. */
+function openEval_(req, user) {
+  var e = emp_(req.empId), type = req.type === 'PIP' ? 'PIP' : 'New hire probation', k = evKind_(type), t = today_();
+  if (e._agency) fail_('Agency merchandisers are evaluated by their agency.');
+  needOpen_(type, user, e.EmpID, false);
+  var open = rows_('Evaluations').filter(function (v) { return v.EmpID === e.EmpID && evKind_(v.Type) === k && (v.Status === 'Open' || v.Status === 'Draft'); })[0];
+  if (open) fail_(name_(e) + ' already has an open ' + type + ' evaluation.');
+  var sup = null; try { if (e.SupervisorID) sup = emp_(e.SupervisorID); } catch (x) { }
+  var evaluator = sup && isActive_(sup, t) ? sup : (isMgr_(user) ? emp_(user.empId) : null);
+  var row = { EvalID: id_('EV'), EmpID: e.EmpID, Type: type, PeriodFrom: k === 'probation' ? (e.HireDate || '') : (req.from || t), PeriodTo: k === 'probation' && e.HireDate ? addDays_(e.HireDate, 90) : '',
+    Evaluator: evaluator ? name_(evaluator) : '', EvalDate: '', OverallScore: '', Rating: '', Strengths: '', Improvements: '', Goals: '', Recommendation: '', Status: 'Open',
+    EvaluatorID: evaluator ? evaluator.EmpID : '', Released: 'N' };
+  append_('Evaluations', [row]);
+  var mail = evaluator && evaluator.EmpID !== user.empId ? notify_(evaluator, name_(e) + '’s ' + type + ' evaluation is open',
+    'Hi ' + evaluator.FirstName + ',<br><br>HR opened a <b>' + type + '</b> evaluation for <b>' + name_(e) + '</b>. Fill it in from People Hub → My team → ' + e.FirstName + ' → Evaluations.') : '';
+  return { EvalID: row.EvalID, Evaluator: row.Evaluator, emailed: mail };
+}
+/** What HR has to open: new hires at (or nearing) 90 days, people with a case, and evaluations already opened but not finished. */
+function evalOpenings_(req, user) {
+  var t = today_(), evs = rows_('Evaluations').filter(function (v) { return v.EvalID; }), mgr = isMgr_(user);
+  var has = function (id, k) { return evs.some(function (v) { return v.EmpID === id && evKind_(v.Type) === k; }); };
+  var probation = people_().filter(function (e) { return !e._agency && isActive_(e, t) && /probation/i.test(e.EmploymentStatus) && e.HireDate; }).map(function (e) {
+    var d90 = addDays_(e.HireDate, 90), ev = evs.filter(function (v) { return v.EmpID === e.EmpID && evKind_(v.Type) === 'probation'; })[0];
+    return { EmpID: e.EmpID, Name: name_(e), HireDate: e.HireDate, Day90: d90, State: ev ? ev.Status : d90 <= t ? 'Due' : d90 <= addDays_(t, 14) ? 'Soon' : 'Later', Supervisor: e.SupervisorID ? (function () { try { return name_(emp_(e.SupervisorID)); } catch (x) { return ''; } })() : '' };
+  }).sort(function (a, b) { return a.Day90 < b.Day90 ? -1 : 1; });
+  var cases = mgr ? uniq_(rows_('Incidents').filter(function (c) { return c.CaseID && c.Stage !== 'Closed'; }).map(function (c) { return c.EmpID; })).map(function (id) {
+    var e; try { e = emp_(id); } catch (x) { return null; }
+    var ev = evs.filter(function (v) { return v.EmpID === id && evKind_(v.Type) === 'pip'; }).sort(function (a, b) { return String(a.EvalDate || a.PeriodFrom) < String(b.EvalDate || b.PeriodFrom) ? 1 : -1; })[0];
+    return { EmpID: id, Name: name_(e), State: ev ? ev.Status : 'None' };
+  }).filter(Boolean) : [];
+  var names = {}; people_().forEach(function (p) { names[p.EmpID] = name_(p); });
+  var inProgress = evs.filter(function (v) { return v.Status === 'Open' || v.Status === 'Draft'; }).map(function (v) {
+    return { EvalID: v.EvalID, EmpID: v.EmpID, Name: names[v.EmpID] || v.EmpID, Type: v.Type, Status: v.Status, Evaluator: names[v.EvaluatorID] || v.Evaluator || '' }; });
+  return { probation: probation, cases: cases, inProgress: inProgress, canPip: mgr, w: evalWindow_() };
 }
 function evalPeriods_(req, user) {
   var t = today_(), w = evalWindow_(), admin = ROLE_RANK[user.role] >= ROLE_RANK.Admin;
-  return { open: w.open, next: w.next, canEdit: admin, periods: admin ? periodRows_().map(function (p) { var o = clean_(p); o.State = periodState_(p, t); return o; })
+  return { open: w.open, next: w.next, byType: w.byType, nextByType: w.nextByType, canEdit: admin, periods: admin ? periodRows_().map(function (p) { var o = clean_(p); o.State = periodState_(p, t); return o; })
     .sort(function (a, b) { return a.Opens < b.Opens ? 1 : -1; }) : [] };
 }
 function saveEvalPeriod_(req, user) {
@@ -2821,9 +2893,11 @@ function saveEvalPeriod_(req, user) {
   if (!name) fail_('Name the period, e.g. 2026 Annual.');
   if (!isIso_(x.Opens) || !isIso_(x.Closes)) fail_('Pick the opening and closing dates.');
   if (x.Opens > x.Closes) fail_('The closing date is before the opening date.');
-  var clash = all.filter(function (p) { return p.PeriodID !== x.PeriodID && p.Opens <= x.Closes && p.Closes >= x.Opens; })[0];
+  var clash = all.filter(function (p) { return p.PeriodID !== x.PeriodID && (!p.Type || p.Type === x.Type) && p.Opens <= x.Closes && p.Closes >= x.Opens; })[0];
   if (clash) fail_('Overlaps ' + clash.Name + ' (' + clash.Opens + ' to ' + clash.Closes + ').');
-  var row = { Name: name, Opens: x.Opens, Closes: x.Closes, Notes: String(x.Notes || '').slice(0, 300), UpdatedBy: user.empId, UpdatedAt: now_() };
+  var type = x.Type === 'Quarterly' ? 'Quarterly' : x.Type === 'Annual' ? 'Annual' : '';
+  if (!type) fail_('Pick whether this period is for Quarterly or Annual evaluations.');
+  var row = { Name: name, Type: type, Opens: x.Opens, Closes: x.Closes, Notes: String(x.Notes || '').slice(0, 300), UpdatedBy: user.empId, UpdatedAt: now_() };
   if (cur) update_('EvalPeriods', cur, row);
   else { row.PeriodID = id_('EP'); row.Locked = 'N'; append_('EvalPeriods', [row]); }
   return evalPeriods_(req, user);
@@ -2841,8 +2915,10 @@ function saveEval_(req, user) {
   if (!managesEval_(user, e.EmpID)) fail_('Only HR or ' + name_(e) + '’s direct supervisor can write this evaluation.');
   if (e.EmpID === user.empId) fail_('You can’t evaluate yourself.');
   var status = v.Status === 'Final' ? 'Final' : 'Draft';
+  var opened = v.EvalID ? rows_('Evaluations').filter(function (x) { return x.EvalID === v.EvalID; })[0] : null;
+  if (opened && opened.Type) v.Type = opened.Type; // an opened evaluation keeps its type
   if (!v.Type) fail_('Pick an evaluation type.');
-  needOpen_(v.Type);
+  needOpen_(v.Type, user, e.EmpID, !!opened);
   if (!isIso_(v.EvalDate)) fail_('Enter the evaluation date.');
   var crit = criteria_(), scores = v.scores || {}, wSum = 0, sSum = 0;
   crit.forEach(function (c) {
@@ -2883,7 +2959,7 @@ function requestPeers_(req, user) {
   if (!v) fail_('Save the evaluation as a draft first, then request peer feedback.');
   if (!managesEval_(user, v.EmpID)) fail_('Only HR or the direct supervisor can request peer feedback.');
   if (v.Released === 'Y') fail_('This evaluation is already released.');
-  needOpen_(v.Type);
+  needOpen_(v.Type, user, v.EmpID, true);
   var have = {}; rows_('PeerReviews').forEach(function (p) { if (p.EvalID === v.EvalID) have[p.ReviewerID] = 1; });
   var add = [], skipped = [], subject = emp_(v.EmpID);
   (req.peerIds || []).forEach(function (pid) {
@@ -2926,7 +3002,7 @@ function submitPeer_(req, user) {
   var v = rows_('Evaluations').filter(function (x) { return x.EvalID === p.EvalID; })[0] || {};
   if (v.Released === 'Y' || p.Status === 'Closed') fail_('This evaluation was already released, so feedback is closed.');
   if (req.decline) { update_('PeerReviews', p, { Status: 'Declined', SubmittedAt: now_() }); return true; }
-  needOpen_(v.Type);
+  needOpen_(v.Type, user, v.EmpID, true);
   var crit = criteria_(), scores = req.scores || {};
   crit.forEach(function (c) { var s = scores[c.Code]; if (s === undefined || s === '' || !(+s >= 1 && +s <= 5)) fail_('Score every criterion from 1 to 5 (' + c.Criterion + ').'); });
   if (!String(req.strengths || '').trim()) fail_('Add at least one strength.');
@@ -3067,11 +3143,8 @@ function dashboard_(req, user) {
     if (!e.HireDate || !/probation/i.test(e.EmploymentStatus) || e.RegularizationDate) return;
     var due = addMonths_(e.HireDate, probMonths);
     if (due <= soon) regularization.push({ EmpID: e.EmpID, Name: name_(e), Due: due, Overdue: due < t });
-    [[3, '3rd'], [5, '5th']].forEach(function (p) {
-      var d = addMonths_(e.HireDate, p[0]);
-      var done = evals.some(function (v) { return v.EmpID === e.EmpID && String(v.Type).indexOf(p[1]) >= 0; });
-      if (!done && d <= addDays_(t, 14) && d >= addDays_(t, -30)) evalsDue.push({ EmpID: e.EmpID, Name: name_(e), Type: 'Probationary – ' + p[1] + ' Month', Due: d });
-    });
+    var d = addDays_(e.HireDate, 90), done = evals.some(function (v) { return v.EmpID === e.EmpID && evKind_(v.Type) === 'probation'; });
+    if (!done && d <= addDays_(t, 14)) evalsDue.push({ EmpID: e.EmpID, Name: name_(e), Type: 'New hire probation', Due: d });
   });
   var lq = rows_('LeaveRequests');
   var onLeave = lq.filter(function (r) { return r.Status === 'Approved' && r.StartDate <= t && r.EndDate >= t; }).map(function (r) {
@@ -3202,11 +3275,14 @@ function passOf_(m) { var p = m && m.PassScore !== null && m.PassScore !== undef
 function bestScores_() {
   return memo_('pbest', function () {
     var out = {};
+    var mods = curriculum_(true).byId;
     rows_('ProductTraining').forEach(function (r) {
       if (!r.RecID || !r.PersonID || !r.ModuleID) return;
-      var p = out[r.PersonID] = out[r.PersonID] || {}, cur = p[r.ModuleID], score = r.Score === '' ? null : +r.Score;
+      var p = out[r.PersonID] = out[r.PersonID] || {}, cur = p[r.ModuleID], score = r.Score === '' || r.Score === null || r.Score === undefined ? null : +r.Score;
+      // Graded against the module's pass mark as it is now, so the grid always agrees with the pass mark on screen.
+      var result = score === null ? 'Attended' : score >= passOf_(mods[r.ModuleID]) ? 'Passed' : 'Not yet';
       var rank = function (x) { return x.Result === 'Passed' ? 2 : x.Result === 'Attended' ? 1 : 0; };
-      var me = { Score: score, Result: r.Result, Date: r.Date, Tries: (cur ? cur.Tries : 0) + 1 };
+      var me = { Score: score, Result: result, Date: r.Date, Tries: (cur ? cur.Tries : 0) + 1 };
       if (!cur || rank(me) > rank(cur) || (rank(me) === rank(cur) && (me.Score || 0) > (cur.Score || 0)) || (rank(me) === rank(cur) && me.Score === cur.Score && me.Date > cur.Date)) p[r.ModuleID] = me;
       else cur.Tries = me.Tries;
     });
@@ -3332,7 +3408,8 @@ function personProduct_(req, user) {
   people_().forEach(function (e) { names[e.EmpID] = name_(e); });
   var hist = rows_('ProductTraining').filter(function (r) { return r.PersonID === id && r.RecID; }).map(function (r) {
     var o = clean_(r), m = c.byId[r.ModuleID] || {}, p = m.ParentID ? c.byId[m.ParentID] || {} : null;
-    o.Brand = m.Brand || ''; o.Module = (p ? (p.Code ? p.Code + ' ' : '') + p.Title + ' › ' : '') + (m.Code ? m.Code + ' ' : '') + (m.Title || r.ModuleID); o.Trainer = names[r.TrainerID] || r.TrainerID; return o;
+    o.Brand = m.Brand || ''; o.Module = (p ? (p.Code ? p.Code + ' ' : '') + p.Title + ' › ' : '') + (m.Code ? m.Code + ' ' : '') + (m.Title || r.ModuleID); o.Trainer = names[r.TrainerID] || r.TrainerID;
+    o.Result = r.Score === '' || r.Score === null ? 'Attended' : +r.Score >= passOf_(c.byId[r.ModuleID] || curriculum_(true).byId[r.ModuleID]) ? 'Passed' : 'Not yet'; return o;
   }).sort(function (a, b) { return a.Date < b.Date ? 1 : -1; });
   var pr = progress_(id, c, best);
   return { brands: c.brands.map(function (br) { var g = pr[br] || { done: 0, total: 0, modulesDone: 0, modules: 0 };
@@ -3645,6 +3722,8 @@ function home_(req, user) {
     tasks: rows_('Tasks').filter(function (x) { return x.EmpID === user.empId && x.Owner === 'Employee' && x.Status === 'Open'; }).map(clean_),
     stores: myStores_(e, t),
     feedback: rows_('PeerReviews').filter(function (p) { return p.ReviewerID === user.empId && p.Status === 'Requested'; }).map(function (p) { var n = p.EmpID; try { n = name_(emp_(p.EmpID)); } catch (x) { } return { PeerID: p.PeerID, Name: n, RequestedAt: p.RequestedAt }; }),
+    toFill: rows_('Evaluations').filter(function (v) { return v.EvalID && (v.Status === 'Open' || v.Status === 'Draft') && (v.EvaluatorID === user.empId || (!v.EvaluatorID && supOf_(v.EmpID) === user.empId)); })
+      .map(function (v) { var n = v.EmpID; try { n = name_(emp_(v.EmpID)); } catch (x) { } return { EvalID: v.EvalID, EmpID: v.EmpID, Name: n, Type: v.Type, Status: v.Status, Direct: supOf_(v.EmpID) === user.empId }; }),
     teamPending: userIsSupervisor_(user.empId) ? rows_('LeaveRequests').filter(function (r) { return r.Status === 'Pending' && supOf_(r.EmpID) === user.empId; }).length : null
   };
 }
@@ -4079,15 +4158,16 @@ function inbox_(req, user) {
     if (noIds.length) F('low', 'Payroll', plural(noIds.length, 'person', 'people') + ' missing a government ID number', 'Remittance sheets flag them. Office staff can fill it in from their Profile; HR enters it for merchandisers.', '#/team/people', 'Open',
       noIds.map(function (e) { return nm[e.EmpID] + ' · ' + ['SSS', 'PhilHealth', 'PagIBIG', 'TIN'].filter(function (k) { return !e[k]; }).join(', '); }));
     // ---- Probation & reviews
-    var probMonths = SN_('ProbationMonths'), evals = rows_('Evaluations'), reg = [], evDue = [];
+    var probMonths = SN_('ProbationMonths'), evals = rows_('Evaluations'), reg = [], evDue = [], evSoon = [];
     act.forEach(function (e) {
       if (!e.HireDate || !/probation/i.test(e.EmploymentStatus) || e.RegularizationDate) return;
       var due = addMonths_(e.HireDate, probMonths);
       if (due <= addDays_(t, 30)) reg.push(nm[e.EmpID] + ' · ' + (due < t ? 'was due ' : 'due ') + fmt(due));
       C(due, 'Regularization', nm[e.EmpID] + ' reaches ' + probMonths + ' months', 'Decide: regularize or not, before this date', '#/team/person/' + e.EmpID);
-      [[3, '3rd'], [5, '5th']].forEach(function (p) { var dd = addMonths_(e.HireDate, p[0]);
-        if (!evals.some(function (v) { return v.EmpID === e.EmpID && String(v.Type).indexOf(p[1]) >= 0; }) && dd <= addDays_(t, 14) && dd >= addDays_(t, -30)) evDue.push(nm[e.EmpID] + ' · ' + p[1] + ' month ' + fmt(dd));
-        C(dd, 'Evaluation', p[1] + '-month review: ' + nm[e.EmpID], '', '#/team/review/new/' + e.EmpID); });
+      // New hire probation evaluation: HR opens it at 90 days; Today warns two weeks ahead.
+      var d90 = addDays_(e.HireDate, 90), opened = evals.some(function (v) { return v.EmpID === e.EmpID && evKind_(v.Type) === 'probation'; });
+      if (!opened && d90 <= addDays_(t, 14)) (d90 <= t ? evDue : evSoon).push(nm[e.EmpID] + ' · 90 days ' + (d90 < t ? 'on ' : d90 === t ? 'today' : 'on ') + (d90 === t ? '' : fmt(d90)));
+      if (!opened) C(d90, 'Evaluation', nm[e.EmpID] + ' reaches 90 days', 'Open the new hire probation evaluation', '#/team/openeval');
     });
     var noReg = act.filter(function (e) { return /^regular/i.test(String(e.EmploymentStatus || '')) && !e.RegularizationDate; });
     if (noReg.length) F('low', 'People', plural(noReg.length, 'regular employee') + ' with no regularization date', 'Leave counts from an assumed date (hire + ' + probMonths + ' months). Enter the real date under Employment → Edit to be exact.', '#/team/people', 'Open',
@@ -4101,7 +4181,8 @@ function inbox_(req, user) {
     var noHire = act.filter(function (e) { return !e.HireDate; });
     if (noHire.length) F('med', 'People', plural(noHire.length, 'person', 'people') + ' with no hire date', 'Tenure, anniversaries and leave can’t be exact without it.', '#/team/people', 'Open', noHire.map(function (e) { return nm[e.EmpID]; }));
     if (reg.length) F(reg.some(function (x) { return x.indexOf('was due') >= 0; }) ? 'high' : 'med', 'People', plural(reg.length, 'regularization') + ' due within 30 days', 'Probation can’t legally run past 6 months. Decide and record it.', '#/team', 'Review', reg);
-    if (evDue.length) F('med', 'People', plural(evDue.length, 'probation evaluation') + ' due', '', '#/team/reviews', 'Start', evDue);
+    if (evDue.length) F('high', 'People', plural(evDue.length, 'new hire probation evaluation') + ' to open', 'They’ve reached 90 days. Open it so their supervisor can fill it in.', '#/team/openeval', 'Open', evDue);
+    if (evSoon.length) F('low', 'People', plural(evSoon.length, 'probation evaluation') + ' coming up', 'They reach 90 days within two weeks.', '#/team/openeval', 'See', evSoon);
     var toRelease = evals.filter(function (v) { return v.Status === 'Final' && v.Released === 'N' && nm[v.EmpID]; });
     if (toRelease.length) F('med', 'People', plural(toRelease.length, 'finished evaluation') + ' not released yet', 'The employee can’t see it until the manager or HR releases it.', '#/team/reviews', 'Release', toRelease.map(function (v) { return nm[v.EmpID] + ' · ' + v.Type; }));
     var peerWait = rows_('PeerReviews').filter(function (p) { return p.Status === 'Requested' && String(p.RequestedAt || '').slice(0, 10) <= addDays_(t, -7) && nm[p.ReviewerID]; });
@@ -5164,7 +5245,7 @@ const SECTIONS = [
   [['team/people', 'Directory', 'Training'], ['team/org', 'Org chart', 'Training'], ['team/checklists', 'Onboarding', 'HR'], ['team/records', 'Records', 'HR'], ['team/cases', 'Cases', 'Manager']],
   [['team/leave', 'Approvals', 'HR'], ['team/attendance', 'Attendance upload', 'HR'], ['team/yearend', 'Year-end', 'Manager']],
   [['team/payroll', 'Payroll runs', 'Manager'], ['team/govt', 'Government & tax', 'Manager']],
-  [['team/product', 'Product training', 'Training'], ['team/product/modules', 'Modules', 'Training'], ['team/reviews', 'Evaluations', 'Manager']]];
+  [['team/product', 'Product training', 'Training'], ['team/product/modules', 'Modules', 'Training'], ['team/reviews', 'Evaluations', 'Manager'], ['team/openeval', 'Open evaluations', 'HR']]];
 const BADGE = {};
 function setBadge(k, n) { if ((BADGE[k] || 0) === (n || 0)) return; BADGE[k] = n || 0; const a = $(`#nav a[data-k="${k}"]`); if (!a) return; let b = $('.nbadge', a); if (!n) { if (b) b.remove(); return; } if (!b) { b = document.createElement('i'); b.className = 'nbadge'; a.appendChild(b); } b.textContent = n; }
 const staffNav = () => isStaff('Training');
@@ -5430,6 +5511,7 @@ on(/^home$/, async () => {
     ${main.map((b, i) => `<div class="card ${i === 0 ? 'lead' : ''} stat click" data-href="#/leave"><div class="num">${b.Eligible ? cnt(b.Available) : '—'}<small>${b.Eligible ? T('days') : ''}</small></div><div class="eyebrow">${esc(b.Name)}</div><div class="meta">${b.Eligible ? `${num(b.Used)} ${T('used this year')}${b.Pending ? ` · ${num(b.Pending)} pending` : ''}` : (b.EligibleOn ? T('Starts') + ' ' + fd(b.EligibleOn) : T('Starts after regularization'))}</div></div>`).join('')}
     <div class="card stat click" data-href="${latest ? '#/payslip/' + esc(latest.RunID) : '#/payslips'}"><div class="num m">${latest ? cnt(latest.NetPay, 'money') : '—'}</div><div class="eyebrow">${T('Latest net pay')}</div><div class="meta">${latest ? T('Paid') + ' ' + fd(latest.PayDate) : T('No payslips yet')}</div></div>
   </div>
+  ${(h.toFill || []).length ? `<div class="callout row"><span><b>${h.toFill.length === 1 ? esc(h.toFill[0].Name) + '’s ' + esc(h.toFill[0].Type) + ' ' + T('evaluation is waiting for you') : h.toFill.length + ' ' + T('evaluations are waiting for you')}</b> ${T('Opened by HR. Fill it in, then HR releases it.')}</span><span class="sp"></span><a class="btn sm" href="${h.toFill.length === 1 ? (h.toFill[0].Direct && !isStaff('Manager') ? `#/myteam/${esc(h.toFill[0].EmpID)}/review/edit/${esc(h.toFill[0].EvalID)}` : `#/team/review/edit/${esc(h.toFill[0].EvalID)}/${esc(h.toFill[0].EmpID)}`) : (isStaff('Manager') ? '#/team/openeval' : '#/myteam')}">${T('Fill in')}</a></div>` : ''}
   ${(h.feedback || []).length ? `<div class="callout row"><span><b>${h.feedback.length === 1 ? esc(h.feedback[0].Name) + ' — ' + T('your feedback was requested') : h.feedback.length + ' ' + T('colleagues need your feedback')}</b> ${T('Takes about 3 minutes. Your name stays hidden from them.')}</span><span class="sp"></span><a class="btn sm" href="${h.feedback.length === 1 ? '#/feedback/' + esc(h.feedback[0].PeerID) : '#/reviews'}">${T('Give feedback')}</a></div>` : ''}
   ${sup && h.teamPending ? `<div class="callout row"><span><b>${h.teamPending} ${T(h.teamPending === 1 ? 'leave request is waiting for you' : 'leave requests are waiting for you')}</b> ${T('from your team.')}</span><span class="sp"></span><a class="btn sm" href="#/myteam">${T('Review now')}</a></div>` : ''}
 
@@ -5624,7 +5706,7 @@ on(/^reviews$/, async () => {
 function evalTable(ev, href, none) {
   return tbl([{ k: 'Type', l: 'Evaluation', f: (v, r) => `<b>${esc(v)}</b><div class="meta">${fd(r.PeriodFrom)} – ${fd(r.PeriodTo)}</div>` },
     { k: 'EvalDate', l: 'Date', f: fd }, { k: 'OverallScore', l: 'Score', n: 1, f: v => blank(v) ? '—' : `<b>${num(v)}</b> / 5` },
-    { k: 'Rating', l: 'Rating' }, { k: 'Status', l: 'Status', f: (v, r) => r.AcknowledgedAt ? pill('Acknowledged', 'ok') : r.Released ? pill('Released', 'info') : v === 'Final' ? pill('Finished · hidden', 'warn') : pill('Draft', '') }], ev, { href, none: none || nothing('No evaluations yet', 'Start one with “New evaluation”. Probation evaluations also show on the Dashboard when they’re due.') });
+    { k: 'Rating', l: 'Rating' }, { k: 'Status', l: 'Status', f: (v, r) => r.AcknowledgedAt ? pill('Acknowledged', 'ok') : r.Released ? pill('Released', 'info') : v === 'Final' ? pill('Finished · hidden', 'warn') : v === 'Open' ? pill('Not started', 'info') : pill('Draft', '') }], ev, { href, none: none || nothing('No evaluations yet', 'Start one with “New evaluation”. Probation evaluations also show on the Dashboard when they’re due.') });
 }
 on(/^review\/([^/]+)$/, async id => {
   const ev = (await api('evals')).find(x => x.EvalID === id);
@@ -6319,6 +6401,32 @@ on(/^team\/yearend$/, async () => {
         <td class="r" id="ya-${esc(p.EmpID)}">—</td></tr>`).join('')}</tbody></table></div>
   </div>`;
 });
+/* ----- Opening evaluations: new hire probation at 90 days, PIP from a case (HR) ----- */
+on(/^team\/openeval$/, async () => {
+  hero('Training', 'Open evaluations', 'New hire probation and PIP evaluations start here. The supervisor fills them in.');
+  const d = await api('evalOpenings'), mgr = RANK[S.user.role] >= 4;
+  const STATE = { Due: pill('90 days reached', 'bad'), Soon: pill('Within 2 weeks', 'warn'), Later: pill('Later', ''), Open: pill('Opened · not started', 'info'), Draft: pill('In progress', 'info'), Final: pill('Done', 'ok'), None: pill('No PIP yet', '') };
+  ACT.openEval = async b => {
+    const p = d.probation.concat(d.cases).find(x => x.EmpID === b.dataset.id), type = b.dataset.type;
+    if (!await confirmBox(`Open ${esc(p.Name)}’s ${type === 'PIP' ? 'PIP' : 'new hire probation'} evaluation?`, `${p.Supervisor ? esc(p.Supervisor) + ' (their supervisor) fills it in and gets an email.' : 'They have no supervisor on file, so it’s assigned to you.'} It stays hidden from ${esc(p.Name.split(' ')[0])} until it’s released.`, 'Open evaluation')) return;
+    const r = await api('openEval', { empId: p.EmpID, type }); burst(b); toast(`Opened${r.Evaluator ? ` for ${r.Evaluator}` : ''}.`); route();
+  };
+  const btn = (p, type) => `<button class="btn sm${p.State === 'Due' || type === 'PIP' ? '' : ' sec'}" type="button" data-act="openEval" data-type="${type}" data-id="${esc(p.EmpID)}">${p.State === 'Due' || type === 'PIP' ? 'Open' : 'Open early'}</button>`;
+  return `
+  <div class="card lead"><div class="eyebrow">Reached or nearing 90 days</div><h2 class="h2">New hire probation</h2>
+    ${d.probation.length ? tbl([{ k: 'Name', l: 'Person', f: (v, r) => `<b>${esc(v)}</b><div class="meta">${r.Supervisor ? 'Supervisor: ' + esc(r.Supervisor) : 'No supervisor on file'}</div>` },
+      { k: 'HireDate', l: 'Hired', f: fd }, { k: 'Day90', l: '90 days', f: fd }, { k: 'State', l: 'Status', f: v => STATE[v] || pill(v, '') },
+      { k: 'EmpID', l: '', f: (v, r) => ['Due', 'Soon', 'Later'].includes(r.State) ? btn(r, 'New hire probation') : '' }], d.probation)
+      : nothing('No one on probation', 'New hires show here with their 90-day date. Today reminds you two weeks before.')}</div>
+  ${mgr ? `<div class="card"><div class="eyebrow">People with an open case</div><h2 class="h2">Performance improvement (PIP)</h2>
+    ${d.cases.length ? tbl([{ k: 'Name', l: 'Person', f: v => `<b>${esc(v)}</b>` }, { k: 'State', l: 'PIP evaluation', f: v => STATE[v] || pill(v, '') },
+      { k: 'EmpID', l: '', f: (v, r) => r.State === 'Open' || r.State === 'Draft' ? '' : btn(r, 'PIP') }], d.cases)
+      : nothing('No open cases', 'A PIP evaluation starts from a case. Record the case under People → Cases first.')}</div>` : ''}
+  ${d.inProgress.length ? `<div class="card"><div class="eyebrow">Opened, not finished</div><h2 class="h2">In progress</h2>
+    ${tbl([{ k: 'Name', l: 'Person', f: v => `<b>${esc(v)}</b>` }, { k: 'Type', l: 'Evaluation' }, { k: 'Evaluator', l: 'Filling it in' }, { k: 'Status', l: 'Status', f: v => STATE[v] || pill(v, '') }],
+      d.inProgress, mgr ? { href: r => `#/team/review/edit/${r.EvalID}/${r.EmpID}` } : {})}</div>` : ''}`;
+});
+
 /* ----- Reviews ----- */
 on(/^team\/reviews$/, async () => {
   hero('Team', 'Performance evaluations');
@@ -6339,13 +6447,18 @@ on(/^team\/reviews$/, async () => {
 });
 /* Evaluation periods: Admins open and lock them; everyone else sees whether evaluations are open. */
 const PSTATE = { Open: 'ok', Upcoming: 'info', Closed: '', Locked: 'bad' };
-const isProb = t => /^probation/i.test(t || '');
-const windowNote = W => W.open ? `<div class="callout ep-open"><b>${esc(W.open.Name)} is open</b> until ${fd(W.open.Closes)}. Evaluations, scores and peer feedback can be written until then.</div>`
-  : `<div class="callout w"><b>Evaluations are closed.</b> ${W.next ? `${esc(W.next.Name)} opens ${fd(W.next.Opens)}.` : 'An Admin opens the next period.'} Probation evaluations can still be written.</div>`;
+const evKind = t => /probation/i.test(t || '') ? 'probation' : /^pip\b|improvement/i.test(t || '') ? 'pip' : /quarter/i.test(t || '') ? 'Quarterly' : 'Annual';
+const PERIOD_KINDS = ['Quarterly', 'Annual'];
+const windowNote = W => {
+  const by = W.byType || {}, nx = W.nextByType || {}, any = PERIOD_KINDS.some(k => by[k]);
+  const part = k => by[k] ? `<b>${k}</b> open until ${fd(by[k].Closes)}` : `<b>${k}</b> closed${nx[k] ? `, opens ${fd(nx[k].Opens)}` : ''}`;
+  return `<div class="callout ${any ? 'ep-open' : 'w'}">${PERIOD_KINDS.map(part).join(' · ')}. New hire probation and PIP evaluations are opened by HR, one person at a time.</div>`;
+};
 function periodsCard(W) {
   if (!W.canEdit) return windowNote(W);
   const edit = (p = {}) => formModal(`<div class="eyebrow">Evaluation period</div><h2 class="h2">${p.PeriodID ? 'Edit period' : 'Open a period'}</h2><form id="mForm" class="form">
-      <label class="field"><span>Name</span><input name="Name" value="${esc(p.Name || '')}" required placeholder="e.g. ${todayISO().slice(0, 4)} Annual"></label>
+      <div class="grid g2" style="gap:16px"><label class="field"><span>For</span><select name="Type" required><option value="">Choose…</option>${PERIOD_KINDS.map(k => `<option ${p.Type === k ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
+      <label class="field"><span>Name</span><input name="Name" value="${esc(p.Name || '')}" required placeholder="e.g. ${todayISO().slice(0, 4)} Q4"></label></div>
       <div class="grid g2" style="gap:16px"><label class="field"><span>Opens</span><input type="date" name="Opens" value="${esc(p.Opens || todayISO())}" required></label>
       <label class="field"><span>Closes</span><input type="date" name="Closes" value="${esc(p.Closes || '')}" required></label></div>
       <label class="field"><span>Notes</span><input name="Notes" value="${esc(p.Notes || '')}" placeholder="Optional"></label>${mFoot('Save')}</form>`,
@@ -6353,16 +6466,16 @@ function periodsCard(W) {
   ACT.epNew = () => edit();
   ACT.epEdit = a => edit(W.periods.find(x => x.PeriodID === a.dataset.id));
   ACT.epLock = async a => { const p = W.periods.find(x => x.PeriodID === a.dataset.id), lock = p.Locked !== 'Y';
-    if (lock && !await confirmBox(`Lock ${esc(p.Name)}?`, 'No one can write, score or give peer feedback until you reopen it. Probation evaluations stay open.', 'Lock', true)) return;
+    if (lock && !await confirmBox(`Lock ${esc(p.Name)}?`, `No one can write, score or give peer feedback on ${esc((p.Type || 'quarterly and annual').toLowerCase())} evaluations until you reopen it. Probation and PIP evaluations aren’t affected.`, 'Lock', true)) return;
     await api('saveEvalPeriod', { period: { PeriodID: p.PeriodID }, lock }); burst(a); toast(lock ? 'Locked.' : 'Reopened.'); route(); };
   return `<div class="card"><div class="row"><div><div class="eyebrow">Only Admins change these</div><h2 class="h2">Evaluation periods</h2></div><span class="sp"></span><button class="btn sm" data-act="epNew" type="button">Open a period</button></div>
     ${windowNote(W)}
-    ${W.periods.length ? tbl([{ k: 'Name', l: 'Period', f: (v, r) => `<b>${esc(v)}</b>${r.Notes ? `<div class="meta">${esc(r.Notes)}</div>` : ''}` }, { k: 'Opens', l: 'Opens', f: fd }, { k: 'Closes', l: 'Closes', f: fd },
+    ${W.periods.length ? tbl([{ k: 'Name', l: 'Period', f: (v, r) => `<b>${esc(v)}</b>${r.Notes ? `<div class="meta">${esc(r.Notes)}</div>` : ''}` }, { k: 'Type', l: 'For', f: v => esc(v || 'Quarterly and Annual') }, { k: 'Opens', l: 'Opens', f: fd }, { k: 'Closes', l: 'Closes', f: fd },
       { k: 'State', l: 'Status', f: v => pill(v, PSTATE[v]) },
       { k: 'PeriodID', l: '', f: (v, r) => `<button class="link" data-act="epEdit" data-id="${esc(v)}">Edit</button> · <button class="link" data-act="epLock" data-id="${esc(v)}">${r.Locked === 'Y' ? 'Reopen' : 'Lock'}</button>` }], W.periods) : ''}</div>`;
 }
 FORM.evalFilter = (f, d) => { location.hash = '#/team/reviews?' + new URLSearchParams({ type: d.type || '', from: d.from || '', to: d.to || '', drafts: d.drafts || '' }).toString(); };
-const EVAL_TYPES = ['Probationary – 3rd Month', 'Probationary – 5th Month', 'Midyear', 'Annual', 'Special'];
+const EVAL_TYPES = ['New hire probation', 'PIP', 'Quarterly', 'Annual'];
 const RECS = ['Regularize', 'Extend probation', 'Merit increase', 'Promotion', 'Maintain', 'Performance improvement plan', 'End employment'];
 /* Review editor: HR (team/review/...) and direct supervisors (myteam/ID/review/...) share it. */
 on(/^team\/review\/(new|edit)(?:\/([^/]+))?(?:\/([^/]+))?$/, async (mode, a, b) => evalEditor('team', mode, mode === 'new' ? a : b, mode === 'edit' ? a : null, mode === 'new' ? b : ''));
@@ -6378,6 +6491,7 @@ async function evalEditor(ctx, mode, empId, evalId, presetType) {
   const peers = ev.Peers || [], subm = peers.filter(x => x.Status === 'Submitted');
   const state = !ev.EvalID ? '' : ev.Released ? `<div class="rv-state ok">${I('<path d="M20 6 9 17l-5-5"/>')}<div><b>Released ${ev.ReleasedAt ? fd(ev.ReleasedAt) : ''}</b><span>${ev.AcknowledgedAt ? 'Acknowledged ' + fd(ev.AcknowledgedAt) : 'Waiting for the employee to acknowledge it.'}</span></div></div>`
     : ev.Status === 'Final' ? `<div class="rv-state ready">${I('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>')}<div><b>Finished, hidden from ${esc((ev.Name || '').split(' ')[0] || 'the employee')}</b><span>${subm.length} of ${peers.length} peer${peers.length === 1 ? '' : 's'} answered. Release when you’re ready; open peer requests close then.</span></div><button class="btn" type="button" data-act="releaseEval" data-id="${esc(ev.EvalID)}">Release to employee</button></div>`
+    : ev.Status === 'Open' ? `<div class="rv-state draft">${I('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>')}<div><b>Opened by HR, not started</b><span>Fill it in and save. It stays hidden from ${esc((ev.Name || '').split(' ')[0] || 'the employee')} until it’s released.</span></div></div>`
     : `<div class="rv-state draft">${I('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>')}<div><b>Draft, hidden from the employee</b><span>Only you${lead ? ', HR' : ' and the supervisor'} can see this. Peers never see it.</span></div></div>`;
   ACT.releaseEval = async btn => { if (!await confirmBox('Release this evaluation?', `${esc(ev.Name)} will see your evaluation${subm.length ? ` and ${subm.length} peer response${subm.length === 1 ? '' : 's'} (without names)` : ''}. Open peer requests will close.`, 'Release')) return;
     const r = await api('releaseEval', { evalId: ev.EvalID }); burst(btn); toast('Released' + (r && r.emailed === 'sent' ? ' and emailed.' : '.')); route(); };
@@ -6385,9 +6499,12 @@ async function evalEditor(ctx, mode, empId, evalId, presetType) {
   if (ev.AcknowledgedAt) return `<div class="row"><a class="link" href="${back}">← Evaluations</a></div>${state}${evalDetail(ev)}${peerSection(ev, true)}`;
   const opt = (arr, v) => arr.map(x => `<option ${x === v ? 'selected' : ''}>${esc(x)}</option>`).join('');
   const choices = lead ? plist : plist.filter(p => p.Active || p.EmpID === ev.EmpID);
-  const types = W.open ? EVAL_TYPES : EVAL_TYPES.filter(isProb).concat(ev.Type && !isProb(ev.Type) ? [ev.Type] : []);
+  // An opened evaluation keeps its type. A new one: whichever periods are open, plus probation (HR) and PIP (HR managers).
+  const types = ev.EvalID ? [ev.Type] : PERIOD_KINDS.filter(k => (W.byType || {})[k]).concat(RANK[S.user.role] >= 3 && !lead ? ['New hire probation'] : [], RANK[S.user.role] >= 4 && !lead ? ['PIP'] : []);
+  if (!ev.EvalDate) ev.EvalDate = todayISO();
+  if (!ev.EvalID && !types.length) return `<div class="row"><a class="link" href="${back}">← Evaluations</a></div>${windowNote(W)}<div class="card lead">${nothing('Nothing to write right now', 'Quarterly and Annual evaluations open when an Admin opens a period. New hire probation and PIP evaluations are opened by HR; once one is open for your team, it shows on your Home.')}</div>`;
   return `<div class="row"><a class="link" href="${back}">← Evaluations</a></div>
-  ${W.open && !ev.EvalID ? '' : (!W.open || !isProb(ev.Type)) ? windowNote(W) : ''}
+  ${PERIOD_KINDS.includes(evKind(ev.Type)) || !ev.EvalID ? windowNote(W) : ''}
   ${state}
   <form class="stack" data-form="saveEval" data-id="${esc(ev.EvalID || '')}" data-ctx="${ctx}">
   <div class="card lead"><div class="eyebrow">Details</div><div class="grid g3" style="gap:16px;margin-top:8px">

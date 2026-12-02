@@ -128,9 +128,15 @@ Leave → **Year-end** lists every regular employee with their Vacation and Sick
 
 Pick the payroll date the payouts go with (default Dec 30), then **Save decisions**. Payouts become PayAdjustments rows (days × daily rate as of Dec 31), labelled “Leave conversion <year> · VL/SL”. The first 10 days of Vacation Leave paid out are tax-exempt; Sick Leave and anything above that is taxable. Saving again replaces them, until the payroll they're in is finalized. After that, the payout is locked. Next year's opening balance uses the carry-over you entered instead of the CarryoverMax rule. Decisions live in the **LeaveYearEnd** tab. Today reminds you from Dec 10 if nothing's saved yet.
 
-## Evaluation periods
+## Evaluation types
 
-Performance evaluations open and close on dates an Admin sets: Performance → Evaluations → **Open a period** (name, opens, closes). Outside an open period no one can write, score, ask for or give peer feedback; releasing and acknowledging still work. Admins can **Lock** a period early or **Reopen** it. Probation evaluations ignore periods because they follow each person's own dates. Today warns a week before a period closes and counts drafts still open. Periods live in the **EvalPeriods** tab.
+| Type | Who opens it | When |
+|---|---|---|
+| **New hire probation** | HR (Associate and up) | At 90 days. Today warns two weeks before and again on the day. |
+| **PIP** | HR Manager or Admin | From a case: the person needs an open case first. |
+| **Quarterly** and **Annual** | Admin | By opening a period (name, Quarterly or Annual, opens, closes). Lock it early or reopen it any time. |
+
+Opening a probation or PIP evaluation (Training → **Open evaluations**) assigns it to the person's supervisor, emails them, and puts it on their Home under "evaluation waiting for you". If the person has no supervisor, it goes to the manager who opened it. The supervisor fills it in and saves; a manager releases it to the employee. During an open Quarterly or Annual period, supervisors write those for their direct reports and HR managers for anyone. Outside it, nobody can write, score or give peer feedback on that type; releasing and acknowledging still work.
 
 ## Old attendance
 
