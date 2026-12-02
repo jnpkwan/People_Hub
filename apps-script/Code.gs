@@ -153,7 +153,7 @@ var SETTINGS_DEFAULTS = [
   ['ProductBrands', '', 'Brands the trainer can write modules for. Only Admins add brands (Training → Modules → + Brand).'],
   ['YearEndPayoutDays', '5', 'Year-end leave: days of each leave type paid out by default. Whatever is left carries into next year. Change any person on Leave → Year-end before saving.'],
   ['ProductPassScore', '80', 'Product training: lowest score (out of 100) that counts as passed. A module can set its own PassScore.'],
-  ['ExpiryWarningDays', '30', 'Documents expiring within this many days show on the dashboard.'],
+  ['ExpiryWarningDays', '30', 'Records expiring within this many days are flagged in the To-do drawer and the People Report.'],
   ['LastBackup', '', 'Written by the nightly backup.'],
   ['VLNoticeDays', '3', 'Vacation Leave must be filed at least this many days before it starts (when the employee files it).'],
   ['LeaveBorrowDays', '2', 'Vacation and Sick Leave can go this many days below zero; the borrowed days come out of what they earn next.'],
