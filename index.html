@@ -1187,6 +1187,22 @@ html[data-theme=dark] .nav a:hover{background:rgba(34,167,73,.18)}
 @keyframes icoPop{0%{transform:scale(.7)}60%{transform:scale(1.15)}100%{transform:scale(1)}}
 @keyframes tabOn{0%{transform:scale(.94)}60%{transform:scale(1.03)}100%{transform:scale(1)}}
 @keyframes tick{0%{transform:scale(.8)}60%{transform:scale(1.18)}100%{transform:scale(1)}}
+
+/* ===== Green accents. Green is the display colour and blue the text colour (brand guide 2.1), so green goes on marks and fills, never small text. ===== */
+.card h2.h2::after,#modal h2.h2::after{content:"";display:block;width:44px;height:4px;border-radius:2px;background:var(--green);margin-top:10px}
+.dr-head h2.h2::after{display:none}
+.subtabs a.on{background:var(--g700);box-shadow:0 6px 16px rgba(26,113,62,.3)}
+html[data-theme=dark] .subtabs a.on{background:var(--g700);color:#fff}
+.add i{background:var(--green)}.add:hover i{background:var(--g700)}
+html[data-theme=dark] .add i{background:var(--g700)}
+.scale input:checked+span{background:var(--g700);border-color:var(--g700)}
+.scale.lbl label:hover input:not(:checked)+span{border-color:var(--green);color:var(--g700)}
+.rv-sec-h{border-bottom-color:var(--green)}
+:focus-visible{outline-color:var(--green)}
+.field input:focus,.field select:focus,.field textarea:focus,.input:focus{border-color:var(--green)}
+.rv-ta:focus,.rv-note:focus{border-color:var(--green);box-shadow:0 0 0 4px var(--g50,#e8f6ec)}
+tbody tr.click:hover td:first-child b{color:var(--g700)}
+.td-row:hover .td-go{color:var(--g700)}
 </style>
 </head>
 <body>
