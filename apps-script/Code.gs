@@ -2739,18 +2739,32 @@ function flushOutbox() {
     });
   } finally { lock.releaseLock(); }
 }
+/* Every email: the message, then the company signature (navy rule, tree logo, People Hub · Human Resources, contact row, confidentiality note). */
+var MAIL_LOGO_ = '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';
+function mailHtml_(html, logoSrc, link, email) {
+  var A = 'font-family:Arial,Helvetica,sans-serif;', okMail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email || ''));
+  var contact = [link ? '<a href="' + link + '" style="color:#1B4DA0;font-weight:bold;text-decoration:none">Open People Hub &#8250;</a>' : '',
+    okMail ? '<span style="color:#7FA6D9">&#9993;</span>&nbsp; <a href="mailto:' + email + '" style="color:#1B4DA0;text-decoration:underline">' + email + '</a>' : ''].filter(String).join('&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;');
+  return '<div style="' + A + 'font-size:15px;color:#2C2C2C;line-height:1.55;max-width:620px">' + html +
+    '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:620px;border-collapse:collapse;margin-top:36px">' +
+    '<tr><td colspan="2" style="border-top:6px solid #10213B;font-size:0;line-height:0;padding:0">&nbsp;</td></tr>' +
+    '<tr><td style="width:104px;padding:24px 20px 16px 0;vertical-align:middle"><img src="' + logoSrc + '" width="104" height="48" alt="Acacia Home Builders" style="display:block;border:0;outline:none"></td>' +
+    '<td style="padding:24px 0 16px;vertical-align:middle"><div style="' + A + 'font-size:22px;font-weight:bold;color:#10213B;line-height:1.2">People Hub</div>' +
+    '<div style="' + A + 'font-size:13px;font-weight:bold;letter-spacing:2.5px;color:#3E7B3A;margin-top:6px">HUMAN RESOURCES &nbsp;&middot;&nbsp; ACACIA HBC</div></td></tr>' +
+    (contact ? '<tr><td colspan="2" style="background:#F6F8F6;border-top:1px solid #ECEFEC;border-bottom:1px solid #ECEFEC;padding:11px 14px;' + A + 'font-size:14px;color:#2C2C2C">' + contact + '</td></tr>' : '') +
+    '<tr><td colspan="2" style="padding:12px 0 0;' + A + 'font-size:12px;line-height:1.6;color:#A3A3A3">This email and any attachments are confidential and intended solely for the use of the named recipient(s). If you have received this message in error, please notify the sender immediately and permanently delete it from your system.</td></tr>' +
+    '</table></div>';
+}
 function sendNow_(to, subject, html) {
   try {
     var e = { Email: to };
     to = String(e.Email).trim(); var link = S_('PortalURL'), reply = String(S_('EmailReplyTo') || '').trim();
-    var opt = { to: to, subject: subject, name: S_('EmailSenderName') || 'Acacia People Hub',
-      htmlBody: '<div style="font-family:Arial,sans-serif;font-size:15px;color:#2C2C2C;line-height:1.55">' + html +
-        (link ? '<br><br><a href="' + link + '" style="color:#1B4DA0;font-weight:bold">Open People Hub</a>' : '') +
-        '<br><br><span style="font-size:11px;letter-spacing:2px;color:#6E6E6E">ACACIA HOME BUILDERS CORPORATION</span></div>' };
-    if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(reply)) opt.replyTo = reply;
-    var from = String(S_('EmailFrom') || '').trim();
-    if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(from)) {
-      try { GmailApp.sendEmail(to, subject, '', { htmlBody: opt.htmlBody, from: from, name: opt.name, replyTo: opt.replyTo || from }); return 'sent'; }
+    var from = String(S_('EmailFrom') || '').trim(), ok = function (x) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x); };
+    var opt = { to: to, subject: subject, name: S_('EmailSenderName') || 'Acacia People Hub', htmlBody: mailHtml_(html, 'cid:acaciaTree', link, reply || from) };
+    try { opt.inlineImages = { acaciaTree: Utilities.newBlob(Utilities.base64Decode(MAIL_LOGO_), 'image/png', 'acacia.png') }; } catch (x) { }
+    if (ok(reply)) opt.replyTo = reply;
+    if (ok(from)) {
+      try { GmailApp.sendEmail(to, subject, '', { htmlBody: opt.htmlBody, inlineImages: opt.inlineImages, from: from, name: opt.name, replyTo: opt.replyTo || from }); return 'sent'; }
       catch (x) { /* alias not set up in Gmail yet: fall through so the email still goes out */ }
     }
     MailApp.sendEmail(opt);
@@ -3196,7 +3210,8 @@ function inbox_(req, user) {
         if (!b.RequiresBalance || !b.Eligible) return;
         // Available is already the balance minus pending requests.
         if (b.Available < -borrow_(b)) over.push(nm[e.EmpID] + ' · ' + b.Code + ' ' + r2_(b.Available) + (b.Pending ? ' after pending' : ''));
-        else if (b.Available <= low && (b.Used > 0 || b.Pending > 0)) near.push(nm[e.EmpID] + ' · ' + b.Code + ' ' + r2_(b.Available) + ' left');
+        // Only the yearly allocations (VL, SL) are worth a heads-up; a used Birthday Leave is just used.
+        else if (b.Accrual !== null && b.Available <= low && (b.Used > 0 || b.Pending > 0)) near.push(nm[e.EmpID] + ' · ' + b.Code + ' ' + r2_(b.Available) + ' left');
       }); } catch (x) { }
     });
     if (over.length) F('high', 'Leave', plural(over.length, 'person', 'people') + ' over their leave allocation', 'Approving more would go negative. Excess days should be unpaid.', '#/team/reports', 'Balances', over);
