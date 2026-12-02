@@ -7080,17 +7080,19 @@ on(/^team\/openeval$/, async () => {
     if (!await confirmBox(`Open ${esc(p.Name)}’s ${type === 'PIP' ? 'PIP' : 'new hire probation'} evaluation?`, `${p.Supervisor ? esc(p.Supervisor) + ' (their supervisor) fills it in and gets an email.' : 'They have no supervisor on file, so it’s assigned to you.'} It stays hidden from ${esc(p.Name.split(' ')[0])} until it’s released.`, 'Open evaluation')) return;
     const r = await api('openEval', { empId: p.EmpID, type }); burst(b); toast(`Opened${r.Evaluator ? ` for ${r.Evaluator}` : ''}.`); route();
   };
+  // Each person shows once: opened ones move to In progress.
+  const toOpen = d.probation.filter(p => ['Due', 'Soon', 'Later'].includes(p.State)), pipToOpen = d.cases.filter(p => p.State !== 'Open' && p.State !== 'Draft');
   const btn = (p, type) => `<button class="btn sm${p.State === 'Due' || type === 'PIP' ? '' : ' sec'}" type="button" data-act="openEval" data-type="${type}" data-id="${esc(p.EmpID)}">${p.State === 'Due' || type === 'PIP' ? 'Open' : 'Open early'}</button>`;
   return `
   <div class="card lead"><div class="eyebrow">Reached or nearing 90 days</div><h2 class="h2">New hire probation</h2>
-    ${d.probation.length ? tbl([{ k: 'Name', l: 'Person', f: (v, r) => `<b>${esc(v)}</b><div class="meta">${r.Supervisor ? 'Supervisor: ' + esc(r.Supervisor) : 'No supervisor on file'}</div>` },
+    ${toOpen.length ? tbl([{ k: 'Name', l: 'Person', f: (v, r) => `<b>${esc(v)}</b><div class="meta">${r.Supervisor ? 'Supervisor: ' + esc(r.Supervisor) : 'No supervisor on file'}</div>` },
       { k: 'HireDate', l: 'Hired', f: fd }, { k: 'Day90', l: '90 days', f: fd }, { k: 'State', l: 'Status', f: v => STATE[v] || pill(v, '') },
-      { k: 'EmpID', l: '', f: (v, r) => ['Due', 'Soon', 'Later'].includes(r.State) ? btn(r, 'New hire probation') : '' }], d.probation)
-      : nothing('No one on probation', 'New hires show here with their 90-day date. The To-do drawer reminds you two weeks before.')}</div>
+      { k: 'EmpID', l: '', f: (v, r) => btn(r, 'New hire probation') }], toOpen)
+      : nothing(d.probation.length ? 'Nothing to open' : 'No one on probation', d.probation.length ? 'Every probation evaluation that’s due is already open. Those still being filled in are under In progress.' : 'New hires show here with their 90-day date. The To-do drawer reminds you two weeks before.')}</div>
   ${mgr ? `<div class="card"><div class="eyebrow">People with an open case</div><h2 class="h2">Performance improvement (PIP)</h2>
-    ${d.cases.length ? tbl([{ k: 'Name', l: 'Person', f: v => `<b>${esc(v)}</b>` }, { k: 'State', l: 'PIP evaluation', f: v => STATE[v] || pill(v, '') },
-      { k: 'EmpID', l: '', f: (v, r) => r.State === 'Open' || r.State === 'Draft' ? '' : btn(r, 'PIP') }], d.cases)
-      : nothing('No open cases', 'A PIP evaluation starts from a case. Record the case under People → Cases first.')}</div>` : ''}
+    ${pipToOpen.length ? tbl([{ k: 'Name', l: 'Person', f: v => `<b>${esc(v)}</b>` }, { k: 'State', l: 'PIP evaluation', f: v => STATE[v] || pill(v, '') },
+      { k: 'EmpID', l: '', f: (v, r) => btn(r, 'PIP') }], pipToOpen)
+      : nothing(d.cases.length ? 'Nothing to open' : 'No open cases', d.cases.length ? 'Every PIP evaluation for an open case is already open. Those still being filled in are under In progress.' : 'A PIP evaluation starts from a case. Record the case under People → Cases first.')}</div>` : ''}
   ${d.inProgress.length ? `<div class="card"><div class="eyebrow">Opened, not finished</div><h2 class="h2">In progress</h2>
     ${tbl([{ k: 'Name', l: 'Person', f: v => `<b>${esc(v)}</b>` }, { k: 'Type', l: 'Evaluation' }, { k: 'Evaluator', l: 'Filling it in' }, { k: 'Status', l: 'Status', f: v => STATE[v] || pill(v, '') }],
       d.inProgress, mgr ? { href: r => `#/team/review/edit/${r.EvalID}/${r.EmpID}` } : {})}</div>` : ''}`;
