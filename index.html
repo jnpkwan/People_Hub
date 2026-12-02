@@ -1001,6 +1001,40 @@ html[data-theme=dark] .nav a:hover{background:rgba(34,167,73,.18)}
 .ye td{vertical-align:middle}
 .callout.ep-open{background:var(--g50)}.card .callout.ep-open,.card .callout.w{margin-top:14px}
 .pt thead .pt-p{z-index:4}
+/* Save status */
+#saving{position:fixed;right:22px;bottom:22px;transform:translateY(16px);opacity:0;pointer-events:none;z-index:90;display:flex;align-items:center;gap:10px;padding:10px 16px 10px 14px;border-radius:999px;background:var(--ink,#10213B);color:#fff;font:600 13px var(--mont);box-shadow:0 12px 30px rgba(16,33,59,.25);transition:opacity .25s,transform .35s cubic-bezier(.2,.8,.2,1)}
+#saving.on{opacity:1;transform:none}
+#saving i{width:14px;height:14px;border-radius:50%;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;animation:spin .8s linear infinite}
+#saving.off{background:var(--amber700,#8a5a00)}#saving.off i{animation:none;border-color:#fff;border-style:dotted}
+#saving.done{background:var(--g700)}#saving.done i{animation:none;border:0;width:16px;height:16px;background:no-repeat center/14px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E")}
+@keyframes spin{to{transform:rotate(360deg)}}
+#notsaved{position:fixed;right:20px;bottom:76px;z-index:95;display:flex;flex-direction:column;gap:10px;max-width:min(380px,calc(100vw - 40px))}
+.ns-item{display:grid;gap:4px;background:var(--surface,#fff);border-left:4px solid var(--red);border-radius:14px;padding:14px 16px;box-shadow:0 16px 40px rgba(0,0,0,.18);animation:nsIn .35s cubic-bezier(.2,.8,.2,1)}
+.ns-item b{font-family:var(--mont);color:var(--red700)}.ns-item span{font-size:14px;color:var(--muted)}.ns-item .link{justify-self:end}
+@keyframes nsIn{from{opacity:0;transform:translateY(12px)}}
+@media (prefers-reduced-motion:reduce){#saving,#saving i,.ns-item{transition:none;animation:none}}
+/* ===== Small motion: icons, selection, focus ===== */
+@media (prefers-reduced-motion:no-preference){
+  .nav a svg,.btn svg,.side-search svg,#themeBtn svg,.av,.link{transition:transform .3s cubic-bezier(.2,.8,.2,1),background-size .3s cubic-bezier(.2,.8,.2,1),opacity .2s}
+  .nav a.on svg{animation:icoPop .45s cubic-bezier(.2,.8,.2,1)}
+  .subtabs a.on{animation:tabOn .35s cubic-bezier(.2,.8,.2,1)}
+  .scale input:checked+span,.chips button.on{animation:tabOn .3s cubic-bezier(.2,.8,.2,1)}
+  input[type=checkbox]:checked,input[type=radio]:checked{animation:tick .28s cubic-bezier(.2,.8,.2,1)}
+  .nbadge{animation:icoPop .4s cubic-bezier(.2,.8,.2,1)}
+  input,select,textarea,.input{transition:border-color .2s,box-shadow .25s,background .2s}
+  .link{text-decoration:none!important;background:linear-gradient(currentColor,currentColor) 0 100%/0 1.5px no-repeat}
+}
+@media (hover:hover) and (prefers-reduced-motion:no-preference){
+  .nav a:hover svg{transform:scale(1.14) rotate(-6deg);opacity:1}
+  .btn:hover svg{transform:translateY(1px) scale(1.1)}
+  .side-search:hover svg{transform:rotate(-12deg) scale(1.08)}
+  #themeBtn:hover svg{transform:rotate(-24deg)}
+  tbody tr.click:hover .av,.list li.click:hover .av,.co-t:hover .av,.pt-r:hover .av{transform:scale(1.07)}
+  .link:hover{background-size:100% 1.5px}
+}
+@keyframes icoPop{0%{transform:scale(.7)}60%{transform:scale(1.15)}100%{transform:scale(1)}}
+@keyframes tabOn{0%{transform:scale(.94)}60%{transform:scale(1.03)}100%{transform:scale(1)}}
+@keyframes tick{0%{transform:scale(.8)}60%{transform:scale(1.18)}100%{transform:scale(1)}}
 </style>
 </head>
 <body>
@@ -1048,6 +1082,8 @@ html[data-theme=dark] .nav a:hover{background:rgba(34,167,73,.18)}
 
 <div id="modal" class="hidden"></div>
 <div id="toast"></div>
+<div id="saving" role="status" aria-live="polite"><i></i><span></span></div>
+<div id="notsaved" role="alert"></div>
 <div id="printArea"></div>
 
 <script>
@@ -1101,7 +1137,7 @@ const CORE = (() => {
   const CacheService = { getScriptCache: () => noCache };
   const PropertiesService = { getScriptProperties: () => ({ getProperty: () => null, getProperties: () => ({}), setProperty: SERVER, setProperties: SERVER, deleteProperty: SERVER }) };
   const SpreadsheetApp = { getActive: SERVER, getUi: SERVER }, DriveApp = { getFolderById: SERVER, getFileById: SERVER }, CalendarApp = { getCalendarById: SERVER };
-  const MailApp = { sendEmail: SERVER, getRemainingDailyQuota: () => 0 }, GmailApp = { sendEmail: SERVER }, LockService = { getScriptLock: SERVER };
+  const MailApp = { sendEmail: SERVER, getRemainingDailyQuota: () => 100 }, GmailApp = { sendEmail: SERVER }, LockService = { getScriptLock: SERVER };
   const ScriptApp = { getProjectTriggers: SERVER, newTrigger: SERVER }, ContentService = { createTextOutput: SERVER, MimeType: {} }, Logger = { log() { } };
 /**
  * ACACIA HR — Apps Script backend  v1.0
@@ -1246,7 +1282,7 @@ var SETTINGS_DEFAULTS = [
   ['EmailNotifications', 'Y', 'Y = email employees when leave is decided and payslips are released. N = off.'],
   ['CompanyTIN', '', 'Printed on BIR 2316 summaries.'],
   ['CompanyAddress', '20 Old Airport Road, Sasa, Davao City, Philippines 8000', 'Printed on BIR 2316 summaries.'],
-  ['Locations', 'Gensan Office, Davao Office, Davao Warehouse', 'Choices for Location on staff profiles. Comma-separated.'],
+  ['Locations', 'Gensan Office, Davao Office, Davao Warehouse, Remote', 'Choices for Location on staff profiles. Comma-separated. Remote = works from home or on site at the stores.'],
   ['ProductBrands', '', 'Brands the trainer can write modules for. Only Admins add brands (Training → Modules → + Brand).'],
   ['ProductPassScore', '80', 'Product training: lowest score (out of 100) that counts as passed. A module can set its own PassScore.'],
   ['ExpiryWarningDays', '30', 'Documents expiring within this many days show on the dashboard.'],
@@ -1285,7 +1321,8 @@ function doPost(e) {
     if (!a.write) return json_({ ok: true, data: a.fn(req, user) });
     // A save answers with the rows it changed (only those this person may see), so the browser updates its copy without reloading.
     return json_(withLock_(function () {
-      BUMP = {}; TOUCH = {}; var before = effVers_(), data = a.fn(req, user);
+      BUMP = {}; TOUCH = {}; ID_Q = Array.isArray(req._ids) ? req._ids.slice(0, 500) : [];
+      var before = effVers_(), data = a.fn(req, user);
       flushVers_();
       return { ok: true, data: data, patch: patch_(user, before) };
     }));
@@ -1744,7 +1781,15 @@ function num_(v, d) {
   var n = typeof v === 'number' ? v : parseFloat(String(v).replace(/[,₱\s]/g, ''));
   return isNaN(n) ? d : n;
 }
-function id_(prefix) { return prefix + '-' + Utilities.formatDate(new Date(), TZ, 'yyMMdd') + '-' + Math.random().toString(36).slice(2, 6).toUpperCase(); }
+// The browser shows a save before Google confirms it, so it makes the new record IDs and sends them along; the same code then uses the same IDs here.
+var ID_Q = [];
+function usedIds_() { return memo_('usedIds', function () { var m = {}; ['LeaveRequests', 'Evaluations', 'PeerReviews', 'PayrollRuns', 'TrainingPlan', 'Tasks', 'DocRecords', 'Openings', 'Candidates', 'Incidents', 'Roster', 'ProductModules', 'ProductTraining', 'Merchandisers', 'EvalPeriods']
+  .forEach(function (n) { try { rows_(n).forEach(function (r) { var k = r[SCHEMA[n][0]]; if (k) m[k] = 1; }); } catch (x) { } }); return m; }); }
+function id_(prefix) {
+  var x = ID_Q.length ? ID_Q.shift() : '';
+  if (typeof x === 'string' && x.indexOf(prefix + '-') === 0 && /^[A-Z0-9]+-\d{6}-[A-Z0-9]{4}$/.test(x) && !usedIds_()[x]) return x;
+  return prefix + '-' + Utilities.formatDate(new Date(), TZ, 'yyMMdd') + '-' + Math.random().toString(36).slice(2, 6).toUpperCase();
+}
 function groupBy_(arr, k) { var m = {}; arr.forEach(function (r) { (m[r[k]] = m[r[k]] || []).push(r); }); return m; }
 function sum_(arr, f) { return arr.reduce(function (s, x) { return s + (f ? f(x) : x); }, 0); }
 function clean_(r) { var o = {}; Object.keys(r).forEach(function (k) { if (k.charAt(0) !== '_') o[k] = r[k]; }); return o; }
@@ -4623,6 +4668,32 @@ function removeDemo__() {
   thumbs_ = () => memo_('thumbs', () => { const m = {}; rows_('Photos').forEach(r => { if (r.EmpID) m[String(r.EmpID).toUpperCase()] = String(r.Thumb || ''); }); return m; });
   photo_ = id => { const k = String(id).toUpperCase(), r = rows_('Photos').filter(x => String(x.EmpID).toUpperCase() === k)[0]; return r ? String(r.Photo || r.Thumb || '') : ''; };
   calEvents_ = () => (DATA && DATA.cal) || { events: [], note: '' };
+  /* Saves run here first, on a scratch copy, so the page shows the change at once. Google then runs the same code
+     with the same new record IDs; its answer replaces this copy's guess. */
+  const realId = id_; let IDQ = null, IDS = [];
+  id_ = function (prefix) { if (IDQ && IDQ.length) { const x = IDQ.shift(); if (String(x).indexOf(prefix + '-') === 0) { IDS.push(x); return x; } } const v = realId(prefix); IDS.push(v); return v; };
+  notify_ = e => mailBlock_(e) || 'sent';
+  const head = name => { const L = DATA && DATA.tabs[name]; if (!L) SERVER(); return L; };
+  append_ = function (name, objs) {
+    if (!objs.length) return;
+    const L = head(name); let max = L.r.reduce((m, r) => Math.max(m, r._row), 1);
+    objs.forEach(o => { const row = { _row: ++max }; L.h.forEach(h => { if (h) row[h] = o[h] === undefined || o[h] === null ? '' : o[h]; }); L.r.push(row); });
+    dirty_(name);
+  };
+  update_ = function (name, row, changes) {
+    const L = head(name), t = L.r.find(r => r._row === row._row);
+    if (!t) fail_('That record changed while you were editing. Reload and try again.');
+    Object.keys(changes).forEach(k => { if (L.h.indexOf(k) < 0) fail_('Column “' + k + '” is missing from ' + name + '. Run setup.'); t[k] = changes[k]; });
+    dirty_(name);
+  };
+  rewrite_ = function (name, keep, add) {
+    dirty_(name);
+    const L = head(name), byRow = new Map(L.r.map(r => [r._row, r]));
+    const kept = tbl_(name).rows.filter(keep).map(r => byRow.get(r._row));
+    const fresh = add.map(o => { const row = {}; L.h.forEach(h => { if (h) row[h] = o[h] === undefined || o[h] === null ? '' : o[h]; }); return row; });
+    L.r = kept.concat(fresh).map((r, i) => Object.assign(r, { _row: i + 2 }));
+    dirty_(name);
+  };
   return {
     setData(d) { DATA = d; },
     isRead: a => !!ACTIONS[a] && !ACTIONS[a].write && !ACTIONS[a].pub && !SERVER_READS[a],
@@ -4631,6 +4702,14 @@ function removeDemo__() {
       const a = ACTIONS[action]; MEMO = {}; FAST = false;
       if (a.role && ROLE_RANK[user.role] < ROLE_RANK[a.role]) fail_('You don’t have access to that.');
       return a.fn(req, user);
+    },
+    /* Runs a save on `data` (a scratch copy it changes). `ids` replays the record IDs of an earlier run. */
+    write(action, req, user, data, ids) {
+      const a = ACTIONS[action], keep = DATA; DATA = data; MEMO = {}; FAST = false; IDQ = ids ? ids.slice() : null; IDS = [];
+      try {
+        if (a.role && ROLE_RANK[user.role] < ROLE_RANK[a.role]) fail_('You don’t have access to that.');
+        return { result: a.fn(req, user), ids: IDS };
+      } finally { DATA = keep; IDQ = null; MEMO = {}; }
     }
   };
 })();
@@ -4644,18 +4723,19 @@ function sideEffects(a, d) {
   if (a === 'home' && d.teamPending !== null) setBadge('myteam', d.teamPending);
   if (a === 'myTeam') setBadge('myteam', d.queue.pending.length);
 }
-async function call(action, params, quiet) {
+async function call(action, params, quiet, onPatch) {
   if (!API_URL) throw new Error('API_URL is not set. Paste the Apps Script web app URL at the top of index.html.');
   if (!quiet) busy(true);
   try {
     const res = await fetch(API_URL, { method: 'POST', body: JSON.stringify(Object.assign({ action, token: S.token }, params)) });
-    if (!res.ok) throw new Error('Server error (' + res.status + '). Try again.');
+    if (!res.ok) throw Object.assign(new Error('Google didn’t answer properly (' + res.status + ').'), { net: true });
     const j = await res.json();
-    if (!j.ok) { if (j.auth) signOut(true); else if (CORE.isWrite(action)) syncSoon(400); throw new Error(j.error || 'Something went wrong.'); }
+    if (!j.ok) { if (j.auth) signOut(true); else if (CORE.isWrite(action)) syncSoon(400); throw Object.assign(new Error(j.error || 'Something went wrong.'), { auth: !!j.auth }); }
+    if (onPatch) onPatch(); // a queued save leaves the queue before its rows land
     if (j.patch) applyPatch(j.patch);
     return j.data;
   } catch (e) {
-    if (e instanceof TypeError) throw new Error('Can’t reach the server. Check your connection.');
+    if (e instanceof TypeError) throw Object.assign(new Error('Can’t reach Google. Check your connection.'), { net: true });
     throw e;
   } finally { if (!quiet) busy(false); }
 }
@@ -4666,7 +4746,91 @@ async function api(action, params = {}) {
     try { const d = clone(CORE.run(action, clone(params), ME())); sideEffects(action, d); return d; }
     catch (e) { if (!e.server) throw e; }
   }
+  if (CORE.isWrite(action)) return save(action, params);
   return call(action, params);
+}
+/* ---------- Saving ----------
+   Every save joins one queue, sent to Google in order. Most saves are worked out here first, so the page shows the
+   change at once (the sheet's rows plus every change still on its way). Google runs the same check; if it says no,
+   the change is taken back off the page and a notice says what wasn't saved. Payroll, passwords, photos, imports
+   and year-end payouts wait for Google instead. */
+const WAIT_FOR_GOOGLE = new Set(['changePassword', 'resetPassword', 'computePayroll', 'finalizePayroll', 'reopenPayroll', 'importAttendance', 'saveYearEnd', 'uploadPhoto', 'removePhoto']);
+const SAVE_WHAT = { fileLeave: 'your leave request', cancelLeave: 'the leave cancellation', decideLeave: 'the leave decision', updateProfile: 'the profile change', addEmployee: 'the new employee',
+  addHistory: 'the role change', fixRole: 'the role correction', saveEval: 'the evaluation', releaseEval: 'releasing the evaluation', requestPeers: 'the feedback request', submitPeer: 'your feedback',
+  acknowledgeEval: 'your acknowledgement', saveMerch: 'the merchandiser', saveStore: 'the store', saveRoster: 'the store assignment', endRoster: 'ending the store assignment', recordTraining: 'the training scores',
+  deleteTrainingRec: 'removing the training score', saveModule: 'the module', addBrand: 'the brand', assignTraining: 'the training assignment', updateTraining: 'the training update', startChecklist: 'the checklist',
+  updateTask: 'the task', saveDocRecord: 'the record', saveOpening: 'the opening', saveCandidate: 'the candidate', saveCase: 'the case', saveEvalPeriod: 'the evaluation period' };
+const PENDING = [];
+let VIEW = null;
+const current = () => VIEW || DB;
+/* What the pages read: the sheet's rows plus every save still on its way. */
+function rebuildView() {
+  if (!PENDING.some(o => o.optimistic)) { VIEW = null; CORE.setData(DB); }
+  else {
+    const v = Object.assign({}, DB, { tabs: structuredClone(DB.tabs) });
+    PENDING.forEach(o => { if (o.optimistic) try { CORE.write(o.action, clone(o.params), o.user, v, o.ids); } catch (e) { } });
+    VIEW = v; CORE.setData(v);
+  }
+  PEOPLE = null;
+}
+function save(action, params) {
+  return new Promise((resolve, reject) => {
+    const op = { action, params: clone(params), user: ME(), ids: [], resolve, reject, tries: 0 };
+    if (!WAIT_FOR_GOOGLE.has(action) && haveData()) {
+      const v = Object.assign({}, current(), { tabs: structuredClone(current().tabs) });
+      try {
+        const out = CORE.write(action, clone(params), op.user, v);
+        op.ids = out.ids; op.optimistic = true;
+        PENDING.push(op); VIEW = v; CORE.setData(v); PEOPLE = null; badges(); savingState(); pump();
+        return resolve(clone(out.result));
+      } catch (e) { /* this device can't work it out (or says no): Google gives the answer */ }
+    }
+    PENDING.push(op); savingState(); pump();
+  });
+}
+let PUMPING = false, RETRY_T = 0;
+async function pump() {
+  if (PUMPING || !PENDING.length || !S.token) return;
+  PUMPING = true;
+  const op = PENDING[0];
+  try {
+    const data = await call(op.action, Object.assign({}, op.params, { _ids: op.ids }), op.optimistic, () => PENDING.shift());
+    if (PENDING[0] === op) PENDING.shift();
+    rebuildView();
+    if (op.optimistic) { SILENT = true; route(); } else op.resolve(data);
+    if (!PENDING.length) savedFlash();
+  } catch (e) {
+    if (e.net && op.tries < 12) { // offline or Google hiccup: keep it and try again
+      op.tries++; op.wait = true; clearTimeout(RETRY_T); RETRY_T = setTimeout(() => { op.wait = false; pump(); }, Math.min(30000, 2000 * op.tries)); return;
+    }
+    if (PENDING[0] === op) PENDING.shift();
+    rebuildView();
+    if (op.optimistic) { notSaved(op, e.message); SILENT = true; route(); } else op.reject(e);
+    if (e.auth) PENDING.splice(0).forEach(o => o.optimistic ? notSaved(o, 'You were signed out.') : o.reject(e));
+  } finally { PUMPING = false; savingState(!!op.wait); if (!op.wait && PENDING.length) pump(); }
+}
+window.addEventListener('online', () => { clearTimeout(RETRY_T); PENDING.forEach(o => o.wait = false); pump(); });
+window.addEventListener('beforeunload', e => { if (PENDING.length) { e.preventDefault(); e.returnValue = ''; } });
+/* The little status pill: saving… / waiting for a connection / saved. */
+function savingState(offline) {
+  const el = $('#saving'); if (!el) return;
+  const n = PENDING.length;
+  if (!n) { el.classList.remove('on', 'off'); return; }
+  el.classList.add('on'); el.classList.toggle('off', !!offline);
+  el.querySelector('span').textContent = offline ? `Offline · ${n} change${n === 1 ? '' : 's'} will save when you’re back online` : `Saving${n > 1 ? ` ${n} changes` : ''}…`;
+}
+function savedFlash() {
+  const el = $('#saving'); if (!el) return;
+  el.classList.remove('off'); el.classList.add('on', 'done'); el.querySelector('span').textContent = 'All changes saved';
+  setTimeout(() => { if (!PENDING.length) el.classList.remove('on', 'done'); }, 1600);
+}
+/* A change Google refused stays visible until dismissed. */
+function notSaved(op, why) {
+  const box = $('#notsaved'); if (!box) return toast('Not saved: ' + why, true);
+  const item = document.createElement('div'); item.className = 'ns-item';
+  item.innerHTML = `<b>Not saved: ${esc(SAVE_WHAT[op.action] || 'your change')}</b><span>${esc(why)} It’s been taken off the page.</span><button class="link" type="button">Dismiss</button>`;
+  item.querySelector('button').onclick = () => item.remove();
+  box.appendChild(item);
 }
 /* A save's answer: the rows it touched. Patch them in; a tab someone else also changed is fetched whole. */
 function applyPatch(p) {
@@ -4679,7 +4843,7 @@ function applyPatch(p) {
     L.r = L.r.filter(r => !drop.has(r._row)).concat(x.set).sort((a, b) => a._row - b._row);
     DB.vers[n] = x.v;
   });
-  PEOPLE = null; CORE.setData(DB); saveDB(); badges();
+  rebuildView(); saveDB(); badges();
   if (stale) syncSoon(0);
 }
 let SYNC_P = null, SYNC_T = 0;
@@ -4707,7 +4871,7 @@ function ingest(r, u) {
   DB.vers = r.vers; DB.sig = r.sig; DB.at = Date.now();
   const cal = r.cal || null; if (JSON.stringify(cal) !== JSON.stringify(DB.cal)) { DB.cal = cal; changed = true; }
   if (r.user && S.user) { const before = JSON.stringify(S.user); Object.assign(S.user, r.user); if (JSON.stringify(S.user) !== before && $('#app:not(.hidden)')) { persist(); paintWho(); buildNav(); } }
-  PEOPLE = null; CORE.setData(DB);
+  rebuildView();
   if (changed) saveDB();
   badges();
   return changed;
@@ -4738,7 +4902,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 setInterval(() => { if (document.visibilityState === 'visible' && S.token && haveData() && Date.now() - DB.at > 110000) syncSoon(0); }, 30000);
 let SILENT = false;
 const attOn = () => !!(S.user && S.user.attendance);
-const LOCS = () => (S.user && S.user.locations && S.user.locations.length ? S.user.locations : ['Gensan Office', 'Davao Office', 'Davao Warehouse']);
+const LOCS = () => (S.user && S.user.locations && S.user.locations.length ? S.user.locations : ['Gensan Office', 'Davao Office', 'Davao Warehouse', 'Remote']);
 /* Location picker: the company's sites, plus whatever is on file now if it isn't one of them. */
 const locSelect = (name, cur) => { const l = LOCS(), all = cur && !l.includes(cur) ? l.concat(cur) : l; return `<select name="${name}"><option value="">—</option>${all.map(x => `<option ${x === cur ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>`; };
 
@@ -4899,6 +5063,7 @@ function fail(e) { toast(e.message || String(e), true); }
 function restore() { try { const s = JSON.parse(localStorage.getItem('acaciaHR') || 'null'); if (s && s.token) { S.token = s.token; S.user = s.user; S.mode = s.mode || 'me'; } } catch (e) { } }
 function persist() { try { localStorage.setItem('acaciaHR', JSON.stringify({ token: S.token, user: S.user, mode: S.mode })); } catch (e) { } }
 function signOut(expired) {
+  if (!expired && PENDING.length) { toast('Still saving your changes. Try again in a moment.', true); return; }
   if (S.token && !expired) api('logout').catch(() => { });
   S.token = null; S.user = null; dropDB(); try { localStorage.removeItem('acaciaHR'); } catch (e) { }
   showLogin(expired ? 'Your session ended. Please log in again.' : '');
@@ -5493,7 +5658,6 @@ const FIELD_GROUPS = [
   ['Name', [['FirstName', 'First name'], ['MiddleName', 'Middle'], ['LastName', 'Last name']]],
   ['Employment', [['EmploymentStatus', 'Status', 'status'], ['Sex', 'Sex', 'sex'], ['SupervisorID', 'Supervisor', 'sup'], ['HireDate', 'Hired', 'date'], ['RegularizationDate', 'Regularized', 'date'],
     ['SeparationDate', 'Separated', 'date'], ['SeparationReason', 'Separation reason'], ['PortalRole', 'Portal access', 'role']]],
-  ['Schedule', [['WorkDays', 'Work days'], ['ShiftStart', 'Shift start', 'time'], ['ShiftEnd', 'Shift end', 'time']]],
   ['HR only', [['DriveFolderURL', 'Drive folder link', 'url'], ['Notes', 'Notes', 'area']]]];
 const STATUSES = ['Probationary', 'Regular', 'Contractual', 'Project', 'Resigned', 'Terminated', 'End of Contract'];
 let PROFILE = null;
@@ -5557,7 +5721,6 @@ async function profileView(empId) {
     <div class="pf-main">
       <div class="card"><div class="pf-ch"><div><div class="eyebrow">Employment</div><h2 class="h2">Work details</h2></div>${editLink('Employment')}</div>
         <div class="kv pf-kv">${[['Level', e.Level], ['Department', e.Department], ['Location', e.Location], ['Sex', e.Sex === undefined ? undefined : ({ F: 'Female', M: 'Male' }[e.Sex] || '')],
-          ['Schedule', e.WorkDays !== undefined ? `${e.WorkDays.replace(/,/g, ' ')} · ${e.ShiftStart}–${e.ShiftEnd}` : undefined],
           ['Separated', e.SeparationDate ? fd(e.SeparationDate).replace(/<[^>]+>/g, '') + (e.SeparationReason ? ' · ' + e.SeparationReason : '') : undefined]]
           .filter(x => x[1] !== undefined).map(x => `<div><span>${x[0]}</span><b>${blank(x[1]) ? '<i class="pf-none">—</i>' : esc(x[1])}</b></div>`).join('')}</div></div>
       <div class="card"><div class="pf-ch"><div><div class="eyebrow">Tenure</div><h2 class="h2">Role${p.canSeePay ? ' &amp; pay' : ''} history</h2></div>${empId && isStaff() ? `<button class="btn sm" data-act="addHistory">Record a change</button>` : ''}</div>

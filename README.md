@@ -106,6 +106,8 @@ The portal works like the Accounting Hub. At login, Google sends each person the
 
 What each role receives: employees get their own records plus a names-only staff list; supervisors also get their team's leave, attendance, training and released evaluations (no pay or government IDs); HR associates and trainers get everyone's records without pay, bank details or evaluation contents; managers and admins get everything. Password hashes never leave Google.
 
+Saves show on the page straight away. The browser runs the same rules Google does, then sends the change; a small pill in the corner says **Saving…**, then **All changes saved**. If Google refuses a change (say someone else changed the same thing a moment earlier), it's taken back off the page and a notice explains what wasn't saved. With no connection the pill says so and the change goes through once the device is back online; closing the tab while something is still saving asks first. Payroll, passwords, photos, attendance imports and year-end payouts wait for Google's answer instead.
+
 Typing in the Sheet is picked up automatically. If you paste a lot of data in at once or edit with another tool, use **HR System → Refresh everyone's portal**.
 
 ## Attendance (off for now)
