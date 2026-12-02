@@ -2171,13 +2171,6 @@ function leaveDays_(e, start, end, half) {
   return n;
 }
 
-/** Days of a leave request that fall in year y. A request over New Year counts against each year's own allocation. */
-function daysInYear_(e, r, y) {
-  var s = String(r.StartDate), en = String(r.EndDate || r.StartDate);
-  if (+s.slice(0, 4) === y && +en.slice(0, 4) === y) return num_(r.Days, 0);
-  if (+s.slice(0, 4) > y || +en.slice(0, 4) < y || !isIso_(s) || !isIso_(en)) return 0;
-  try { return leaveDays_(e, maxS_(s, y + '-01-01'), minS_(en, y + '-12-31'), false); } catch (x) { return 0; }
-}
 function balances_(e, asOf) {
   if (e._agency) return [AGENCY_OFF];
   var reqs = rows_('LeaveRequests').filter(function (r) { return r.EmpID === e.EmpID; });
@@ -2197,7 +2190,7 @@ function balances_(e, asOf) {
       var opening = y === first ? 0 : prev ? num_(prev.CarryOver, 0) : (t.Carry === null ? bal : Math.max(0, Math.min(bal, t.Carry)));
       var earned = earned_(t, accrueFrom, y, y === cur ? asOf : y + '-12-31');
       var adj = sum_(adjs.filter(function (a) { return a.LeaveCode === t.Code && +a.Date.slice(0, 4) === y; }), function (a) { return num_(a.Days, 0); });
-      var used = sum_(mine.filter(function (r) { return r.Status === 'Approved'; }), function (r) { return daysInYear_(e, r, y); });
+      var used = sum_(mine.filter(function (r) { return r.Status === 'Approved' && +String(r.StartDate).slice(0, 4) === y; }), function (r) { return num_(r.Days, 0); });
       bal = opening + earned + adj - used;
       last = { opening: opening, earned: earned, adjustments: adj, used: used };
     }
@@ -2551,27 +2544,14 @@ function slipRegular_(e, start, end, ctx) {
   var full = ws === start && we === end;
   var useA = useAtt_(), wd = workdays_(e), hol = ctx.hol, att = useA ? (ctx.att[e.EmpID] || {}) : {}, lv = leaveDates_(e, ws, we);
   var hasAtt = useA && Object.keys(att).some(function (d) { return d >= ws && d <= we; });
-  var k = { sched: 0, schedFull: 0, worked: 0, paidLeave: 0, unpaid: 0, absent: 0, regWorked: 0, regOff: 0, specWorked: 0, restWorked: 0, restPay: 0, late: 0, ut: 0, ot: 0, otPay: 0 };
-  var RP = SN_('RegularHolidayPremium'), SP = SN_('SpecialHolidayPremium'), RDP = SN_('RestDayPremium');
-  // DOLE day rates: rest day 130%, regular holiday 200%, special day 130%; on a rest day: regular holiday 260%, special day 150%.
-  var dayRate = function (h, rest) {
-    if (!h) return rest ? 1 + RDP : 1;
-    if (h.Type === 'Regular') return (1 + RP) * (rest ? 1 + RDP : 1);
-    return rest ? 1.5 : 1 + SP;
-  };
+  var k = { sched: 0, schedFull: 0, worked: 0, paidLeave: 0, unpaid: 0, absent: 0, regWorked: 0, regOff: 0, specWorked: 0, restWorked: 0, late: 0, ut: 0, ot: 0 };
   dayList_(start, end).forEach(function (d) { if (wd[dow_(d)]) k.schedFull++; });
   dayList_(ws, we).forEach(function (d) {
     var a = att[d], h = hol[d], l = lv[d];
     // No attendance: assume they worked every scheduled, non-holiday day they weren't on full-day leave.
     var present = useA ? !!(a && a.TimeIn) : (!!wd[dow_(d)] && (!h || !h.Observed) && !(l && l.frac >= 1));
-    var rest = !wd[dow_(d)], f = dayRate(h, rest), oth = a ? num_(a.OTHours, 0) : 0;
-    // Overtime: 125% on an ordinary day; on a holiday or rest day, that day's rate plus 30%.
-    if (oth) { k.ot += oth; k.otPay += oth * hourly * (f === 1 ? SN_('OTMultiplier') : f * 1.3); }
-    if (rest) {
-      if (present) { k.restWorked++; k.restPay += daily * f; }
-      else if (h && h.Type === 'Regular' && c.PayType === 'Daily') k.regOff++; // an unworked regular holiday is paid even on a rest day
-      return;
-    }
+    if (a) k.ot += num_(a.OTHours, 0);
+    if (!wd[dow_(d)]) { if (present) { k.restWorked++; } return; }
     k.sched++;
     if (h) { if (present) h.Type === 'Regular' ? k.regWorked++ : k.specWorked++; else if (h.Type === 'Regular') k.regOff++; return; }
     if (present) {
@@ -2583,8 +2563,9 @@ function slipRegular_(e, start, end, ctx) {
       if (l.frac < 1 && hasAtt) k.absent += 1 - l.frac;
     } else if (hasAtt) k.absent++;
   });
-  if (k.restWorked) W.push(k.restWorked + ' rest-day(s) worked, paid at the rest-day rate');
+  if (k.restWorked) W.push(k.restWorked + ' rest-day(s) worked, paid at 130%');
 
+  var RP = SN_('RegularHolidayPremium'), SP = SN_('SpecialHolidayPremium'), RDP = SN_('RestDayPremium');
   var basic, absence = 0, holidayPay;
   if (c.PayType === 'Daily') {
     basic = (k.worked + k.paidLeave) * daily;
@@ -2598,8 +2579,8 @@ function slipRegular_(e, start, end, ctx) {
     if (!full) W.push('Partial period (' + ws + ' to ' + we + '): basic prorated by scheduled days');
   }
   var tardy = hasAtt ? (k.late + k.ut) * perMin : 0;
-  var otPay = k.otPay;
-  var restPay = k.restPay;
+  var otPay = k.ot * hourly * SN_('OTMultiplier');
+  var restPay = k.restWorked * daily * (1 + RDP);
   var alw = num_(c.Allowance, 0);
   var allowance = c.PayType === 'Daily' ? alw * (k.worked + k.regWorked + k.specWorked + k.restWorked)
     : alw / 2 * (full ? 1 : (k.schedFull ? k.sched / k.schedFull : 0));
@@ -3275,14 +3256,11 @@ function passOf_(m) { var p = m && m.PassScore !== null && m.PassScore !== undef
 function bestScores_() {
   return memo_('pbest', function () {
     var out = {};
-    var mods = curriculum_(true).byId;
     rows_('ProductTraining').forEach(function (r) {
       if (!r.RecID || !r.PersonID || !r.ModuleID) return;
-      var p = out[r.PersonID] = out[r.PersonID] || {}, cur = p[r.ModuleID], score = r.Score === '' || r.Score === null || r.Score === undefined ? null : +r.Score;
-      // Graded against the module's pass mark as it is now, so the grid always agrees with the pass mark on screen.
-      var result = score === null ? 'Attended' : score >= passOf_(mods[r.ModuleID]) ? 'Passed' : 'Not yet';
+      var p = out[r.PersonID] = out[r.PersonID] || {}, cur = p[r.ModuleID], score = r.Score === '' ? null : +r.Score;
       var rank = function (x) { return x.Result === 'Passed' ? 2 : x.Result === 'Attended' ? 1 : 0; };
-      var me = { Score: score, Result: result, Date: r.Date, Tries: (cur ? cur.Tries : 0) + 1 };
+      var me = { Score: score, Result: r.Result, Date: r.Date, Tries: (cur ? cur.Tries : 0) + 1 };
       if (!cur || rank(me) > rank(cur) || (rank(me) === rank(cur) && (me.Score || 0) > (cur.Score || 0)) || (rank(me) === rank(cur) && me.Score === cur.Score && me.Date > cur.Date)) p[r.ModuleID] = me;
       else cur.Tries = me.Tries;
     });
@@ -3408,8 +3386,7 @@ function personProduct_(req, user) {
   people_().forEach(function (e) { names[e.EmpID] = name_(e); });
   var hist = rows_('ProductTraining').filter(function (r) { return r.PersonID === id && r.RecID; }).map(function (r) {
     var o = clean_(r), m = c.byId[r.ModuleID] || {}, p = m.ParentID ? c.byId[m.ParentID] || {} : null;
-    o.Brand = m.Brand || ''; o.Module = (p ? (p.Code ? p.Code + ' ' : '') + p.Title + ' › ' : '') + (m.Code ? m.Code + ' ' : '') + (m.Title || r.ModuleID); o.Trainer = names[r.TrainerID] || r.TrainerID;
-    o.Result = r.Score === '' || r.Score === null ? 'Attended' : +r.Score >= passOf_(c.byId[r.ModuleID] || curriculum_(true).byId[r.ModuleID]) ? 'Passed' : 'Not yet'; return o;
+    o.Brand = m.Brand || ''; o.Module = (p ? (p.Code ? p.Code + ' ' : '') + p.Title + ' › ' : '') + (m.Code ? m.Code + ' ' : '') + (m.Title || r.ModuleID); o.Trainer = names[r.TrainerID] || r.TrainerID; return o;
   }).sort(function (a, b) { return a.Date < b.Date ? 1 : -1; });
   var pr = progress_(id, c, best);
   return { brands: c.brands.map(function (br) { var g = pr[br] || { done: 0, total: 0, modulesDone: 0, modules: 0 };
