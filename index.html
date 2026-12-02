@@ -4690,7 +4690,8 @@ function sync() {
   SYNC_P = (async () => {
     const mine = DB.u === u, vers = {}, whole = !DB.fullAt || Date.now() - DB.fullAt > 6 * 3600e3; // a full reload now and then catches edits that skipped the version stamp
     if (mine && !whole) Object.keys(DB.tabs).forEach(n => { if (DB.vers[n]) vers[n] = DB.vers[n]; });
-    const r = await call('sync', { vers, sig: mine ? DB.sig : '' }, true);
+    const r = await call('sync', { vers, sig: mine ? DB.sig : '' }, true).catch(e => {
+      throw /Unknown action/.test(e.message) ? new Error('The Google side of People Hub needs updating: paste the new Code.gs into Apps Script and deploy a new version.') : e; });
     if (!S.user || S.user.empId !== u) return false;
     if (whole) DB.fullAt = Date.now();
     return ingest(r, u);
