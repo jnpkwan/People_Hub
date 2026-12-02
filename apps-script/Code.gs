@@ -34,11 +34,13 @@ var SCHEMA = {
     'BankAccount', 'EmergencyContact', 'EmergencyPhone', 'DriveFolderURL', 'Notes', 'PasswordHash', 'PasswordSalt', 'MustChangePassword'],
   History: ['EmpID', 'EffectiveDate', 'Position', 'Level', 'Department', 'Location', 'PayType', 'BasicRate', 'Allowance', 'Reason', 'Notes'],
   LeaveTypes: ['Code', 'Name', 'Paid', 'RequiresBalance', 'AccrualPerMonth', 'AnnualGrant', 'EligibleFrom', 'CarryoverMax', 'ForSex', 'Notes'],
-  LeaveRequests: ['ReqID', 'EmpID', 'LeaveCode', 'StartDate', 'EndDate', 'HalfDay', 'Days', 'Reason', 'Status', 'FiledAt', 'DecidedBy', 'DecidedAt', 'DecisionNote'],
+  LeaveRequests: ['ReqID', 'EmpID', 'LeaveCode', 'StartDate', 'EndDate', 'HalfDay', 'Days', 'Reason', 'Status', 'FiledAt', 'DecidedBy', 'DecidedAt', 'DecisionNote', 'HalfDayPart', 'MedCert', 'MedCertFile'],
   LeaveAdjustments: ['EmpID', 'LeaveCode', 'Date', 'Days', 'Reason', 'EnteredBy'],
   Holidays: ['Date', 'Name', 'Type', 'Observed'],
   Attendance: ['EmpID', 'Date', 'TimeIn', 'TimeOut', 'LateMins', 'UndertimeMins', 'OTHours', 'Remarks', 'Source'],
   PayAdjustments: ['EmpID', 'Kind', 'Taxable', 'Amount', 'Description', 'From', 'To', 'EnteredBy'],
+  Absences: ['AbsID', 'EmpID', 'Date', 'Kind', 'Minutes', 'Notes', 'EnteredBy', 'EnteredAt'],
+  LeaveYearEnd: ['Year', 'EmpID', 'LeaveCode', 'Balance', 'CarryOver', 'PayOut', 'Forfeit', 'PayDate', 'Amount', 'DecidedBy', 'DecidedAt'],
   PayrollRuns: ['RunID', 'Type', 'PeriodStart', 'PeriodEnd', 'PayDate', 'Status', 'Headcount', 'TotalGross', 'TotalNet', 'CreatedBy', 'CreatedAt', 'FinalizedBy', 'FinalizedAt', 'Notes'],
   Payslips: ['RunID', 'EmpID', 'Name', 'Position', 'Department', 'PayType', 'Rate', 'DailyRate', 'DaysWorked', 'PaidLeaveDays',
     'AbsentDays', 'LateMins', 'UndertimeMins', 'OTHours', 'BasicPay', 'AbsenceDeduction', 'TardinessDeduction', 'OvertimePay',
@@ -48,6 +50,7 @@ var SCHEMA = {
   Evaluations: ['EvalID', 'EmpID', 'Type', 'PeriodFrom', 'PeriodTo', 'Evaluator', 'EvalDate', 'OverallScore', 'Rating',
     'Strengths', 'Improvements', 'Goals', 'Recommendation', 'Status', 'AcknowledgedAt', 'EmployeeComment', 'EvaluatorID', 'Released', 'ReleasedAt', 'ReleasedBy'],
   EvalScores: ['EvalID', 'Code', 'Score', 'Comment'],
+  EvalPeriods: ['PeriodID', 'Name', 'Type', 'Opens', 'Closes', 'Locked', 'Notes', 'UpdatedBy', 'UpdatedAt'],
   PeerReviews: ['PeerID', 'EvalID', 'EmpID', 'ReviewerID', 'Status', 'RequestedAt', 'RequestedBy', 'SubmittedAt', 'Strengths', 'Improvements'],
   Courses: ['CourseID', 'Title', 'Category', 'Provider', 'DurationHours', 'DefaultDueDays', 'RequiredFor', 'Notes'],
   TrainingPlan: ['ItemID', 'EmpID', 'CourseID', 'AssignedDate', 'DueDate', 'Status', 'CompletedDate', 'Score', 'CertificateURL', 'Notes', 'AssignedBy'],
@@ -85,7 +88,8 @@ var DROPDOWNS = {
   ProductModules: { Active: ['Y', 'N'] }, ProductTraining: { Result: ['Passed', 'Not yet', 'Attended'] },
   PayAdjustments: { Kind: ['Earning', 'Deduction'], Taxable: ['Y', 'N'] },
   PayrollRuns: { Status: ['Draft', 'Final'], Type: ['Regular', '13th Month'] },
-  Evaluations: { Status: ['Draft', 'Final'] },
+  Absences: { Kind: ['Absent', 'Undertime'] },
+  Evaluations: { Status: ['Open', 'Draft', 'Final'], Type: ['New hire probation', 'PIP', 'Quarterly', 'Annual'] }, EvalPeriods: { Type: ['Quarterly', 'Annual'] },
   TrainingPlan: { Status: ['Assigned', 'In Progress', 'Completed', 'Waived'] },
   TaxTable: { Frequency: ['SemiMonthly', 'Monthly', 'Annual'] },
   Stores: { Active: ['Y', 'N'] },
@@ -139,11 +143,17 @@ var SETTINGS_DEFAULTS = [
   ['EmailNotifications', 'Y', 'Y = email employees when leave is decided and payslips are released. N = off.'],
   ['CompanyTIN', '', 'Printed on BIR 2316 summaries.'],
   ['CompanyAddress', '20 Old Airport Road, Sasa, Davao City, Philippines 8000', 'Printed on BIR 2316 summaries.'],
-  ['Locations', 'Gensan Office, Davao Office, Davao Warehouse', 'Choices for Location on staff profiles. Comma-separated.'],
+  ['Locations', 'Gensan Office, Davao Office, Davao Warehouse, Remote', 'Choices for Location on staff profiles. Comma-separated. Remote = works from home or on site at the stores.'],
   ['ProductBrands', '', 'Brands the trainer can write modules for. Only Admins add brands (Training → Modules → + Brand).'],
+  ['YearEndPayoutDays', '5', 'Year-end leave: days of each leave type paid out by default. Whatever is left carries into next year. Change any person on Leave → Year-end before saving.'],
   ['ProductPassScore', '80', 'Product training: lowest score (out of 100) that counts as passed. A module can set its own PassScore.'],
   ['ExpiryWarningDays', '30', 'Documents expiring within this many days show on the dashboard.'],
   ['LastBackup', '', 'Written by the nightly backup.'],
+  ['VLNoticeDays', '3', 'Vacation Leave must be filed at least this many days before it starts (when the employee files it).'],
+  ['LeaveBorrowDays', '2', 'Vacation and Sick Leave can go this many days below zero; the borrowed days come out of what they earn next.'],
+  ['MedCertTypes', 'SL', 'Leave types that need a medical certificate uploaded once the person is back. Comma-separated codes.'],
+  ['LeaveEscalateDays', '2', 'Today flags leave still waiting on a supervisor after this many days (or starting within 2 days).'],
+  ['MedCertFolderId', '', 'Drive folder for uploaded medical certificates. Filled in automatically on the first upload.'],
   ['LeaveLowDays', '1', 'Today flags people with this many leave days left or fewer (and anyone over their allocation).'],
   ['RemittanceDueDay', '10', 'Day of the month Today reminds you to remit SSS, PhilHealth, Pag-IBIG and file 1601-C for the month before. Match it to your actual due dates.'],
   ['CalendarId', '', 'Optional. Google Calendar IDs, comma-separated (Calendar settings → Integrate calendar → Calendar ID). Calendars from other Google accounts work once shared with the account that owns this Sheet (See all event details). Next 30 days show on Today.'],
@@ -175,13 +185,14 @@ function doPost(e) {
     FAST = !a.pub; // reads come from the 5-minute tab cache; a write drops the tabs it touches, and update_ checks the row is still where the cache says
     var user = a.pub ? null : session_(req.token);
     if (a.role && ROLE_RANK[user.role] < ROLE_RANK[a.role]) fail_('You don’t have access to that.');
-    var data = a.write ? withLock_(function () { return a.fn(req, user); }) : a.fn(req, user);
-    var out = { ok: true, data: data };
-    if (a.write && req.then && req.then.length) { // the page's fresh data in the same round trip
-      Object.keys(MEMO).forEach(function (k) { if (k.indexOf('t:') !== 0) delete MEMO[k]; });
-      FAST = true; out.then = bundle_({ items: req.then.slice(0, 12) }, user);
-    }
-    return json_(out);
+    if (!a.write) return json_({ ok: true, data: a.fn(req, user) });
+    // A save answers with the rows it changed (only those this person may see), so the browser updates its copy without reloading.
+    return json_(withLock_(function () {
+      BUMP = {}; TOUCH = {}; ID_Q = Array.isArray(req._ids) ? req._ids.slice(0, 500) : [];
+      var before = effVers_(), data = a.fn(req, user);
+      flushVers_();
+      return { ok: true, data: data, patch: patch_(user, before) };
+    }));
   } catch (err) {
     return json_({ ok: false, error: (err && err.message) || String(err), auth: !!(err && err.auth) });
   }
@@ -238,6 +249,20 @@ var ACTIONS = {
   submitPeer: A_(submitPeer_, { write: true }),
   acknowledgeEval: A_(acknowledgeEval_, { write: true }),
   evalReport: A_(evalReport_, { role: 'Manager' }),
+  yearEnd: A_(yearEnd_, { role: 'Manager' }),
+  evalPeriods: A_(evalPeriods_),
+  saveEvalPeriod: A_(saveEvalPeriod_, { role: 'Admin', write: true }),
+  openEval: A_(openEval_, { role: 'HR', write: true }),
+  logAbsence: A_(logAbsence_, { write: true }),
+  editLeave: A_(editLeave_, { write: true }),
+  shortenLeave: A_(shortenLeave_, { write: true }),
+  uploadMedCert: A_(uploadMedCert_, { write: true }),
+  setMedCert: A_(setMedCert_, { write: true }),
+  medCert: A_(medCert_),
+  leaveDates: A_(requestDates_),
+  deleteAbsence: A_(deleteAbsence_, { write: true }),
+  evalOpenings: A_(evalOpenings_, { role: 'HR' }),
+  saveYearEnd: A_(saveYearEnd_, { role: 'Manager', write: true }),
 
   training: A_(training_),
   courses: A_(courses_, { role: 'Training' }),
@@ -282,6 +307,7 @@ var ACTIONS = {
   bir2316: A_(bir2316_, { role: 'Manager' }),
   inbox: A_(inbox_, { role: 'Training' }),
   bundle: A_(bundle_),
+  sync: A_(sync_),
   removePhoto: A_(removePhoto_, { write: true })
 };
 
@@ -347,7 +373,168 @@ function tabPut_(name, headers, rows, t0) {
 function tabDrop_(name) { try { var c = CacheService.getScriptCache(); c.remove('T:' + name); c.put('D:' + name, String(Date.now()), 900); } catch (x) { } }
 function dropAllTabs_() { try { CacheService.getScriptCache().removeAll(ss_().getSheets().map(function (sh) { return 'T:' + sh.getName(); })); } catch (x) { } }
 /** Simple trigger: typing in the Sheet drops that tab's cached copy so the portal shows it right away. */
-function onEdit(e) { try { tabDrop_(e.range.getSheet().getName()); } catch (x) { } }
+function onEdit(e) { try { var n = e.range.getSheet().getName(); tabDrop_(n); PropertiesService.getScriptProperties().setProperty('V:' + n, newVer_()); } catch (x) { } }
+
+// ===========================================================================
+// SYNC: the browser keeps its own copy of the rows this person may see and works out every page itself.
+// Each tab has a version. A sync sends only tabs whose version changed; a save sends back the rows it touched.
+// ===========================================================================
+var SYNC_TABS = Object.keys(SCHEMA);
+var BUMP = {}, TOUCH = {};
+// Whose rows someone may see in a tab can depend on other tabs (a payslip shows once its run is final).
+var DEPS = { Payslips: ['PayrollRuns'], Evaluations: ['PeerReviews'], PeerReviews: ['Evaluations'], EvalScores: ['Evaluations', 'PeerReviews'] };
+function newVer_() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 5); }
+function props_() { return memo_('props', function () { return PropertiesService.getScriptProperties().getProperties(); }); }
+function ver_(name) { var p = props_(); return (p['V:' + name] || '0') + '.' + (p['V:*'] || '0'); }
+function effVer_(name) { return [name].concat(DEPS[name] || []).map(ver_).join('|'); }
+function effVers_() { var o = {}; SYNC_TABS.forEach(function (n) { o[n] = effVer_(n); }); return o; }
+function touch_(name, row) { var t = TOUCH[name] || (TOUCH[name] = { full: false, rows: {} }); if (row === undefined) t.full = true; else t.rows[row] = 1; }
+function flushVers_() {
+  var names = Object.keys(BUMP); if (!names.length) return;
+  var v = newVer_(), put = {}; names.forEach(function (n) { put['V:' + n] = v; });
+  PropertiesService.getScriptProperties().setProperties(put); delete MEMO.props; BUMP = {};
+}
+/** Menu: every open portal reloads all its data on its next sync. For edits pasted in bulk or made by another tool. */
+function refreshPortal() { bumpAll_(); dropAllTabs_(); try { SpreadsheetApp.getUi().alert('Done. Everyone’s portal reloads its data within two minutes.'); } catch (x) { } }
+/** Setup, archiving and the demo data rewrite tabs wholesale: every device reloads everything. */
+function bumpAll_() { try { PropertiesService.getScriptProperties().setProperty('V:*', newVer_()); delete MEMO.props; } catch (x) { } }
+
+/** What this person may see. Ranks: Employee 1, Training 2, Associate 3, Manager 4, Admin 5. */
+function scope_(user) {
+  return memo_('scope:' + user.empId, function () {
+    var me = user.empId, rank = ROLE_RANK[user.role] || 1, down = downline_(me), t = today_(), direct = {};
+    people_().forEach(function (p) { if (p.SupervisorID === me && isActive_(p, t)) direct[p.EmpID] = 1; });
+    var mine = function (id) { return id === me || !!down[id]; };
+    var c = { me: me, rank: rank, down: down, direct: direct, mine: mine };
+    // Evaluations: their own once released; their direct reports' in full (they write them); deeper reports' once released;
+    // the basics of any evaluation they were asked to give feedback on.
+    c.evFull = {}; c.evAnon = {}; c.evPeer = {}; c.peerRows = {};
+    if (rank < 4) {
+      rows_('Evaluations').forEach(function (v) {
+        if (!v.EvalID) return;
+        var rel = v.Status === 'Final' && v.Released === 'Y';
+        if (direct[v.EmpID]) c.evFull[v.EvalID] = 1;
+        else if (rel && mine(v.EmpID)) c.evAnon[v.EvalID] = 1;
+      });
+      rows_('PeerReviews').forEach(function (p) { if (p.PeerID && p.ReviewerID === me) { c.evPeer[p.EvalID] = 1; c.peerRows[p.PeerID] = 1; } });
+    }
+    c.sig = [me, rank, Object.keys(down).sort().join(','), Object.keys(direct).sort().join(',')].join('/');
+    return c;
+  });
+}
+var EV_META = ['EvalID', 'EmpID', 'Type', 'PeriodFrom', 'PeriodTo', 'EvalDate', 'Status', 'Released', 'ReleasedAt', 'AcknowledgedAt', 'EvaluatorID'];
+var DIR_COLS = ['EmpID', 'FirstName', 'MiddleName', 'LastName', 'SupervisorID', 'PortalRole', 'EmploymentStatus', 'HireDate', 'SeparationDate'];
+var TEAM_HIDE = ['TIN', 'SSS', 'PhilHealth', 'PagIBIG', 'BankName', 'BankAccount', 'Address', 'EmergencyContact', 'EmergencyPhone', 'Notes'];
+var EVERYONE_TABS = { LeaveTypes: 1, Holidays: 1, EvalCriteria: 1, EvalPeriods: 1, TaxTable: 1, Settings: 1, Courses: 1, ChecklistItems: 1, Stores: 1, ProductModules: 1 };
+function blankCols_(o, cols) { cols.forEach(function (k) { if (k in o) o[k] = ''; }); return o; }
+function keepCols_(o, cols) { var x = { _row: o._row }; cols.forEach(function (k) { if (k in o) x[k] = o[k]; }); return x; }
+/** One tab, cut down to what this person may see. Rows keep their sheet row number (_row) so saves can patch them. */
+function scopeTab_(name, c) {
+  var rows = rows_(name), r = c.rank, out = [];
+  var copy = function (o) { var x = {}; for (var k in o) if (k !== '_raw') x[k] = o[k]; return x; };
+  var finalRuns = null, runOk = function (id) { if (!finalRuns) { finalRuns = {}; rows_('PayrollRuns').forEach(function (x) { if (x.Status === 'Final') finalRuns[x.RunID] = 1; }); } return !!finalRuns[id]; };
+  rows.forEach(function (o0) {
+    var o = copy(o0), id = o.EmpID;
+    if (EVERYONE_TABS[name]) return out.push(o);
+    switch (name) {
+      case 'Employees':
+        o.PasswordHash = o.PasswordHash ? 'set' : ''; o.PasswordSalt = '';
+        if (r >= 4) return out.push(o);
+        if (r >= 2 || id === c.me) return out.push(blankCols_(o, id === c.me ? [] : ['BankName', 'BankAccount']));
+        if (c.down[id]) { blankCols_(o, TEAM_HIDE); o.DriveFolderURL = o.DriveFolderURL ? 'set' : ''; return out.push(o); }
+        var d = keepCols_(o, DIR_COLS); d.PasswordHash = o.PasswordHash; return out.push(d);
+      case 'History':
+        if (r >= 4 || id === c.me) return out.push(o);
+        return out.push(blankCols_(o, ['BasicRate', 'Allowance']));
+      case 'Photos':
+        if (id !== c.me) o.Photo = '';
+        return out.push(o);
+      case 'LeaveRequests': case 'LeaveAdjustments': case 'Attendance': case 'Absences':
+        if (r >= 2 || c.mine(id)) out.push(o); return;
+      case 'TrainingPlan': case 'Roster':
+        if (r >= 2 || c.mine(id)) out.push(o); return;
+      case 'Merchandisers':
+        if (r >= 2 || c.mine(o.MerchID)) out.push(o); return;
+      case 'ProductTraining':
+        if (r >= 2 || c.mine(o.PersonID)) out.push(o); return;
+      case 'Tasks':
+        if (r >= 3 || c.mine(id)) out.push(o); return;
+      case 'DocRecords':
+        if (r >= 3 || id === c.me) out.push(o); return;
+      case 'LeaveYearEnd':
+        if (r >= 4) return out.push(o);
+        if (c.mine(id)) out.push(blankCols_(o, ['Amount'])); return;
+      case 'PayrollRuns':
+        if (r >= 4) return out.push(o);
+        if (o.Status === 'Final') out.push(blankCols_(o, ['TotalGross', 'TotalNet', 'CreatedBy', 'Notes'])); return;
+      case 'Payslips':
+        if (r >= 4 || (id === c.me && runOk(o.RunID))) out.push(o); return;
+      case 'Evaluations':
+        if (r >= 4 || c.evFull[o.EvalID] || c.evAnon[o.EvalID]) return out.push(o);
+        if (id === c.me && o.Status === 'Final' && o.Released === 'Y') return out.push(o);
+        // HR staff see that an evaluation exists and where it stands (for due dates), never its scores or words.
+        if (r >= 2) return out.push(keepCols_(o, EV_META));
+        if (c.evPeer[o.EvalID]) out.push(keepCols_(o, ['EvalID', 'EmpID', 'Type', 'PeriodFrom', 'PeriodTo', 'Status', 'Released'])); return;
+      case 'PeerReviews':
+        if (r >= 4 || c.evFull[o.EvalID] || c.peerRows[o.PeerID]) return out.push(o);
+        var own = id === c.me && evRel_(o.EvalID);
+        if ((own || c.evAnon[o.EvalID]) && o.Status === 'Submitted') out.push(blankCols_(o, ['ReviewerID', 'RequestedBy'])); return;
+      case 'EvalScores':
+        if (r >= 4 || c.evFull[o.EvalID] || c.evAnon[o.EvalID] || c.peerRows[o.EvalID] || scoreVisible_(o.EvalID, c)) out.push(o); return;
+      case 'PayAdjustments': case 'ChangeLog': case 'Incidents':
+        if (r >= 4) out.push(o); return;
+      case 'Openings': case 'Candidates':
+        if (r >= 3) out.push(o); return;
+      default:
+        if (r >= 4) out.push(o);
+    }
+  });
+  return out;
+}
+function evRel_(evalId) { return memo_('rel', function () { var m = {}; rows_('Evaluations').forEach(function (v) { if (v.Status === 'Final' && v.Released === 'Y') m[v.EvalID] = v.EmpID; }); return m; })[evalId]; }
+/** Scores on someone's own released evaluation, and the submitted peer scores that go with any evaluation they can read. */
+function scoreVisible_(key, c) {
+  var m = memo_('sv:' + c.me, function () {
+    var ok = {}, rel = {};
+    rows_('Evaluations').forEach(function (v) { if (v.Status === 'Final' && v.Released === 'Y' && v.EmpID === c.me) { ok[v.EvalID] = 1; rel[v.EvalID] = 1; } });
+    rows_('PeerReviews').forEach(function (p) { if (p.Status === 'Submitted' && (rel[p.EvalID] || c.evAnon[p.EvalID] || c.evFull[p.EvalID])) ok[p.PeerID] = 1; if (c.evFull[p.EvalID]) ok[p.PeerID] = 1; });
+    return ok;
+  });
+  return !!m[key];
+}
+function tabHead_(name) { return tbl_(name).headers; }
+
+function sync_(req, user) {
+  var c = scope_(user), have = req.vers || {}, full = req.sig !== c.sig, out = { vers: {}, tabs: {}, sig: c.sig };
+  SYNC_TABS.forEach(function (n) {
+    var v = effVer_(n); out.vers[n] = v;
+    if (!full && have[n] === v) return;
+    out.tabs[n] = { h: tabHead_(n), r: scopeTab_(n, c) };
+  });
+  if (c.rank >= 2) out.cal = calEvents_();
+  out.user = userInfo_(emp_(user.empId));
+  return out;
+}
+
+/** After a save: the touched rows (or whole tabs), cut to what this person may see, with the version they apply on top of. */
+function patch_(user, before) {
+  delete MEMO.props; Object.keys(MEMO).forEach(function (k) { if (k.indexOf('t:') !== 0) delete MEMO[k]; });
+  var c = scope_(user), out = {}, names = Object.keys(TOUCH);
+  SYNC_TABS.forEach(function (n) { if (!TOUCH[n] && (DEPS[n] || []).some(function (d) { return TOUCH[d]; })) touch_(n); });
+  Object.keys(TOUCH).forEach(function (n) {
+    if (!SCHEMA[n]) return;
+    delete MEMO['t:' + n];
+    var rows = scopeTab_(n, c), t = TOUCH[n], p = { v: effVer_(n), prev: before[n] };
+    if (t.full) { p.h = tabHead_(n); p.full = rows; }
+    else {
+      var want = t.rows, got = {};
+      p.set = rows.filter(function (r) { if (want[r._row]) { got[r._row] = 1; return true; } return false; });
+      p.gone = Object.keys(want).map(Number).filter(function (k) { return !got[k]; });
+    }
+    out[n] = p;
+  });
+  return { tabs: out, sig: c.sig };
+}
 
 /** A comma-separated list of job levels from Settings, lower-cased. 'None' = empty list. */
 function locations_() { return String(S_('Locations') || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean); }
@@ -370,15 +557,16 @@ function norm_(h, v) {
   return v;
 }
 
-function dirty_(name) { FAST = false; tabDrop_(name); delete MEMO['t:' + name]; delete MEMO.people; delete MEMO.settings; delete MEMO.holidays; delete MEMO.holidaysOff; delete MEMO.roster; delete MEMO.curr; delete MEMO.currA; delete MEMO.pbest; }
+function dirty_(name) { FAST = false; BUMP[name] = 1; tabDrop_(name); delete MEMO['t:' + name]; delete MEMO.people; delete MEMO.settings; delete MEMO.holidays; delete MEMO.holidaysOff; delete MEMO.roster; delete MEMO.curr; delete MEMO.currA; delete MEMO.pbest; }
 
 function toRow_(t, o) { return t.headers.map(function (h) { return h && o[h] !== undefined && o[h] !== null ? o[h] : ''; }); }
 
 function append_(name, objs) {
   if (!objs.length) return;
   var t = tbl_(name);
-  var data = objs.map(function (o) { return toRow_(t, o); });
-  t.sh.getRange(t.sh.getLastRow() + 1, 1, data.length, t.headers.length).setValues(data);
+  var data = objs.map(function (o) { return toRow_(t, o); }), at = t.sh.getLastRow() + 1;
+  t.sh.getRange(at, 1, data.length, t.headers.length).setValues(data);
+  for (var i = 0; i < data.length; i++) touch_(name, at + i);
   dirty_(name);
 }
 
@@ -398,6 +586,7 @@ function update_(name, row, changes) {
     if (c < 0) fail_('Column “' + k + '” is missing from ' + name + '. Run setup.');
     t.sh.getRange(row._row, c + 1).setValue(changes[k]);
   });
+  touch_(name, row._row);
   dirty_(name);
 }
 
@@ -415,6 +604,7 @@ function rewrite_(name, keep, add) {
   var oldBody = t.sh.getLastRow() - 1;
   if (all.length) t.sh.getRange(2, 1, all.length, width).setValues(all);
   if (oldBody > all.length) t.sh.getRange(all.length + 2, 1, oldBody - all.length, width).clearContent();
+  touch_(name);
   dirty_(name);
 }
 
@@ -468,7 +658,15 @@ function num_(v, d) {
   var n = typeof v === 'number' ? v : parseFloat(String(v).replace(/[,₱\s]/g, ''));
   return isNaN(n) ? d : n;
 }
-function id_(prefix) { return prefix + '-' + Utilities.formatDate(new Date(), TZ, 'yyMMdd') + '-' + Math.random().toString(36).slice(2, 6).toUpperCase(); }
+// The browser shows a save before Google confirms it, so it makes the new record IDs and sends them along; the same code then uses the same IDs here.
+var ID_Q = [];
+function usedIds_() { return memo_('usedIds', function () { var m = {}; ['LeaveRequests', 'Evaluations', 'PeerReviews', 'PayrollRuns', 'TrainingPlan', 'Tasks', 'DocRecords', 'Openings', 'Candidates', 'Incidents', 'Roster', 'ProductModules', 'ProductTraining', 'Merchandisers', 'EvalPeriods']
+  .forEach(function (n) { try { rows_(n).forEach(function (r) { var k = r[SCHEMA[n][0]]; if (k) m[k] = 1; }); } catch (x) { } }); return m; }); }
+function id_(prefix) {
+  var x = ID_Q.length ? ID_Q.shift() : '';
+  if (typeof x === 'string' && x.indexOf(prefix + '-') === 0 && /^[A-Z0-9]+-\d{6}-[A-Z0-9]{4}$/.test(x) && !usedIds_()[x]) return x;
+  return prefix + '-' + Utilities.formatDate(new Date(), TZ, 'yyMMdd') + '-' + Math.random().toString(36).slice(2, 6).toUpperCase();
+}
 function groupBy_(arr, k) { var m = {}; arr.forEach(function (r) { (m[r[k]] = m[r[k]] || []).push(r); }); return m; }
 function sum_(arr, f) { return arr.reduce(function (s, x) { return s + (f ? f(x) : x); }, 0); }
 function clean_(r) { var o = {}; Object.keys(r).forEach(function (k) { if (k.charAt(0) !== '_') o[k] = r[k]; }); return o; }
@@ -594,7 +792,7 @@ function summary_(e, withPay) {
 function target_(req, user, minRole, supOk) {
   if (!req.empId || String(req.empId).toUpperCase() === user.empId.toUpperCase()) return user.empId;
   if (ROLE_RANK[user.role] < ROLE_RANK[minRole || 'HR']) {
-    var id = emp_(req.empId).EmpID;
+    var id; try { id = emp_(req.empId).EmpID; } catch (x) { fail_('You don’t have access to that.'); }
     if (supOk && downline_(user.empId)[id]) return id; // supervisors can read (never change) people below them
     fail_('You don’t have access to that.');
   }
@@ -656,7 +854,9 @@ function login_(req) {
   var token = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
   var ttl = Math.min(21600, Math.max(900, Math.round(SN_('SessionHours') * 3600)));
   cache.put('S:' + token, JSON.stringify({ empId: e.EmpID }), ttl);
-  return { token: token, user: userInfo_(e), mustChangePassword: role_(e) !== 'Admin' && yes_(e.MustChangePassword) };
+  var out = { token: token, user: userInfo_(e), mustChangePassword: role_(e) !== 'Admin' && yes_(e.MustChangePassword) };
+  if (req.withData) out.sync = sync_({}, { empId: e.EmpID, role: role_(e), name: name_(e), token: token }); // the first page needs no second trip
+  return out;
 }
 
 function logout_(req) { CacheService.getScriptCache().remove('S:' + req.token); return true; }
@@ -780,7 +980,8 @@ function holidaysFor_(y) {
   });
   return out;
 }
-function addNextYearHolidays() {
+function addNextYearHolidays() { try { return addNextYearHolidays__.apply(this, arguments); } finally { bumpAll_(); } }
+function addNextYearHolidays__() {
   var y = +today_().slice(0, 4) + 1, have = rows_('Holidays').some(function (h) { return isIso_(h.Date) && +h.Date.slice(0, 4) === y; });
   var ui; try { ui = SpreadsheetApp.getUi(); } catch (x) {}
   if (have) { if (ui) ui.alert(y + ' holidays are already in the Holidays tab.'); return 0; }
@@ -853,13 +1054,15 @@ function balances_(e, asOf) {
   var first = Math.max(e.HireDate ? +e.HireDate.slice(0, 4) : cur, goLive ? +goLive.slice(0, 4) : 0);
   adjs.forEach(function (a) { first = Math.min(first, +a.Date.slice(0, 4)); });
   first = Math.min(first, cur);
-  var sex = String(e.Sex || '').trim().toUpperCase().charAt(0);
+  var sex = String(e.Sex || '').trim().toUpperCase().charAt(0), ye = {};
+  yeRows_().forEach(function (r) { if (r.EmpID === e.EmpID) ye[String(r.Year) + '|' + r.LeaveCode] = r; });
   return leaveTypes_().filter(function (t) { return !t.ForSex || t.ForSex === sex; }).map(function (t) { // sex-specific leave only for that sex; hidden until Sex is set
     var elig = eligibleDate_(t, e), bal = 0, last = null;
     var accrueFrom = elig && goLive && elig < goLive ? goLive : elig;
     var mine = reqs.filter(function (r) { return r.LeaveCode === t.Code; });
     for (var y = first; y <= cur; y++) {
-      var opening = y === first ? 0 : (t.Carry === null ? bal : Math.min(bal, t.Carry));
+      var prev = ye[(y - 1) + '|' + t.Code]; // a year-end decision overrides the CarryoverMax rule
+      var opening = y === first ? 0 : prev ? num_(prev.CarryOver, 0) : (t.Carry === null ? bal : Math.max(0, Math.min(bal, t.Carry)));
       var earned = earned_(t, accrueFrom, y, y === cur ? asOf : y + '-12-31');
       var adj = sum_(adjs.filter(function (a) { return a.LeaveCode === t.Code && +a.Date.slice(0, 4) === y; }), function (a) { return num_(a.Days, 0); });
       var used = sum_(mine.filter(function (r) { return r.Status === 'Approved' && +String(r.StartDate).slice(0, 4) === y; }), function (r) { return num_(r.Days, 0); });
@@ -877,16 +1080,161 @@ function balances_(e, asOf) {
   });
 }
 
+/** Year-end decisions (LeaveYearEnd tab). Read safely so balances still work before setup adds the tab. */
+function yeRows_() { try { return rows_('LeaveYearEnd'); } catch (x) { return []; } }
+function yeTypes_() { return leaveTypes_().filter(function (t) { return t.Paid && t.RequiresBalance && t.Accrual !== null; }); }
+function paidPeriod_(d) {
+  return rows_('PayrollRuns').some(function (r) { return r.Status === 'Final' && r.Type !== '13th Month' && r.PeriodStart <= d && d <= r.PeriodEnd; });
+}
+var YE_TAG = 'Leave conversion ';
+/** Managers decide, per person and leave type, how many unused days carry into next year and how many are paid out. The rest is forfeited. */
+function yearEnd_(req) {
+  var y = +req.year || +today_().slice(0, 4), end = y + '-12-31', types = yeTypes_(), payDays = num_(S_('YearEndPayoutDays'), 5);
+  var saved = {}; yeRows_().filter(function (r) { return +r.Year === y; }).forEach(function (r) { saved[r.EmpID + '|' + r.LeaveCode] = r; });
+  var payDate = '';
+  var people = people_().filter(function (e) { return !e._agency && isActive_(e, end); }).map(function (e) {
+    var bals = balances_(e, end), c = compAsOf_(e, end), h = e._hist[e._hist.length - 1] || {}, rows = {}, any = false;
+    types.forEach(function (t) {
+      var b = bals.filter(function (x) { return x.Code === t.Code; })[0];
+      if (!b || !b.EligibleOn || b.EligibleOn > end) return;
+      var bal = b.Balance, s = saved[e.EmpID + '|' + t.Code], out = s ? num_(s.PayOut, 0) : 0;
+      if (s && s.PayDate && !payDate) payDate = s.PayDate;
+      // Default: pay out up to YearEndPayoutDays (5); the rest carries over.
+      if (!s) out = r2_(Math.max(0, Math.min(bal, payDays))); // borrowed days (below zero) carry as they are
+      rows[t.Code] = { Balance: r2_(bal), CarryOver: s ? num_(s.CarryOver, 0) : r2_(bal - out), PayOut: out,
+        Saved: !!s, PayDate: s ? s.PayDate || '' : '', Locked: !!(s && out > 0 && isIso_(s.PayDate) && paidPeriod_(s.PayDate)) };
+      any = true;
+    });
+    if (!any) return null;
+    return { EmpID: e.EmpID, Name: name_(e), Position: h.Position || '', Department: h.Department || '', Daily: c && num_(c.BasicRate, 0) > 0 ? r2_(dailyRate_(c)) : null, rows: rows };
+  }).filter(Boolean).sort(function (a, b) { return a.Name.localeCompare(b.Name); });
+  return { year: y, payDays: payDays, types: types.map(function (t) { return { Code: t.Code, Name: t.Name, Carry: t.Carry }; }), people: people,
+    payDate: payDate || y + '-12-30', decided: Object.keys(saved).length, taxFreeVL: 10 };
+}
+
+function saveYearEnd_(req, user) {
+  var y = +req.year, payDate = String(req.payDate || '');
+  if (!(y > 2000)) fail_('Pick a year.');
+  var cur = yearEnd_({ year: y }), idx = {};
+  cur.people.forEach(function (p) { idx[p.EmpID] = p; });
+  var input = (req.rows || []), out = [], adds = [], touched = {}, tagOf = function (code) { return YE_TAG + y + ' · ' + code; };
+  var payingNew = input.some(function (x) { var p = idx[x.EmpID], r = p && p.rows[x.LeaveCode]; return r && !r.Locked && num_(x.PayOut, 0) > 0; });
+  if (payingNew) {
+    if (!isIso_(payDate)) fail_('Pick the payroll date the payouts go out with.');
+    if (paidPeriod_(payDate)) fail_('The payroll covering ' + payDate + ' is already finalized. Pick a later cutoff.');
+  }
+  input.forEach(function (x) {
+    var p = idx[x.EmpID], r = p && p.rows[x.LeaveCode];
+    if (!r) fail_('No ' + x.LeaveCode + ' balance for ' + x.EmpID + ' in ' + y + '.');
+    var carry = r2_(num_(x.CarryOver, 0)), pay = r2_(num_(x.PayOut, 0));
+    if (pay < 0 || (carry < 0 && !(r.Balance < 0 && carry === r.Balance && pay === 0))) fail_(p.Name + ': days can’t be negative' + (r.Balance < 0 ? ' (borrowed days carry as they are: ' + r.Balance + ')' : '') + '.');
+    if (carry + pay > r.Balance + 0.005) fail_(p.Name + ': ' + x.LeaveCode + ' carry-over and payout add up to ' + r2_(carry + pay) + ', but only ' + r.Balance + ' days are left.');
+    if (r.Locked && pay !== r.PayOut) fail_(p.Name + ': the ' + x.LeaveCode + ' payout was already paid in a finalized payroll, so it can’t change.');
+    if (pay > 0 && !r.Locked && p.Daily === null) fail_(p.Name + ' has no pay rate on file, so the payout can’t be computed.');
+    var when = pay > 0 ? (r.Locked ? r.PayDate : payDate) : '';
+    touched[p.EmpID + '|' + x.LeaveCode] = 1;
+    out.push({ Year: y, EmpID: p.EmpID, LeaveCode: x.LeaveCode, Balance: r.Balance, CarryOver: carry, PayOut: pay, Forfeit: r2_(r.Balance - carry - pay),
+      PayDate: when, Amount: pay > 0 && p.Daily !== null ? r2_(pay * p.Daily) : '', DecidedBy: user.empId, DecidedAt: now_() });
+    if (r.Locked) return;
+    if (pay > 0) {
+      // Monetized unused vacation leave up to 10 days a year is tax-exempt (RR 11-2018); everything else is taxable.
+      var free = x.LeaveCode === 'VL' ? Math.min(pay, cur.taxFreeVL) : 0, taxed = r2_(pay - free);
+      if (free > 0) adds.push({ EmpID: p.EmpID, Kind: 'Earning', Taxable: 'N', Amount: r2_(free * p.Daily), Description: tagOf(x.LeaveCode) + ' (' + free + ' days, tax-exempt)', From: when, To: '', EnteredBy: user.empId });
+      if (taxed > 0) adds.push({ EmpID: p.EmpID, Kind: 'Earning', Taxable: 'Y', Amount: r2_(taxed * p.Daily), Description: tagOf(x.LeaveCode) + ' (' + taxed + ' days)', From: when, To: '', EnteredBy: user.empId });
+    }
+  });
+  if (!out.length) return { saved: 0 };
+  rewrite_('LeaveYearEnd', function (r) { return !(+r.Year === y && touched[r.EmpID + '|' + r.LeaveCode]); }, out);
+  var unlocked = {}; input.forEach(function (x) { var r = idx[x.EmpID].rows[x.LeaveCode]; if (!r.Locked) unlocked[x.EmpID + '|' + tagOf(x.LeaveCode)] = 1; });
+  rewrite_('PayAdjustments', function (a) {
+    var d = String(a.Description || ''), k = d.indexOf(YE_TAG + y + ' · ') === 0 ? a.EmpID + '|' + d.split(' (')[0] : '';
+    return !(k && unlocked[k]);
+  }, adds);
+  return { saved: out.length, paidOut: adds.length, amount: r2_(adds.reduce(function (a, b) { return a + b.Amount; }, 0)) };
+}
+
 function leave_(req, user) {
   var id = target_(req, user, 'HR', true), e = emp_(id), t = today_();
   var types = leaveNames_();
   var requests = rows_('LeaveRequests').filter(function (r) { return r.EmpID === id; }).map(function (r) {
-    var o = clean_(r); o.TypeName = types[r.LeaveCode] || r.LeaveCode; return o;
+    var o = clean_(r); o.TypeName = types[r.LeaveCode] || r.LeaveCode; o.CertNeeded = certNeeded_(r, t); delete o.MedCertFile; o.HasCert = !!r.MedCertFile; return o;
   }).sort(function (a, b) { return a.StartDate < b.StartDate ? 1 : -1; });
   var hol = holidays_();
   var upcoming = Object.keys(hol).filter(function (d) { return d >= t; }).sort().slice(0, 6)
     .map(function (d) { return { Date: d, Name: hol[d].Name, Type: hol[d].Type }; });
-  return { balances: balances_(e, t), requests: requests, holidays: upcoming, workDays: e.WorkDays || S_('WorkDays') };
+  return { balances: balances_(e, t), requests: requests, holidays: upcoming, workDays: e.WorkDays || S_('WorkDays'), absences: absencesOf_(id),
+    rules: { vlNotice: num_(S_('VLNoticeDays'), 0), borrow: num_(S_('LeaveBorrowDays'), 0), certTypes: certTypes_() } };
+}
+
+/* Absences and undertime logged by HR or the supervisor (until attendance comes from the fingerprint machine).
+   Every entry is deducted from pay in the cutoff its date falls in. */
+function absRows_() { try { return rows_('Absences').filter(function (a) { return a.AbsID && a.EmpID && isIso_(a.Date); }); } catch (x) { return []; } }
+function absencesOf_(id) {
+  var since = addDays_(today_(), -120);
+  return absRows_().filter(function (a) { return a.EmpID === id && a.Date >= since; }).map(function (a) { var o = clean_(a); o.Paid = paidPeriod_(a.Date); return o; })
+    .sort(function (a, b) { return a.Date < b.Date ? 1 : -1; });
+}
+function canLogAbsence_(user, e) { return ROLE_RANK[user.role] >= ROLE_RANK.HR || (e.SupervisorID === user.empId && e.EmpID !== user.empId); }
+function logAbsence_(req, user) {
+  var e = emp_(req.empId);
+  if (e._agency) fail_('Agency merchandisers are paid by their agency.');
+  if (!canLogAbsence_(user, e)) fail_('Only HR or ' + name_(e) + '’s supervisor can log this.');
+  var date = String(req.date || ''), kind = req.kind === 'Undertime' ? 'Undertime' : 'Absent';
+  if (!isIso_(date)) fail_('Pick the date.');
+  if (date > today_()) fail_('The date can’t be in the future.');
+  if (paidPeriod_(date)) fail_('The payroll for ' + date + ' is already finalized.');
+  var mins = kind === 'Undertime' ? Math.round(num_(req.minutes, 0)) : '';
+  if (kind === 'Undertime' && !(mins > 0 && mins < 600)) fail_('Enter the minutes short, e.g. 45.');
+  if (kind === 'Absent' && absRows_().some(function (a) { return a.EmpID === e.EmpID && a.Date === date && a.Kind === 'Absent'; })) fail_(name_(e) + ' is already logged absent on ' + date + '.');
+  // A day can be leave or an absence, not both.
+  var lv = rows_('LeaveRequests').filter(function (r) { return r.EmpID === e.EmpID && (r.Status === 'Approved' || r.Status === 'Pending') && r.StartDate <= date && (r.EndDate || r.StartDate) >= date; })[0];
+  if (lv && (kind === 'Absent' || !yes_(lv.HalfDay))) fail_(name_(e) + ' has ' + (lv.Status === 'Pending' ? 'pending ' : '') + 'leave on ' + date + '. ' + (lv.Status === 'Pending' ? 'Decide the leave first.' : 'Cancel the leave first if they were absent instead.'));
+  var row = { AbsID: id_('AB'), EmpID: e.EmpID, Date: date, Kind: kind, Minutes: mins, Notes: String(req.notes || '').trim().slice(0, 300), EnteredBy: user.empId, EnteredAt: now_() };
+  append_('Absences', [row]);
+  return row;
+}
+function deleteAbsence_(req, user) {
+  var a = absRows_().filter(function (x) { return x.AbsID === req.absId; })[0];
+  if (!a) fail_('That entry is gone.');
+  if (!canLogAbsence_(user, emp_(a.EmpID))) fail_('Only HR or the supervisor can remove this.');
+  if (paidPeriod_(a.Date)) fail_('Already deducted in a finalized payroll.');
+  rewrite_('Absences', function (x) { return x.AbsID !== a.AbsID; }, []);
+  return true;
+}
+
+/* One set of checks for filing a leave and for changing a pending one. */
+function borrow_(bal) { return bal && bal.Accrual !== null ? num_(S_('LeaveBorrowDays'), 0) : 0; }
+function checkLeave_(e, req, user, selfFiled, exceptId) {
+  var code = String(req.code || ''), start = req.start, end = req.end || req.start, half = !!req.halfDay, t = today_();
+  var bal = balances_(e, t).filter(function (b) { return b.Code === code; })[0];
+  if (!bal) { var lt = leaveTypes_().filter(function (x) { return x.Code === code; })[0]; if (lt && lt.ForSex) fail_(lt.Name + (e.Sex ? ' doesn’t apply to this employee.' : ' needs the employee’s Sex on their profile first.')); }
+  if (!bal) fail_('Unknown leave type.');
+  if (!isIso_(start) || !isIso_(end)) fail_('Pick valid dates.');
+  if (start > end) fail_('End date is before start date.');
+  if (!String(req.reason || '').trim()) fail_('Add a short reason.');
+  if (half && req.halfDayPart && ['AM', 'PM'].indexOf(req.halfDayPart) < 0) fail_('Pick morning or afternoon.');
+  if (half && !req.halfDayPart) fail_('Pick which half: morning or afternoon.');
+  // Vacation Leave needs notice when the employee files it; HR or a supervisor logging it on their behalf can enter any date.
+  var notice = num_(S_('VLNoticeDays'), 0);
+  if (selfFiled && code === 'VL' && notice > 0 && start < addDays_(t, notice)) fail_('Vacation Leave is filed at least ' + notice + ' days ahead. The earliest you can start is ' + addDays_(t, notice) + '. For a sudden need, ask HR or your supervisor.');
+  if (code === 'BL' && bmd_(e) && (start.slice(5, 7) !== bmd_(e).slice(0, 2) || end.slice(5, 7) !== bmd_(e).slice(0, 2)))
+    fail_('Birthday Leave is taken in your birthday month (' + ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][+bmd_(e).slice(0, 2) - 1] + ').');
+  var logged = absRows_().filter(function (a) { return a.EmpID === e.EmpID && a.Date >= start && a.Date <= end && (a.Kind === 'Absent' || !half); })[0];
+  if (logged) fail_(e.EmpID === user.empId ? 'You’re logged ' + (logged.Kind === 'Absent' ? 'absent' : 'with undertime') + ' on ' + logged.Date + '. Ask HR or your supervisor to remove it if it should be leave.'
+    : name_(e) + ' is logged ' + (logged.Kind === 'Absent' ? 'absent' : 'with undertime') + ' on ' + logged.Date + '. Remove that entry first if it should be leave instead.');
+  var days = leaveDays_(e, start, end, half);
+  if (!days) fail_('No working days in that range (rest days and holidays don’t count).');
+  var clash = rows_('LeaveRequests').filter(function (r) {
+    return r.EmpID === e.EmpID && r.ReqID !== exceptId && (r.Status === 'Pending' || r.Status === 'Approved') && r.StartDate <= end && r.EndDate >= start;
+  })[0];
+  if (clash) fail_('Overlaps ' + (e.EmpID === user.empId ? 'your ' : name_(e) + '’s ') + clash.Status.toLowerCase() + ' leave on ' + clash.StartDate + '.');
+  if (bal.RequiresBalance) {
+    if (!bal.Eligible) fail_(bal.Name + ' becomes available ' + (bal.EligibleOn ? 'on ' + bal.EligibleOn : 'after regularization') + '.');
+    var mine = exceptId ? rows_('LeaveRequests').filter(function (r) { return r.ReqID === exceptId && r.Status === 'Pending'; })[0] : null;
+    var avail = r2_(bal.Available + (mine && mine.LeaveCode === code ? num_(mine.Days, 0) : 0)), can = r2_(avail + borrow_(bal));
+    if (days > can) fail_('Not enough ' + bal.Name + '. Available: ' + avail + ' day(s)' + (borrow_(bal) ? ' (plus ' + borrow_(bal) + ' you can borrow)' : '') + ', requested: ' + days + '.');
+  }
+  return { code: code, start: start, end: end, half: half, days: days, bal: bal, part: half ? req.halfDayPart : '' };
 }
 
 function fileLeave_(req, user) {
@@ -898,33 +1246,94 @@ function fileLeave_(req, user) {
   } else id = target_(req, user, 'HR');
   var e = emp_(id);
   if (!byLead && id === user.empId && noLogin_(e)) fail_(NO_LOGIN_MSG);
-  var code = String(req.code || ''), start = req.start, end = req.end || req.start, half = !!req.halfDay;
-  var bal = balances_(e, today_()).filter(function (b) { return b.Code === code; })[0];
-  if (!bal) { var lt = leaveTypes_().filter(function (x) { return x.Code === code; })[0]; if (lt && lt.ForSex) fail_(lt.Name + (e.Sex ? ' doesn’t apply to this employee.' : ' needs the employee’s Sex on their profile first.')); }
-  if (!bal) fail_('Unknown leave type.');
-  if (!isIso_(start) || !isIso_(end)) fail_('Pick valid dates.');
-  if (start > end) fail_('End date is before start date.');
-  if (!String(req.reason || '').trim()) fail_('Add a short reason.');
-  if (code === 'BL' && bmd_(e) && (start.slice(5, 7) !== bmd_(e).slice(0, 2) || end.slice(5, 7) !== bmd_(e).slice(0, 2)))
-    fail_('Birthday Leave is taken in your birthday month (' + ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][+bmd_(e).slice(0, 2) - 1] + ').');
-  var days = leaveDays_(e, start, end, half);
-  if (!days) fail_('No working days in that range (rest days and holidays don’t count).');
-  var clash = rows_('LeaveRequests').filter(function (r) {
-    return r.EmpID === id && (r.Status === 'Pending' || r.Status === 'Approved') && r.StartDate <= end && r.EndDate >= start;
-  })[0];
-  if (clash) fail_('Overlaps your ' + clash.Status.toLowerCase() + ' leave on ' + clash.StartDate + '.');
-  if (bal.RequiresBalance) {
-    if (!bal.Eligible) fail_(bal.Name + ' becomes available ' + (bal.EligibleOn ? 'on ' + bal.EligibleOn : 'after regularization') + '.');
-    if (days > bal.Available) fail_('Not enough ' + bal.Name + '. Available: ' + bal.Available + ' day(s), requested: ' + days + '.');
-  }
-  var row = { ReqID: id_('LV'), EmpID: id, LeaveCode: code, StartDate: start, EndDate: end, HalfDay: half ? 'Y' : 'N',
+  var c = checkLeave_(e, req, user, id === user.empId, ''), code = c.code, start = c.start, end = c.end, half = c.half, days = c.days, bal = c.bal;
+  var row = { ReqID: id_('LV'), EmpID: id, LeaveCode: code, StartDate: start, EndDate: end, HalfDay: half ? 'Y' : 'N', HalfDayPart: c.part,
     Days: days, Reason: String(req.reason).trim().slice(0, 500), Status: 'Pending', FiledAt: now_() };
   if (id !== user.empId) byLead = true; // HR or the coordinator logging it for someone: it's already their decision
   if (byLead) { row.Status = 'Approved'; row.DecidedBy = user.empId; row.DecidedAt = now_(); row.DecisionNote = 'Logged and approved by ' + user.name; }
   append_('LeaveRequests', [row]);
-  if (byLead) return row;
-  if (e.SupervisorID) { try { var sup = emp_(e.SupervisorID); notify_(sup, name_(e) + ' filed a leave', name_(e) + ' filed <b>' + row.Days + ' day/s</b> of ' + bal.Name + ' for ' + start + (end !== start ? ' to ' + end : '') + '.<br>Reason: ' + row.Reason.replace(/</g, '&lt;') + '<br><br>Approve or reject it in People Hub → My team.'); } catch (x) {} }
+  if (byLead) { var w = finalWarn_(row); if (w) row.warning = w; return row; }
+  var msg = name_(e) + ' filed <b>' + row.Days + ' day/s</b> of ' + bal.Name + ' for ' + start + (end !== start ? ' to ' + end : '') + '.<br>Reason: ' + row.Reason.replace(/</g, '&lt;');
+  var told = {};
+  if (e.SupervisorID) { try { var sup = emp_(e.SupervisorID); told[sup.EmpID] = 1; notify_(sup, name_(e) + ' filed a leave', msg + '<br><br>Approve or reject it in People Hub → My team.'); } catch (x) {} }
+  // A Manager's or Admin's leave also goes to the other Managers and Admins, who are the ones allowed to decide it.
+  if (ROLE_RANK[role_(e)] >= ROLE_RANK.Manager) seniorsBut_(e.EmpID).forEach(function (p) { if (!told[p.EmpID]) try { notify_(p, name_(e) + ' filed a leave', msg + '<br><br>Approve or reject it in People Hub → Leave → Approvals.'); } catch (x) {} });
   return row;
+}
+/** The employee changes their own pending request (dates, type, half day, reason). Same checks as filing. */
+function editLeave_(req, user) {
+  var r = rows_('LeaveRequests').filter(function (x) { return x.ReqID === req.reqId; })[0];
+  if (!r) fail_('Request not found.');
+  if (r.EmpID !== user.empId) fail_('You can only change your own requests.');
+  if (r.Status !== 'Pending') fail_('Only a pending request can be changed. It’s already ' + String(r.Status).toLowerCase() + '.');
+  var c = checkLeave_(emp_(r.EmpID), req, user, true, r.ReqID);
+  update_('LeaveRequests', r, { LeaveCode: c.code, StartDate: c.start, EndDate: c.end, HalfDay: c.half ? 'Y' : 'N', HalfDayPart: c.part, Days: c.days, Reason: String(req.reason).trim().slice(0, 500), FiledAt: now_() });
+  return { ReqID: r.ReqID, Days: c.days };
+}
+/** Unpaid leave on dates already in a finalized payroll isn't deducted by the system: say so. */
+function finalWarn_(r) {
+  var t = leaveTypes_().filter(function (x) { return x.Code === r.LeaveCode; })[0];
+  if (!t || t.Paid) return '';
+  var paid = dayList_(r.StartDate, r.EndDate || r.StartDate).filter(paidPeriod_);
+  return paid.length ? 'Payroll for ' + paid[0] + (paid.length > 1 ? ' to ' + paid[paid.length - 1] : '') + ' is already final, so these unpaid days weren’t deducted. Add the deduction as a PayAdjustment in the next cutoff.' : '';
+}
+/** Back early: end an approved leave sooner. The unused days go back to the balance. */
+function shortenLeave_(req, user) {
+  var r = rows_('LeaveRequests').filter(function (x) { return x.ReqID === req.reqId; })[0];
+  if (!r) fail_('Request not found.');
+  var e = emp_(r.EmpID);
+  if (!canDecideLeave_(user, e)) fail_('Only HR or ' + name_(e) + '’s supervisor can change approved leave.');
+  if (r.Status !== 'Approved') fail_('Only approved leave can be shortened.');
+  var end = String(req.end || '');
+  if (!isIso_(end) || end < r.StartDate || end >= (r.EndDate || r.StartDate)) fail_('Pick a last day between ' + r.StartDate + ' and the day before ' + (r.EndDate || r.StartDate) + '.');
+  var days = leaveDays_(e, r.StartDate, end, false);
+  if (!days) fail_('There are no working days up to ' + end + '. Cancel the leave instead.');
+  var was = r.EndDate, paid = dayList_(addDays_(end, 1), was).filter(paidPeriod_);
+  update_('LeaveRequests', r, { EndDate: end, Days: days, DecisionNote: (r.DecisionNote ? r.DecisionNote + ' ' : '') + 'Back early: shortened from ' + was + ' to ' + end + ' by ' + user.name + '.' });
+  var t = leaveTypes_().filter(function (x) { return x.Code === r.LeaveCode; })[0];
+  return { Days: days, warning: paid.length && t && !t.Paid ? 'Payroll for ' + paid[0] + ' onward is already final; those unpaid days were deducted there. Refund them as a PayAdjustment.' : '' };
+}
+
+/* Medical certificates for Sick Leave: uploaded by the employee once they're back; HR can mark one received on paper or waived. */
+function certTypes_() { return String(S_('MedCertTypes') || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean); }
+function certNeeded_(r, t) { return r.Status === 'Approved' && certTypes_().indexOf(r.LeaveCode) >= 0 && (r.EndDate || r.StartDate) < (t || today_()) && ['Uploaded', 'Received', 'Waived'].indexOf(r.MedCert) < 0; }
+function certFolder_() {
+  var id = S_('MedCertFolderId');
+  if (id) try { return DriveApp.getFolderById(id); } catch (x) { }
+  var parent = DriveApp.getFileById(SpreadsheetApp.getActive().getId()).getParents(), f = (parent.hasNext() ? parent.next() : DriveApp.getRootFolder()).createFolder('People Hub – Medical certificates');
+  setSetting_('MedCertFolderId', f.getId());
+  return f;
+}
+function uploadMedCert_(req, user) {
+  var r = rows_('LeaveRequests').filter(function (x) { return x.ReqID === req.reqId; })[0];
+  if (!r) fail_('Request not found.');
+  if (r.EmpID !== user.empId && ROLE_RANK[user.role] < ROLE_RANK.HR) fail_('Only the employee or HR can upload this.');
+  if (certTypes_().indexOf(r.LeaveCode) < 0 || r.Status !== 'Approved') fail_('This leave doesn’t need a medical certificate.');
+  var data = String(req.data || ''), mime = String(req.mime || '');
+  if (!data) fail_('Pick a photo or PDF of the certificate.');
+  if (!/^image\/|^application\/pdf$/.test(mime)) fail_('Upload a photo or a PDF.');
+  if (data.length > 11 * 1024 * 1024) fail_('That file is over 8 MB. Take a smaller photo or a PDF.');
+  var name = r.EmpID + ' ' + r.StartDate + ' medical certificate' + (/pdf/.test(mime) ? '.pdf' : /png/.test(mime) ? '.png' : '.jpg');
+  var file = certFolder_().createFile(Utilities.newBlob(Utilities.base64Decode(data), mime, name));
+  update_('LeaveRequests', r, { MedCert: 'Uploaded', MedCertFile: file.getId() });
+  return { MedCert: 'Uploaded' };
+}
+function setMedCert_(req, user) {
+  var r = rows_('LeaveRequests').filter(function (x) { return x.ReqID === req.reqId; })[0];
+  if (!r) fail_('Request not found.');
+  if (ROLE_RANK[user.role] < ROLE_RANK.HR) fail_('Only HR can do that.');
+  var st = req.status === 'Waived' ? 'Waived' : req.status === 'Received' ? 'Received' : '';
+  if (!st) fail_('Bad status.');
+  update_('LeaveRequests', r, { MedCert: st });
+  return { MedCert: st };
+}
+function medCert_(req, user) {
+  var r = rows_('LeaveRequests').filter(function (x) { return x.ReqID === req.reqId; })[0];
+  if (!r || !r.MedCertFile) fail_('No certificate uploaded.');
+  var e = emp_(r.EmpID);
+  if (r.EmpID !== user.empId && ROLE_RANK[user.role] < ROLE_RANK.HR && e.SupervisorID !== user.empId) fail_('You don’t have access to that.');
+  var f = DriveApp.getFileById(r.MedCertFile), b = f.getBlob();
+  return { name: f.getName(), mime: b.getContentType(), data: Utilities.base64Encode(b.getBytes()) };
 }
 
 function cancelLeave_(req, user) {
@@ -936,12 +1345,67 @@ function cancelLeave_(req, user) {
   return true;
 }
 
+/* Who decides leave: the person's supervisor, or HR (Associates and up). A Manager's or Admin's leave needs another
+   Manager or Admin. Nobody decides their own, unless they're a Manager or Admin and no one else could; then it's marked self-approved. */
+function seniorsBut_(id) { var t = today_(); return people_().filter(function (p) { return !p._agency && p.EmpID !== id && isActive_(p, t) && p.PortalRole !== 'Disabled' && ROLE_RANK[role_(p)] >= ROLE_RANK.Manager; }); }
+function canDecideLeave_(user, e) {
+  if (e.EmpID === user.empId) return ROLE_RANK[user.role] >= ROLE_RANK.Manager && !seniorsBut_(e.EmpID).length ? 'self' : false;
+  if (e.SupervisorID === user.empId) return true;
+  return ROLE_RANK[user.role] >= (ROLE_RANK[role_(e)] >= ROLE_RANK.Manager ? ROLE_RANK.Manager : ROLE_RANK.HR);
+}
+function decidable_(user) {
+  return memo_('decide:' + user.empId, function () { var m = {}; people_().forEach(function (p) { if (canDecideLeave_(user, p)) m[p.EmpID] = 1; }); return m; });
+}
+/** Who else on the same team (same supervisor or department) is on leave, approved or pending, during this request. */
+function alsoOff_(e, r) {
+  var dept = (summary_(e, false) || {}).Department, team = {}, t = today_();
+  people_().forEach(function (p) { if (p.EmpID === e.EmpID || !isActive_(p, t)) return; var d2 = (summary_(p, false) || {}).Department;
+    if ((e.SupervisorID && p.SupervisorID === e.SupervisorID) || p.EmpID === e.SupervisorID || (dept && d2 === dept)) team[p.EmpID] = name_(p); });
+  var end = r.EndDate || r.StartDate;
+  return rows_('LeaveRequests').filter(function (x) { return team[x.EmpID] && (x.Status === 'Approved' || x.Status === 'Pending') && x.StartDate <= end && (x.EndDate || x.StartDate) >= r.StartDate; })
+    .map(function (x) { return { Name: team[x.EmpID], StartDate: x.StartDate, EndDate: x.EndDate || x.StartDate, Status: x.Status }; })
+    .sort(function (a, b) { return a.StartDate < b.StartDate ? -1 : 1; });
+}
+/** The working days in a request, for approving some of them. */
+function workDates_(e, s, en) { var wd = workdays_(e), hol = holidays_(); return dayList_(s, en || s).filter(function (d) { return wd[dow_(d)] && !hol[d]; }); }
+function requestDates_(req, user) {
+  var r = rows_('LeaveRequests').filter(function (x) { return x.ReqID === req.reqId; })[0];
+  if (!r) fail_('Request not found.');
+  var e = emp_(r.EmpID);
+  if (!canDecideLeave_(user, e)) fail_('You don’t have access to that.');
+  return { dates: yes_(r.HalfDay) ? [r.StartDate] : workDates_(e, r.StartDate, r.EndDate), halfDay: yes_(r.HalfDay), alsoOff: alsoOff_(e, r), warning: finalWarn_(r) };
+}
+/** Approve only the ticked days. The request is split: each unbroken run of days becomes its own row, approved or rejected. */
+function approveSome_(r, e, req, user) {
+  var all = workDates_(e, r.StartDate, r.EndDate), pick = {}; req.days.forEach(function (x) { pick[x] = 1; });
+  var sel = all.filter(function (x) { return pick[x]; }), note = String(req.note || '').trim();
+  if (!sel.length) fail_('Tick at least one day, or reject the request.');
+  if (sel.length === all.length) return null; // every day ticked: a plain approval
+  if (!note) fail_('Add a note saying why the other days aren’t approved.');
+  var b = balances_(e, today_()).filter(function (x) { return x.Code === r.LeaveCode; })[0];
+  if (b && b.RequiresBalance && sel.length > r2_(b.Balance + borrow_(b))) fail_('Balance is only ' + b.Balance + ' day(s)' + (borrow_(b) ? ' (plus ' + borrow_(b) + ' they can borrow)' : '') + '. Approve fewer days, or add a LeaveAdjustment first.');
+  var runs = [];
+  all.forEach(function (x) { var on = !!pick[x], last = runs[runs.length - 1]; if (last && last.on === on) last.days.push(x); else runs.push({ on: on, days: [x] }); });
+  var at = now_(), rows = runs.map(function (u) {
+    return { StartDate: u.days[0], EndDate: u.days[u.days.length - 1], Days: u.days.length, Status: u.on ? 'Approved' : 'Rejected', DecidedBy: user.empId, DecidedAt: at,
+      DecisionNote: (u.on ? 'Approved ' + sel.length + ' of ' + all.length + ' days. ' : 'Not approved. ') + note };
+  });
+  update_('LeaveRequests', r, rows[0]);
+  append_('LeaveRequests', rows.slice(1).map(function (x) { return Object.assign({ ReqID: id_('LV'), EmpID: r.EmpID, LeaveCode: r.LeaveCode, HalfDay: 'N', Reason: r.Reason, FiledAt: r.FiledAt }, x); }));
+  var tn = {}; leaveTypes_().forEach(function (x) { tn[x.Code] = x.Name; });
+  var span = function (u) { return u.days[0] + (u.days.length > 1 ? ' to ' + u.days[u.days.length - 1] : ''); };
+  var mail = notify_(e, 'Your ' + (tn[r.LeaveCode] || 'leave') + ' was partly approved',
+    'Hi ' + e.FirstName + ',<br><br>' + user.name + ' approved <b>' + sel.length + ' of ' + all.length + ' days</b> of your ' + (tn[r.LeaveCode] || 'leave') + ' request.<br>Approved: ' +
+    runs.filter(function (u) { return u.on; }).map(span).join(', ') + '<br>Not approved: ' + runs.filter(function (u) { return !u.on; }).map(span).join(', ') + '<br>Note: ' + note.replace(/</g, '&lt;'));
+  return { emailed: mail, approved: sel.length, of: all.length, warning: finalWarn_({ LeaveCode: r.LeaveCode, StartDate: sel[0], EndDate: sel[sel.length - 1] }) };
+}
 function leaveQueue_(req, user) {
   var t = today_(), since = addDays_(t, -60), cache = {}, hr = isStaff_(user);
   var mine = {}; people_().forEach(function (p) { if (p.SupervisorID === user.empId) mine[p.EmpID] = 1; });
   if (!hr && !Object.keys(mine).length) fail_('You don’t have access to that.');
   var types = leaveNames_();
-  var out = rows_('LeaveRequests').filter(function (r) { return (hr || mine[r.EmpID]) && (r.Status === 'Pending' || (r.DecidedAt && r.DecidedAt.slice(0, 10) >= since)); })
+  var can = decidable_(user);
+  var out = rows_('LeaveRequests').filter(function (r) { return r.Status === 'Pending' ? !!can[r.EmpID] : (hr || mine[r.EmpID]) && r.DecidedAt && r.DecidedAt.slice(0, 10) >= since; })
     .map(function (r) {
       var o = clean_(r), e;
       try { e = emp_(r.EmpID); } catch (x) { o.Name = r.EmpID + ' (not found)'; return o; }
@@ -952,7 +1416,10 @@ function leaveQueue_(req, user) {
         var b = cache[r.EmpID].filter(function (x) { return x.Code === r.LeaveCode; })[0];
         o.Balance = b ? b.Balance : '';
         o.RequiresBalance = b ? b.RequiresBalance : false;
+        o.Borrow = b ? borrow_(b) : 0;
+        o.AlsoOff = alsoOff_(e, r);
       }
+      o.CertNeeded = certNeeded_(r, t); o.HasCert = !!r.MedCertFile; delete o.MedCertFile;
       return o;
     });
   return {
@@ -967,21 +1434,24 @@ function decideLeave_(req, user) {
   var d = req.decision;
   if (['Approved', 'Rejected', 'Cancelled'].indexOf(d) < 0) fail_('Bad decision.');
   if (d === 'Cancelled' ? ['Pending', 'Approved'].indexOf(r.Status) < 0 : r.Status !== 'Pending') fail_('This request is already ' + r.Status.toLowerCase() + '.');
-  if (r.EmpID === user.empId && user.role !== 'Admin') fail_('Someone else has to decide your own leave.');
-  var reqEmp = emp_(r.EmpID);
-  if (!isStaff_(user) && reqEmp.SupervisorID !== user.empId) fail_('Only HR or this person’s supervisor can decide this leave.');
+  var reqEmp = emp_(r.EmpID), can = canDecideLeave_(user, reqEmp);
+  if (!can) fail_(r.EmpID === user.empId ? 'Someone else has to decide your own leave.' : ROLE_RANK[role_(reqEmp)] >= ROLE_RANK.Manager && isStaff_(user)
+    ? 'A Manager’s or Admin’s leave is decided by another Manager or Admin.' : 'Only HR or this person’s supervisor can decide this leave.');
+  if (d === 'Approved' && Array.isArray(req.days) && !yes_(r.HalfDay)) { var part = approveSome_(r, reqEmp, req, user); if (part) return part; }
   if (d === 'Approved') {
     var b = balances_(emp_(r.EmpID), today_()).filter(function (x) { return x.Code === r.LeaveCode; })[0];
-    if (b && b.RequiresBalance && num_(r.Days, 0) > b.Balance) fail_('Balance is only ' + b.Balance + ' day(s). Reject it, or add a LeaveAdjustment first.');
+    if (b && b.RequiresBalance && num_(r.Days, 0) > r2_(b.Balance + borrow_(b))) fail_('Balance is only ' + b.Balance + ' day(s)' + (borrow_(b) ? ' (plus ' + borrow_(b) + ' they can borrow)' : '') + '. Approve some days, reject it, or add a LeaveAdjustment first.');
   }
   if (d === 'Rejected' && !String(req.note || '').trim()) fail_('Add a reason when rejecting.');
-  update_('LeaveRequests', r, { Status: d, DecidedBy: user.empId, DecidedAt: now_(), DecisionNote: String(req.note || '').trim() });
+  var note = String(req.note || '').trim();
+  if (can === 'self') note = 'Self-' + d.toLowerCase() + ': no other Manager or Admin to decide it.' + (note ? ' ' + note : '');
+  update_('LeaveRequests', r, { Status: d, DecidedBy: user.empId, DecidedAt: now_(), DecisionNote: note });
   var tn = {}; leaveTypes_().forEach(function (x) { tn[x.Code] = x.Name; });
   var span = r.StartDate + (r.EndDate && r.EndDate !== r.StartDate ? ' to ' + r.EndDate : '');
   var mail = notify_(reqEmp, 'Your ' + (tn[r.LeaveCode] || 'leave') + ' was ' + d.toLowerCase(),
     'Hi ' + reqEmp.FirstName + ',<br><br>Your ' + (tn[r.LeaveCode] || 'leave') + ' request for <b>' + span + '</b> (' + r.Days + ' day/s) was <b>' + d.toLowerCase() + '</b> by ' + user.name + '.' +
     (req.note ? '<br>Note: ' + String(req.note).replace(/</g, '&lt;') : ''));
-  return { emailed: mail };
+  return { emailed: mail, warning: d === 'Approved' ? finalWarn_(r) : '' };
 }
 
 // ===========================================================================
@@ -1127,6 +1597,8 @@ function slipRegular_(e, start, end, ctx) {
   var full = ws === start && we === end;
   var useA = useAtt_(), wd = workdays_(e), hol = ctx.hol, att = useA ? (ctx.att[e.EmpID] || {}) : {}, lv = leaveDates_(e, ws, we);
   var hasAtt = useA && Object.keys(att).some(function (d) { return d >= ws && d <= we; });
+  var logAbs = 0, logMins = 0; // logged by HR or the supervisor: deducted as entered
+  absRows_().forEach(function (x) { if (x.EmpID === e.EmpID && x.Date >= ws && x.Date <= we) { if (x.Kind === 'Undertime') logMins += num_(x.Minutes, 0); else logAbs++; } });
   var k = { sched: 0, schedFull: 0, worked: 0, paidLeave: 0, unpaid: 0, absent: 0, regWorked: 0, regOff: 0, specWorked: 0, restWorked: 0, late: 0, ut: 0, ot: 0 };
   dayList_(start, end).forEach(function (d) { if (wd[dow_(d)]) k.schedFull++; });
   dayList_(ws, we).forEach(function (d) {
@@ -1152,16 +1624,17 @@ function slipRegular_(e, start, end, ctx) {
   var basic, absence = 0, holidayPay;
   if (c.PayType === 'Daily') {
     basic = (k.worked + k.paidLeave) * daily;
+    absence = logAbs * daily;
     holidayPay = k.regOff * daily + k.regWorked * daily * (1 + RP) + k.specWorked * daily * (1 + SP);
     if (useA && !hasAtt) W.push('No attendance in period: daily pay is zero');
   } else {
     basic = full ? rate / 2 : daily * k.sched;
-    absence = (hasAtt ? k.absent : 0) * daily + k.unpaid * daily;
+    absence = (hasAtt ? k.absent : 0) * daily + k.unpaid * daily + logAbs * daily;
     holidayPay = k.regWorked * daily * RP + k.specWorked * daily * SP;
     if (useA && !hasAtt) W.push('No attendance in period: no absence or tardiness deductions applied');
     if (!full) W.push('Partial period (' + ws + ' to ' + we + '): basic prorated by scheduled days');
   }
-  var tardy = hasAtt ? (k.late + k.ut) * perMin : 0;
+  var tardy = (hasAtt ? (k.late + k.ut) * perMin : 0) + logMins * perMin;
   var otPay = k.ot * hourly * SN_('OTMultiplier');
   var restPay = k.restWorked * daily * (1 + RDP);
   var alw = num_(c.Allowance, 0);
@@ -1192,7 +1665,7 @@ function slipRegular_(e, start, end, ctx) {
   return {
     EmpID: e.EmpID, Name: name_(e), Position: c.Position, Department: c.Department, PayType: c.PayType || 'Monthly',
     Rate: rate, DailyRate: r2_(daily), DaysWorked: k.worked + k.regWorked + k.specWorked + k.restWorked, PaidLeaveDays: k.paidLeave,
-    AbsentDays: hasAtt ? k.absent + k.unpaid : k.unpaid, LateMins: k.late, UndertimeMins: k.ut, OTHours: k.ot,
+    AbsentDays: (hasAtt ? k.absent + k.unpaid : k.unpaid) + logAbs, LateMins: k.late, UndertimeMins: k.ut + logMins, OTHours: k.ot,
     BasicPay: r2_(basic), AbsenceDeduction: r2_(absence), TardinessDeduction: r2_(tardy), OvertimePay: r2_(otPay),
     HolidayPay: r2_(holidayPay), RestDayPay: r2_(restPay), Allowance: r2_(allowance), OtherEarnings: r2_(earnT + earnN),
     GrossPay: r2_(gross), SSS_EE: st.SSS_EE, PhilHealth_EE: st.PhilHealth_EE, PagIBIG_EE: st.PagIBIG_EE,
@@ -1315,7 +1788,7 @@ function reopenPayroll_(req, user) {
 }
 
 function payslips_(req, user) {
-  var id = target_(req, user, 'Manager'), staff = isStaff_(user);
+  var id = target_(req, user, 'Manager'), staff = isMgr_(user); // drafts only for payroll managers
   var runs = {}; rows_('PayrollRuns').forEach(function (r) { if (r.Status === 'Final' || staff) runs[r.RunID] = r; });
   return rows_('Payslips').filter(function (p) { return p.EmpID === id && runs[p.RunID]; }).map(function (p) {
     var r = runs[p.RunID];
@@ -1326,11 +1799,11 @@ function payslips_(req, user) {
 function payslip_(req, user) {
   var id = target_(req, user, 'Manager');
   var run = rows_('PayrollRuns').filter(function (r) { return r.RunID === req.runId; })[0];
-  if (!run || (run.Status !== 'Final' && !isStaff_(user))) fail_('Payslip not available.');
+  if (!run || (run.Status !== 'Final' && !isMgr_(user))) fail_('Payslip not available.');
   var p = rows_('Payslips').filter(function (x) { return x.RunID === req.runId && x.EmpID === id; })[0];
   if (!p) fail_('Payslip not found.');
   var e = emp_(id);
-  return { run: clean_(run), slip: unpackSlip_(p), company: S_('CompanyName'),
+  return { run: isMgr_(user) ? clean_(run) : blankCols_(clean_(run), ['TotalGross', 'TotalNet', 'CreatedBy', 'Notes']), slip: unpackSlip_(p), company: S_('CompanyName'),
     employee: { EmpID: e.EmpID, Name: name_(e), TIN: e.TIN, SSS: e.SSS, PhilHealth: e.PhilHealth, PagIBIG: e.PagIBIG } };
 }
 
@@ -1376,6 +1849,96 @@ function evalFull_(ev, peers) {
   }
   return o;
 }
+/* Evaluation periods: Admins open a window (Opens–Closes) and can lock it early or reopen it.
+   Outside an open window nobody writes, scores or gives peer feedback. Probation evaluations are tied to each person's dates, so they stay open. */
+function periodRows_() { try { return rows_('EvalPeriods').filter(function (p) { return p.PeriodID; }); } catch (x) { return []; } }
+function periodState_(p, t) { return p.Locked === 'Y' ? 'Locked' : t < p.Opens ? 'Upcoming' : t > p.Closes ? 'Closed' : 'Open'; }
+/* Evaluation types and who opens them:
+   New hire probation: HR opens it when the person reaches 90 days (Today warns two weeks ahead).
+   PIP: HR (a Manager) opens it from a case.
+   Quarterly and Annual: an Admin opens a period; while it's open, managers and supervisors write them. */
+var EVAL_TYPES = ['New hire probation', 'PIP', 'Quarterly', 'Annual'];
+function evKind_(type) { var x = String(type || ''); return /probation/i.test(x) ? 'probation' : /^pip\b|improvement/i.test(x) ? 'pip' : /quarter/i.test(x) ? 'Quarterly' : 'Annual'; }
+function evalWindow_() {
+  var t = today_(), ps = periodRows_().filter(function (p) { return isIso_(p.Opens) && isIso_(p.Closes); });
+  var pick = function (p) { return p && { PeriodID: p.PeriodID, Name: p.Name, Type: p.Type || '', Opens: p.Opens, Closes: p.Closes }; };
+  var openFor = function (k) { return pick(ps.filter(function (p) { return periodState_(p, t) === 'Open' && (!p.Type || p.Type === k); })[0] || null); };
+  var nextFor = function (k) { return pick(ps.filter(function (p) { return periodState_(p, t) === 'Upcoming' && (!p.Type || p.Type === k); }).sort(function (a, b) { return a.Opens < b.Opens ? -1 : 1; })[0] || null); };
+  var byType = { Quarterly: openFor('Quarterly'), Annual: openFor('Annual') }, next = { Quarterly: nextFor('Quarterly'), Annual: nextFor('Annual') };
+  return { byType: byType, nextByType: next, open: byType.Quarterly || byType.Annual, next: next.Quarterly || next.Annual };
+}
+function alwaysOpen_(type) { var k = evKind_(type); return k === 'probation' || k === 'pip'; }
+function hasCase_(empId) { return rows_('Incidents').some(function (c) { return c.CaseID && c.EmpID === empId && c.Stage !== 'Closed'; }); }
+/** Can this evaluation be written now? `existing` = it was already opened (a row exists). */
+function needOpen_(type, user, empId, existing) {
+  var k = evKind_(type);
+  if (k === 'probation') { if (existing || (user && ROLE_RANK[user.role] >= ROLE_RANK.HR)) return; fail_('HR opens new hire probation evaluations. Once it’s open, you can fill it in.'); }
+  if (k === 'pip') {
+    if (existing) return;
+    if (!user || !isMgr_(user)) fail_('A PIP evaluation is opened by HR from the employee’s case.');
+    if (!hasCase_(empId)) fail_('A PIP evaluation starts from a case. Record the case first.');
+    return;
+  }
+  var w = evalWindow_();
+  if (!w.byType[k]) fail_(k + ' evaluations are closed right now' + (w.nextByType[k] ? '. ' + w.nextByType[k].Name + ' opens ' + w.nextByType[k].Opens : '. An Admin opens the period') + '.');
+}
+/** HR opens a probation or PIP evaluation; it lands with the person's supervisor (or a manager) to fill in. */
+function openEval_(req, user) {
+  var e = emp_(req.empId), type = req.type === 'PIP' ? 'PIP' : 'New hire probation', k = evKind_(type), t = today_();
+  if (e._agency) fail_('Agency merchandisers are evaluated by their agency.');
+  needOpen_(type, user, e.EmpID, false);
+  var open = rows_('Evaluations').filter(function (v) { return v.EmpID === e.EmpID && evKind_(v.Type) === k && (v.Status === 'Open' || v.Status === 'Draft'); })[0];
+  if (open) fail_(name_(e) + ' already has an open ' + type + ' evaluation.');
+  var sup = null; try { if (e.SupervisorID) sup = emp_(e.SupervisorID); } catch (x) { }
+  var evaluator = sup && isActive_(sup, t) ? sup : (isMgr_(user) ? emp_(user.empId) : null);
+  var row = { EvalID: id_('EV'), EmpID: e.EmpID, Type: type, PeriodFrom: k === 'probation' ? (e.HireDate || '') : (req.from || t), PeriodTo: k === 'probation' && e.HireDate ? addDays_(e.HireDate, 90) : '',
+    Evaluator: evaluator ? name_(evaluator) : '', EvalDate: '', OverallScore: '', Rating: '', Strengths: '', Improvements: '', Goals: '', Recommendation: '', Status: 'Open',
+    EvaluatorID: evaluator ? evaluator.EmpID : '', Released: 'N' };
+  append_('Evaluations', [row]);
+  var mail = evaluator && evaluator.EmpID !== user.empId ? notify_(evaluator, name_(e) + '’s ' + type + ' evaluation is open',
+    'Hi ' + evaluator.FirstName + ',<br><br>HR opened a <b>' + type + '</b> evaluation for <b>' + name_(e) + '</b>. Fill it in from People Hub → My team → ' + e.FirstName + ' → Evaluations.') : '';
+  return { EvalID: row.EvalID, Evaluator: row.Evaluator, emailed: mail };
+}
+/** What HR has to open: new hires at (or nearing) 90 days, people with a case, and evaluations already opened but not finished. */
+function evalOpenings_(req, user) {
+  var t = today_(), evs = rows_('Evaluations').filter(function (v) { return v.EvalID; }), mgr = isMgr_(user);
+  var has = function (id, k) { return evs.some(function (v) { return v.EmpID === id && evKind_(v.Type) === k; }); };
+  var probation = people_().filter(function (e) { return !e._agency && isActive_(e, t) && /probation/i.test(e.EmploymentStatus) && e.HireDate; }).map(function (e) {
+    var d90 = addDays_(e.HireDate, 90), ev = evs.filter(function (v) { return v.EmpID === e.EmpID && evKind_(v.Type) === 'probation'; })[0];
+    return { EmpID: e.EmpID, Name: name_(e), HireDate: e.HireDate, Day90: d90, State: ev ? ev.Status : d90 <= t ? 'Due' : d90 <= addDays_(t, 14) ? 'Soon' : 'Later', Supervisor: e.SupervisorID ? (function () { try { return name_(emp_(e.SupervisorID)); } catch (x) { return ''; } })() : '' };
+  }).sort(function (a, b) { return a.Day90 < b.Day90 ? -1 : 1; });
+  var cases = mgr ? uniq_(rows_('Incidents').filter(function (c) { return c.CaseID && c.Stage !== 'Closed'; }).map(function (c) { return c.EmpID; })).map(function (id) {
+    var e; try { e = emp_(id); } catch (x) { return null; }
+    var ev = evs.filter(function (v) { return v.EmpID === id && evKind_(v.Type) === 'pip'; }).sort(function (a, b) { return String(a.EvalDate || a.PeriodFrom) < String(b.EvalDate || b.PeriodFrom) ? 1 : -1; })[0];
+    return { EmpID: id, Name: name_(e), State: ev ? ev.Status : 'None' };
+  }).filter(Boolean) : [];
+  var names = {}; people_().forEach(function (p) { names[p.EmpID] = name_(p); });
+  var inProgress = evs.filter(function (v) { return v.Status === 'Open' || v.Status === 'Draft'; }).map(function (v) {
+    return { EvalID: v.EvalID, EmpID: v.EmpID, Name: names[v.EmpID] || v.EmpID, Type: v.Type, Status: v.Status, Evaluator: names[v.EvaluatorID] || v.Evaluator || '' }; });
+  return { probation: probation, cases: cases, inProgress: inProgress, canPip: mgr, w: evalWindow_() };
+}
+function evalPeriods_(req, user) {
+  var t = today_(), w = evalWindow_(), admin = ROLE_RANK[user.role] >= ROLE_RANK.Admin;
+  return { open: w.open, next: w.next, byType: w.byType, nextByType: w.nextByType, canEdit: admin, periods: admin ? periodRows_().map(function (p) { var o = clean_(p); o.State = periodState_(p, t); return o; })
+    .sort(function (a, b) { return a.Opens < b.Opens ? 1 : -1; }) : [] };
+}
+function saveEvalPeriod_(req, user) {
+  var x = req.period || {}, all = periodRows_(), cur = x.PeriodID ? all.filter(function (p) { return p.PeriodID === x.PeriodID; })[0] : null;
+  if (x.PeriodID && !cur) fail_('That period no longer exists.');
+  if (req.lock !== undefined && cur) { update_('EvalPeriods', cur, { Locked: req.lock ? 'Y' : 'N', UpdatedBy: user.empId, UpdatedAt: now_() }); return evalPeriods_(req, user); }
+  var name = String(x.Name || '').trim();
+  if (!name) fail_('Name the period, e.g. 2026 Annual.');
+  if (!isIso_(x.Opens) || !isIso_(x.Closes)) fail_('Pick the opening and closing dates.');
+  if (x.Opens > x.Closes) fail_('The closing date is before the opening date.');
+  var clash = all.filter(function (p) { return p.PeriodID !== x.PeriodID && (!p.Type || p.Type === x.Type) && p.Opens <= x.Closes && p.Closes >= x.Opens; })[0];
+  if (clash) fail_('Overlaps ' + clash.Name + ' (' + clash.Opens + ' to ' + clash.Closes + ').');
+  var type = x.Type === 'Quarterly' ? 'Quarterly' : x.Type === 'Annual' ? 'Annual' : '';
+  if (!type) fail_('Pick whether this period is for Quarterly or Annual evaluations.');
+  var row = { Name: name, Type: type, Opens: x.Opens, Closes: x.Closes, Notes: String(x.Notes || '').slice(0, 300), UpdatedBy: user.empId, UpdatedAt: now_() };
+  if (cur) update_('EvalPeriods', cur, row);
+  else { row.PeriodID = id_('EP'); row.Locked = 'N'; append_('EvalPeriods', [row]); }
+  return evalPeriods_(req, user);
+}
 function managesEval_(user, empId) { return isMgr_(user) || supOf_(empId) === user.empId; }
 
 function evals_(req, user) {
@@ -1386,10 +1949,13 @@ function evals_(req, user) {
 
 function saveEval_(req, user) {
   var v = req.eval || {}, e = emp_(v.EmpID);
-  if (!managesEval_(user, e.EmpID)) fail_('Only HR or ' + name_(e) + '’s direct supervisor can write this review.');
-  if (e.EmpID === user.empId) fail_('You can’t review yourself.');
+  if (!managesEval_(user, e.EmpID)) fail_('Only HR or ' + name_(e) + '’s direct supervisor can write this evaluation.');
+  if (e.EmpID === user.empId) fail_('You can’t evaluate yourself.');
   var status = v.Status === 'Final' ? 'Final' : 'Draft';
+  var opened = v.EvalID ? rows_('Evaluations').filter(function (x) { return x.EvalID === v.EvalID; })[0] : null;
+  if (opened && opened.Type) v.Type = opened.Type; // an opened evaluation keeps its type
   if (!v.Type) fail_('Pick an evaluation type.');
+  needOpen_(v.Type, user, e.EmpID, !!opened);
   if (!isIso_(v.EvalDate)) fail_('Enter the evaluation date.');
   var crit = criteria_(), scores = v.scores || {}, wSum = 0, sSum = 0;
   crit.forEach(function (c) {
@@ -1415,21 +1981,22 @@ function saveEval_(req, user) {
 /** The employee sees the review (and anonymized peer feedback) only after this. */
 function releaseEval_(req, user) {
   var v = rows_('Evaluations').filter(function (x) { return x.EvalID === req.evalId; })[0];
-  if (!v) fail_('Review not found.');
-  if (!managesEval_(user, v.EmpID)) fail_('Only HR or the direct supervisor can release this review.');
-  if (v.Status !== 'Final') fail_('Finish the review (score every criterion) before releasing it.');
+  if (!v) fail_('Evaluation not found.');
+  if (!managesEval_(user, v.EmpID)) fail_('Only HR or the direct supervisor can release this evaluation.');
+  if (v.Status !== 'Final') fail_('Finish the evaluation (score every criterion) before releasing it.');
   if (v.Released === 'Y') fail_('Already released.');
   update_('Evaluations', v, { Released: 'Y', ReleasedAt: now_(), ReleasedBy: user.empId });
   rows_('PeerReviews').forEach(function (p) { if (p.EvalID === v.EvalID && p.Status === 'Requested') update_('PeerReviews', p, { Status: 'Closed' }); });
-  var e = emp_(v.EmpID), mail = notify_(e, 'Your ' + v.Type + ' review is ready', 'Hi ' + e.FirstName + ',<br><br>Your <b>' + v.Type + '</b> review is ready to read in People Hub. Please read it and acknowledge it.');
+  var e = emp_(v.EmpID), mail = notify_(e, 'Your ' + v.Type + ' evaluation is ready', 'Hi ' + e.FirstName + ',<br><br>Your <b>' + v.Type + '</b> evaluation is ready to read in People Hub. Please read it and acknowledge it.');
   return { emailed: mail };
 }
 
 function requestPeers_(req, user) {
   var v = rows_('Evaluations').filter(function (x) { return x.EvalID === req.evalId; })[0];
-  if (!v) fail_('Save the review as a draft first, then request peer feedback.');
+  if (!v) fail_('Save the evaluation as a draft first, then request peer feedback.');
   if (!managesEval_(user, v.EmpID)) fail_('Only HR or the direct supervisor can request peer feedback.');
-  if (v.Released === 'Y') fail_('This review is already released.');
+  if (v.Released === 'Y') fail_('This evaluation is already released.');
+  needOpen_(v.Type, user, v.EmpID, true);
   var have = {}; rows_('PeerReviews').forEach(function (p) { if (p.EvalID === v.EvalID) have[p.ReviewerID] = 1; });
   var add = [], skipped = [], subject = emp_(v.EmpID);
   (req.peerIds || []).forEach(function (pid) {
@@ -1442,7 +2009,7 @@ function requestPeers_(req, user) {
   });
   append_('PeerReviews', add);
   add.forEach(function (p) { try { var r = emp_(p.ReviewerID); notify_(r, 'Feedback request: ' + name_(subject), 'Hi ' + r.FirstName + ',<br><br>' + user.name + ' asked for your feedback on <b>' + name_(subject) +
-    '</b> for their ' + v.Type + ' review. It takes about five minutes. Your answers are not shown to ' + subject.FirstName + ' with your name.'); } catch (x) { } });
+    '</b> for their ' + v.Type + ' evaluation. It takes about five minutes. Your answers are not shown to ' + subject.FirstName + ' with your name.'); } catch (x) { } });
   return { requested: add.length, skipped: skipped };
 }
 
@@ -1470,8 +2037,9 @@ function submitPeer_(req, user) {
   var p = rows_('PeerReviews').filter(function (x) { return x.PeerID === req.peerId; })[0];
   if (!p || p.ReviewerID !== user.empId) fail_('Feedback request not found.');
   var v = rows_('Evaluations').filter(function (x) { return x.EvalID === p.EvalID; })[0] || {};
-  if (v.Released === 'Y' || p.Status === 'Closed') fail_('This review was already released, so feedback is closed.');
+  if (v.Released === 'Y' || p.Status === 'Closed') fail_('This evaluation was already released, so feedback is closed.');
   if (req.decline) { update_('PeerReviews', p, { Status: 'Declined', SubmittedAt: now_() }); return true; }
+  needOpen_(v.Type, user, v.EmpID, true);
   var crit = criteria_(), scores = req.scores || {};
   crit.forEach(function (c) { var s = scores[c.Code]; if (s === undefined || s === '' || !(+s >= 1 && +s <= 5)) fail_('Score every criterion from 1 to 5 (' + c.Criterion + ').'); });
   if (!String(req.strengths || '').trim()) fail_('Add at least one strength.');
@@ -1612,11 +2180,8 @@ function dashboard_(req, user) {
     if (!e.HireDate || !/probation/i.test(e.EmploymentStatus) || e.RegularizationDate) return;
     var due = addMonths_(e.HireDate, probMonths);
     if (due <= soon) regularization.push({ EmpID: e.EmpID, Name: name_(e), Due: due, Overdue: due < t });
-    [[3, '3rd'], [5, '5th']].forEach(function (p) {
-      var d = addMonths_(e.HireDate, p[0]);
-      var done = evals.some(function (v) { return v.EmpID === e.EmpID && String(v.Type).indexOf(p[1]) >= 0; });
-      if (!done && d <= addDays_(t, 14) && d >= addDays_(t, -30)) evalsDue.push({ EmpID: e.EmpID, Name: name_(e), Type: 'Probationary – ' + p[1] + ' Month', Due: d });
-    });
+    var d = addDays_(e.HireDate, 90), done = evals.some(function (v) { return v.EmpID === e.EmpID && evKind_(v.Type) === 'probation'; });
+    if (!done && d <= addDays_(t, 14)) evalsDue.push({ EmpID: e.EmpID, Name: name_(e), Type: 'New hire probation', Due: d });
   });
   var lq = rows_('LeaveRequests');
   var onLeave = lq.filter(function (r) { return r.Status === 'Approved' && r.StartDate <= t && r.EndDate >= t; }).map(function (r) {
@@ -1628,7 +2193,7 @@ function dashboard_(req, user) {
   return {
     today: t, product: user.role === 'Training' ? productPulse_() : null, headcount: act.length, agency: people_().filter(function (e) { return e._agency && isActive_(e, t); }).length, byDepartment: count('Department'),
     byLevel: byLevel_(sums).map(function (g) { return { Label: g.Label, Count: g.Items.length }; }), byStatus: count('EmploymentStatus'),
-    pendingLeave: isStaff_(user) ? lq.filter(function (r) { return r.Status === 'Pending'; }).length : null,
+    pendingLeave: isStaff_(user) ? lq.filter(function (r) { return r.Status === 'Pending' && decidable_(user)[r.EmpID]; }).length : null,
     onLeave: onLeave, regularization: regularization.sort(function (a, b) { return a.Due < b.Due ? -1 : 1; }),
     evalsDue: evalsDue.sort(function (a, b) { return a.Due < b.Due ? -1 : 1; }),
     trainingOverdue: overdue.sort(function (a, b) { return a.DueDate < b.DueDate ? -1 : 1; }),
@@ -1642,7 +2207,7 @@ function dashboard_(req, user) {
     coverage: isStaff_(user) && rows_('Stores').length ? (function () { var c = stores_({}); return { stores: c.totals.stores, staffed: c.totals.stores - c.totals.empty, uncovered: c.totals.short, gaps: c.totals.gapsToday, empty: c.empty, noSupervisor: c.noSupervisor.length, unassigned: c.unassigned.length, list: c.stores.filter(function (x) { return x.Gap > 0; }).slice(0, 6) }; })() : null,
     expiring: isStaff_(user) ? docRecords_({ expiring: true }, user).slice(0, 8) : [],
     openTasks: isStaff_(user) ? (function () { var l = tasks_({ all: true }, user); return { total: l.length, overdue: l.filter(function (x) { return x.Overdue; }).length }; })() : null,
-    openCases: isStaff_(user) ? rows_('Incidents').filter(function (c) { return c.CaseID && c.Stage !== 'Closed' && c.Stage !== 'Decided'; }).length : null,
+    openCases: isMgr_(user) ? rows_('Incidents').filter(function (c) { return c.CaseID && c.Stage !== 'Closed' && c.Stage !== 'Decided'; }).length : null,
     hiring: isStaff_(user) ? (function () { var c = rows_('Candidates').filter(function (x) { return x.CandID; }); return { openings: rows_('Openings').filter(function (o) { return o.Status === 'Open'; }).length, active: c.filter(function (x) { return STAGES.indexOf(x.Stage) < 4; }).length }; })() : null
   };
 }
@@ -1975,7 +2540,8 @@ function report_(req, user) {
       C('TIN', 'TIN'), C('SSS', 'SSS'), C('PhilHealth', 'PhilHealth'), C('PagIBIG', 'Pag-IBIG'), C('BankName', 'Bank'), C('BankAccount', 'Bank account'),
       C('PayType', 'Pay type'), C('BasicRate', 'Basic rate', 'money'), C('Allowance', 'Allowance', 'money'), C('PortalRole', 'Portal role')],
       rows: act.map(function (e) { var s = summary_(e, true); ['MiddleName', 'Birthdate', 'Address', 'EmergencyContact', 'EmergencyPhone', 'TIN', 'SSS', 'PhilHealth', 'PagIBIG', 'BankName', 'BankAccount'].forEach(function (k) { s[k] = e[k]; }); return s; }) };
-    if (!isMgr_(user)) out.columns = out.columns.filter(function (c) { return ['BankName', 'BankAccount', 'PayType', 'BasicRate', 'Allowance'].indexOf(c.k) < 0; });
+    if (!isMgr_(user)) { var payCols = ['BankName', 'BankAccount', 'PayType', 'BasicRate', 'Allowance'];
+      out.columns = out.columns.filter(function (c) { return payCols.indexOf(c.k) < 0; }); out.rows.forEach(function (r) { payCols.forEach(function (k) { delete r[k]; }); }); }
   } else if (type === 'product') {
     var cu = curriculum_(false), bs = bestScores_(), rowsP = [];
     trainees_(t).forEach(function (e) { var s = summary_(e, false), b = bs[e.EmpID] || {};
@@ -2026,8 +2592,8 @@ function report_(req, user) {
       C('DueDate', 'Due', 'date'), C('DisplayStatus', 'Status'), C('CompletedDate', 'Completed', 'date'), C('Score', 'Score', 'num'), C('CertificateURL', 'Certificate')], rows: o2.items };
   } else if (type === 'reviews') {
     var r2 = evalReport_({ from: req.from, to: req.to, includeDrafts: true });
-    out = { title: 'Performance reviews', columns: [C('Name', 'Employee'), C('Position', 'Position'), C('Level', 'Level'), C('Department', 'Department'), C('Type', 'Review'),
-      C('PeriodFrom', 'Period from', 'date'), C('PeriodTo', 'Period to', 'date'), C('EvalDate', 'Reviewed', 'date'), C('Evaluator', 'Evaluator'), C('OverallScore', 'Score', 'num'), C('Rating', 'Rating'),
+    out = { title: 'Performance evaluations', columns: [C('Name', 'Employee'), C('Position', 'Position'), C('Level', 'Level'), C('Department', 'Department'), C('Type', 'Evaluation'),
+      C('PeriodFrom', 'Period from', 'date'), C('PeriodTo', 'Period to', 'date'), C('EvalDate', 'Evaluated', 'date'), C('Evaluator', 'Evaluator'), C('OverallScore', 'Score', 'num'), C('Rating', 'Rating'),
       C('Recommendation', 'Recommendation'), C('Status', 'Status'), C('AcknowledgedAt', 'Acknowledged')], rows: r2.rows };
   } else if (type === 'sss' || type === 'philhealth' || type === 'pagibig' || type === 'withholding') {
     var mo = /^\d{4}-\d{2}$/.test(req.month || '') ? req.month : t.slice(0, 7), y = +mo.slice(0, 4), mm = +mo.slice(5, 7);
@@ -2189,6 +2755,9 @@ function home_(req, user) {
     tasks: rows_('Tasks').filter(function (x) { return x.EmpID === user.empId && x.Owner === 'Employee' && x.Status === 'Open'; }).map(clean_),
     stores: myStores_(e, t),
     feedback: rows_('PeerReviews').filter(function (p) { return p.ReviewerID === user.empId && p.Status === 'Requested'; }).map(function (p) { var n = p.EmpID; try { n = name_(emp_(p.EmpID)); } catch (x) { } return { PeerID: p.PeerID, Name: n, RequestedAt: p.RequestedAt }; }),
+    certs: rows_('LeaveRequests').filter(function (r) { return r.EmpID === user.empId && certNeeded_(r, t); }).map(function (r) { return { ReqID: r.ReqID, StartDate: r.StartDate, EndDate: r.EndDate }; }),
+    toFill: rows_('Evaluations').filter(function (v) { return v.EvalID && (v.Status === 'Open' || v.Status === 'Draft') && (v.EvaluatorID === user.empId || (!v.EvaluatorID && supOf_(v.EmpID) === user.empId)); })
+      .map(function (v) { var n = v.EmpID; try { n = name_(emp_(v.EmpID)); } catch (x) { } return { EvalID: v.EvalID, EmpID: v.EmpID, Name: n, Type: v.Type, Status: v.Status, Direct: supOf_(v.EmpID) === user.empId }; }),
     teamPending: userIsSupervisor_(user.empId) ? rows_('LeaveRequests').filter(function (r) { return r.Status === 'Pending' && supOf_(r.EmpID) === user.empId; }).length : null
   };
 }
@@ -2512,6 +3081,33 @@ function bir2316_(req) {
 
 /** Many reads in one request: each sheet tab is read once and shared, so a whole app's worth of pages
  *  costs about one round trip. items = [[action, params, key], ...]; returns { key: {data} | {error} }. */
+/** Events from the Google Calendars in Settings → CalendarId, for the next 30 days, one entry per day. */
+function calEvents_() {
+  var ids = String(S_('CalendarId') || '').split(/[,\s]+/).filter(Boolean), t = today_(), horizon = addDays_(t, 30);
+  if (!ids.length) return { events: [], note: '' };
+  var key = 'CAL:' + t + ':' + ids.join(',');
+  try { var hit = CacheService.getScriptCache().get(key); if (hit) return JSON.parse(hit); } catch (x) { }
+  var events = [], note = [];
+  ids.forEach(function (cid) {
+    try { var gc = CalendarApp.getCalendarById(cid);
+      if (!gc) { note.push('Can’t open calendar ' + cid + '. In that account, share it with the account that owns the HR Sheet (See all event details).'); return; }
+      var label = gc.getName();
+      gc.getEvents(D_(t), D_(addDays_(horizon, 1))).slice(0, 60).forEach(function (ev) {
+        // An event that spans several days shows on each of them (all-day end dates are exclusive).
+        var allDay = ev.isAllDayEvent(), s0 = Utilities.formatDate(ev.getStartTime(), TZ, 'yyyy-MM-dd'), e0 = ev.getEndTime();
+        var last = allDay ? addDays_(Utilities.formatDate(e0, TZ, 'yyyy-MM-dd'), -1) : Utilities.formatDate(e0, TZ, 'yyyy-MM-dd');
+        if (last < s0) last = s0;
+        var days = dayList_(s0, last), when = allDay ? 'All day' : Utilities.formatDate(ev.getStartTime(), TZ, 'h:mm a');
+        days.forEach(function (d, n) { if (d < t || d > horizon) return;
+          events.push({ d: d, title: ev.getTitle(), detail: (days.length > 1 ? 'Day ' + (n + 1) + ' of ' + days.length + ' · ' : '') + (n === 0 || allDay ? when : 'Continues') + ' · ' + label }); });
+      });
+    } catch (x) { note.push('Calendar ' + cid + ': ' + x.message); }
+  });
+  var out = { events: events, note: note.join(' ') };
+  try { CacheService.getScriptCache().put(key, JSON.stringify(out), 900); } catch (x) { }
+  return out;
+}
+
 function bundle_(req, user) {
   var out = {}, t0 = Date.now();
   (req.items || []).slice(0, 80).forEach(function (it) {
@@ -2539,7 +3135,7 @@ function inbox_(req, user) {
 
   if (hr) {
     // ---- Leave approvals
-    var pend = rows_('LeaveRequests').filter(function (r) { return r.Status === 'Pending' && nm[r.EmpID]; });
+    var pend = rows_('LeaveRequests').filter(function (r) { return r.Status === 'Pending' && nm[r.EmpID] && decidable_(user)[r.EmpID]; });
     if (pend.length) {
       var oldest = pend.reduce(function (a, r) { var f = String(r.FiledAt || '').slice(0, 10); return isIso_(f) && (!a || f < a) ? f : a; }, '');
       var soonest = pend.reduce(function (a, r) { return !a || r.StartDate < a ? r.StartDate : a; }, '');
@@ -2548,12 +3144,27 @@ function inbox_(req, user) {
         (oldest ? 'Oldest filed ' + plural(days(oldest, t), 'day') + ' ago' : '') + (soonest ? (oldest ? ' · ' : '') + 'earliest starts ' + fmt(soonest) : ''), '#/team/leave', 'Review',
         pend.map(function (r) { return nm[r.EmpID] + ' · ' + r.LeaveCode + ' ' + fmt(r.StartDate); }));
     }
+    // ---- Leave stuck with a supervisor (they may be away): HR can decide it instead
+    var esc = SN_('LeaveEscalateDays') || 2;
+    var stuck = rows_('LeaveRequests').filter(function (r) {
+      if (r.Status !== 'Pending' || !nm[r.EmpID]) return false;
+      var sup = supOf_(r.EmpID); if (!sup || ROLE_RANK[role_((people_().filter(function (p) { return p.EmpID === sup; })[0]) || {})] >= ROLE_RANK.HR) return false;
+      var f = String(r.FiledAt || '').slice(0, 10);
+      return (isIso_(f) && days(f, t) >= esc) || r.StartDate <= addDays_(t, 2);
+    });
+    if (stuck.length) F('high', 'Leave', plural(stuck.length, 'leave request') + ' stuck with a supervisor', 'Waiting ' + esc + '+ days or starting soon. You can decide it instead.', '#/team/leave', 'Decide',
+      stuck.map(function (r) { var s2 = supOf_(r.EmpID); return nm[r.EmpID] + ' · ' + fmt(r.StartDate) + ' · with ' + (nm[s2] || s2); }));
+    // ---- Medical certificates still missing after sick leave
+    var noCert = rows_('LeaveRequests').filter(function (r) { return nm[r.EmpID] && certNeeded_(r, t); });
+    if (noCert.length) F('med', 'Leave', plural(noCert.length, 'sick leave') + ' without a medical certificate', 'Due once they’re back. Mark one received if it came on paper.', '#/team/leave', 'Review',
+      noCert.map(function (r) { return nm[r.EmpID] + ' · ' + fmt(r.StartDate) + (r.EndDate && r.EndDate !== r.StartDate ? '–' + fmt(r.EndDate) : ''); }));
     // ---- Leave allocation: over or nearly out
     var low = SN_('LeaveLowDays'), over = [], near = [];
     act.forEach(function (e) {
       try { balances_(e, t).forEach(function (b) {
         if (!b.RequiresBalance || !b.Eligible) return;
-        if (b.Available < 0 || b.Available - b.Pending < 0) over.push(nm[e.EmpID] + ' · ' + b.Code + ' ' + r2_(b.Available - b.Pending) + (b.Pending ? ' after pending' : ''));
+        // Available is already the balance minus pending requests.
+        if (b.Available < -borrow_(b)) over.push(nm[e.EmpID] + ' · ' + b.Code + ' ' + r2_(b.Available) + (b.Pending ? ' after pending' : ''));
         else if (b.Available <= low && (b.Used > 0 || b.Pending > 0)) near.push(nm[e.EmpID] + ' · ' + b.Code + ' ' + r2_(b.Available) + ' left');
       }); } catch (x) { }
     });
@@ -2584,19 +3195,27 @@ function inbox_(req, user) {
     if (useAtt_() && act.length && (!lastAtt || days(lastAtt, t) > 4)) F(days(t, cut.e) <= 3 ? 'high' : 'med', 'Payroll', 'Attendance not uploaded recently', lastAtt ? 'Latest day on file: ' + fmt(lastAtt) + '. Payroll counts missing days as absent.' : 'No attendance on file yet.', '#/team/attendance', 'Upload');
     if (m === 12 && !runs.some(function (r) { return r.Type === '13th Month' && r.Status === 'Final' && r.PeriodStart.slice(0, 4) === String(y); }))
       F(d >= 15 ? 'high' : 'med', 'Payroll', '13th month pay due by Dec 24', 'No finalized 13th-month run for ' + y + ' yet. Compute it under Payroll → type 13th Month.', '#/team/payroll', 'Compute');
+    var ew = evalWindow_();
+    if (ew.open && days(t, ew.open.Closes) <= 7) {
+      var dr = rows_('Evaluations').filter(function (v) { return v.EvalID && v.Status === 'Draft' && !alwaysOpen_(v.Type); });
+      F(days(t, ew.open.Closes) <= 2 ? 'high' : 'med', 'People', ew.open.Name + ' evaluations close ' + fmt(ew.open.Closes), dr.length ? plural(dr.length, 'evaluation') + ' still in draft. After the period closes, no one can edit or score them.' : 'After the period closes, no one can write or score evaluations.', '#/team/reviews', 'Open');
+    }
+    if (m === 12 && d >= 10 && !yeRows_().some(function (r) { return +r.Year === y; }))
+      F(d >= 20 ? 'high' : 'med', 'Payroll', 'Year-end leave not decided yet', 'Choose how many unused leave days carry into ' + (y + 1) + ' and how many are paid out with the last cutoff.', '#/team/yearend', 'Decide');
     var noIds = act.filter(function (e) { return !e.SSS || !e.PhilHealth || !e.PagIBIG || !e.TIN; });
     if (noIds.length) F('low', 'Payroll', plural(noIds.length, 'person', 'people') + ' missing a government ID number', 'Remittance sheets flag them. Office staff can fill it in from their Profile; HR enters it for merchandisers.', '#/team/people', 'Open',
       noIds.map(function (e) { return nm[e.EmpID] + ' · ' + ['SSS', 'PhilHealth', 'PagIBIG', 'TIN'].filter(function (k) { return !e[k]; }).join(', '); }));
     // ---- Probation & reviews
-    var probMonths = SN_('ProbationMonths'), evals = rows_('Evaluations'), reg = [], evDue = [];
+    var probMonths = SN_('ProbationMonths'), evals = rows_('Evaluations'), reg = [], evDue = [], evSoon = [];
     act.forEach(function (e) {
       if (!e.HireDate || !/probation/i.test(e.EmploymentStatus) || e.RegularizationDate) return;
       var due = addMonths_(e.HireDate, probMonths);
       if (due <= addDays_(t, 30)) reg.push(nm[e.EmpID] + ' · ' + (due < t ? 'was due ' : 'due ') + fmt(due));
       C(due, 'Regularization', nm[e.EmpID] + ' reaches ' + probMonths + ' months', 'Decide: regularize or not, before this date', '#/team/person/' + e.EmpID);
-      [[3, '3rd'], [5, '5th']].forEach(function (p) { var dd = addMonths_(e.HireDate, p[0]);
-        if (!evals.some(function (v) { return v.EmpID === e.EmpID && String(v.Type).indexOf(p[1]) >= 0; }) && dd <= addDays_(t, 14) && dd >= addDays_(t, -30)) evDue.push(nm[e.EmpID] + ' · ' + p[1] + ' month ' + fmt(dd));
-        C(dd, 'Review', p[1] + '-month review: ' + nm[e.EmpID], '', '#/team/review/new/' + e.EmpID); });
+      // New hire probation evaluation: HR opens it at 90 days; Today warns two weeks ahead.
+      var d90 = addDays_(e.HireDate, 90), opened = evals.some(function (v) { return v.EmpID === e.EmpID && evKind_(v.Type) === 'probation'; });
+      if (!opened && d90 <= addDays_(t, 14)) (d90 <= t ? evDue : evSoon).push(nm[e.EmpID] + ' · 90 days ' + (d90 < t ? 'on ' : d90 === t ? 'today' : 'on ') + (d90 === t ? '' : fmt(d90)));
+      if (!opened) C(d90, 'Evaluation', nm[e.EmpID] + ' reaches 90 days', 'Open the new hire probation evaluation', '#/team/openeval');
     });
     var noReg = act.filter(function (e) { return /^regular/i.test(String(e.EmploymentStatus || '')) && !e.RegularizationDate; });
     if (noReg.length) F('low', 'People', plural(noReg.length, 'regular employee') + ' with no regularization date', 'Leave counts from an assumed date (hire + ' + probMonths + ' months). Enter the real date under Employment → Edit to be exact.', '#/team/people', 'Open',
@@ -2610,15 +3229,16 @@ function inbox_(req, user) {
     var noHire = act.filter(function (e) { return !e.HireDate; });
     if (noHire.length) F('med', 'People', plural(noHire.length, 'person', 'people') + ' with no hire date', 'Tenure, anniversaries and leave can’t be exact without it.', '#/team/people', 'Open', noHire.map(function (e) { return nm[e.EmpID]; }));
     if (reg.length) F(reg.some(function (x) { return x.indexOf('was due') >= 0; }) ? 'high' : 'med', 'People', plural(reg.length, 'regularization') + ' due within 30 days', 'Probation can’t legally run past 6 months. Decide and record it.', '#/team', 'Review', reg);
-    if (evDue.length) F('med', 'People', plural(evDue.length, 'probation review') + ' due', '', '#/team/reviews', 'Start', evDue);
+    if (evDue.length) F('high', 'People', plural(evDue.length, 'new hire probation evaluation') + ' to open', 'They’ve reached 90 days. Open it so their supervisor can fill it in.', '#/team/openeval', 'Open', evDue);
+    if (evSoon.length) F('low', 'People', plural(evSoon.length, 'probation evaluation') + ' coming up', 'They reach 90 days within two weeks.', '#/team/openeval', 'See', evSoon);
     var toRelease = evals.filter(function (v) { return v.Status === 'Final' && v.Released === 'N' && nm[v.EmpID]; });
-    if (toRelease.length) F('med', 'People', plural(toRelease.length, 'finished review') + ' not released yet', 'The employee can’t see it until the manager or HR releases it.', '#/team/reviews', 'Release', toRelease.map(function (v) { return nm[v.EmpID] + ' · ' + v.Type; }));
+    if (toRelease.length) F('med', 'People', plural(toRelease.length, 'finished evaluation') + ' not released yet', 'The employee can’t see it until the manager or HR releases it.', '#/team/reviews', 'Release', toRelease.map(function (v) { return nm[v.EmpID] + ' · ' + v.Type; }));
     var peerWait = rows_('PeerReviews').filter(function (p) { return p.Status === 'Requested' && String(p.RequestedAt || '').slice(0, 10) <= addDays_(t, -7) && nm[p.ReviewerID]; });
     if (peerWait.length) F('low', 'People', plural(peerWait.length, 'peer feedback request') + ' waiting over a week', '', '#/team/reviews', 'Open', peerWait.map(function (p) { return nm[p.ReviewerID] + ' → ' + (nm[p.EmpID] || p.EmpID); }));
     var draftEv = evals.filter(function (v) { return v.Status === 'Draft' && nm[v.EmpID]; });
-    if (draftEv.length) F('low', 'People', plural(draftEv.length, 'review') + ' still in draft', 'Released reviews need the employee’s acknowledgment.', '#/team/reviews?drafts=1', 'Finish', draftEv.map(function (v) { return nm[v.EmpID] + ' · ' + v.Type; }));
+    if (draftEv.length) F('low', 'People', plural(draftEv.length, 'evaluation') + ' still in draft', 'Released evaluations need the employee’s acknowledgment.', '#/team/reviews?drafts=1', 'Finish', draftEv.map(function (v) { return nm[v.EmpID] + ' · ' + v.Type; }));
     var unack = evals.filter(function (v) { return v.Status === 'Final' && v.Released !== 'N' && !v.AcknowledgedAt && nm[v.EmpID] && v.EvalDate && days(v.EvalDate, t) > 7; });
-    if (unack.length) F('low', 'People', plural(unack.length, 'review') + ' not acknowledged after a week', 'Remind them to open it in My HR → Reviews.', '#/team/reviews', 'Open', unack.map(function (v) { return nm[v.EmpID]; }));
+    if (unack.length) F('low', 'People', plural(unack.length, 'evaluation') + ' not acknowledged after a week', 'Remind them to open it in My evaluations.', '#/team/reviews', 'Open', unack.map(function (v) { return nm[v.EmpID]; }));
     // ---- Onboarding, records, cases, hiring
     var tk = tasks_({ all: true }, user), tkOver = tk.filter(function (x) { return x.Overdue; });
     if (tkOver.length) F('med', 'People', plural(tkOver.length, 'onboarding/offboarding task') + ' overdue', '', '#/team/checklists', 'Open', tkOver.map(function (x) { return x.Name + ' · ' + x.Item; }));
@@ -2668,33 +3288,19 @@ function inbox_(req, user) {
       if (isIso_(e.HireDate) && +e.HireDate.slice(0, 4) < yy && e.HireDate.slice(5) !== '02-29') C(yy + e.HireDate.slice(4), 'Anniversary', nm[e.EmpID] + ' · ' + plural(yy - +e.HireDate.slice(0, 4), 'year'), 'Work anniversary', '');
     });
   });
-  // ---- Optional Google Calendar
-  var calNote = [];
-  String(S_('CalendarId') || '').split(/[,\s]+/).filter(Boolean).forEach(function (cid) {
-    try { var gc = CalendarApp.getCalendarById(cid);
-      if (!gc) { calNote.push('Can’t open calendar ' + cid + '. In that account, share it with the account that owns the HR Sheet (See all event details).'); return; }
-      var label = gc.getName();
-      gc.getEvents(D_(t), D_(addDays_(horizon, 1))).slice(0, 60).forEach(function (ev) {
-        // An event that spans several days shows on each of them (all-day end dates are exclusive).
-        var allDay = ev.isAllDayEvent(), s0 = Utilities.formatDate(ev.getStartTime(), TZ, 'yyyy-MM-dd'), e0 = ev.getEndTime();
-        var last = allDay ? addDays_(Utilities.formatDate(e0, TZ, 'yyyy-MM-dd'), -1) : Utilities.formatDate(e0, TZ, 'yyyy-MM-dd');
-        if (last < s0) last = s0;
-        var days = dayList_(s0, last), when = allDay ? 'All day' : Utilities.formatDate(ev.getStartTime(), TZ, 'h:mm a');
-        days.forEach(function (d, n) { if (d < t || d > horizon) return;
-          C(d, 'Calendar', ev.getTitle(), (days.length > 1 ? 'Day ' + (n + 1) + ' of ' + days.length + ' · ' : '') + (n === 0 || allDay ? when : 'Continues') + ' · ' + label, ''); });
-      });
-    } catch (x) { calNote.push('Calendar ' + cid + ': ' + x.message); }
-  });
-  calNote = calNote.join(' ');
+  // ---- Optional Google Calendar (fetched on the server, kept for 15 minutes)
+  var ce = calEvents_();
+  ce.events.forEach(function (x) { C(x.d, 'Calendar', x.title, x.detail, ''); });
+  var calNote = ce.note;
   var rank = { high: 0, med: 1, low: 2 };
   flags.sort(function (a, b) { return rank[a.sev] - rank[b.sev]; });
   cal.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
   if (!isMgr_(user)) { // associates and training: no pay, remittance, review or discipline items
-    flags = flags.filter(function (f) { return ['Payroll', 'Cases'].indexOf(f.area) < 0 && !/review|feedback/i.test(f.title); });
+    flags = flags.filter(function (f) { return ['Payroll', 'Cases'].indexOf(f.area) < 0 && !/review|evaluation|feedback/i.test(f.title); });
     cal = cal.filter(function (c) { return ['Payroll', 'Remittance', 'BIR', 'Review'].indexOf(c.kind || c.Kind) < 0; });
   }
   return { today: t, flags: flags, calendar: cal.slice(0, 80), calendarNote: calNote, counts: { high: flags.filter(function (f) { return f.sev === 'high'; }).length, total: flags.length,
-    leave: hr ? rows_('LeaveRequests').filter(function (r) { return r.Status === 'Pending' && nm[r.EmpID]; }).length : 0 } };
+    leave: hr ? rows_('LeaveRequests').filter(function (r) { return r.Status === 'Pending' && nm[r.EmpID] && decidable_(user)[r.EmpID]; }).length : 0 } };
 }
 
 // ===========================================================================
@@ -2710,7 +3316,8 @@ function attRows_(from, to) {
   return out;
 }
 
-function archiveAttendance() {
+function archiveAttendance() { try { return archiveAttendance__.apply(this, arguments); } finally { bumpAll_(); } }
+function archiveAttendance__() {
   MEMO = {}; FAST = false; dropAllTabs_();
   var cut = today_().slice(0, 4) + '-01-01', t = tbl_('Attendance'), old = t.rows.filter(function (r) { return r.Date && r.Date < cut; });
   if (!old.length) { try { SpreadsheetApp.getUi().alert('Nothing to archive. Attendance only holds this year.'); } catch (x) {} return 0; }
@@ -2772,6 +3379,7 @@ function uploadPhoto_(req, user) {
   var row = h.map(function (k) { return o[k] === undefined ? '' : o[k]; });
   if (r) sh.getRange(r._row, 1, 1, h.length).setValues([row]);
   else sh.getRange(sh.getLastRow() + 1, 1, 1, h.length).setValues([row]);
+  touch_('Photos'); BUMP.Photos = 1;
   delete MEMO.thumbs;
   return { thumb: req.thumb };
 }
@@ -2779,6 +3387,7 @@ function uploadPhoto_(req, user) {
 function removePhoto_(req, user) {
   var id = target_(req, user, 'HR'), r = photoRow_(id);
   if (r) { var sh = photoSheet_(); sh.getRange(r._row, 1, 1, sh.getLastColumn()).clearContent(); }
+  touch_('Photos'); BUMP.Photos = 1;
   delete MEMO.thumbs;
   return true;
 }
@@ -2847,6 +3456,7 @@ function doc_(req, user) {
 function onOpen() {
   SpreadsheetApp.getUi().createMenu('HR System')
     .addItem('Set up / repair tabs', 'setup')
+    .addItem('Refresh everyone’s portal (after big Sheet edits)', 'refreshPortal')
     .addItem('Set an employee’s password…', 'menuSetPassword')
     .addItem('Create missing Drive folders', 'createDriveFolders')
     .addItem('Turn on daily backup (keeps 30 days)', 'turnOnDailyBackup')
@@ -2859,7 +3469,8 @@ function onOpen() {
     .addToUi();
 }
 
-function setup() {
+function setup() { try { return setup__.apply(this, arguments); } finally { bumpAll_(); } }
+function setup__() {
   MEMO = {}; FAST = false; dropAllTabs_();
   var ss = ss_();
   Object.keys(SCHEMA).forEach(function (name) {
@@ -2908,8 +3519,8 @@ function seedDefaults_() {
   var have = {}; rows_('Settings').forEach(function (r) { have[r.Key] = 1; });
   append_('Settings', SETTINGS_DEFAULTS.filter(function (d) { return !have[d[0]]; }).map(function (d) { return { Key: d[0], Value: String(d[1]), Notes: d[2] }; }));
   if (!rows_('LeaveTypes').length) append_('LeaveTypes', [
-    { Code: 'VL', Name: 'Vacation Leave', Paid: 'Y', RequiresBalance: 'Y', AccrualPerMonth: 1.25, EligibleFrom: 'Regularization', CarryoverMax: 5, Notes: '15 days/yr. Covers the 5-day Service Incentive Leave.' },
-    { Code: 'SL', Name: 'Sick Leave', Paid: 'Y', RequiresBalance: 'Y', AccrualPerMonth: 1.25, EligibleFrom: 'Regularization', CarryoverMax: 5, Notes: '15 days/yr.' },
+    { Code: 'VL', Name: 'Vacation Leave', Paid: 'Y', RequiresBalance: 'Y', AccrualPerMonth: 0.416667, EligibleFrom: 'Regularization', CarryoverMax: '', Notes: '5 days/yr, earned monthly (5 ÷ 12). Covers the 5-day Service Incentive Leave.' },
+    { Code: 'SL', Name: 'Sick Leave', Paid: 'Y', RequiresBalance: 'Y', AccrualPerMonth: 0.416667, EligibleFrom: 'Regularization', CarryoverMax: '', Notes: '5 days/yr, earned monthly (5 ÷ 12).' },
     { Code: 'SPL', Name: 'Solo Parent Leave', Paid: 'Y', RequiresBalance: 'Y', AnnualGrant: 7, EligibleFrom: '6', CarryoverMax: 0, Notes: 'RA 11861. Needs Solo Parent ID on file.' },
     { Code: 'PAT', Name: 'Paternity Leave', Paid: 'Y', RequiresBalance: 'Y', AnnualGrant: 7, EligibleFrom: 'Hire', CarryoverMax: 0, ForSex: 'M', Notes: 'RA 8187. Per delivery, first 4 deliveries.' },
     { Code: 'MAT', Name: 'Maternity Leave', Paid: 'Y', RequiresBalance: 'Y', AnnualGrant: 105, EligibleFrom: 'Hire', CarryoverMax: 0, ForSex: 'F', Notes: 'RA 11210. SSS benefit; adjust per case.' },
@@ -2952,7 +3563,7 @@ function seedDefaults_() {
     ['Onboarding', 'First-day orientation and introductions', 'Supervisor', 0], ['Onboarding', 'Assign store or work area and schedule', 'Supervisor', 1],
     ['Onboarding', 'NBI or police clearance on file', 'HR', 7], ['Onboarding', 'Pre-employment medical results on file', 'HR', 7], ['Onboarding', 'Company ID issued', 'HR', 7],
     ['Onboarding', 'Added to payroll and bank enrollment', 'Accounting', 7], ['Onboarding', 'SSS, PhilHealth and Pag-IBIG registration or update', 'HR', 30],
-    ['Onboarding', 'Company orientation training assigned', 'HR', 1], ['Onboarding', '3rd month review scheduled', 'Supervisor', 85],
+    ['Onboarding', 'Company orientation training assigned', 'HR', 1], ['Onboarding', '3rd month evaluation scheduled', 'Supervisor', 85],
     ['Offboarding', 'Resignation letter or notice on file', 'HR', -30], ['Offboarding', 'Turnover of tasks, files and store keys', 'Supervisor', -1],
     ['Offboarding', 'Return of company ID, uniform and equipment', 'HR', 0], ['Offboarding', 'Clearance of cash advances and loans', 'Accounting', 0],
     ['Offboarding', 'Exit interview', 'HR', 0], ['Offboarding', 'Disable People Hub access', 'HR', 0], ['Offboarding', 'Certificate of employment issued', 'HR', 3],
@@ -2978,7 +3589,8 @@ function seedDefaults_() {
   MEMO = {}; FAST = false; dropAllTabs_();
 }
 
-function menuSetPassword() {
+function menuSetPassword() { try { return menuSetPassword__.apply(this, arguments); } finally { bumpAll_(); } }
+function menuSetPassword__() {
   var ui = SpreadsheetApp.getUi();
   var a = ui.prompt('Set password', 'Employee ID (as in the EmpID column):', ui.ButtonSet.OK_CANCEL);
   if (a.getSelectedButton() !== ui.Button.OK) return;
@@ -3033,7 +3645,8 @@ function turnOnDailyBackup() {
     ss_().getName() + ' backups” folder next to it. Copies older than 30 days are deleted. The first copy was just made.');
 }
 
-function createDriveFolders() {
+function createDriveFolders() { try { return createDriveFolders__.apply(this, arguments); } finally { bumpAll_(); } }
+function createDriveFolders__() {
   MEMO = {}; FAST = false; dropAllTabs_();
   var rootId = S_('DriveRootFolderId');
   if (!rootId) { SpreadsheetApp.getUi().alert('Add the DriveRootFolderId in the Settings tab first.'); return; }
@@ -3053,7 +3666,8 @@ function createDriveFolders() {
 // DEMO DATA  (all IDs start with DEMO-; "Remove demo data" deletes them)
 // ===========================================================================
 
-function seedDemo() {
+function seedDemo() { try { return seedDemo__.apply(this, arguments); } finally { bumpAll_(); } }
+function seedDemo__() {
   setup();
   MEMO = {}; FAST = false; dropAllTabs_();
   if (rows_('Employees').some(function (e) { return /^DEMO-/.test(e.EmpID); })) { try { SpreadsheetApp.getUi().alert('Demo data is already loaded.'); } catch (x) {} return; }
@@ -3172,7 +3786,8 @@ function seedDemo() {
   try { SpreadsheetApp.getUi().alert('Demo loaded. Log in as DEMO-001 (Admin) with password People2026.'); } catch (x) {}
 }
 
-function removeDemo() {
+function removeDemo() { try { return removeDemo__.apply(this, arguments); } finally { bumpAll_(); } }
+function removeDemo__() {
   MEMO = {}; FAST = false; dropAllTabs_();
   var isDemo = function (v) { return /^DEMO-/.test(String(v || '')); };
   var demoEvals = {}; rows_('Evaluations').forEach(function (v) { if (isDemo(v.EmpID)) demoEvals[v.EvalID] = 1; }); rows_('PeerReviews').forEach(function (v) { if (isDemo(v.EmpID)) demoEvals[v.PeerID] = 1; });
