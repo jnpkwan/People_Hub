@@ -1395,7 +1395,7 @@ var SCHEMA = {
   Surveys: ['SurveyID', 'Title', 'Description', 'FormURL', 'Opens', 'Closes', 'Audience', 'Status', 'CreatedBy', 'CreatedAt'],
   SurveyDone: ['SurveyID', 'EmpID', 'SubmittedAt'],
   Incidents: ['CaseID', 'EmpID', 'IncidentDate', 'Category', 'Description', 'Stage', 'NTEDate', 'ExplanationDue', 'ExplanationDate', 'HearingDate',
-    'Decision', 'DecisionDate', 'SuspensionDays', 'FileURL', 'Notes', 'CreatedBy', 'UpdatedAt']
+    'Decision', 'DecisionDate', 'SuspensionDays', 'FileURL', 'Notes', 'CreatedBy', 'UpdatedAt', 'FollowUp', 'FollowUpAt', 'FollowUpBy']
 };
 
 // Columns kept as plain text so Sheets never turns "0012" into 12, an SSS number into 1.2E+10, or "08:00" into a time.
@@ -1594,7 +1594,7 @@ var ACTIONS = {
   deleteRun: A_(deleteRun_, { role: 'Manager', write: true }),
   evalScore: A_(function (req) { return scoreEval_(criteria_(req.type), req.scores || {}); }),
   saveEval: A_(saveEval_, { write: true }),
-  closeFollowUp: A_(closeFollowUp_, { role: 'HR', write: true }),
+  closeFollowUp: A_(closeFollowUp_, { role: 'Manager', write: true }),
   releaseEval: A_(releaseEval_, { write: true }),
   requestPeers: A_(requestPeers_, { write: true }),
   myFeedback: A_(myFeedback_),
@@ -3663,14 +3663,28 @@ function followUps_(empId) {
       : kind === 'end' ? !!e.SeparationDate
       : evs.some(function (x) { return x.EmpID === v.EmpID && x.EvalID !== v.EvalID && evKind_(x.Type) === 'pip' && String(x.EvalDate || x.PeriodFrom || today_()) >= String(v.EvalDate || ''); });
     if (e.SeparationDate && kind !== 'end' && e.SeparationDate <= today_()) done = true; // they've left; nothing to carry out
-    if (!done) out.push({ EvalID: v.EvalID, EmpID: v.EmpID, Name: name_(e), Kind: kind, Recommendation: v.Recommendation, Type: v.Type, EvalDate: v.EvalDate, EmploymentStatus: e.EmploymentStatus || '' });
+    if (!done) out.push({ Src: 'eval', EvalID: v.EvalID, EmpID: v.EmpID, Name: name_(e), Kind: kind, Recommendation: v.Recommendation, Type: v.Type, EvalDate: v.EvalDate, EmploymentStatus: e.EmploymentStatus || '' });
+  });
+  // A case decided as Termination waits for the last day to be recorded (that also starts offboarding).
+  rows_('Incidents').forEach(function (c) {
+    if (!c.CaseID || c.Decision !== 'Termination' || c.FollowUp || (empId && c.EmpID !== empId)) return;
+    var e = people_().filter(function (p) { return p.EmpID === c.EmpID; })[0];
+    if (!e || e._agency || e.SeparationDate) return;
+    out.push({ Src: 'case', CaseID: c.CaseID, EvalID: '', EmpID: c.EmpID, Name: name_(e), Kind: 'end', Recommendation: 'Termination', Type: c.Category || '', EvalDate: c.DecisionDate || today_(), EmploymentStatus: e.EmploymentStatus || '' });
   });
   return out.sort(function (a, b) { return a.EvalDate < b.EvalDate ? -1 : 1; });
 }
 function closeFollowUp_(req, user) {
+  var how = req.how === 'Not going ahead' ? 'Not going ahead' : 'Already done';
+  if (req.caseId) {
+    var c = rows_('Incidents').filter(function (x) { return x.CaseID === req.caseId; })[0];
+    if (!c) fail_('Case not found.');
+    update_('Incidents', c, { FollowUp: how, FollowUpAt: now_(), FollowUpBy: user.empId });
+    append_('ChangeLog', [{ ChangedAt: now_(), EmpID: c.EmpID, Field: 'Case follow-up', OldValue: c.Decision, NewValue: how, ChangedBy: user.empId }]);
+    return { closed: how };
+  }
   var v = rows_('Evaluations').filter(function (x) { return x.EvalID === req.evalId; })[0];
   if (!v) fail_('Evaluation not found.');
-  var how = req.how === 'Not going ahead' ? 'Not going ahead' : 'Already done';
   update_('Evaluations', v, { FollowUp: how, FollowUpAt: now_(), FollowUpBy: user.empId });
   append_('ChangeLog', [{ ChangedAt: now_(), EmpID: v.EmpID, Field: 'Evaluation follow-up', OldValue: v.Recommendation, NewValue: how, ChangedBy: user.empId }]);
   return { closed: how };
@@ -4956,7 +4970,7 @@ function inbox_(req, user) {
     if (isMgr_(user)) followUps_().forEach(function (x) {
       var who = x.Name, first = who.split(' ')[0], late = days(x.EvalDate || t, t) > 14;
       var title = { regular: 'Regularize ' + who, promote: 'Record ' + who + '’s promotion', raise: 'Record ' + who + '’s salary increase', end: 'Record ' + who + '’s last day', pip: 'Open a PIP for ' + who }[x.Kind];
-      F(late ? 'high' : 'med', 'People', title, 'Recommended in the ' + x.Type + ' evaluation of ' + fmt(x.EvalDate) + '. Clears once it’s in ' + first + '’s record.', '#/team/person/' + x.EmpID, 'Record');
+      F(late ? 'high' : 'med', 'People', title, (x.Src === 'case' ? 'Termination decided in a case on ' + fmt(x.EvalDate) + '. Recording it starts offboarding. ' : 'Recommended in the ' + x.Type + ' evaluation of ' + fmt(x.EvalDate) + '. ') + 'Clears once it’s in ' + first + '’s record.', '#/team/person/' + x.EmpID, 'Record');
     });
     var peerWait = rows_('PeerReviews').filter(function (p) { return p.Status === 'Requested' && String(p.RequestedAt || '').slice(0, 10) <= addDays_(t, -7) && nm[p.ReviewerID]; });
     if (peerWait.length) F('low', 'People', plural(peerWait.length, 'peer feedback request') + ' waiting over a week', '', '#/team/reviews', 'Open', peerWait.map(function (p) { return nm[p.ReviewerID] + ' → ' + (nm[p.EmpID] || p.EmpID); }));
@@ -6836,14 +6850,15 @@ const FU = {
   pip: { tier: 'watch', h: f => `Open a PIP for ${f}`, what: 'a performance improvement plan', btn: 'Go to cases', href: 1, mgr: 1 }
 };
 function followUpCard(x, e) {
-  const k = FU[x.Kind], first = (x.Name || '').split(' ')[0], note = `Per the ${x.Type} evaluation of ${ldt(x.EvalDate)}`;
+  const k = FU[x.Kind], first = (x.Name || '').split(' ')[0], isCase = x.Src === 'case', note = isCase ? `Case decision of ${ldt(x.EvalDate)}` : `Per the ${x.Type} evaluation of ${ldt(x.EvalDate)}`;
   const still = x.Kind === 'regular' ? ` ${first}’s record still says ${x.EmploymentStatus || 'no status'}.` : x.Kind === 'end' ? ' Recording the last day starts the offboarding checklist.' : x.Kind === 'pip' ? ' A PIP starts from a case.' : ' Record the new position and pay.';
   const can = !k.mgr || isStaff('Manager');
   const main = !can ? `<p class="meta" style="margin:0">A manager records this.</p>` : k.href ? `<a class="btn" href="#/team/person/${esc(x.EmpID)}/cases">${k.btn}</a>`
-    : `<button class="btn" data-act="${k.act}" data-reason="${esc(k.reason || '')}" data-note="${esc(note)}" data-title="${esc(k.h(first))}" data-eval="${esc(x.EvalID)}">${k.btn}</button>`;
-  return `<div class="card fu-card t-${k.tier}"><div class="fu-body"><div class="eyebrow">Next step from the evaluation</div><h2 class="h2">${esc(k.h(first))}</h2>
-    <p>The ${esc(x.Type)} evaluation of ${ldt(x.EvalDate)} recommends ${k.what}.${esc(still)}</p></div>
-    <div class="fu-acts">${main}<button class="btn sec" data-act="fuClose" data-eval="${esc(x.EvalID)}" data-name="${esc(first)}">Close without recording</button></div></div>`;
+    : `<button class="btn" data-act="${k.act}" data-reason="${esc(k.reason || '')}" data-note="${esc(note)}" data-title="${esc(k.h(first))}" data-eval="${esc(x.EvalID)}" data-reason2="${isCase ? 'Termination' : ''}">${k.btn}</button>`;
+  const why = isCase ? `The case was decided on ${ldt(x.EvalDate)}: termination.` : `The ${esc(x.Type)} evaluation of ${ldt(x.EvalDate)} recommends ${k.what}.`;
+  return `<div class="card fu-card t-${k.tier}"><div class="fu-body"><div class="eyebrow">Next step from the ${isCase ? 'case' : 'evaluation'}</div><h2 class="h2">${esc(k.h(first))}</h2>
+    <p>${why}${esc(still)}</p></div>
+    <div class="fu-acts">${main}<button class="btn sec" data-act="fuClose" data-eval="${esc(x.EvalID)}" data-case="${esc(x.CaseID || '')}" data-name="${esc(first)}">Close without recording</button></div></div>`;
 }
 ACT.fuRegular = () => {
   const { p, empId } = PROFILE, first = p.employee.Name.split(' ')[0];
@@ -6857,11 +6872,11 @@ ACT.fuRegular = () => {
       if (d.pay) ACT.addHistory({ dataset: { reason: 'Regularization', title: 'Record the change at regularization', note: 'Regularization' } });
     });
 };
-ACT.fuEnd = () => {
-  const { p, empId } = PROFILE, first = p.employee.Name.split(' ')[0];
+ACT.fuEnd = a => {
+  const { p, empId } = PROFILE, first = p.employee.Name.split(' ')[0], why = a && a.dataset.reason2 === 'Termination' ? 'Termination (case decision)' : 'End of probationary period';
   formModal(`<div class="eyebrow">${esc(p.employee.Name)}</div><h2 class="h2">Record last day</h2><form id="mForm" class="form">
     ${fld('Last day', inp('SeparationDate', todayISO(), 'date', 'required'))}
-    ${fld('Reason', inp('SeparationReason', 'End of probationary period'))}
+    ${fld('Reason', inp('SeparationReason', why))}
     <p class="meta" style="margin:0">${esc(first)}’s status changes to Terminated and the offboarding checklist starts.</p>
     ${mFoot('Record last day')}</form>`, async (d, b) => {
       const r = await api('updateProfile', { empId, fields: { EmploymentStatus: 'Terminated', SeparationDate: d.SeparationDate, SeparationReason: d.SeparationReason } });
@@ -6869,10 +6884,11 @@ ACT.fuEnd = () => {
     });
 };
 ACT.fuClose = a => {
-  modal(`<div class="eyebrow">Evaluation follow-up</div><h2 class="h2">Close without recording?</h2><p>Use this if it’s already handled somewhere else, or if management decided not to go ahead. It stays in ${esc(a.dataset.name)}’s change log.</p>
-    <div class="row wrap"><button class="btn sec" onclick="closeModal()">Cancel</button><span class="sp"></span><button class="btn sec" data-act="fuCloseDo" data-how="Not going ahead" data-eval="${esc(a.dataset.eval)}">Not going ahead</button><button class="btn" data-act="fuCloseDo" data-how="Already done" data-eval="${esc(a.dataset.eval)}">It’s already done</button></div>`);
+  const ids = `data-eval="${esc(a.dataset.eval || '')}" data-case="${esc(a.dataset.case || '')}"`;
+  modal(`<div class="eyebrow">${a.dataset.case ? 'Case' : 'Evaluation'} follow-up</div><h2 class="h2">Close without recording?</h2><p>Use this if it’s already handled somewhere else, or if management decided not to go ahead. It stays in ${esc(a.dataset.name)}’s change log.</p>
+    <div class="row wrap"><button class="btn sec" onclick="closeModal()">Cancel</button><span class="sp"></span><button class="btn sec" data-act="fuCloseDo" data-how="Not going ahead" ${ids}>Not going ahead</button><button class="btn" data-act="fuCloseDo" data-how="Already done" ${ids}>It’s already done</button></div>`);
 };
-ACT.fuCloseDo = async a => { await api('closeFollowUp', { evalId: a.dataset.eval, how: a.dataset.how }); closeModal(); toast(a.dataset.how === 'Already done' ? 'Closed as done.' : 'Closed. Not going ahead.'); route(); };
+ACT.fuCloseDo = async a => { await api('closeFollowUp', a.dataset.case ? { caseId: a.dataset.case, how: a.dataset.how } : { evalId: a.dataset.eval, how: a.dataset.how }); closeModal(); toast(a.dataset.how === 'Already done' ? 'Closed as done.' : 'Closed. Not going ahead.'); route(); };
 function historyForm(title, who, cur, withReason, reason = '', note = '') {
   const opt = (arr, v) => arr.map(x => `<option ${x === v ? 'selected' : ''}>${esc(x)}</option>`).join('');
   return `<div class="eyebrow">${esc(who)}</div><h2 class="h2">${esc(title)}</h2><form id="hForm" class="form">
@@ -7680,6 +7696,9 @@ function narrBlock(type, ev, hire) {
       <div class="rec-tiers">${TIERS.map(([k, lbl]) => { const list = (recs.includes(v) || !v ? recs : recs.concat(v)).filter(r => (REC_TIER[r] || 'hold') === k); return list.length ? `<div class="rec-tier t-${k}"><span class="rec-tl">${T(lbl)}</span><div class="rec-chips">${list.map(r => `<label><input type="radio" name="Recommendation" value="${esc(r)}" ${r === v ? 'checked' : ''}><span>${esc(r)}</span></label>`).join('')}</div></div>` : ''; }).join('')}</div>
       ${prob ? `<div id="rvExt" ${v === 'Extend probation' ? '' : 'hidden'}>${extendBlock(ev, hire)}</div>` : ''}</div>`;
 }
+/* Recommendation chips: click the chosen one again to clear it. */
+document.addEventListener('pointerdown', e => { const l = e.target.closest && e.target.closest('.rec-chips label'); if (l) { const r = l.querySelector('input'); r.dataset.was = r.checked ? '1' : ''; } }, true);
+document.addEventListener('click', e => { const r = e.target; if (r.matches && r.matches('.rec-chips input[type=radio]') && r.dataset.was === '1') { r.checked = false; r.dataset.was = ''; r.dispatchEvent(new Event('change', { bubbles: true })); } });
 const RECS = ['Promotion', 'Merit increase', 'Regularize', 'Maintain', 'Extend probation', 'Performance improvement plan', 'End employment'];
 /* Review editor: HR (team/review/...) and direct supervisors (myteam/ID/review/...) share it. */
 on(/^team\/review\/(new|edit)(?:\/([^/]+))?(?:\/([^/]+))?$/, async (mode, a, b) => evalEditor('team', mode, mode === 'new' ? a : b, mode === 'edit' ? a : null, mode === 'new' ? b : ''));
@@ -7721,7 +7740,7 @@ async function evalEditor(ctx, mode, empId, evalId, presetType) {
         $('#rvLegend').innerHTML = cardHead(scaleLegend(c2.scheme), 'Your scores'); $('#rvCrit').innerHTML = critBlock(c2, {}, {}); $('#rvNarr').innerHTML = narrBlock(ty(), keep, hireOf(f.EmpID ? f.EmpID.value : ev.EmpID));
       }
       if (e.target.name === 'Type' || e.target.name.startsWith('s_')) runningScore(f, ty());
-      if (e.target.name === 'Recommendation') { const x = $('#rvExt'); if (x) x.hidden = e.target.value !== 'Extend probation'; }
+      if (e.target.name === 'Recommendation') { const x = $('#rvExt'); if (x) x.hidden = !(e.target.checked && e.target.value === 'Extend probation'); }
       if (e.target.name === 'EmpID' && evKind(ty()) === 'probation') { const keep = { Strengths: f.Strengths.value, Improvements: f.Improvements.value, Goals: f.Goals.value }; $('#rvNarr').innerHTML = narrBlock(ty(), keep, hireOf(e.target.value)); }
     });
   });

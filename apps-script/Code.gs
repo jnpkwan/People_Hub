@@ -73,7 +73,7 @@ var SCHEMA = {
   Surveys: ['SurveyID', 'Title', 'Description', 'FormURL', 'Opens', 'Closes', 'Audience', 'Status', 'CreatedBy', 'CreatedAt'],
   SurveyDone: ['SurveyID', 'EmpID', 'SubmittedAt'],
   Incidents: ['CaseID', 'EmpID', 'IncidentDate', 'Category', 'Description', 'Stage', 'NTEDate', 'ExplanationDue', 'ExplanationDate', 'HearingDate',
-    'Decision', 'DecisionDate', 'SuspensionDays', 'FileURL', 'Notes', 'CreatedBy', 'UpdatedAt']
+    'Decision', 'DecisionDate', 'SuspensionDays', 'FileURL', 'Notes', 'CreatedBy', 'UpdatedAt', 'FollowUp', 'FollowUpAt', 'FollowUpBy']
 };
 
 // Columns kept as plain text so Sheets never turns "0012" into 12, an SSS number into 1.2E+10, or "08:00" into a time.
@@ -272,7 +272,7 @@ var ACTIONS = {
   deleteRun: A_(deleteRun_, { role: 'Manager', write: true }),
   evalScore: A_(function (req) { return scoreEval_(criteria_(req.type), req.scores || {}); }),
   saveEval: A_(saveEval_, { write: true }),
-  closeFollowUp: A_(closeFollowUp_, { role: 'HR', write: true }),
+  closeFollowUp: A_(closeFollowUp_, { role: 'Manager', write: true }),
   releaseEval: A_(releaseEval_, { write: true }),
   requestPeers: A_(requestPeers_, { write: true }),
   myFeedback: A_(myFeedback_),
@@ -2341,14 +2341,28 @@ function followUps_(empId) {
       : kind === 'end' ? !!e.SeparationDate
       : evs.some(function (x) { return x.EmpID === v.EmpID && x.EvalID !== v.EvalID && evKind_(x.Type) === 'pip' && String(x.EvalDate || x.PeriodFrom || today_()) >= String(v.EvalDate || ''); });
     if (e.SeparationDate && kind !== 'end' && e.SeparationDate <= today_()) done = true; // they've left; nothing to carry out
-    if (!done) out.push({ EvalID: v.EvalID, EmpID: v.EmpID, Name: name_(e), Kind: kind, Recommendation: v.Recommendation, Type: v.Type, EvalDate: v.EvalDate, EmploymentStatus: e.EmploymentStatus || '' });
+    if (!done) out.push({ Src: 'eval', EvalID: v.EvalID, EmpID: v.EmpID, Name: name_(e), Kind: kind, Recommendation: v.Recommendation, Type: v.Type, EvalDate: v.EvalDate, EmploymentStatus: e.EmploymentStatus || '' });
+  });
+  // A case decided as Termination waits for the last day to be recorded (that also starts offboarding).
+  rows_('Incidents').forEach(function (c) {
+    if (!c.CaseID || c.Decision !== 'Termination' || c.FollowUp || (empId && c.EmpID !== empId)) return;
+    var e = people_().filter(function (p) { return p.EmpID === c.EmpID; })[0];
+    if (!e || e._agency || e.SeparationDate) return;
+    out.push({ Src: 'case', CaseID: c.CaseID, EvalID: '', EmpID: c.EmpID, Name: name_(e), Kind: 'end', Recommendation: 'Termination', Type: c.Category || '', EvalDate: c.DecisionDate || today_(), EmploymentStatus: e.EmploymentStatus || '' });
   });
   return out.sort(function (a, b) { return a.EvalDate < b.EvalDate ? -1 : 1; });
 }
 function closeFollowUp_(req, user) {
+  var how = req.how === 'Not going ahead' ? 'Not going ahead' : 'Already done';
+  if (req.caseId) {
+    var c = rows_('Incidents').filter(function (x) { return x.CaseID === req.caseId; })[0];
+    if (!c) fail_('Case not found.');
+    update_('Incidents', c, { FollowUp: how, FollowUpAt: now_(), FollowUpBy: user.empId });
+    append_('ChangeLog', [{ ChangedAt: now_(), EmpID: c.EmpID, Field: 'Case follow-up', OldValue: c.Decision, NewValue: how, ChangedBy: user.empId }]);
+    return { closed: how };
+  }
   var v = rows_('Evaluations').filter(function (x) { return x.EvalID === req.evalId; })[0];
   if (!v) fail_('Evaluation not found.');
-  var how = req.how === 'Not going ahead' ? 'Not going ahead' : 'Already done';
   update_('Evaluations', v, { FollowUp: how, FollowUpAt: now_(), FollowUpBy: user.empId });
   append_('ChangeLog', [{ ChangedAt: now_(), EmpID: v.EmpID, Field: 'Evaluation follow-up', OldValue: v.Recommendation, NewValue: how, ChangedBy: user.empId }]);
   return { closed: how };
@@ -3634,7 +3648,7 @@ function inbox_(req, user) {
     if (isMgr_(user)) followUps_().forEach(function (x) {
       var who = x.Name, first = who.split(' ')[0], late = days(x.EvalDate || t, t) > 14;
       var title = { regular: 'Regularize ' + who, promote: 'Record ' + who + '’s promotion', raise: 'Record ' + who + '’s salary increase', end: 'Record ' + who + '’s last day', pip: 'Open a PIP for ' + who }[x.Kind];
-      F(late ? 'high' : 'med', 'People', title, 'Recommended in the ' + x.Type + ' evaluation of ' + fmt(x.EvalDate) + '. Clears once it’s in ' + first + '’s record.', '#/team/person/' + x.EmpID, 'Record');
+      F(late ? 'high' : 'med', 'People', title, (x.Src === 'case' ? 'Termination decided in a case on ' + fmt(x.EvalDate) + '. Recording it starts offboarding. ' : 'Recommended in the ' + x.Type + ' evaluation of ' + fmt(x.EvalDate) + '. ') + 'Clears once it’s in ' + first + '’s record.', '#/team/person/' + x.EmpID, 'Record');
     });
     var peerWait = rows_('PeerReviews').filter(function (p) { return p.Status === 'Requested' && String(p.RequestedAt || '').slice(0, 10) <= addDays_(t, -7) && nm[p.ReviewerID]; });
     if (peerWait.length) F('low', 'People', plural(peerWait.length, 'peer feedback request') + ' waiting over a week', '', '#/team/reviews', 'Open', peerWait.map(function (p) { return nm[p.ReviewerID] + ' → ' + (nm[p.EmpID] || p.EmpID); }));
