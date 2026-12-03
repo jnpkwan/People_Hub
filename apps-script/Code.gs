@@ -1390,7 +1390,9 @@ function cutoffSheet_(req, user) {
   return { start: start, end: end, days: days, rates: { ot: SN_('OTMultiplier'), regular: SN_('RegularHolidayPremium'), special: SN_('SpecialHolidayPremium'), rest: SN_('RestDayPremium') },
     leaveTypes: leaveTypes_().map(function (t) { return { Code: t.Code, Name: t.Name }; }), leaveOpts: leaveOpts,
     people: ppl.map(function (e) { var sm = summary_(e, false) || {}; return { EmpID: e.EmpID, Name: name_(e), Department: sm.Department || '', Position: sm.Position || '', marks: M[e.EmpID] }; })
-      .sort(function (a, b) { return a.Department === b.Department ? (a.Name < b.Name ? -1 : 1) : a.Department < b.Department ? -1 : 1; }) };
+      // Executive first, then departments A to Z, people A to Z within each.
+      .sort(function (a, b) { var x = /^exec/i.test(a.Department) ? 0 : 1, y = /^exec/i.test(b.Department) ? 0 : 1;
+        return x - y || (a.Department === b.Department ? (a.Name < b.Name ? -1 : 1) : a.Department < b.Department ? -1 : 1); }) };
 }
 /** Marks many days at once. Each day is checked the same way as logging it from the profile; days that can't take the mark are listed, not fatal. */
 function cutoffApply_(req, user) {

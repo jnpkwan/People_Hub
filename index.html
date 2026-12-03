@@ -1411,8 +1411,24 @@ html[data-theme=dark] .rm-chip{background:#1e2738;color:#c9d8f2}
 html[data-theme=dark] .tp-it b{color:#fff}html[data-theme=dark] .tp-it:has(input:checked){background:#1d2a22}
 .btn>svg{width:18px;height:18px;flex:none}
 .run-bar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:22px}.run-bar .back-row{margin:0}
-.run-acts{display:flex;flex-wrap:wrap;gap:10px;margin-left:auto;justify-content:flex-end}.run-acts .btn{min-height:46px;margin:0}
-@media (max-width:640px){.run-acts{margin-left:0;justify-content:flex-start}}
+/* Payroll run action bar */
+.rd{display:flex;align-items:flex-end;gap:22px 34px;flex-wrap:wrap;margin:0 0 26px;padding:22px 24px;border-radius:24px;background:var(--surface);box-shadow:0 18px 40px -30px rgba(16,33,59,.55),0 0 0 1px rgba(16,33,59,.05)}
+.rd-g h3{margin:0 0 10px;font:700 13px var(--mont);color:var(--muted)}
+.rd-row{display:flex;flex-wrap:wrap;gap:10px}
+.rd-go{margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;gap:8px}.rd-go small{font-size:13px;color:var(--muted)}
+.ra{display:inline-flex;align-items:center;gap:12px;min-height:52px;padding:6px 20px 6px 6px;border:1.5px solid var(--b100);border-radius:999px;cursor:pointer;background:var(--surface);color:var(--blue);font:700 15px/1.2 var(--mont);text-decoration:none;white-space:nowrap;transition:transform .25s var(--ease),box-shadow .25s var(--ease),border-color .25s var(--ease),background .25s var(--ease),color .25s var(--ease)}
+.ra>i{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--b50);flex:none;overflow:hidden;transition:background .25s var(--ease),color .25s var(--ease)}
+.ra>i span{display:grid;place-items:center}.ra svg{width:19px;height:19px}
+.ra:hover{transform:translateY(-2px);border-color:var(--blue);box-shadow:0 16px 30px -18px rgba(27,77,160,.7)}.ra:hover>i{background:var(--blue);color:#fff}
+.ra:active{transform:scale(.96)}.ra:focus-visible{outline:3px solid var(--g300);outline-offset:3px}
+.ra.danger{color:#A52A24;border-color:#F1D2CF}.ra.danger>i{background:#FDECEA}.ra.danger:hover{border-color:#A52A24;box-shadow:0 16px 30px -18px rgba(165,42,36,.6)}.ra.danger:hover>i{background:#A52A24;color:#fff}
+.ra:hover .fx-spin{animation:fxSpin .7s var(--ease)}.ra:hover .fx-drop{animation:fxDrop .6s var(--ease)}.ra:hover .fx-tilt{animation:fxTilt .55s var(--ease)}.ra:hover .fx-shake{animation:fxShake .45s var(--ease)}
+@keyframes fxSpin{to{transform:rotate(360deg)}}@keyframes fxDrop{0%{transform:none}40%{transform:translateY(-22px);opacity:0}41%{transform:translateY(18px);opacity:0}100%{transform:none;opacity:1}}
+@keyframes fxTilt{0%,100%{transform:none}40%{transform:rotate(-12deg) scale(1.08)}}@keyframes fxShake{0%,100%{transform:none}25%{transform:rotate(-12deg)}50%{transform:rotate(10deg)}75%{transform:rotate(-6deg)}}
+html[data-theme=dark] .ra{border-color:#34405a}html[data-theme=dark] .ra>i{background:#1e2738}html[data-theme=dark] .ra.danger{border-color:#4a2a28}html[data-theme=dark] .ra.danger>i{background:#3a1f1d}
+@media (max-width:760px){.rd{padding:18px}.rd-go{margin-left:0;align-items:stretch;width:100%}.rd-go .cs-go{justify-content:space-between}}
+@media (max-width:640px){.rd-g{width:100%}.ra{flex:1 1 auto}}
+@media (prefers-reduced-motion:reduce){.ra,.ra>i{transition:none}.ra:hover [class^=fx-]{animation:none}}
 .pr-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:22px;margin:22px 0}
 .pr-card{margin:0}.pr-fields{display:flex;flex-direction:column;gap:14px;margin-top:6px}
 .pr-f{display:grid;grid-template-columns:1fr 170px;gap:4px 14px;align-items:center}.pr-f small{grid-column:1/-1;color:var(--muted);font-size:12.5px;margin-top:-2px}
@@ -3009,7 +3025,9 @@ function cutoffSheet_(req, user) {
   return { start: start, end: end, days: days, rates: { ot: SN_('OTMultiplier'), regular: SN_('RegularHolidayPremium'), special: SN_('SpecialHolidayPremium'), rest: SN_('RestDayPremium') },
     leaveTypes: leaveTypes_().map(function (t) { return { Code: t.Code, Name: t.Name }; }), leaveOpts: leaveOpts,
     people: ppl.map(function (e) { var sm = summary_(e, false) || {}; return { EmpID: e.EmpID, Name: name_(e), Department: sm.Department || '', Position: sm.Position || '', marks: M[e.EmpID] }; })
-      .sort(function (a, b) { return a.Department === b.Department ? (a.Name < b.Name ? -1 : 1) : a.Department < b.Department ? -1 : 1; }) };
+      // Executive first, then departments A to Z, people A to Z within each.
+      .sort(function (a, b) { var x = /^exec/i.test(a.Department) ? 0 : 1, y = /^exec/i.test(b.Department) ? 0 : 1;
+        return x - y || (a.Department === b.Department ? (a.Name < b.Name ? -1 : 1) : a.Department < b.Department ? -1 : 1); }) };
 }
 /** Marks many days at once. Each day is checked the same way as logging it from the profile; days that can't take the mark are listed, not fatal. */
 function cutoffApply_(req, user) {
@@ -8533,7 +8551,7 @@ on(/^team\/cutoff\/(\d{4}-\d{2}-\d{2})\/(\d{4}-\d{2}-\d{2})(?:\/([^/]+))?$/, asy
   CS.data = await api('cutoffSheet', { start, end }); if (fresh) { CS.sel.clear(); CS.sx = 0; }
   syncClosedBg();
   hero('Payroll · Step 1 of 3', 'Attendance', period(start, end));
-  const prev = csShift(start, -1), next = csShift(start, 1), deps = [...new Set(CS.data.people.map(p => p.Department).filter(Boolean))].sort();
+  const prev = csShift(start, -1), next = csShift(start, 1), deps = [...new Set(CS.data.people.map(p => p.Department).filter(Boolean))];
   ACT.csMark = a => CS_MARKS[a.dataset.m]();
   ACT.csNone = () => { CS.sel.clear(); csDraw(); };
   ACT.csOpen = () => csOpenDay();
@@ -8640,9 +8658,22 @@ on(/^team\/run\/([^/]+)$/, async runId => {
     toast(`Accounting file downloaded: ${money(t.NetPay)} to release.`);
   };
   const admin = S.user.role === 'Admin';
-  return `<div class="run-bar noprint">${backBtn(`#/team/payroll`, 'All runs')}<div class="run-acts">
-    ${canRelease ? `<button class="btn sm" data-act="accountingFile">${I('<path d="M12 4v11M7 10l5 5 5-5"/><path d="M5 20h14"/>')}Excel for accounting</button>` : ''}<button class="link" data-act="exportRun">${I('<path d="M4 4h16v16H4zM4 10h16M10 4v16"/>')}Detailed register (HR)</button><button class="btn sec sm" data-act="printAll">Print all payslips</button>
-    ${run.Status === 'Draft' ? `<button class="btn danger sm" data-act="delRun">Delete ${isTest ? 'test run' : 'draft'}</button>${run.Type !== '13th Month' ? `<a class="btn sec sm" href="#/team/cutoff/${run.PeriodStart}/${run.PeriodEnd}/${esc(runId)}">Fix attendance</a>` : ''}<button class="btn sec sm" data-act="recompute">Recompute</button>${admin && !isTest ? '<button class="btn sm" data-act="finalize">Finalize</button>' : ''}` : admin ? '<button class="btn danger sm" data-act="reopen">Reopen</button>' : ''}</div></div>
+  // One action bar: what you can change, what you can take away, and the one next step.
+  const draft = run.Status === 'Draft', IC = {
+    fix: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M9 15.5l2 2 4-4"/>', redo: '<path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v5h-5"/>',
+    bin: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>', dl: '<path d="M12 4v11M7 10l5 5 5-5"/><path d="M5 20h14"/>', grid: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/>',
+    print: '<path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/>', open: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.6-1.8"/>', go: '<path d="M5 12h14M13 6l6 6-6 6"/>' };
+  const ra = (label, icon, attrs, fx, cls = '') => `<${attrs.startsWith('href') ? 'a' : 'button type="button"'} class="ra ${cls}" ${attrs}><i aria-hidden="true"><span class="fx-${fx}">${I(IC[icon])}</span></i>${label}</${attrs.startsWith('href') ? 'a' : 'button'}>`;
+  const change = draft ? [run.Type !== '13th Month' ? ra('Fix attendance', 'fix', `href="#/team/cutoff/${run.PeriodStart}/${run.PeriodEnd}/${esc(runId)}"`, 'tilt') : '', ra('Recompute', 'redo', 'data-act="recompute"', 'spin'), ra(`Delete ${isTest ? 'test run' : 'draft'}`, 'bin', 'data-act="delRun"', 'shake', 'danger')]
+    : admin ? [ra('Reopen as draft', 'open', 'data-act="reopen"', 'tilt', 'danger')] : [];
+  const files = [canRelease && run.Status !== 'Final' ? ra('Excel for accounting', 'dl', 'data-act="accountingFile"', 'drop') : '', ra('Detailed register', 'grid', 'data-act="exportRun"', 'drop'), ra('Print all payslips', 'print', 'data-act="printAll"', 'drop')];
+  const next = draft && admin && !isTest ? ['finalize', 'Finalize and release', 'Employees see their payslips'] : run.Status === 'Final' ? ['accountingFile', 'Excel for accounting', `${money(t.NetPay)} to release`] : null;
+  return `<div class="run-bar noprint">${backBtn(`#/team/payroll`, 'All runs')}</div>
+  <div class="rd noprint">
+    ${change.filter(Boolean).length ? `<div class="rd-g"><h3>Make changes</h3><div class="rd-row">${change.join('')}</div></div>` : ''}
+    <div class="rd-g"><h3>Download and print</h3><div class="rd-row">${files.join('')}</div></div>
+    ${next ? `<div class="rd-go"><button class="cs-go" type="button" data-act="${next[0]}"><span>${next[1]}</span><i aria-hidden="true">${I(next[0] === 'finalize' ? IC.go : IC.dl)}</i></button><small>${next[2]}</small></div>` : ''}
+  </div>
   <div class="grid g4">
     <div class="card lead stat"><div class="num m">${cnt(t.NetPay, 'money')}</div><div class="eyebrow">Net pay · ${R.slips.length} people</div></div>
     <div class="card stat"><div class="num m">${cnt(t.GrossPay, 'money')}</div><div class="eyebrow">Gross</div></div>
