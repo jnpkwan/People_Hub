@@ -219,7 +219,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = '2177bc6894';
+var CODE_VERSION = 'f71cbd841c';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -1332,13 +1332,13 @@ function userInfo_(e) {
 
 function login_(req) {
   var id = String(req.empId || '').trim().toUpperCase(), pw = String(req.password || '');
-  if (!id || !pw) fail_('Enter your Employee ID and password.');
+  if (!id || !pw) fail_('Enter your username and password.');
   var cache = CacheService.getScriptCache(), fk = 'F:' + id, fails = +(cache.get(fk) || 0);
   var e = people_().filter(function (p) { return p.EmpID.toUpperCase() === id; })[0], admin = e && role_(e) === 'Admin';
   // Admins are never locked out: the right password always works. After 5 misses each wrong try is slowed down instead.
   if (fails >= 5 && !admin) fail_('Too many wrong tries. Wait 15 minutes, or ask HR to reset your password.');
   var ok = e && e.PasswordHash && e.PasswordSalt && hashPw_(pw, e.PasswordSalt) === e.PasswordHash;
-  if (!ok) { cache.put(fk, String(fails + 1), 900); if (admin && fails >= 5) Utilities.sleep(Math.min(8000, 1000 * (fails - 3))); fail_('Employee ID or password is incorrect.'); }
+  if (!ok) { cache.put(fk, String(fails + 1), 900); if (admin && fails >= 5) Utilities.sleep(Math.min(8000, 1000 * (fails - 3))); fail_('Username or password is incorrect.'); }
   if (e.PortalRole === 'Disabled') fail_('Portal access is disabled. Contact HR.');
   if (leftCo_(e)) fail_(LEFT_MSG_(e));
   if (noLogin_(e)) fail_(NO_LOGIN_MSG);
@@ -1359,7 +1359,7 @@ function validPassword_(pw, empId, role) {
   if (pw.length < 8) fail_('Password must be at least 8 characters.');
   if (!/[A-Za-z]/.test(pw) || !/\d/.test(pw)) fail_('Use at least one letter and one number.');
   if (/\s/.test(pw)) fail_('Password can’t contain spaces.');
-  if (empId && pw.toLowerCase().indexOf(String(empId).toLowerCase()) >= 0) fail_('Don’t use your Employee ID in your password.');
+  if (empId && pw.toLowerCase().indexOf(String(empId).toLowerCase()) >= 0) fail_('Don’t use your username in your password.');
 }
 
 function setPassword_(e, pw, mustChange) {
