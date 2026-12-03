@@ -6180,7 +6180,11 @@ const skeleton = () => `<div class="stack"><div class="grid g3">${'<div class="c
 function download(name, text, type = 'text/csv') { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
 function csv(rows, cols) { const q = v => { v = blank(v) ? '' : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }; return '﻿' + [cols.map(c => q(c.l)).join(','), ...rows.map(r => cols.map(c => q(c.v ? c.v(r) : r[c.k])).join(','))].join('\r\n'); }
 const XE = v => String(v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, '');
-function xlsx(filename, title, columns, rows, plain = false) {
+/* opts: true = plain (header in row 1, for other systems), or { subtitle, groups: [{ label, keys, tone }], totals, highlight: [keys], freezeCols } */
+function xlsx(filename, title, columns, rows, opts = false) {
+  const o = typeof opts === 'object' && opts ? opts : { plain: !!opts }, plain = !!o.plain;
+  const GT = { navy: ['E8EEF8', '1B4DA0'], slate: ['EEF0F3', '4A5565'], green: ['E7F5EC', '1A713E'], red: ['FBECEA', 'A52A24'], deep: ['D9F0E1', '14532D'], blue: ['EAF0FB', '1B4DA0'] };
+  const tones = Object.keys(GT), hi = new Set(o.highlight || []);
   const col = i => { let s = ''; i++; while (i) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
   const cell = (v, r, c, st) => {
     const ref = col(c) + r;
@@ -6190,30 +6194,45 @@ function xlsx(filename, title, columns, rows, plain = false) {
   };
   /* Styles: 1 title · 2 subtitle · 3/4 header (text/number) · 5-7 body text/money/num · 8-10 the same on a banded row */
   const isNum = t => t === 'money' || t === 'num';
-  const style = (t, band) => (t === 'money' ? 6 : t === 'num' ? 7 : 5) + (band ? 3 : 0);
+  const style = (t, band, k) => hi.has(k) && isNum(t) ? 13 : (t === 'money' ? 6 : t === 'num' ? 7 : 5) + (band ? 3 : 0);
   const value = (v, t) => { if (isNum(t) && v !== '' && v !== null && !isNaN(+v)) return +v; return v === null || v === undefined ? '' : String(v); };
   const widths = columns.map(c => Math.min(52, Math.max(Math.ceil(c.l.length * 1.25) + 4, ...rows.slice(0, 300).map(r => String(r[c.k] ?? '').length + 4), 10)));
-  const last = col(columns.length - 1), H = plain ? 1 : 4, end = rows.length + H;
+  const groups = plain ? [] : (o.groups || []).map(g => ({ ...g, idx: columns.map((c, i) => g.keys.includes(c.k) ? i : -1).filter(i => i >= 0) })).filter(g => g.idx.length);
+  const last = col(columns.length - 1), H = plain ? 1 : 4, end = rows.length + H, fc = o.freezeCols || 0;
   const stamp = new Date().toLocaleString('en-PH', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
-  let x = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0" showGridLines="0"><pane ySplit="${H}" topLeftCell="A${H + 1}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="20" customHeight="1"/><cols>${widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>`;
+  let x = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0" showGridLines="0">${fc ? `<pane xSplit="${fc}" ySplit="${H}" topLeftCell="${col(fc)}${H + 1}" activePane="bottomRight" state="frozen"/>` : `<pane ySplit="${H}" topLeftCell="A${H + 1}" activePane="bottomLeft" state="frozen"/>`}</sheetView></sheetViews><sheetFormatPr defaultRowHeight="20" customHeight="1"/><cols>${widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>`;
   if (!plain) {
     x += `<row r="1" ht="34" customHeight="1">${cell(title, 1, 0, 1)}</row>`;
-    x += `<row r="2" ht="18" customHeight="1">${cell(`Acacia Home Builders Corporation   ·   ${rows.length} ${rows.length === 1 ? 'row' : 'rows'}   ·   Generated ${stamp}`, 2, 0, 2)}</row>`;
-    x += `<row r="3" ht="10" customHeight="1"/>`;
+    x += `<row r="2" ht="18" customHeight="1">${cell(o.subtitle ? `${o.subtitle}   ·   Generated ${stamp}` : `Acacia Home Builders Corporation   ·   ${rows.length} ${rows.length === 1 ? 'row' : 'rows'}   ·   Generated ${stamp}`, 2, 0, 2)}</row>`;
+    if (groups.length) {
+      // A colored band naming each block of columns (Employee, Earnings, Deductions…), merged across the block.
+      x += `<row r="3" ht="22" customHeight="1">${columns.map((c, i) => { const g = groups.find(g => g.idx.includes(i)); return cell(g && g.idx[0] === i ? g.label.toUpperCase() : '', 3, i, g ? 15 + tones.indexOf(g.tone || 'navy') : 0); }).join('')}</row>`;
+    } else x += `<row r="3" ht="10" customHeight="1"/>`;
   }
   x += `<row r="${H}" ht="28" customHeight="1">${columns.map((c, i) => cell(c.l, H, i, isNum(c.t) ? 4 : 3)).join('')}</row>`;
-  rows.forEach((r, ri) => { const n = ri + H + 1; x += `<row r="${n}" ht="22" customHeight="1">${columns.map((c, i) => cell(value(r[c.k], c.t), n, i, style(c.t, ri % 2 === 1))).join('')}</row>`; });
-  x += `</sheetData><autoFilter ref="A${H}:${last}${end}"/><pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>`;
+  rows.forEach((r, ri) => { const n = ri + H + 1; x += `<row r="${n}" ht="22" customHeight="1">${columns.map((c, i) => cell(value(r[c.k], c.t), n, i, style(c.t, ri % 2 === 1, c.k))).join('')}</row>`; });
+  if (o.totals && rows.length) {
+    // Totals as live SUM formulas (with the value cached, so it shows before Excel recalculates).
+    const n = end + 1, firstText = columns.findIndex(c => !isNum(c.t));
+    x += `<row r="${n}" ht="26" customHeight="1">${columns.map((c, i) => {
+      if (c.t === 'money' && !(o.noTotal || []).includes(c.k)) { const v = Math.round(rows.reduce((a, r) => a + (+r[c.k] || 0), 0) * 100) / 100; return `<c r="${col(i)}${n}" s="${hi.has(c.k) ? 14 : 12}"><f>SUM(${col(i)}${H + 1}:${col(i)}${end})</f><v>${v}</v></c>`; }
+      return cell(i === Math.max(0, firstText) ? `Total · ${rows.length} ${rows.length === 1 ? 'person' : 'people'}` : '', n, i, 11); }).join('')}</row>`;
+  }
+  const merges = groups.filter(g => g.idx.length > 1).map(g => `<mergeCell ref="${col(g.idx[0])}3:${col(g.idx[g.idx.length - 1])}3"/>`);
+  x += `</sheetData><autoFilter ref="A${H}:${last}${end}"/>${merges.length ? `<mergeCells count="${merges.length}">${merges.join('')}</mergeCells>` : ''}<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>`;
   const font = (name, sz, rgb, b) => `<font>${b ? '<b/>' : ''}<sz val="${sz}"/><color rgb="FF${rgb}"/><name val="${name}"/><family val="2"/></font>`;
   const fill = rgb => `<fill><patternFill patternType="solid"><fgColor rgb="FF${rgb}"/><bgColor indexed="64"/></patternFill></fill>`;
   const al = (h, ind) => `<alignment vertical="center"${h ? ` horizontal="${h}"` : ''}${ind ? ` indent="${ind}"` : ''}/>`;
-  const xf = (fmt, f, fi, a) => `<xf numFmtId="${fmt}" fontId="${f}" fillId="${fi}" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyAlignment="1">${a}</xf>`;
+  const xf = (fmt, f, fi, a, b = 0) => `<xf numFmtId="${fmt}" fontId="${f}" fillId="${fi}" borderId="${b}" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1">${a}</xf>`;
   const body = fi => xf(49, 4, fi, al('', 1)) + xf(164, 4, fi, al('right', 1)) + xf(0, 4, fi, al('right', 1));
   const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0.00"/></numFmts>`
-    + `<fonts count="5">${font('Open Sans', 10, '2C2C2C')}${font('Montserrat', 18, '1B4DA0', 1)}${font('Open Sans', 9, '6E6E6E')}${font('Montserrat', 10, 'FFFFFF', 1)}${font('Open Sans', 10, '2C2C2C')}</fonts>`
-    + `<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>${fill('1B4DA0')}${fill('F3F6FA')}</fills>`
-    + `<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>`
-    + `<cellXfs count="11"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>${xf(49, 1, 0, al('', 0))}${xf(49, 2, 0, al('', 0))}${xf(49, 3, 2, al('', 1))}${xf(49, 3, 2, al('right', 1))}${body(0)}${body(3)}</cellXfs>`
+    /* fonts 0-4 base · 5 total · 6 highlight · 7+ group labels; fills 0-3 base · 4 total · 5 highlight · 6+ group bands
+       styles 11 total text · 12 total money · 13 highlight money · 14 highlight total · 15+ group bands */
+    + `<fonts count="${7 + tones.length}">${font('Open Sans', 10, '2C2C2C')}${font('Montserrat', 18, '1B4DA0', 1)}${font('Open Sans', 9, '6E6E6E')}${font('Montserrat', 10, 'FFFFFF', 1)}${font('Open Sans', 10, '2C2C2C')}${font('Montserrat', 10, '14213D', 1)}${font('Montserrat', 10, '1A713E', 1)}${tones.map(t => font('Montserrat', 9, GT[t][1], 1)).join('')}</fonts>`
+    + `<fills count="${6 + tones.length}"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>${fill('1B4DA0')}${fill('F3F6FA')}${fill('E8EEF8')}${fill('E7F5EC')}${tones.map(t => fill(GT[t][0])).join('')}</fills>`
+    + `<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left/><right/><top style="medium"><color rgb="FF14213D"/></top><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>`
+    + `<cellXfs count="${15 + tones.length}"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>${xf(49, 1, 0, al('', 0))}${xf(49, 2, 0, al('', 0))}${xf(49, 3, 2, al('', 1))}${xf(49, 3, 2, al('right', 1))}${body(0)}${body(3)}`
+    + `${xf(49, 5, 4, al('', 1), 1)}${xf(164, 5, 4, al('right', 1), 1)}${xf(164, 6, 5, al('right', 1))}${xf(164, 6, 5, al('right', 1), 1)}${tones.map((t, i) => xf(49, 7 + i, 6 + i, al('', 1))).join('')}</cellXfs>`
     + `<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
   const files = {
     '[Content_Types].xml': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>',
@@ -7813,9 +7832,22 @@ on(/^team\/run\/([^/]+)$/, async runId => {
     ['LateMins', 'Late mins'], ['UndertimeMins', 'Undertime mins'], ['OTHours', 'OT hours'], ['BasicPay', 'Basic'], ['AbsenceDeduction', 'Absences'], ['TardinessDeduction', 'Late/UT'], ['OvertimePay', 'OT pay'], ['HolidayPay', 'Holiday pay'],
     ['RestDayPay', 'Rest-day pay'], ['Allowance', 'Allowance'], ['OtherEarnings', 'Other earnings'], ['GrossPay', 'Gross'], ['SSS_EE', 'SSS EE'], ['PhilHealth_EE', 'PhilHealth EE'], ['PagIBIG_EE', 'Pag-IBIG EE'], ['TaxableIncome', 'Taxable'],
     ['WithholdingTax', 'W/tax'], ['OtherDeductions', 'Other deductions'], ['NetPay', 'Net pay'], ['SSS_ER', 'SSS ER'], ['SSS_EC', 'SSS EC'], ['PhilHealth_ER', 'PhilHealth ER'], ['PagIBIG_ER', 'Pag-IBIG ER']].map(([k, l]) => ({ k, l }));
-  ACT.exportRun = () => { const money_ = /Pay$|Basic|Absences|Late\/UT|Allowance|earnings|Gross|EE$|ER$|EC$|Taxable|W\/tax|deductions|Rate/i, nums = /Days|days|mins|hours/;
-    const cols = COLS.map(c => ({ k: c.k, l: c.l, t: c.k === 'EmpID' || c.k === 'Name' || c.k === 'Department' || c.k === 'Position' || c.k === 'PayType' ? 'text' : nums.test(c.l) ? 'num' : 'money' })).concat([{ k: 'W', l: 'Warnings', t: 'text' }]);
-    xlsx(`payroll-${runId}.xlsx`, `Payroll register ${run.PeriodStart} to ${run.PeriodEnd}`, cols, R.slips.map(s => Object.assign({}, s, { W: s.Warnings.join('; ') }))); };
+  // HR's detailed register: grouped columns, empty columns left out, net pay picked out, totals at the bottom.
+  ACT.exportRun = () => {
+    const nums = /Days|days|mins|hours/, text = ['EmpID', 'Name', 'Department', 'Position', 'PayType'];
+    const NICE = { EmpID: 'Employee ID', Name: 'Employee', PayType: 'Pay type', Rate: 'Rate', GrossPay: 'Gross pay', SSS_EE: 'SSS', PhilHealth_EE: 'PhilHealth', PagIBIG_EE: 'Pag-IBIG', TaxableIncome: 'Taxable income', WithholdingTax: 'Withholding tax', NetPay: 'Net pay', SSS_ER: 'SSS', SSS_EC: 'SSS EC', PhilHealth_ER: 'PhilHealth', PagIBIG_ER: 'Pag-IBIG', AbsenceDeduction: 'Absences', TardinessDeduction: 'Late / undertime', BasicPay: 'Basic pay', OvertimePay: 'Overtime pay', OTHours: 'OT hours' };
+    const keep = ['EmpID', 'Name', 'Department', 'Position', 'PayType', 'Rate', 'BasicPay', 'GrossPay', 'NetPay'];
+    const used = c => keep.includes(c.k) || R.slips.some(s => +s[c.k]);
+    const cols = COLS.filter(used).map(c => ({ k: c.k, l: NICE[c.k] || c.l, t: text.includes(c.k) ? 'text' : nums.test(c.l) ? 'num' : 'money' }));
+    const warn = R.slips.some(s => s.Warnings.length); if (warn) cols.push({ k: 'W', l: 'Warnings', t: 'text' });
+    const G = [['Employee', ['EmpID', 'Name', 'Department', 'Position', 'PayType', 'Rate'], 'navy'], ['Time', ['DaysWorked', 'PaidLeaveDays', 'AbsentDays', 'LateMins', 'UndertimeMins', 'OTHours'], 'slate'],
+      ['Earnings', ['BasicPay', 'AbsenceDeduction', 'TardinessDeduction', 'OvertimePay', 'HolidayPay', 'RestDayPay', 'Allowance', 'OtherEarnings', 'GrossPay'], 'green'],
+      ['Employee deductions', ['SSS_EE', 'PhilHealth_EE', 'PagIBIG_EE', 'TaxableIncome', 'WithholdingTax', 'OtherDeductions'], 'red'], ['Take home', ['NetPay'], 'deep'],
+      ['Employer contributions', ['SSS_ER', 'SSS_EC', 'PhilHealth_ER', 'PagIBIG_ER'], 'blue'], ['Notes', ['W'], 'slate']].map(([label, keys, tone]) => ({ label, keys, tone }));
+    const status = run.Type === 'Test' ? 'Test run, not for release' : run.Status === 'Final' ? 'Final' : 'Draft';
+    xlsx(`${run.Type === 'Test' ? 'TEST-' : ''}payroll-register-${run.PeriodEnd}.xlsx`, 'Payroll register', cols, R.slips.map(s => Object.assign({}, s, { W: s.Warnings.join('; ') })),
+      { subtitle: `${ldt(run.PeriodStart)} to ${ldt(run.PeriodEnd)}   ·   Pay date ${ldt(run.PayDate)}   ·   ${status}`, groups: G, totals: true, noTotal: ['Rate'], highlight: ['NetPay'], freezeCols: 2 });
+  };
   ACT.printAll = () => printHTML(R.slips.map(s => payslipHTML({ run, slip: s, company: R.company, employee: {} })).join(''));
   ACT.finalize = async () => { if (!await confirmBox('Finalize this run?', 'Employees will see these payslips. Only an Admin can reopen it.', 'Finalize')) return; const r = await api('finalizePayroll', { runId }); burst($('[data-act=finalize]')); toast(`Run finalized. Payslips released${r && r.emailed !== undefined ? ` · ${r.emailed} emailed${r.notEmailed ? `, ${r.notEmailed} without email` : ''}` : ''}.`); route(); };
   ACT.reopen = async () => { if (!await confirmBox('Reopen this run?', 'Employees will stop seeing these payslips until it’s finalized again.', 'Reopen', true)) return; await api('reopenPayroll', { runId }); toast('Run reopened as draft.'); route(); };
@@ -7832,12 +7864,12 @@ on(/^team\/run\/([^/]+)$/, async runId => {
     const cols = [T_('PayDate', 'Pay date'), T_('PeriodStart', 'Period start'), T_('PeriodEnd', 'Period end'), T_('RunID', 'Run ID'), T_('Status', 'Status'), T_('EmpID', 'Employee ID'), T_('Name', 'Employee'), T_('Department', 'Department'), T_('Position', 'Position'),
       M('GrossPay', 'Gross pay'), M('SSS_EE', 'SSS (employee)'), M('PhilHealth_EE', 'PhilHealth (employee)'), M('PagIBIG_EE', 'Pag-IBIG (employee)'), M('WithholdingTax', 'Withholding tax'), M('OtherDeductions', 'Other deductions'), M('NetPay', 'Net pay to release'),
       M('SSS_ER', 'SSS (employer)'), M('SSS_EC', 'SSS EC (employer)'), M('PhilHealth_ER', 'PhilHealth (employer)'), M('PagIBIG_ER', 'Pag-IBIG (employer)'), M('EmployerCost', 'Total employer cost')];
-    xlsx(`${isTest ? 'TEST-' : ''}payroll-release-${run.PayDate}.xlsx`, 'Payroll release', cols, rows, true);
+    xlsx(`${isTest ? 'TEST-' : ''}payroll-release-${run.PayDate}.xlsx`, 'Payroll release', cols, rows, { plain: true, highlight: ['NetPay'] });
     toast(`Accounting file downloaded: ${money(t.NetPay)} to release.`);
   };
   const admin = S.user.role === 'Admin';
   return `<div class="run-bar noprint">${backBtn(`#/team/payroll`, 'All runs')}<div class="run-acts">
-    ${canRelease ? `<button class="btn sm" data-act="accountingFile">${I('<path d="M12 4v11M7 10l5 5 5-5"/><path d="M5 20h14"/>')}File for accounting</button>` : ''}<button class="btn sec sm" data-act="exportRun">Full register</button><button class="btn sec sm" data-act="printAll">Print all payslips</button>
+    ${canRelease ? `<button class="btn sm" data-act="accountingFile">${I('<path d="M12 4v11M7 10l5 5 5-5"/><path d="M5 20h14"/>')}Excel for accounting</button>` : ''}<button class="link" data-act="exportRun">${I('<path d="M4 4h16v16H4zM4 10h16M10 4v16"/>')}Detailed register (HR)</button><button class="btn sec sm" data-act="printAll">Print all payslips</button>
     ${run.Status === 'Draft' ? `<button class="btn danger sm" data-act="delRun">Delete ${isTest ? 'test run' : 'draft'}</button><button class="btn sec sm" data-act="recompute">Recompute</button>${admin && !isTest ? '<button class="btn sm" data-act="finalize">Finalize</button>' : ''}` : admin ? '<button class="btn danger sm" data-act="reopen">Reopen</button>' : ''}</div></div>
   <div class="grid g4">
     <div class="card lead stat"><div class="num m">${cnt(t.NetPay, 'money')}</div><div class="eyebrow">Net pay · ${R.slips.length} people</div></div>
@@ -7846,7 +7878,7 @@ on(/^team\/run\/([^/]+)$/, async runId => {
     <div class="card stat"><div class="num m">${cnt(er, 'money')}</div><div class="eyebrow">Employer contributions</div></div>
   </div>
   ${isTest ? '<div class="callout w"><b>Test run.</b> These numbers follow the hub’s current pay rules and Settings. It can’t be finalized and employees never see it. Delete it when you’re done.</div>'
-    : run.Status === 'Draft' ? `<div class="callout">This run is a draft.${admin ? '' : ' An Admin finalizes it to release payslips.'} The file for accounting appears once it’s finalized.</div>` : ''}
+    : run.Status === 'Draft' ? `<div class="callout">This run is a draft.${admin ? '' : ' An Admin finalizes it to release payslips.'} The Excel for accounting appears once it’s finalized.</div>` : ''}
   ${warned.length || R.skipped.length ? `<div class="callout w"><b>Check before finalizing</b><br>${R.skipped.map(s => 'Skipped · ' + esc(s)).join('<br>')}${R.skipped.length && warned.length ? '<br>' : ''}${warned.map(s => `<b>${esc(s.Name)}</b>: ${s.Warnings.map(esc).join('; ')}`).join('<br>')}</div>` : ''}
   <div class="card dense"><div class="eyebrow">Register · amounts in ₱</div><h2 class="h2">Payslips</h2>
   ${tbl([{ k: 'Name', l: 'Employee', f: (v, r) => `<b>${esc(v)}</b><div class="meta">${esc(r.Department)} · ${num(r.DaysWorked)} d</div>` },
