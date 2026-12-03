@@ -8410,6 +8410,9 @@ function csDock() {
   const p1 = one && CS.data.people.find(p => p.EmpID === one[0]), has = one && p1 && (p1.marks[one[1]] || []).length;
   $('#csDockTxt').innerHTML = `<b>${n} ${n === 1 ? 'day' : 'days'}</b><span>${one ? esc(p1 ? p1.Name : '') + ' · ' + esc(ldt(one[1])) : who + ' ' + (who === 1 ? 'person' : 'people')}</span>`;
   $('#csOpen').hidden = !has;
+  // Holiday or rest-day work only shows when every picked day is one; its label says which.
+  const DD = Object.fromEntries(CS.data.days.map(d => [d.d, d])), kinds = new Set([...CS.sel].map(k => { const d = DD[k.split('|')[1]] || {}; return d.hol ? 'h' : d.rest ? 'r' : 'w'; }));
+  const wk = $('#csWorked'); wk.hidden = kinds.has('w'); wk.lastChild.textContent = kinds.size === 1 ? (kinds.has('h') ? 'Holiday work' : 'Rest-day work') : 'Holiday or rest-day work';
   dock.classList.add('up');
 }
 function csCells() { return [...CS.sel].map(k => { const [empId, date] = k.split('|'); return { empId, date }; }); }
@@ -8490,7 +8493,7 @@ on(/^team\/cutoff\/(\d{4}-\d{2}-\d{2})\/(\d{4}-\d{2}-\d{2})(?:\/([^/]+))?$/, asy
       <div class="cs-legend" aria-label="Legend"><span><i class="cs-t a">A</i>Absent</span><span><i class="cs-t l">L 15m</i>15 minutes late</span><span><i class="cs-t u">UT 30m</i>Left 30 minutes early</span><span><i class="cs-t o">OT 2h</i>2 hours overtime</span><span><i class="cs-t o">H 8h</i>Worked 8 hours on a holiday</span><span><i class="cs-t o">RD 8h</i>Worked 8 hours on a rest day</span><span><i class="cs-t v">VL</i>Leave</span><span><i class="cs-t v pend">SL</i>Pending leave</span><span><i class="cs-sw rest"></i>Rest day</span><span><i class="cs-sw hol"></i>Holiday</span></div>
       <div id="csGrid" class="cs-grid"></div></div>
     <div id="csDock" class="cs-dock noprint" role="toolbar" aria-label="Mark the picked days"><div id="csDockTxt" class="cs-dt"></div>
-      <div class="cs-acts">${[['Absent', 'Absent', 'a'], ['Late', 'Late', 'l'], ['Undertime', 'Undertime', 'u'], ['leave', 'Leave', 'v'], ['ot', 'Overtime', 'o'], ['worked', 'Holiday or rest day', 'o']].map(([m, l, c]) => `<button type="button" class="cs-mk ${c}" data-act="csMark" data-m="${m}"><i></i>${l}</button>`).join('')}
+      <div class="cs-acts">${[['Absent', 'Absent', 'a'], ['Late', 'Late', 'l'], ['Undertime', 'Undertime', 'u'], ['leave', 'Leave', 'v'], ['ot', 'Overtime', 'o'], ['worked', 'Holiday or rest day', 'o']].map(([m, l, c]) => `<button type="button" class="cs-mk ${c}" data-act="csMark" data-m="${m}"${m === 'worked' ? ' id="csWorked"' : ''}><i></i>${l}</button>`).join('')}
         <button type="button" class="cs-mk open" id="csOpen" data-act="csOpen" hidden>See the day</button><button type="button" class="cs-mk clr" data-act="csMark" data-m="clear">Clear</button></div>
       <button type="button" class="cs-x" data-act="csNone" aria-label="Unpick all">${I('<path d="M6 6l12 12M18 6 6 18"/>')}</button></div>`;
 });
