@@ -3688,7 +3688,7 @@ function inbox_(req, user) {
       var noCo = st.stores.filter(function (x) { return x.Active && !x.Coordinator; });
       if (noCo.length) F('low', 'Stores', plural(noCo.length, 'store') + ' with no coordinator', '', '#/team/stores', 'Assign', noCo.map(function (x) { return x.StoreName; }));
       var short = st.stores.filter(function (x) { return x.Active && x.Assigned && x.Gap > 0; });
-      if (short.length) F('med', 'Stores', plural(short.length, 'store') + ' below the merchandisers it needs', 'Fewer people assigned than its RequiredMerchandisers.', '#/team/stores', 'Assign', short.map(function (x) { return x.StoreName + ' · ' + x.Assigned + ' of ' + x.Required; }));
+      if (short.length) F('low', 'Stores', plural(short.length, 'store') + ' below the merchandisers it needs', 'Fill when someone’s hired or moved.', '#/team/stores', 'Assign', short.map(function (x) { return x.StoreName + ' · ' + x.Assigned + ' of ' + x.Required; }));
       if (st.unassigned.length) F('med', 'Stores', plural(st.unassigned.length, 'merchandiser') + ' with no store', '', '#/team/stores', 'Assign', st.unassigned.map(function (x) { return x.Name; }));
       if (st.noSupervisor.length) F('low', 'Stores', plural(st.noSupervisor.length, 'merchandiser') + ' not under a coordinator', 'Their leave goes to HR only.', '#/team/org', 'Fix', st.noSupervisor.map(function (x) { return x.Name; }));
     }
