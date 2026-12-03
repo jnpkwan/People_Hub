@@ -3169,7 +3169,7 @@ function owed_(e) {
 }
 function reminderItems_(req, user) {
   var e = emp_(req.empId), why = mailBlock_(e), sup = e.SupervisorID ? people_().filter(function (p) { return p.EmpID === e.SupervisorID; })[0] : null;
-  return { name: name_(e), first: e.FirstName || name_(e).split(' ')[0], email: String(e.Email || '').trim(), blocked: why === 'error' ? '' : why, coordinator: sup ? name_(sup) : '', items: owed_(e).map(function (i) { return { key: i.key, title: i.title, detail: i.detail }; }) };
+  return { name: name_(e), first: e.FirstName || name_(e).split(' ')[0], email: String(e.Email || '').trim(), blocked: why === 'error' ? '' : why, coordinator: sup ? name_(sup) : '', lastReminder: rows_('ChangeLog').filter(function (c) { return c.EmpID === e.EmpID && c.Field === 'Reminder sent'; }).map(function (c) { return String(c.ChangedAt); }).sort().pop() || '', items: owed_(e).map(function (i) { return { key: i.key, title: i.title, detail: i.detail }; }) };
 }
 function sendReminder_(req, user) {
   var e = emp_(req.empId), keys = req.keys || [], first = e.FirstName || name_(e).split(' ')[0];
