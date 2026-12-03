@@ -1460,7 +1460,7 @@ html[data-theme=dark] .pc-steps li,html[data-theme=dark] .pc-seg{background:#1e2
 .lh-meta dt{font:700 8.5pt var(--mont);letter-spacing:.16em;text-transform:uppercase;color:var(--dg)}
 .lh-meta dd{margin:0}.lh-date{font:800 10.5pt var(--mont);letter-spacing:.07em;text-transform:uppercase;color:var(--dn)}
 .lh-re{font:700 13.5pt/1.3 var(--mont);color:var(--dn)}.lh-re::after{content:'';display:block;width:.58in;height:3px;margin-top:7px;border-radius:2px;background:linear-gradient(90deg,var(--dg2),var(--db))}
-.lh-mark{position:absolute!important;z-index:0!important;right:0;bottom:.92in;width:4.75in;pointer-events:none}
+.lh-fix{display:none}.lh-mark{position:absolute!important;z-index:0!important;right:0;bottom:.92in;width:4.75in;pointer-events:none}
 .lh-foot{margin-top:auto;padding-top:.3in}.lh-foot p{display:flex;justify-content:space-between;align-items:flex-end;gap:.3in;margin:0;padding:.14in 0 .17in;border-top:1px solid #D5DAE1;font:400 8pt/1.55 var(--os);color:#5F6670}
 .lh-foot em{font:600 8pt var(--mont);font-style:normal;letter-spacing:.06em;color:#8A93A0;white-space:nowrap}
 .lh-body p{margin:0 0 .17in}.lh-body b{font-weight:700;color:var(--dn)}
@@ -1502,7 +1502,14 @@ html[data-theme=dark] .pc-steps li,html[data-theme=dark] .pc-seg{background:#1e2
 @media (max-width:700px){.doc{--px:20px;min-height:0;font-size:15px}.lh{gap:14px;padding:22px 0 18px}.lh img{width:72px}.lh b{font-size:19px;white-space:normal}.lh-band{flex-direction:column;align-items:flex-start}.lh-band i{display:none}.lh span{font-size:10px;letter-spacing:.16em;margin-top:6px}.lh-band{font-size:13px;padding:10px var(--px)}.lh-mark{width:70%;bottom:60px}
   .doc-cols,.doc-sign{grid-template-columns:1fr;gap:20px}.doc-hero{grid-template-columns:1fr 1fr}.doc-hero>div:nth-child(2){border-right:0}.doc-hero>div:nth-child(-n+2){border-bottom:1px solid var(--dl)}
   .doc-who h1{font-size:26px}.doc-net b{font-size:28px}.doc-stamp{display:none}.lh-foot p{flex-direction:column;align-items:flex-start;gap:6px}}
-@media print{.doc{box-shadow:none;border-radius:0;margin:0;width:8.5in;max-width:none;min-height:10.98in;page-break-after:always;break-after:page}.doc:last-child{page-break-after:auto;break-after:auto}
+/* Printed documents fit one Letter page even when the browser adds its own header and footer (Safari does by default):
+   each is at most 10.3in tall, and the navy bottom bar and the tree are pinned to the bottom of every printed page. */
+@media print{body.printing #printArea{margin:0;padding:0}
+  .doc{box-shadow:none;border-radius:0;margin:0;width:100%;max-width:none;min-height:10.3in;overflow:visible;page-break-after:always;break-after:page}
+  .doc.payslip,.doc.coe{height:10.3in;min-height:0;overflow:hidden;break-inside:avoid}
+  .doc .lh-bar.end,.doc .lh-mark{display:none}
+  .lh-fix{display:block!important;position:fixed;z-index:0}.lh-fix.lh-bar{left:0;right:0;bottom:0;height:.125in;margin:0;background:#10213B;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  img.lh-fix{right:0;bottom:.92in;width:4.75in}.doc:last-of-type{page-break-after:auto;break-after:auto}
   .lh-bar,.lh-band,.doc-net,.doc-hero .hi,.doc-box h2 span,.doc-stamp,.lh-re::after,.lh-band i{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 html[data-theme=dark] .doc{color:#10213B}html[data-theme=dark] .doc-t tbody tr td{background:none}
 @media (prefers-reduced-motion:reduce){.btn,.link,.add,.back-btn,.btn::after,.btn svg,.link svg{transition:none!important;animation:none!important}.btn:hover,.link:hover{transform:none}}
@@ -6697,7 +6704,8 @@ function zipStore(files) {
 }
 function printHTML(html) { const p = $('#printArea'); p.innerHTML = html; document.body.classList.add('printing');
   // Letterhead documents print edge to edge, like the company's letter paper.
-  let pg = $('#pgLH'); if (/class="doc /.test(html)) { if (!pg) { pg = document.createElement('style'); pg.id = 'pgLH'; document.head.appendChild(pg); } pg.textContent = '@page{size:letter;margin:0}'; } else if (pg) pg.textContent = '';
+  let pg = $('#pgLH'); if (/class="doc /.test(html)) { if (!pg) { pg = document.createElement('style'); pg.id = 'pgLH'; document.head.appendChild(pg); } pg.textContent = '@page{size:letter;margin:0}';
+    p.insertAdjacentHTML('beforeend', `<img class="lh-fix" alt="" src="${LH_MARK}"><i class="lh-fix lh-bar" aria-hidden="true"></i>`); } else if (pg) pg.textContent = '';
   setTimeout(() => { window.print(); }, 50); }
 window.addEventListener('afterprint', () => { document.body.classList.remove('printing'); $('#printArea').innerHTML = ''; });
 const formData = f => Object.fromEntries(new FormData(f).entries());
