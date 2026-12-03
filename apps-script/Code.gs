@@ -148,7 +148,8 @@ var SETTINGS_DEFAULTS = [
   ['PortalURL', 'https://jnpkwan.github.io/People_Hub/', 'Link used in emails.'],
   ['EmailNotifications', 'Y', 'Y = email employees when leave is decided and payslips are released. N = off.'],
   ['CompanyTIN', '', 'Printed on BIR 2316 summaries.'],
-  ['CompanyAddress', '20 Old Airport Road, Sasa, Davao City, Philippines 8000', 'Printed on BIR 2316 summaries.'],
+  ['CompanyAddress', '20 Old Airport Rd. Brgy. Sasa, Davao City, Davao Del Sur 8000', 'Printed on the letterhead of payslips, certificates and BIR 2316 summaries.'],
+  ['CompanyPhone', '+63 953 188 1041', 'Printed on the letterhead of payslips, certificates and BIR 2316 summaries.'],
   ['Locations', 'Gensan Office, Davao Office, Davao Warehouse, Remote', 'Choices for Location on staff profiles. Comma-separated. Remote = works from home or on site at the stores.'],
   ['ProductBrands', '', 'Brands the trainer can write modules for. Only Admins add brands (Training → Modules → + Brand).'],
   ['YearEndPayoutDays', '5', 'Year-end leave: days of each leave type paid out by default. Whatever is left carries into next year. Change any person on Leave → Year-end before saving.'],
@@ -670,6 +671,8 @@ function settings_() {
     return m;
   });
 }
+/** What every printed document's letterhead shows. */
+function lh_() { return { company: S_('CompanyName') || 'Acacia Home Builders Corporation', address: S_('CompanyAddress') || '', phone: S_('CompanyPhone') || '' }; }
 function S_(k) {
   var v = settings_()[k];
   if (v === undefined) { var d = SETTINGS_DEFAULTS.filter(function (x) { return x[0] === k; })[0]; return d ? d[1] : ''; } // new setting not added to the sheet yet
@@ -1648,7 +1651,7 @@ function coe_(req, user) {
   var e = emp_(r.EmpID);
   if (e._agency) fail_('Agency merchandisers get their certificate from their agency.');
   var s2 = summary_(e, false), me = {}; try { me = summary_(emp_(user.empId), false); } catch (x) { }
-  return { company: S_('CompanyName') || 'Acacia Home Builders Corporation', address: S_('CompanyAddress') || '', name: name_(e), sex: e.Sex || '', position: s2.Position || '', department: s2.Department || '',
+  return { lh: lh_(), company: S_('CompanyName') || 'Acacia Home Builders Corporation', address: S_('CompanyAddress') || '', name: name_(e), sex: e.Sex || '', position: s2.Position || '', department: s2.Department || '',
     hireDate: e.HireDate || '', separationDate: e.SeparationDate || '', status: e.EmploymentStatus || '', purpose: r.Details || '', signatory: user.name, signatoryPosition: me.Position || 'Human Resources', today: today_() };
 }
 /* ---------- 201 file: the documents each person should have on file (RequiredDocs tab), against what's in Records. ---------- */
@@ -2256,7 +2259,7 @@ function payrollRegister_(req) {
   var cols = ['BasicPay', 'AbsenceDeduction', 'TardinessDeduction', 'OvertimePay', 'HolidayPay', 'RestDayPay', 'Allowance', 'OtherEarnings',
     'GrossPay', 'SSS_EE', 'PhilHealth_EE', 'PagIBIG_EE', 'WithholdingTax', 'OtherDeductions', 'NetPay', 'SSS_ER', 'SSS_EC', 'PhilHealth_ER', 'PagIBIG_ER'];
   var totals = {}; cols.forEach(function (c) { totals[c] = r2_(sum_(slips, function (s) { return num_(s[c], 0); })); });
-  return { run: clean_(run), slips: slips, totals: totals, company: S_('CompanyName'),
+  return { run: clean_(run), slips: slips, totals: totals, company: S_('CompanyName'), lh: lh_(),
     skipped: run.Notes && /^Skipped: /.test(run.Notes) ? run.Notes.replace(/^Skipped: /, '').split(' | ') : [] };
 }
 
@@ -2298,7 +2301,7 @@ function payslip_(req, user) {
   var p = rows_('Payslips').filter(function (x) { return x.RunID === req.runId && x.EmpID === id; })[0];
   if (!p) fail_('Payslip not found.');
   var e = emp_(id);
-  return { run: isMgr_(user) ? clean_(run) : blankCols_(clean_(run), ['TotalGross', 'TotalNet', 'CreatedBy', 'Notes']), slip: unpackSlip_(p), company: S_('CompanyName'),
+  return { run: isMgr_(user) ? clean_(run) : blankCols_(clean_(run), ['TotalGross', 'TotalNet', 'CreatedBy', 'Notes']), slip: unpackSlip_(p), company: S_('CompanyName'), lh: lh_(),
     employee: { EmpID: e.EmpID, Name: name_(e), TIN: e.TIN, SSS: e.SSS, PhilHealth: e.PhilHealth, PagIBIG: e.PagIBIG } };
 }
 
@@ -3757,7 +3760,7 @@ function yearSummary_(e, year) {
 function bir2316_(req) {
   var year = +req.year || +today_().slice(0, 4);
   var list = req.empId ? [emp_(req.empId)] : people_().filter(function (e) { return finalSlips_(year + '-01-01', year + '-12-31').some(function (p) { return p.EmpID === e.EmpID; }); });
-  return { year: year, company: S_('CompanyName'), companyTIN: S_('CompanyTIN'), companyAddress: S_('CompanyAddress'), people: list.map(function (e) { return yearSummary_(e, year); }) };
+  return { year: year, lh: lh_(), company: S_('CompanyName'), companyTIN: S_('CompanyTIN'), companyAddress: S_('CompanyAddress'), people: list.map(function (e) { return yearSummary_(e, year); }) };
 }
 
 // ===========================================================================
