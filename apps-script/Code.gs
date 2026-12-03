@@ -219,7 +219,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = '83c1260ddb';
+var CODE_VERSION = '2177bc6894';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -4691,7 +4691,8 @@ function setup__() {
 function seedDefaults_() {
   MEMO = {}; FAST = false; dropAllTabs_();
   var have = {}; rows_('Settings').forEach(function (r) { have[r.Key] = 1; });
-  append_('Settings', SETTINGS_DEFAULTS.filter(function (d) { return !have[d[0]]; }).map(function (d) { return { Key: d[0], Value: String(d[1]), Notes: d[2] }; }));
+  // A leading + or = would make the Sheet read it as a formula (a phone number became #ERROR!): store it as text.
+  append_('Settings', SETTINGS_DEFAULTS.filter(function (d) { return !have[d[0]]; }).map(function (d) { var v = String(d[1]); return { Key: d[0], Value: /^[+=]/.test(v) ? "'" + v : v, Notes: d[2] }; }));
   if (!rows_('LeaveTypes').length) append_('LeaveTypes', [
     { Code: 'VL', Name: 'Vacation Leave', Paid: 'Y', RequiresBalance: 'Y', AccrualPerMonth: 0.416667, EligibleFrom: 'Regularization', CarryoverMax: '', Notes: '5 days/yr, earned monthly (5 ÷ 12). Covers the 5-day Service Incentive Leave.' },
     { Code: 'SL', Name: 'Sick Leave', Paid: 'Y', RequiresBalance: 'Y', AccrualPerMonth: 0.416667, EligibleFrom: 'Regularization', CarryoverMax: '', Notes: '5 days/yr, earned monthly (5 ÷ 12).' },
