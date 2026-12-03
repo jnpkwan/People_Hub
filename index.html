@@ -1282,6 +1282,7 @@ html[data-theme=dark] .cc-date{background:#1e2738;color:#a9c2ee}html[data-theme=
 html[data-theme=dark] .pick-g .chips button:hover{background:#273452;color:#fff}
 html[data-theme=dark] .cc-rel,html[data-theme=dark] .day em,html[data-theme=dark] .pick-h>span,html[data-theme=dark] .ceo-mo,html[data-theme=dark] tbody tr.click:hover td:first-child b{color:#9fdcb3}
 html[data-theme=dark] .co-n em{color:#a9c2ee}
+.td-who{font-style:normal;font-weight:700;color:var(--carbon)}html[data-theme=dark] .td-who{color:#fff}
 @media (prefers-reduced-motion:reduce){.btn,.link,.add,.back-btn,.btn::after,.btn svg,.link svg{transition:none!important;animation:none!important}.btn:hover,.link:hover{transform:none}}
 </style>
 </head>
@@ -4967,7 +4968,14 @@ function inbox_(req, user) {
   var t = today_(), hr = isStaff_(user), wk = addDays_(t, 7), horizon = addDays_(t, 30), y = +t.slice(0, 4), m = +t.slice(5, 7), d = +t.slice(8, 10);
   var all = people_().filter(function (e) { return !e._agency; }), act = all.filter(function (e) { return isActive_(e, t); }), nm = {}; people_().forEach(function (e) { nm[e.EmpID] = name_(e); });
   var flags = [], cal = [];
-  var F = function (sev, area, title, detail, href, action, list) { flags.push({ sev: sev, area: area, title: title, detail: detail || '', href: href || '', action: action || 'Open', list: (list || []).slice(0, 8), more: Math.max(0, (list || []).length - 8) }); };
+  // Lines that start with a person's name also carry their EmpID, so the drawer can name them and open them directly.
+  var byName = {}; people_().forEach(function (e) { var n = name_(e); byName[n] = byName.hasOwnProperty(n) ? '' : e.EmpID; });
+  var F = function (sev, area, title, detail, href, action, list) {
+    list = list || [];
+    var who = [], ids = [];
+    list.forEach(function (x) { var n = String(x).split(' · ')[0].split(' → ')[0]; if (who.indexOf(n) < 0) { who.push(n); ids.push(byName[n] || ''); } });
+    flags.push({ sev: sev, area: area, title: title, detail: detail || '', href: href || '', action: action || 'Open', list: list.slice(0, 8), more: Math.max(0, list.length - 8), who: who.slice(0, 3), whoMore: Math.max(0, who.length - 3), ids: who.length === 1 ? ids : [] });
+  };
   var C = function (date, kind, title, detail, href) { if (date >= t && date <= horizon) cal.push({ date: date, kind: kind, title: title, detail: detail || '', href: href || '' }); };
   var days = function (a, b) { return Math.round((D_(b) - D_(a)) / 864e5); };
   var plural = function (n, w, ws) { return n + ' ' + (n === 1 ? w : (ws || w + 's')); };
@@ -7113,8 +7121,14 @@ function todoHTML(d, o, mine = '') {
   const mgr = isStaff('Manager'), ar = a => AREA[a] || 'misc';
   // One line per item, number first, so a long list still reads at a glance. The detail lives on the page the button opens.
   const split = f => { const m = f.title.match(/^(\d+)\s+(.*)$/); return m ? [m[1], m[2]] : ['', f.title]; };
-  const line = f => { const [n, w] = split(f), a = ar(f.area);
-    return `<a class="td-row ar-${a}" href="${esc(f.href || '#/home')}" title="${esc(f.detail || '')}"><span class="td-n">${n || '•'}</span><span class="td-t"><b>${esc(w.charAt(0).toUpperCase() + w.slice(1))}</b><small>${esc(f.area)}${f.detail ? ' · ' + esc(f.detail) : ''}</small></span><span class="td-go">${esc(f.action)}<i aria-hidden="true">›</i></span></a>`; };
+  // Who it's about: one person opens straight to them (on the right tab); several are named in the line.
+  const TAB = { Leave: 'leave', Records: 'records', Cases: 'cases', Training: 'training' };
+  const who = f => (f.who || []).length ? f.who.join(', ') + (f.whoMore ? ` +${f.whoMore} more` : '') : '';
+  const line = f => { const [n, w] = split(f), a = ar(f.area), ids = f.ids || [], one = ids.length === 1 && ids[0];
+    const tab = /onboarding|offboarding/i.test(f.title) ? 'checklist' : /evaluation/i.test(f.title) ? 'reviews' : TAB[f.area] || '';
+    const href = one && !/^#\/team\/person\//.test(f.href || '') ? `#/team/person/${ids[0]}${tab ? '/' + tab : ''}` : f.href || '#/home';
+    const names = who(f);
+    return `<a class="td-row ar-${a}" href="${esc(href)}" title="${esc(f.detail || '')}"><span class="td-n">${n || '•'}</span><span class="td-t"><b>${esc(w.charAt(0).toUpperCase() + w.slice(1))}</b><small>${names ? `<em class="td-who">${esc(names)}</em>${f.detail ? ' · ' : ''}` : esc(f.area) + (f.detail ? ' · ' : '')}${f.detail ? esc(f.detail) : ''}</small></span><span class="td-go">${esc(f.action)}<i aria-hidden="true">›</i></span></a>`; };
   const group = (key, label, list, open) => list.length ? `<details class="td-g" ${open ? 'open' : ''}><summary><span class="dx-dot ${key}"></span><b>${label}</b><small>${list.length}</small></summary><div class="td-list">${list.map(line).join('')}</div></details>` : '';
   const hi = d.flags.filter(f => f.sev === 'high'), med = d.flags.filter(f => f.sev === 'med'), low = d.flags.filter(f => f.sev === 'low');
   const tile = (a, href, num, label) => `<a class="td-p ar-${a}" href="${href}"><b>${num}</b><span>${label}</span></a>`;

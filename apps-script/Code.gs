@@ -3578,7 +3578,14 @@ function inbox_(req, user) {
   var t = today_(), hr = isStaff_(user), wk = addDays_(t, 7), horizon = addDays_(t, 30), y = +t.slice(0, 4), m = +t.slice(5, 7), d = +t.slice(8, 10);
   var all = people_().filter(function (e) { return !e._agency; }), act = all.filter(function (e) { return isActive_(e, t); }), nm = {}; people_().forEach(function (e) { nm[e.EmpID] = name_(e); });
   var flags = [], cal = [];
-  var F = function (sev, area, title, detail, href, action, list) { flags.push({ sev: sev, area: area, title: title, detail: detail || '', href: href || '', action: action || 'Open', list: (list || []).slice(0, 8), more: Math.max(0, (list || []).length - 8) }); };
+  // Lines that start with a person's name also carry their EmpID, so the drawer can name them and open them directly.
+  var byName = {}; people_().forEach(function (e) { var n = name_(e); byName[n] = byName.hasOwnProperty(n) ? '' : e.EmpID; });
+  var F = function (sev, area, title, detail, href, action, list) {
+    list = list || [];
+    var who = [], ids = [];
+    list.forEach(function (x) { var n = String(x).split(' · ')[0].split(' → ')[0]; if (who.indexOf(n) < 0) { who.push(n); ids.push(byName[n] || ''); } });
+    flags.push({ sev: sev, area: area, title: title, detail: detail || '', href: href || '', action: action || 'Open', list: list.slice(0, 8), more: Math.max(0, list.length - 8), who: who.slice(0, 3), whoMore: Math.max(0, who.length - 3), ids: who.length === 1 ? ids : [] });
+  };
   var C = function (date, kind, title, detail, href) { if (date >= t && date <= horizon) cal.push({ date: date, kind: kind, title: title, detail: detail || '', href: href || '' }); };
   var days = function (a, b) { return Math.round((D_(b) - D_(a)) / 864e5); };
   var plural = function (n, w, ws) { return n + ' ' + (n === 1 ? w : (ws || w + 's')); };
