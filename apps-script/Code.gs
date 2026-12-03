@@ -219,7 +219,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = 'ed8d063eb4';
+var CODE_VERSION = '83c1260ddb';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -927,7 +927,46 @@ function health_(req, user) {
   var noPw = canLog.filter(function (e) { return !e.PasswordHash; }).map(function (e) { return who(e); });
   add('People', noPw.length ? 'warn' : 'ok', noPw.length ? 'Can’t sign in yet: no password' : 'Everyone who should can sign in', noPw.length ? 'Give them a password from their page (Reset password).' : '', noPw);
   var noMail = canLog.filter(function (e) { return !String(e.Email || '').trim() && mailBlock_(e) !== 'level' && mailBlock_(e) !== 'off'; }).map(function (e) { return who(e); });
+  var mails = {}, badMail = [];
+  act.forEach(function (e) { var m = String(e.Email || '').trim().toLowerCase(); if (!m) return; if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(m)) badMail.push(who(e, '“' + m + '” isn’t an email address')); else if (mails[m]) badMail.push(who(e, m + ' is also ' + name_(mails[m]) + '’s')); else mails[m] = e; });
+  add('People', badMail.length ? 'warn' : 'ok', badMail.length ? 'Email addresses that won’t work' : 'Every email address looks right', badMail.length ? 'Their emails bounce, and a shared address lets one person reset the other’s password. Fix it on their page.' : '', badMail);
   add('People', noMail.length ? 'warn' : 'ok', noMail.length ? 'No email address' : 'Everyone who gets emails has an address', noMail.length ? 'They won’t get payslip, leave or reminder emails, and can’t reset a forgotten password.' : '', noMail);
+  // --- Files and links: every Drive folder and file the system points to still opens and isn't in the bin
+  var t1 = Date.now(), checked = 0, skipped = 0, lcache = CacheService.getScriptCache();
+  var openLink = function (ref, folder) {
+    var v = String(ref || '').trim(); if (!v) return 'blank';
+    var m = v.match(/\/folders\/([-\w]{20,})/) || v.match(/\/d\/([-\w]{20,})/) || v.match(/[?&]id=([-\w]{20,})/) || v.match(/^([-\w]{25,})$/);
+    if (!m) return /^https?:\/\/[^\s.]+\.[^\s]+$/i.test(v) ? 'external' : 'notlink';
+    var id = m[1], ck = 'LK:' + id; if (lcache.get(ck)) return 'ok';
+    if (Date.now() - t1 > 60000) { skipped++; return 'skip'; }
+    checked++;
+    try { var f = folder || /\/folders\//.test(v) ? DriveApp.getFolderById(id) : DriveApp.getFileById(id); if (f.isTrashed()) return 'trashed'; lcache.put(ck, '1', 21600); return 'ok'; }
+    catch (x) { return 'missing'; }
+  };
+  var WHY = { trashed: 'in the Drive bin', missing: 'deleted, or the Sheet’s owner can’t open it', notlink: 'isn’t a link' };
+  var dirs = [];
+  [['DriveRootFolderId', 'Employee files folder'], ['BackupFolderId', 'Backup folder'], ['MedCertFolderId', 'Medical certificates folder']].forEach(function (k) {
+    var v = String(S_(k[0]) || '').trim(); if (!v) return; var r = openLink(v, true); if (WHY[r]) dirs.push({ name: k[1], note: 'Settings → ' + k[0] + ': ' + WHY[r] });
+  });
+  add('Files', dirs.length ? 'bad' : 'ok', dirs.length ? 'Folders in Settings that won’t open' : 'Every folder in Settings opens', dirs.length ? 'Restore it from the Drive bin, or clear the setting so People Hub makes a new one.' : '', dirs);
+  var noDir = [], badDir = [];
+  act.forEach(function (e) { var r = openLink(e.DriveFolderURL, true); if (r === 'blank') noDir.push(who(e)); else if (WHY[r]) badDir.push(who(e, WHY[r])); });
+  add('Files', badDir.length ? 'bad' : noDir.length ? 'warn' : 'ok', badDir.length ? 'Employee folders that won’t open' : noDir.length ? 'Employees with no Drive folder' : 'Every employee folder opens',
+    badDir.length ? 'Their uploads have nowhere to go. Restore the folder from the Drive bin, or clear DriveFolderURL in the Employees tab and a new one is made on the next upload.' : noDir.length ? 'A folder is made on their next upload. Nothing is broken.' : '', badDir.concat(badDir.length ? [] : noDir));
+  var LINKS = [['DocRecords', 'FileURL', 'DocType'], ['LeaveRequests', 'MedCertFile', 'LeaveCode'], ['TrainingPlan', 'CertificateURL', 'CourseID'], ['Requests', 'DocURL', 'Type'], ['Incidents', 'FileURL', 'Category'], ['Surveys', 'FormURL', 'Title']];
+  var badLinks = [];
+  LINKS.forEach(function (L) { try { rows_(L[0]).forEach(function (r) { var res = openLink(r[L[1]], false); if (!WHY[res]) return; var e = r.EmpID && ids[String(r.EmpID).toUpperCase()];
+    badLinks.push({ id: e ? e.EmpID : '', name: (e ? name_(e) : L[0] + ' row ' + r._row), note: (r[L[2]] ? r[L[2]] + ': ' : '') + 'file ' + WHY[res] + ' (' + L[0] + ' row ' + r._row + ')' }); }); } catch (x) { } });
+  add('Files', badLinks.length ? 'bad' : skipped ? 'warn' : 'ok', badLinks.length ? 'Files that won’t open' : skipped ? 'Checked ' + checked + ' files; the rest next time' : 'Every attached file opens',
+    badLinks.length ? 'Someone clicking these gets an error. Restore them from the Drive bin, or upload them again.' : skipped ? 'Run the check again to finish. Files already checked are remembered for six hours.' : '', badLinks);
+  // --- Cells: formula errors anywhere, and dropdowns that were removed
+  var ferr = [], ERRV = /^#(REF!|N\/A|VALUE!|DIV\/0!|NAME\?|ERROR!|NUM!|NULL!)/;
+  Object.keys(SCHEMA).forEach(function (n) { if (n === 'Activity') return; try { rows_(n).forEach(function (r) { SCHEMA[n].forEach(function (c) { if (typeof r[c] === 'string' && ERRV.test(r[c])) ferr.push({ name: n + ' row ' + r._row, note: c + ': ' + r[c] }); }); }); } catch (x) { } });
+  add('System', ferr.length ? 'bad' : 'ok', ferr.length ? 'Cells showing an error' : 'No error cells', ferr.length ? 'A formula or pasted value broke in the Sheet. The system reads these as blank. Fix or retype the cell.' : '', ferr);
+  var noVal = [];
+  Object.keys(DROPDOWNS).forEach(function (n) { var sh = ss.getSheetByName(n); if (!sh || !SCHEMA[n]) return; var hdr = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String);
+    Object.keys(DROPDOWNS[n]).forEach(function (c) { var ci = hdr.indexOf(c); if (ci < 0) return; try { if (!sh.getRange(2, ci + 1).getDataValidation()) noVal.push({ name: n, note: c }); } catch (x) { } }); });
+  add('System', noVal.length ? 'warn' : 'ok', noVal.length ? 'Dropdowns removed from the Sheet' : 'Every dropdown is in place', noVal.length ? 'Anyone typing in these columns can enter something the system won’t recognise. In the Sheet: HR System → Set up or repair tabs puts them back.' : '', noVal);
   // --- Records
   var orphans = [];
   Object.keys(SCHEMA).forEach(function (n) {
