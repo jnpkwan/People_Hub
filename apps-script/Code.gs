@@ -88,7 +88,7 @@ var DROPDOWNS = {
   History: { Level: LEVELS, PayType: ['Monthly', 'Daily'], Reason: ['Hire', 'Regularization', 'Promotion', 'Merit Increase', 'Transfer', 'Adjustment', 'Demotion'] },
   LeaveTypes: { Paid: ['Y', 'N'], RequiresBalance: ['Y', 'N'], ForSex: ['F', 'M'] },
   LeaveRequests: { Status: ['Pending', 'Approved', 'Rejected', 'Cancelled'], HalfDay: ['Y', 'N'] },
-  Holidays: { Type: ['Regular', 'Special'], Observed: ['Y', 'N'] },
+  Holidays: { Type: ['Regular', 'Special', 'Closed'], Observed: ['Y', 'N'] },
   ProductModules: { Active: ['Y', 'N'] }, ProductTraining: { Result: ['Passed', 'Not yet', 'Attended'] },
   PayAdjustments: { Kind: ['Earning', 'Deduction'], Taxable: ['Y', 'N'] },
   PayrollRuns: { Status: ['Draft', 'Final'], Type: ['Regular', '13th Month', 'Test'] },
@@ -149,6 +149,7 @@ var SETTINGS_DEFAULTS = [
   ['EmailNotifications', 'Y', 'Y = email employees when leave is decided and payslips are released. N = off.'],
   ['CompanyTIN', '', 'Printed on BIR 2316 summaries.'],
   ['CompanyAddress', '20 Old Airport Rd. Brgy. Sasa, Davao City, Davao Del Sur 8000', 'Printed on the letterhead of payslips, certificates and BIR 2316 summaries.'],
+  ['ClosedDayTitle', 'Acacia Closed', 'All-day events with this title on the CalendarId calendars are days the company is closed. People Hub copies them into the Holidays tab (Type Closed) about every hour: no work that day, and leave doesn’t count it.'],
   ['CompanyPhone', '+63 953 188 1041', 'Printed on the letterhead of payslips, certificates and BIR 2316 summaries.'],
   ['Locations', 'Gensan Office, Davao Office, Davao Warehouse, Remote', 'Choices for Location on staff profiles. Comma-separated. Remote = works from home or on site at the stores.'],
   ['ProductBrands', '', 'Brands the trainer can write modules for. Only Admins add brands (Training → Modules → + Brand).'],
@@ -279,6 +280,7 @@ var ACTIONS = {
   logExtra: A_(logExtra_, { role: 'Manager', write: true }),
   deleteExtra: A_(deleteExtra_, { role: 'Manager', write: true }),
   cutoffSheet: A_(cutoffSheet_, { role: 'Manager' }),
+  syncClosed: A_(syncClosed_, { role: 'HR', write: true }),
   cutoffApply: A_(cutoffApply_, { role: 'Manager', write: true }),
   cutoffClear: A_(cutoffClear_, { role: 'Manager', write: true }),
   payRules: A_(payRules_, { role: 'Manager' }),
@@ -671,6 +673,38 @@ function settings_() {
     return m;
   });
 }
+/* ---------- Company-closed days from Google Calendar ----------
+   All-day events titled like Settings → ClosedDayTitle ("Acacia Closed") on the CalendarId calendars become Holidays rows
+   with Type Closed, so leave, absences, the attendance sheet and payroll all see them. Rows for dates in a finalized payroll
+   are left alone; a holiday already on that date wins. Runs about hourly from the outbox trigger, and when HR opens the
+   attendance sheet. */
+function syncClosed_(req, user) {
+  var props = PropertiesService.getScriptProperties(), last = +(props.getProperty('CLOSED_SYNC') || 0);
+  if (!(req && req.force) && Date.now() - last < 10 * 60 * 1000) return { skipped: true };
+  var r = syncClosedRun_(); props.setProperty('CLOSED_SYNC', String(Date.now())); return r;
+}
+function syncClosedRun_() {
+  var ids = String(S_('CalendarId') || '').split(/[,\s]+/).filter(Boolean), title = String(S_('ClosedDayTitle') || '').trim().toLowerCase();
+  if (!ids.length || !title) return { added: 0, removed: 0, note: 'No calendar or ClosedDayTitle in Settings.' };
+  var t = today_(), from = addDays_(t, -60), to = addDays_(t, 400), want = {}, ok = false;
+  ids.forEach(function (cid) {
+    try { var gc = CalendarApp.getCalendarById(cid); if (!gc) return; ok = true;
+      gc.getEvents(D_(from), D_(addDays_(to, 1))).forEach(function (ev) {
+        if (!ev.isAllDayEvent() || String(ev.getTitle()).trim().toLowerCase().indexOf(title) < 0) return;
+        var s0 = Utilities.formatDate(ev.getAllDayStartDate(), TZ, 'yyyy-MM-dd'), e0 = addDays_(Utilities.formatDate(ev.getAllDayEndDate(), TZ, 'yyyy-MM-dd'), -1);
+        dayList_(s0, e0 < s0 ? s0 : e0).forEach(function (d) { if (d >= from && d <= to) want[d] = String(ev.getTitle()).trim(); });
+      });
+    } catch (x) { }
+  });
+  if (!ok) return { added: 0, removed: 0, note: 'Couldn’t open the calendar.' };
+  var rows = rows_('Holidays'), other = {}, have = {};
+  rows.forEach(function (h) { if (!isIso_(h.Date)) return; if (/closed/i.test(h.Type)) have[h.Date] = h; else other[h.Date] = 1; });
+  var gone = Object.keys(have).filter(function (d) { return d >= from && d <= to && !want[d] && !paidPeriod_(d); });
+  var add = Object.keys(want).filter(function (d) { return !have[d] && !other[d] && !paidPeriod_(d); }).sort();
+  if (gone.length) { var g = {}; gone.forEach(function (d) { g[d] = 1; }); rewrite_('Holidays', function (h) { return !(/closed/i.test(h.Type) && g[h.Date]); }, []); }
+  if (add.length) append_('Holidays', add.map(function (d) { return { Date: d, Name: want[d], Type: 'Closed', Observed: 'Y' }; }));
+  return { added: add.length, removed: gone.length };
+}
 /** What every printed document's letterhead shows. */
 function lh_() { return { company: S_('CompanyName') || 'Acacia Home Builders Corporation', address: S_('CompanyAddress') || '', phone: S_('CompanyPhone') || '' }; }
 function S_(k) {
@@ -1016,7 +1050,7 @@ function allHolidays_() {
   return memo_('holidays', function () {
     var m = {};
     rows_('Holidays').forEach(function (h) {
-      if (isIso_(h.Date)) m[h.Date] = { Name: h.Name, Type: /regular/i.test(h.Type) ? 'Regular' : 'Special', Observed: !/^(n|no|false)$/i.test(String(h.Observed).trim()) };
+      if (isIso_(h.Date)) m[h.Date] = { Name: h.Name, Type: /regular/i.test(h.Type) ? 'Regular' : /closed/i.test(h.Type) ? 'Closed' : 'Special', Observed: !/^(n|no|false)$/i.test(String(h.Observed).trim()) };
     });
     return m;
   });
@@ -1034,7 +1068,7 @@ function holidaysFor_(y) {
   var ea = easter_(y), aug = new Date(Date.UTC(y, 8, 0)); while (aug.getUTCDay() !== 1) aug.setUTCDate(aug.getUTCDate() - 1);
   var moved = { 'Maundy Thursday': addDays_(ea, -3), 'Good Friday': addDays_(ea, -2), 'Black Saturday': addDays_(ea, -1), 'National Heroes Day': Utilities.formatDate(aug, 'UTC', 'yyyy-MM-dd'), 'Chinese New Year': CNY_[y] ? y + '-' + CNY_[y] : '' };
   prev.forEach(function (h) {
-    if (/eid/i.test(h.Name) || seen[h.Name]) return; seen[h.Name] = 1;
+    if (/eid/i.test(h.Name) || /closed/i.test(h.Type) || seen[h.Name]) return; seen[h.Name] = 1;
     var d = moved.hasOwnProperty(h.Name) ? moved[h.Name] : y + h.Date.slice(4);
     if (d) out.push({ Date: d, Name: h.Name, Type: h.Type, Observed: h.Observed || 'Y' });
   });
@@ -1256,6 +1290,7 @@ function logAbsence_(req, user) {
     var off = many && (!wd[dow_(d)] || (hol[d] && hol[d].Observed)), dup = kind === 'Absent' && absRows_().some(function (a) { return a.EmpID === e.EmpID && a.Date === d && a.Kind === 'Absent'; });
     if (off || (dup && many)) { skipped++; return false; }
     if (dup) fail_(name_(e) + ' is already logged absent on ' + ld_(d) + '.');
+    if (hol[d] && hol[d].Observed && hol[d].Type === 'Closed') fail_('The company is closed on ' + ld_(d) + ' (' + hol[d].Name + ').');
     if (paidPeriod_(d)) fail_('The payroll for ' + ld_(d) + ' is already finalized.');
     // A day can be leave or an absence, not both.
     var lv = rows_('LeaveRequests').filter(function (r) { return r.EmpID === e.EmpID && (r.Status === 'Approved' || r.Status === 'Pending') && r.StartDate <= d && (r.EndDate || r.StartDate) >= d; })[0];
@@ -1330,7 +1365,8 @@ function cutoffRange_(req) {
 }
 function cutoffSheet_(req, user) {
   var R = cutoffRange_(req), start = R.start, end = R.end, hol = allHolidays_(), wdDefault = workdays_({});
-  var days = dayList_(start, end).map(function (d) { var h = hol[d]; return { d: d, dow: dow_(d), hol: h && h.Observed ? { name: h.Name, type: h.Type } : null, rest: !wdDefault[dow_(d)], paid: !!paidPeriod_(d) }; });
+  var days = dayList_(start, end).map(function (d) { var h = hol[d] && hol[d].Observed ? hol[d] : null, cl = h && h.Type === 'Closed';
+    return { d: d, dow: dow_(d), hol: h && !cl ? { name: h.Name, type: h.Type } : null, closed: cl ? h.Name : '', rest: cl || !wdDefault[dow_(d)], paid: !!paidPeriod_(d) }; });
   var ppl = cutoffPeople_(start, end), M = {}, idx = {};
   ppl.forEach(function (e) { M[e.EmpID] = {}; idx[e.EmpID] = 1; });
   var put = function (id, d, x) { if (!idx[id] || d < start || d > end) return; (M[id][d] = M[id][d] || []).push(x); };
@@ -1380,7 +1416,7 @@ function cutoffApply_(req, user) {
       else if (mark === 'worked') {
         // Holiday or day-off work: the day decides the premium.
         var h = allHolidays_()[c.date], off = !workdays_({})[dow_(c.date)];
-        var ty = h && h.Observed ? (h.Type === 'Regular' ? 'regular' : 'special') : off ? 'rest' : '';
+        var ty = h && h.Observed && h.Type !== 'Closed' ? (h.Type === 'Regular' ? 'regular' : 'special') : off || (h && h.Observed) ? 'rest' : '';
         if (!ty) fail_('That’s a regular workday. Use Overtime for extra hours.');
         logExtra_({ empId: c.empId, date: c.date, type: ty, hours: req.hours, notes: req.notes }, user);
       }
@@ -1960,7 +1996,7 @@ function attendance_(req, user, all) {
   dayList_(maxS_(from, e.HireDate), minS_(to, e.SeparationDate || to)).forEach(function (d) {
     var a = byDate[d], status;
     if (a && a.TimeIn) status = 'Present';
-    else if (hol[d]) status = 'Holiday';
+    else if (hol[d]) status = hol[d].Type === 'Closed' ? 'Day off' : 'Holiday';
     else if (!wd[dow_(d)]) status = 'Day off';
     else if (leaves[d]) status = 'On leave';
     else if (d <= lastData) status = 'Absent';
@@ -2097,7 +2133,8 @@ function slipRegular_(e, start, end, ctx) {
     // No attendance: assume they worked every scheduled, non-holiday day they weren't on full-day leave.
     var present = useA ? !!(a && a.TimeIn) : (!!wd[dow_(d)] && (!h || !h.Observed) && !(l && l.frac >= 1));
     if (a) k.ot += num_(a.OTHours, 0);
-    if (!wd[dow_(d)]) { if (present) { k.restWorked++; } return; }
+    // A day the company is closed counts like a day off.
+    if (!wd[dow_(d)] || (h && h.Observed && h.Type === 'Closed')) { if (present) { k.restWorked++; } return; }
     k.sched++;
     if (h) { if (present) h.Type === 'Regular' ? k.regWorked++ : k.specWorked++; else if (h.Type === 'Regular') k.regOff++; return; }
     if (present) {
@@ -3309,6 +3346,8 @@ function flushOutbox() {
       try { var m = JSON.parse(all[k]); sendNow_(m.to, m.subject, m.html); } catch (x) { }
       props.deleteProperty(k);
     });
+    // Company-closed days from the calendar, about once an hour.
+    if (Date.now() - +(props.getProperty('CLOSED_SYNC') || 0) > 60 * 60 * 1000) { try { var cs = syncClosedRun_(); if (cs.added || cs.removed) bumpAll_(); } catch (x) { } props.setProperty('CLOSED_SYNC', String(Date.now())); }
   } finally { lock.releaseLock(); }
 }
 /* Every email: the message, then the company signature (navy rule, tree logo, People Hub · Human Resources, contact row, confidentiality note). */
@@ -3995,10 +4034,10 @@ function inbox_(req, user) {
     }
   }
   // ---- Holidays, birthdays, anniversaries
-  var hol = allHolidays_(); Object.keys(hol).forEach(function (k) { var h = hol[k];
+  var hol = allHolidays_(); Object.keys(hol).forEach(function (k) { var h = hol[k]; if (h.Type === 'Closed') return; // already on the calendar
     if (h.Observed) C(k, 'Holiday', h.Name, h.Type === 'Regular' ? 'Regular holiday · double pay if worked' : 'Special non-working day', '');
     else C(k, 'Open', h.Name + ' · we’re open', h.Type === 'Regular' ? 'Not a day off here. Anyone who works gets 200%.' : 'Not a day off here. Anyone who works gets 130%.', ''); });
-  if (m >= 10 && !Object.keys(hol).some(function (k) { return +k.slice(0, 4) === y + 1; }))
+  if (m >= 10 && !Object.keys(hol).some(function (k) { return +k.slice(0, 4) === y + 1 && hol[k].Type !== 'Closed'; }))
     F(m === 12 ? 'med' : 'low', 'Setup', (y + 1) + ' holidays aren’t in the sheet yet', 'In the Sheet: HR System → Add next year’s holidays. It copies this year’s list (and your Observed choices) with Holy Week and Heroes Day moved; add Eid dates from the proclamation.', '', '');
   act.forEach(function (e) {
     [y, y + 1].forEach(function (yy) {
