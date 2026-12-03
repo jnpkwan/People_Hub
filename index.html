@@ -1413,6 +1413,12 @@ html[data-theme=dark] .tp-it b{color:#fff}html[data-theme=dark] .tp-it:has(input
 .run-bar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:22px}.run-bar .back-row{margin:0}
 /* System: health, activity, sign-ins */
 @keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.sw{display:flex;align-items:center;gap:22px}.sw .h2{margin:0}.sw .meta{margin:4px 0 0}
+.sw-line{width:120px;height:40px;flex:none;fill:none;stroke:var(--green);stroke-width:3;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:150;stroke-dashoffset:150;animation:swBeat 1.6s var(--ease) infinite}
+@keyframes swBeat{0%{stroke-dashoffset:150}55%{stroke-dashoffset:0}100%{stroke-dashoffset:-150}}
+.sw-mini{display:flex;align-items:center;gap:14px;padding:18px 0;color:var(--muted);font-weight:600}.sw-mini .sw-line{width:72px;height:24px}
+.sw-in{animation:fadeUp .35s var(--ease) both}
+@media (prefers-reduced-motion:reduce){.sw-line{animation:none;stroke-dashoffset:0}}
 .hs{display:flex;align-items:center;gap:20px;flex-wrap:wrap}.hs .h2{margin:0}.hs .meta{margin:4px 0 0}
 .hs-i{display:grid;place-items:center;width:64px;height:64px;border-radius:50%;flex:none;color:#fff;background:var(--green);box-shadow:0 14px 30px -14px var(--green);animation:hsPop .6s var(--ease) both}.hs-i svg{width:30px;height:30px;stroke-width:2.6}
 .hs.warn .hs-i{background:#D99A1E;box-shadow:0 14px 30px -14px #D99A1E}.hs.bad .hs-i{background:#C0392B;box-shadow:0 14px 30px -14px #C0392B}
@@ -9479,13 +9485,24 @@ function hxCard(params, title = 'Recent changes') {
     } catch (e) { $('.hx-l', box).innerHTML = `<li class="hx-none">${esc(e.message)}</li>`; } });
   return `<div class="card hx" id="${id}">${cardHead('Who did what', title, isStaff('Admin') ? `<a class="ra" href="#/team/activity${params.empId ? '?emp=' + encodeURIComponent(params.empId) : ''}"><i aria-hidden="true"><span class="fx-tilt">${I('<path d="M5 12h14M13 6l6 6-6 6"/>')}</span></i>All activity</a>` : '')}<ul class="hx-l"><li class="hx-none">Loading…</li></ul></div>`;
 }
+/* These pages are worked out on Google, which can take a while: show the page at once, fill it in when the answer comes. */
+const sysWait = (title, sub) => `<div class="card lead sw"><svg class="sw-line" viewBox="0 0 120 40" aria-hidden="true"><path d="M2 20h30l8-14 12 28 8-14h58"/></svg><div><h2 class="h2">${title}</h2><p class="meta">${sub}</p></div></div>`;
+function sysFill(id, load, draw) {
+  after(async () => { const box = $('#' + id); if (!box) return;
+    try { const d = await load(); if (!$('#' + id)) return; box.innerHTML = draw(d); box.classList.add('sw-in'); }
+    catch (e) { if ($('#' + id)) box.innerHTML = `<div class="card"><div class="err">${esc(/unknown action/i.test(e.message) ? 'This needs the newest Code.gs. Paste it into Apps Script and deploy, then try again.' : e.message)}</div></div>`; } });
+  return `<div id="${id}">`;
+}
 on(/^team\/health$/, async () => {
   hero('Admin', 'System health', 'Is everything running, and is any data missing or out of place?');
-  const H = await api('health'), probs = H.checks.filter(c => c.level !== 'ok'), good = H.checks.filter(c => c.level === 'ok');
-  const state = H.bad ? 'bad' : H.warn ? 'warn' : 'ok';
-  const head = state === 'ok' ? 'Everything looks good' : [H.bad ? `${H.bad} ${H.bad === 1 ? 'problem' : 'problems'} to fix` : '', H.warn ? `${H.warn} ${H.warn === 1 ? 'thing' : 'things'} to check` : ''].filter(Boolean).join(' and ');
   ACT.hcAgain = b => { b.classList.add('spin'); route(); };
   ACT.hcMore = b => { const c = b.closest('.hc'); c.classList.toggle('open'); b.setAttribute('aria-expanded', c.classList.contains('open')); };
+  return sysFill('hcBox', () => api('health'), healthHTML) + sysWait('Running the checks…', 'Looking through every tab, person and payroll run. This can take up to half a minute.') + '</div>';
+});
+function healthHTML(H) {
+  const probs = H.checks.filter(c => c.level !== 'ok'), good = H.checks.filter(c => c.level === 'ok');
+  const state = H.bad ? 'bad' : H.warn ? 'warn' : 'ok';
+  const head = state === 'ok' ? 'Everything looks good' : [H.bad ? `${H.bad} ${H.bad === 1 ? 'problem' : 'problems'} to fix` : '', H.warn ? `${H.warn} ${H.warn === 1 ? 'thing' : 'things'} to check` : ''].filter(Boolean).join(' and ');
   const item = x => x.id ? `<a class="hc-p" href="#/team/person/${esc(x.id)}"><b>${esc(x.name)}</b>${x.note ? `<small>${esc(x.note)}</small>` : ''}</a>` : `<span class="hc-p"><b>${esc(x.name)}</b>${x.note ? `<small>${esc(x.note)}</small>` : ''}</span>`;
   const row = c => `<li class="hc ${c.level}"><span class="hc-i" aria-hidden="true">${I(SYS_IC[c.level])}</span><div class="hc-b"><span class="hc-a">${esc(c.area)}</span><b>${esc(c.title)}${c.count ? ` <em>${c.count}</em>` : ''}</b>${c.detail ? `<p>${esc(c.detail)}</p>` : ''}
     ${c.items.length ? `<div class="hc-list">${c.items.map(item).join('')}${c.count > c.items.length ? `<span class="hc-p"><small>and ${c.count - c.items.length} more</small></span>` : ''}</div>` : ''}</div>
@@ -9495,27 +9512,31 @@ on(/^team\/health$/, async () => {
       <button type="button" class="ra hs-go" data-act="hcAgain"><i aria-hidden="true"><span class="fx-spin">${I('<path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v5h-5"/>')}</span></i>Check again</button></div>
     ${probs.length ? `<ul class="hc-ul">${probs.map(row).join('')}</ul>` : ''}
     <div class="card hc-ok"><h3 class="h3">${good.length} ${good.length === 1 ? 'check' : 'checks'} passed</h3><ul>${good.map(c => `<li><span aria-hidden="true">${I(SYS_IC.ok)}</span>${esc(c.title)}</li>`).join('')}</ul></div>`;
-});
+}
 on(/^team\/activity$/, async () => {
   hero('Admin', 'Activity', 'Every change made in People Hub: who, what, about whom, and when.');
   const q = new URLSearchParams(location.hash.split('?')[1] || ''), emp = q.get('emp') || '';
-  const r = await api('activity', { limit: 400, empId: emp || undefined, byToo: !!emp }), ppl = await people();
-  const who = emp && (ppl.find(p => p.EmpID === emp) || {}).Name;
+  const ppl = await people(), who = emp && (ppl.find(p => p.EmpID === emp) || {}).Name; let r = { rows: [] };
   ACT.axDl = async b => { const t = todayISO(), x = await api('report', { type: 'activity', from: addDays(t, -90), to: t }); xlsx(`activity-${t}.xlsx`, x.title, x.columns, x.rows); burst(b); };
   const draw = () => { const s = ($('#axQ') || {}).value || '', ql = s.trim().toLowerCase();
     const rows = r.rows.filter(x => !ql || [x.Summary, x.ByName, x.Who].join(' ').toLowerCase().includes(ql)); let day = '';
     $('#axL').innerHTML = rows.length ? rows.map(x => { const d = x.At.slice(0, 10), h = d !== day ? (day = d, `<li class="ax-day">${esc(whenTxt(d).replace(/,.*$/, ''))}</li>`) : '';
       return h + `<li class="ax-r"><time>${esc(whenTxt(x.At).replace(/^.*, /, ''))}</time><div><b>${esc(x.ByName)}</b> <span>${esc(x.Summary)}</span>${x.Who && x.EmpID !== x.By ? ` <a href="#/team/person/${esc(x.EmpID)}">${esc(x.Who)}</a>` : ''}</div></li>`; }).join('')
       : `<li>${nothing('Nothing to show', ql ? 'Try another search.' : 'Changes show here as people use People Hub.')}</li>`; };
-  after(() => { draw(); $('#axQ').oninput = draw; });
+  after(async () => { $('#axQ').oninput = draw;
+    try { r = await api('activity', { limit: 400, empId: emp || undefined, byToo: !!emp }); } catch (e) { if ($('#axL')) $('#axL').innerHTML = `<li><div class="err">${esc(/unknown action/i.test(e.message) ? 'This needs the newest Code.gs. Paste it into Apps Script and deploy, then try again.' : e.message)}</div></li>`; return; }
+    if ($('#axL')) draw(); });
   return `<div class="card lead"><div class="ax-top"><label class="cs-q">${I('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>')}<input id="axQ" type="search" placeholder="Find a person or change" aria-label="Find"></label>
     ${who ? `<span class="ax-f">About ${esc(who)} <a href="#/team/activity" aria-label="Show everyone">×</a></span>` : ''}<span class="sp"></span>
     <button type="button" class="ra" data-act="axDl"><i aria-hidden="true"><span class="fx-drop">${I('<path d="M12 4v11M7 10l5 5 5-5"/><path d="M5 20h14"/>')}</span></i>Excel, last 90 days</button></div>
-    <ul class="ax-l" id="axL"></ul></div>`;
+    <ul class="ax-l" id="axL"><li class="sw-mini"><svg class="sw-line" viewBox="0 0 120 40" aria-hidden="true"><path d="M2 20h30l8-14 12 28 8-14h58"/></svg>Loading the activity…</li></ul></div>`;
 });
 on(/^team\/signins$/, async () => {
   hero('Admin', 'Sign-ins', 'Who has signed in to People Hub, and who hasn’t.');
-  const x = await api('report', { type: 'signins' }), rows = x.rows, by = s => rows.filter(r => r.Status === s);
+  return sysFill('siBox', () => api('report', { type: 'signins' }), signinsHTML) + sysWait('Looking up sign-ins…', 'A few seconds.') + '</div>';
+});
+function signinsHTML(x) {
+  const rows = x.rows, by = s => rows.filter(r => r.Status === s);
   let f = SIGNIN_F;
   ACT.siF = b => { SIGNIN_F = f = f === b.dataset.s ? '' : b.dataset.s; draw(); $$('.si-t').forEach(t => t.classList.toggle('on', t.dataset.s === f)); };
   ACT.siDl = b => { xlsx(`sign-ins-${todayISO()}.xlsx`, x.title, x.columns, rows); burst(b); };
@@ -9523,12 +9544,12 @@ on(/^team\/signins$/, async () => {
     $('#siL').innerHTML = tbl([{ k: 'Name', l: 'Name', f: (v, r) => `<b>${esc(v)}</b><div class="meta">${esc([r.Position, r.Department].filter(Boolean).join(' · '))}</div>` }, { k: 'Role', l: 'Role', h: 1 },
       { k: 'Status', l: 'Status', f: v => pill(v, v === 'Active' ? 'ok' : v === 'Never signed in' ? 'bad' : 'warn') }, { k: 'Last', l: 'Last sign-in', f: v => v ? esc(whenTxt(v)) : '<span class="meta">Never</span>' },
       { k: 'Seen', l: 'Last active', h: 1, f: v => v ? esc(whenTxt(v)) : '<span class="meta">—</span>' }], L, { href: r => '#/team/person/' + r.EmpID, none: nothing('No one here', 'Pick another group.') }); };
-  after(draw);
+  setTimeout(draw);
   const tile = (s, n, cls) => `<button type="button" class="si-t ${cls}${f === s ? ' on' : ''}" data-act="siF" data-s="${s}"><b>${n}</b><span>${s}</span></button>`;
   return `<div class="si-tiles">${tile('Never signed in', by('Never signed in').length, 'bad')}${tile('Not in 30 days', by('Not in 30 days').length, 'warn')}${tile('Active', by('Active').length, 'ok')}</div>
     <div class="card"><div class="ax-top"><p class="meta" style="margin:0">Everyone who can sign in. Merchandisers who don’t use the hub aren’t listed. Sign-ins are recorded from today on.</p><span class="sp"></span>
     <button type="button" class="ra" data-act="siDl"><i aria-hidden="true"><span class="fx-drop">${I('<path d="M12 4v11M7 10l5 5 5-5"/><path d="M5 20h14"/>')}</span></i>Excel</button></div><div id="siL"></div></div>`;
-});
+}
 let SIGNIN_F = '';
 
 /* ----- Product training: brands → modules → sub-modules, graded per merchandiser ----- */
