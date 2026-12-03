@@ -6669,16 +6669,21 @@ async function route() {
       if (seq !== SEQ || html === undefined) return;
       html = sectionTabs(path) + html;
       const hooks = AFTER; AFTER = [];
+      // Re-drawing the page you're already on (after a save, or when fresh data arrives) keeps your place:
+      // same scroll position, same open sections, and nothing you've typed but not saved is thrown away.
+      const same = path === LAST_PATH && main.dataset.ready;
       if (silent) {
         const el = document.activeElement;
-        if (html === LAST_HTML || !$('#modal').classList.contains('hidden') || (el && main.contains(el) && /INPUT|SELECT|TEXTAREA/.test(el.tagName))) { PEND = null; return; }
-        applyHero(); main.innerHTML = `<div class="stack">${html}</div>`;
+        if (html === LAST_HTML || !$('#modal').classList.contains('hidden') || (el && main.contains(el) && /INPUT|SELECT|TEXTAREA/.test(el.tagName)) || dirty(main)) { PEND = null; return; }
+        keepPlace(main, () => { applyHero(); main.innerHTML = `<div class="stack">${html}</div>`; });
+      } else if (same) {
+        keepPlace(main, () => { applyHero(); main.innerHTML = `<div class="stack">${html}</div>`; });
       } else {
         const first = !main.dataset.ready;
         applyHero(); main.innerHTML = `<div class="stack fade">${html}</div>`; main.dataset.ready = 1; window.scrollTo({ top: 0 });
         if (first) countUp(main);
       }
-      LAST_HTML = html;
+      LAST_HTML = html; LAST_PATH = path;
       hooks.forEach(h => { try { h(); } catch (e) { console.error(e); } });
       fitTables(main); todoTab();
       return;
@@ -6686,7 +6691,20 @@ async function route() {
   }
   location.hash = '#/home';
 }
-let LAST_HTML = '';
+let LAST_HTML = '', LAST_PATH = '';
+/* Any field changed but not saved yet? Then a background refresh waits. */
+const dirty = root => $$('input,select,textarea', root).some(i => i.type === 'checkbox' || i.type === 'radio' ? i.checked !== i.defaultChecked : i.tagName === 'SELECT' ? [...i.options].some(o => o.selected !== o.defaultSelected) : i.type !== 'hidden' && i.type !== 'file' && i.value !== i.defaultValue);
+/* Swap the page without losing your place: scroll position, open sections and selected tabs come back. */
+function keepPlace(main, draw) {
+  const y = window.scrollY, h = main.offsetHeight;
+  const open = $$('details', main).map(d => d.open), sel = $$('[data-keep]', main).map(e => [e.dataset.keep, e.className]);
+  main.style.minHeight = h + 'px';
+  draw();
+  const ds = $$('details', main); if (ds.length === open.length) ds.forEach((d, i) => { d.open = open[i]; });
+  sel.forEach(([k, c]) => { const e = $(`[data-keep="${CSS.escape(k)}"]`, main); if (e) e.className = c; });
+  window.scrollTo(0, y);
+  requestAnimationFrame(() => { main.style.minHeight = ''; window.scrollTo(0, y); });
+}
 window.addEventListener('hashchange', route);
 document.addEventListener('click', e => {
   const h = e.target.closest('[data-href]'); if (h && !e.target.closest('a,button,select,input')) { location.hash = h.dataset.href; return; }
@@ -7537,17 +7555,18 @@ const RULES = [
   ['13th month', 'Year-end pay', [['ThirteenthMonthExempt', 'Tax-free up to', 'peso', '13th month and other benefits']]]];
 const ruleShow = (v, k) => k === 'pct' || k === 'ot' ? +(v * 100).toFixed(4) : v;
 const ruleStore = (v, k) => k === 'pct' || k === 'ot' ? +v / 100 : +v;
+let PR_FREQ = 'SemiMonthly';
 on(/^team\/payrules$/, async () => {
   hero('Payroll', 'Pay rules', 'Contribution rates, premiums and the withholding tax table that every payroll run uses.');
   const d = await api('payRules'), V = d.values;
   const field = ([key, label, kind, hint]) => `<label class="pr-f"><span class="pr-l">${esc(label)}</span><span class="pr-in ${kind}">${kind === 'peso' ? '<i>₱</i>' : ''}<input type="number" step="any" min="0" name="${key}" value="${esc(ruleShow(V[key], kind))}" data-kind="${kind}" data-was="${esc(ruleShow(V[key], kind))}" required>${kind === 'pct' || kind === 'ot' ? '<i>%</i>' : ''}</span>${hint ? `<small>${esc(hint)}</small>` : ''}</label>`;
-  let freq = 'SemiMonthly';
+  let freq = PR_FREQ;
   const taxRows = () => d.tax.filter(r => r.Frequency === freq).sort((a, b) => a.Over - b.Over);
   const taxTable = () => `<table class="pr-tax"><thead><tr><th>Taxable pay over</th><th>Base tax</th><th>Plus rate on the excess</th><th></th></tr></thead><tbody>${taxRows().map(r => taxRow(r)).join('')}</tbody></table>
     <div class="row wrap" style="margin-top:14px">${addBtn('Add a bracket', 'type="button" data-act="taxAdd"', '', true)}<span class="sp"></span><button class="btn" type="button" data-act="taxSave">Save ${{ SemiMonthly: 'semi-monthly', Monthly: 'monthly', Annual: 'annual' }[freq]} table</button></div>`;
   const taxRow = r => `<tr><td><span class="pr-in peso"><i>₱</i><input type="number" step="any" min="0" data-c="Over" value="${r.Over}"></span></td><td><span class="pr-in peso"><i>₱</i><input type="number" step="any" min="0" data-c="BaseTax" value="${r.BaseTax}"></span></td><td><span class="pr-in pct"><input type="number" step="any" min="0" max="100" data-c="Rate" value="${+(r.Rate * 100).toFixed(4)}"><i>%</i></span></td><td>${delBtn('taxDel', '', 'Remove')}</td></tr>`;
   const drawTax = () => { $('#prTax').innerHTML = taxTable(); };
-  ACT.taxFreq = a => { freq = a.dataset.f; $$('.pr-seg button').forEach(b => b.classList.toggle('on', b.dataset.f === freq)); drawTax(); };
+  ACT.taxFreq = a => { freq = PR_FREQ = a.dataset.f; $$('.pr-seg button').forEach(b => b.classList.toggle('on', b.dataset.f === freq)); drawTax(); };
   ACT.taxAdd = () => { const tb = $('#prTax tbody'); tb.insertAdjacentHTML('beforeend', taxRow({ Over: '', BaseTax: '', Rate: '' })); tb.lastElementChild.querySelector('input').focus(); };
   ACT.taxDel = a => a.closest('tr').remove();
   ACT.taxSave = async a => {
