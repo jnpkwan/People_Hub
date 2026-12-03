@@ -5183,7 +5183,7 @@ function inbox_(req, user) {
     var draftEv = evals.filter(function (v) { return (v.Status === 'Draft' || v.Status === 'Open') && nm[v.EmpID]; });
     if (draftEv.length) F('low', 'People', plural(draftEv.length, 'evaluation') + ' still in draft', 'Released evaluations need the employee’s acknowledgment.', '#/team/reviews?drafts=1', 'Finish', draftEv.map(function (v) { return nm[v.EmpID] + ' · ' + v.Type; }));
     var unack = evals.filter(function (v) { return v.Status === 'Final' && v.Released !== 'N' && !v.AcknowledgedAt && nm[v.EmpID] && v.EvalDate && days(v.EvalDate, t) > 7; });
-    if (unack.length) F('low', 'People', plural(unack.length, 'evaluation') + ' not acknowledged after a week', 'Remind them to open it in My evaluations.', '#/team/reviews', 'Open', unack.map(function (v) { return nm[v.EmpID]; }));
+    if (unack.length) F('high', 'People', plural(unack.length, 'evaluation') + ' not acknowledged after a week', 'Open their profile and send a reminder.', '#/team/reviews', 'Open', unack.map(function (v) { return nm[v.EmpID]; }));
     // ---- Onboarding, records, cases, hiring
     var tk = tasks_({ all: true }, user), tkOver = tk.filter(function (x) { return x.Overdue; });
     if (tkOver.length) F('med', 'People', plural(tkOver.length, 'onboarding/offboarding task') + ' overdue', '', '#/team/checklists', 'Open', tkOver.map(function (x) { return x.Name + ' · ' + x.Item; }));
@@ -5192,7 +5192,7 @@ function inbox_(req, user) {
     if (rqOpen.length) F(rqOpen.some(function (r) { return days(String(r.FiledAt).slice(0, 10), t) >= 3; }) ? 'high' : 'med', 'People', plural(rqOpen.length, 'employee request') + ' waiting', 'Certificates, payslip copies and other requests. The employee is emailed when you mark one done.', '#/team/requests', 'Open', rqOpen.map(function (r) { return nm[r.EmpID] + ' · ' + r.Type; }));
     // ---- 201 files with something missing
     if (rows_('RequiredDocs').length) { var f201 = act.filter(function (e) { return !e._agency; }).map(function (e) { return file201Of_(e, t); }).filter(function (f) { return f.Done < f.Total; });
-      if (f201.length) F('low', 'Records', plural(f201.length, 'person', 'people') + ' with an incomplete 201 file', 'Documents and ID numbers listed in the RequiredDocs tab.', '#/team/records', 'Review', f201.map(function (f) { return f.Name + ' · ' + (f.Total - f.Done) + ' missing'; })); }
+      if (f201.length) F('high', 'Records', plural(f201.length, 'person', 'people') + ' with an incomplete 201 file', 'Open their profile and send a reminder, or upload what HR already has.', '#/team/records', 'Review', f201.map(function (f) { return f.Name + ' · ' + (f.Total - f.Done) + ' missing'; })); }
     // ---- Surveys closing soon
     rows_('Surveys').filter(function (s) { return surveyOpen_(s, t) && isIso_(s.Closes) && s.Closes <= addDays_(t, 3); }).forEach(function (s) {
       var elig = act.filter(function (e) { return !e._agency && !noLogin_(e) && surveyAudience_(s, e); }), got = rows_('SurveyDone').filter(function (d) { return d.SurveyID === s.SurveyID; }).length;
