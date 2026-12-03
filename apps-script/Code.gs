@@ -30,7 +30,7 @@ var FAST = false, TAB_TTL = 300, TAB_CHUNK = 90000, TAB_MAX = 20, NO_TAB_CACHE =
 var SCHEMA = {
   Employees: ['EmpID', 'FirstName', 'MiddleName', 'LastName', 'Sex', 'Email', 'Mobile', 'Birthdate', 'Address',
     'EmploymentStatus', 'HireDate', 'RegularizationDate', 'SeparationDate', 'SeparationReason', 'SupervisorID',
-    'PortalRole', 'WorkDays', 'ShiftStart', 'ShiftEnd', 'TIN', 'SSS', 'PhilHealth', 'PagIBIG',
+    'PortalRole', 'TIN', 'SSS', 'PhilHealth', 'PagIBIG',
     'EmergencyContact', 'EmergencyPhone', 'DriveFolderURL', 'Notes', 'PasswordHash', 'PasswordSalt', 'MustChangePassword'],
   History: ['EmpID', 'EffectiveDate', 'Position', 'Level', 'Department', 'Location', 'PayType', 'BasicRate', 'Allowance', 'Reason', 'Notes'],
   LeaveTypes: ['Code', 'Name', 'Paid', 'RequiresBalance', 'AccrualPerMonth', 'AnnualGrant', 'EligibleFrom', 'CarryoverMax', 'ForSex', 'Notes'],
@@ -62,7 +62,7 @@ var SCHEMA = {
   Roster: ['RosterID', 'EmpID', 'StoreCode', 'Days', 'From', 'To', 'Notes'],
   ProductModules: ['ModuleID', 'Brand', 'Code', 'Title', 'ParentID', 'PassScore', 'Active', 'Notes'],
   ProductTraining: ['RecID', 'PersonID', 'ModuleID', 'Date', 'Score', 'Result', 'TrainerID', 'Notes', 'RecordedAt'],
-  Merchandisers: ['MerchID', 'FirstName', 'MiddleName', 'LastName', 'Agency', 'StoreCode', 'CoordinatorID', 'Mobile', 'Birthdate', 'StartDate', 'EndDate', 'WorkDays', 'Notes'],
+  Merchandisers: ['MerchID', 'FirstName', 'MiddleName', 'LastName', 'Agency', 'StoreCode', 'CoordinatorID', 'Mobile', 'Birthdate', 'StartDate', 'EndDate', 'Notes'],
   ChecklistItems: ['Type', 'Item', 'Owner', 'DueDays', 'AppliesTo', 'Order'],
   Tasks: ['TaskID', 'EmpID', 'Type', 'Item', 'Owner', 'DueDate', 'Status', 'DoneDate', 'DoneBy', 'Notes'],
   DocRecords: ['DocID', 'EmpID', 'DocType', 'Number', 'IssueDate', 'ExpiryDate', 'FileURL', 'Notes'],
@@ -111,9 +111,9 @@ var DROPDOWNS = {
 
 var SETTINGS_DEFAULTS = [
   ['CompanyName', 'Acacia Home Builders Corporation', 'Printed on payslips and reports.'],
-  ['WorkDays', 'Mon,Tue,Wed,Thu,Fri,Sat', 'Default work week. Override per employee in Employees.WorkDays.'],
-  ['ShiftStart', '08:00', 'Default shift start (24h). Override per employee.'],
-  ['ShiftEnd', '17:00', 'Default shift end (24h). Override per employee.'],
+  ['WorkDays', 'Mon,Tue,Wed,Thu,Fri,Sat', 'The company work week. Leave only counts these days.'],
+  ['ShiftStart', '08:00', 'Shift start (24h). Only used if fingerprint attendance is turned on.'],
+  ['ShiftEnd', '17:00', 'Shift end (24h). Only used if fingerprint attendance is turned on.'],
   ['GraceMinutes', '0', 'Late within this many minutes counts as on time.'],
   ['HoursPerDay', '8', ''],
   ['DaysPerYear', '313', 'Monthly↔daily factor. 313 = 6-day week, 261 = 5-day week.'],
@@ -756,7 +756,7 @@ function agency_() {
   var sm = {}; rows_('Stores').forEach(function (x) { if (x.StoreCode) sm[x.StoreCode] = x.StoreName || x.StoreCode; });
   return rows_('Merchandisers').filter(function (m) { return m.MerchID; }).map(function (m) {
     return { EmpID: m.MerchID, FirstName: m.FirstName, MiddleName: m.MiddleName, LastName: m.LastName, Mobile: m.Mobile, Birthdate: m.Birthdate,
-      HireDate: m.StartDate, SeparationDate: m.EndDate, SupervisorID: m.CoordinatorID, WorkDays: m.WorkDays, PortalRole: 'Disabled', EmploymentStatus: 'Agency',
+      HireDate: m.StartDate, SeparationDate: m.EndDate, SupervisorID: m.CoordinatorID, PortalRole: 'Disabled', EmploymentStatus: 'Agency',
       Agency: m.Agency, StoreCode: m.StoreCode, Notes: m.Notes, _agency: true, _src: m,
       _hist: [{ EmpID: m.MerchID, EffectiveDate: m.StartDate || '', Position: 'Store Merchandiser', Level: 'Merchandiser', Department: 'Merchandising', Location: sm[m.StoreCode] || m.StoreCode || '', PayType: '', BasicRate: '', Allowance: '', Reason: 'Agency' }] };
   });
@@ -963,11 +963,8 @@ function profile_(req, user) {
   var base = summary_(e, seePay);
   if (self || hr) {
     ['MiddleName', 'Sex', 'Birthdate', 'Address', 'TIN', 'SSS', 'PhilHealth', 'PagIBIG',
-      'EmergencyContact', 'EmergencyPhone', 'WorkDays', 'ShiftStart', 'ShiftEnd', 'SeparationReason']
+      'EmergencyContact', 'EmergencyPhone', 'SeparationReason']
       .forEach(function (k) { base[k] = e[k] === undefined ? '' : e[k]; });
-    base.WorkDays = e.WorkDays || S_('WorkDays');
-    base.ShiftStart = e.ShiftStart || S_('ShiftStart');
-    base.ShiftEnd = e.ShiftEnd || S_('ShiftEnd');
   }
   if (hr) { base.Notes = e.Notes; base.DriveFolderURL = e.DriveFolderURL; base.MustChangePassword = yes_(e.MustChangePassword); }
   delete base.BankName; delete base.BankAccount; // kept outside the system
@@ -2638,7 +2635,7 @@ function dashboard_(req, user) {
 
 var SELF_FIELDS = ['Email', 'Mobile', 'Birthdate', 'Address', 'EmergencyContact', 'EmergencyPhone', 'TIN', 'SSS', 'PhilHealth', 'PagIBIG']; // bank details are kept outside the system
 var HR_FIELDS = SELF_FIELDS.concat(['FirstName', 'MiddleName', 'LastName', 'Sex', 'EmploymentStatus', 'HireDate', 'RegularizationDate', 'SeparationDate',
-  'SeparationReason', 'SupervisorID', 'WorkDays', 'ShiftStart', 'ShiftEnd', 'DriveFolderURL', 'Notes']);
+  'SeparationReason', 'SupervisorID', 'DriveFolderURL', 'Notes']);
 var DATE_FIELDS = { Birthdate: 1, HireDate: 1, RegularizationDate: 1, SeparationDate: 1, EffectiveDate: 1 };
 /** Birthday as MM-DD. Birthdate is a full date, or --MM-DD when only the month and day are known (no age shown). */
 function bmd_(e) { var b = String(e.Birthdate || '').trim(); return isIso_(b) ? b.slice(5, 10) : /^--\d\d-\d\d$/.test(b) ? b.slice(2) : ''; }
