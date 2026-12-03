@@ -2716,7 +2716,7 @@ function histRow_(id, h) {
     if (k === 'EffectiveDate' && v && !isIso_(v)) fail_('Effective date must be a valid date.');
     if (k === 'Level' && v && LEVELS.indexOf(v) < 0) fail_('Pick a level from the list.');
     if (k === 'PayType' && v && ['Monthly', 'Daily'].indexOf(v) < 0) fail_('Pay type is Monthly or Daily.');
-    if ((k === 'BasicRate' || k === 'Allowance') && v !== '') { var n = num_(v, NaN); if (isNaN(n) || n < 0) fail_(k + ' must be a number.'); v = n; }
+    if ((k === 'BasicRate' || k === 'Allowance') && v !== '') { var n = num_(v, NaN); if (isNaN(n) || n < 0) fail_((k === 'Allowance' ? 'De minimis' : 'Basic rate') + ' must be a number.'); v = n; }
     o[k] = v;
   });
   if (!o.Position) fail_('Enter the position.');
@@ -2974,7 +2974,7 @@ function report_(req, user) {
       C('HireDate', 'Hired', 'date'), C('RegularizationDate', 'Regularized', 'date'), C('SeparationDate', 'Separated', 'date'), C('Tenure', 'Tenure'), C('Supervisor', 'Supervisor'),
       C('Email', 'Email'), C('Mobile', 'Mobile'), C('Birthdate', 'Birthdate', 'date'), C('Address', 'Address'), C('EmergencyContact', 'Emergency contact'), C('EmergencyPhone', 'Emergency phone'),
       C('TIN', 'TIN'), C('SSS', 'SSS'), C('PhilHealth', 'PhilHealth'), C('PagIBIG', 'Pag-IBIG'),
-      C('PayType', 'Pay type'), C('BasicRate', 'Basic rate', 'money'), C('Allowance', 'Allowance', 'money'), C('PortalRole', 'Portal role')],
+      C('PayType', 'Pay type'), C('BasicRate', 'Basic rate', 'money'), C('Allowance', 'De minimis', 'money'), C('PortalRole', 'Portal role')],
       rows: act.map(function (e) { var s = summary_(e, true); ['MiddleName', 'Birthdate', 'Address', 'EmergencyContact', 'EmergencyPhone', 'TIN', 'SSS', 'PhilHealth', 'PagIBIG'].forEach(function (k) { s[k] = e[k]; }); return s; }) };
     if (!isMgr_(user)) { var payCols = ['PayType', 'BasicRate', 'Allowance'];
       out.columns = out.columns.filter(function (c) { return payCols.indexOf(c.k) < 0; }); out.rows.forEach(function (r) { payCols.forEach(function (k) { delete r[k]; }); }); }
@@ -3001,7 +3001,7 @@ function report_(req, user) {
   } else if (type === 'history') {
     var names = {}; people_().forEach(function (e) { names[e.EmpID] = name_(e); });
     out = { title: 'Role and pay history', columns: [C('EmpID', 'Employee ID'), C('Name', 'Name'), C('EffectiveDate', 'Effective', 'date'), C('Reason', 'Reason'), C('Position', 'Position'), C('Level', 'Level'),
-      C('Department', 'Department'), C('Location', 'Location'), C('PayType', 'Pay type'), C('BasicRate', 'Basic rate', 'money'), C('Allowance', 'Allowance', 'money'), C('Notes', 'Notes')],
+      C('Department', 'Department'), C('Location', 'Location'), C('PayType', 'Pay type'), C('BasicRate', 'Basic rate', 'money'), C('Allowance', 'De minimis', 'money'), C('Notes', 'Notes')],
       rows: rows_('History').filter(function (h) { return h.EmpID; }).map(function (h) { var o = clean_(h); o.Name = names[h.EmpID] || ''; return o; })
         .sort(function (a, b) { return a.Name.localeCompare(b.Name) || (a.EffectiveDate < b.EffectiveDate ? -1 : 1); }) };
   } else if (type === 'leaveBalances') {
