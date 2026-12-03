@@ -1317,6 +1317,10 @@ html[data-theme=dark] .td-ppl summary{background:#1e2738;color:#c9d8f2}html[data
 @media (min-width:641px){.rm-btn{margin-right:40px}}
 @media (max-width:640px){.rm-btn{min-height:48px;font-size:15px;padding-right:18px}}
 @media (prefers-reduced-motion:reduce){.rm-btn:hover .rm-plane{animation:none}}
+.rm-to{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:18px 0 16px}
+.rm-chip{display:inline-flex;align-items:center;gap:8px;padding:6px 14px 6px 6px;border-radius:999px;background:var(--b50);color:var(--blue);font:600 14px var(--mont)}
+.rm-chip i{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--blue);color:#fff}.rm-chip svg{width:14px;height:14px}
+html[data-theme=dark] .rm-chip{background:#1e2738;color:#c9d8f2}
 @media (prefers-reduced-motion:reduce){.btn,.link,.add,.back-btn,.btn::after,.btn svg,.link svg{transition:none!important;animation:none!important}.btn:hover,.link:hover{transform:none}}
 </style>
 </head>
@@ -7101,7 +7105,7 @@ ACT.remind = async a => {
   if (r.blocked === 'off') return modal(`${head}<p>People Hub emails are turned off. Set EmailNotifications to Y in the Settings tab to send reminders.</p><div class="row"><span class="sp"></span><button class="btn" onclick="closeModal()">Got it</button></div>`);
   if (!r.items.length) return modal(`${head}<p>${esc(first)} has nothing outstanding right now: 201 file, medical certificates, evaluations, courses and surveys are all done.</p><div class="row"><span class="sp"></span><button class="btn" onclick="closeModal()">Got it</button></div>`);
   const one = r.items.length === 1, subj = n => n === 1 ? (r.items.find(i => $(`#mForm [name="k_${CSS.escape(i.key)}"]`)?.checked) || r.items[0]).title : `${n} things to finish in People Hub`;
-  formModal(`${head}<p class="meta" style="margin:-4px 0 14px">To ${esc(r.email)}${one ? '' : ' · untick anything you don’t want to mention'}</p><form id="mForm" class="form">
+  formModal(`${head}<div class="rm-to"><span class="rm-chip"><i aria-hidden="true">${I('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>')}</i>${esc(r.email)}</span>${one ? '' : '<span class="meta">Untick anything you don’t want to mention.</span>'}</div><form id="mForm" class="form">
     <div class="rm-list">${r.items.map(i => `<label class="rm-it${one ? ' one' : ''}"><input type="checkbox" name="k_${esc(i.key)}" checked ${one ? 'hidden' : ''}><span class="rm-ck" aria-hidden="true">${I('<path d="M20 6 9 17l-5-5"/>')}</span><span><b>${esc(i.title)}</b><small>${esc(i.detail)}</small></span></label>`).join('')}</div>
     ${fld('Subject', inp('subject', one ? r.items[0].title : `${r.items.length} things to finish in People Hub`, 'text', 'required id="rmSubj"'))}
     <label class="field"><span>Add a note (optional)</span><textarea name="note" rows="2" placeholder="A line in your own words, like a deadline"></textarea></label>
