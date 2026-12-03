@@ -274,6 +274,9 @@ var ACTIONS = {
   saveEval: A_(saveEval_, { write: true }),
   closeFollowUp: A_(closeFollowUp_, { role: 'Manager', write: true }),
   reminderItems: A_(reminderItems_, { role: 'HR' }),
+  payRules: A_(payRules_, { role: 'Manager' }),
+  savePayRules: A_(savePayRules_, { role: 'Manager', write: true }),
+  saveTaxTable: A_(saveTaxTable_, { role: 'Manager', write: true }),
   deleteHistory: A_(deleteHistory_, { role: 'Manager', write: true }),
   sendReminder: A_(sendReminder_, { role: 'HR', write: true }),
   reopenEval: A_(reopenEval_, { write: true }),
@@ -4180,6 +4183,57 @@ function menuSetPassword__() {
 // ===========================================================================
 // DAILY BACKUP: a full copy of this Sheet every night, last 30 days kept
 // ===========================================================================
+
+/* ---------- Pay rules: the payroll Settings and the withholding tax table, edited in the hub by the HR Manager or an Admin ---------- */
+// [key, min, max] — values are stored as plain numbers (5% = 0.05).
+var PAY_RULE_KEYS = [['SSS_EE_Rate', 0, 1], ['SSS_ER_Rate', 0, 1], ['SSS_MSC_Min', 0, 1e6], ['SSS_MSC_Max', 0, 1e6], ['SSS_MSC_Step', 1, 1e5], ['SSS_EC_Low', 0, 1e4], ['SSS_EC_High', 0, 1e4], ['SSS_EC_Threshold', 0, 1e6],
+  ['PhilHealth_Rate', 0, 1], ['PhilHealth_Floor', 0, 1e6], ['PhilHealth_Ceiling', 0, 1e7],
+  ['PagIBIG_EE_Rate', 0, 1], ['PagIBIG_EE_LowRate', 0, 1], ['PagIBIG_LowThreshold', 0, 1e6], ['PagIBIG_ER_Rate', 0, 1], ['PagIBIG_MaxFundSalary', 0, 1e6],
+  ['OTMultiplier', 1, 5], ['RegularHolidayPremium', 0, 5], ['SpecialHolidayPremium', 0, 5], ['RestDayPremium', 0, 5], ['HoursPerDay', 1, 24], ['DaysPerYear', 200, 366], ['ThirteenthMonthExempt', 0, 1e7]];
+function payRules_(req, user) {
+  var vals = {};
+  PAY_RULE_KEYS.forEach(function (k) { vals[k[0]] = SN_(k[0]); });
+  vals.ContributionTiming = S_('ContributionTiming') === 'SecondCutoff' ? 'SecondCutoff' : 'Split';
+  var log = rows_('ChangeLog').filter(function (c) { return /^Pay rule|^Tax table/.test(String(c.Field)); }).slice(-1)[0];
+  return { values: vals, tax: rows_('TaxTable').map(function (r) { return { Frequency: r.Frequency, Over: num_(r.Over, 0), BaseTax: num_(r.BaseTax, 0), Rate: num_(r.Rate, 0) }; }),
+    last: log ? { at: String(log.ChangedAt), by: (function () { var e = people_().filter(function (p) { return p.EmpID === log.ChangedBy; })[0]; return e ? name_(e) : log.ChangedBy; })() } : null };
+}
+function savePayRules_(req, user) {
+  var v = req.values || {}, changed = [];
+  PAY_RULE_KEYS.forEach(function (k) {
+    if (!(k[0] in v)) return;
+    var n = Number(v[k[0]]);
+    if (v[k[0]] === '' || !isFinite(n)) fail_('Enter a number for ' + k[0] + '.');
+    if (n < k[1] || n > k[2]) fail_(k[0] + ' must be between ' + k[1] + ' and ' + k[2] + '.');
+    n = Math.round(n * 1e6) / 1e6;
+    var old = SN_(k[0]);
+    if (old !== n) { setSetting_(k[0], n); changed.push([k[0], old, n]); }
+  });
+  if ('ContributionTiming' in v) {
+    var t = v.ContributionTiming === 'SecondCutoff' ? 'SecondCutoff' : 'Split', ot = S_('ContributionTiming');
+    if (t !== ot) { setSetting_('ContributionTiming', t); changed.push(['ContributionTiming', ot, t]); }
+  }
+  if (+v.SSS_MSC_Min > +v.SSS_MSC_Max || +v.PhilHealth_Floor > +v.PhilHealth_Ceiling) fail_('A lowest amount is above its highest amount. Check SSS salary credits and the PhilHealth floor and ceiling.');
+  if (changed.length) append_('ChangeLog', changed.map(function (c) { return { ChangedAt: now_(), EmpID: '', Field: 'Pay rule ' + c[0], OldValue: c[1], NewValue: c[2], ChangedBy: user.empId }; }));
+  return { changed: changed.length };
+}
+function saveTaxTable_(req, user) {
+  var f = req.frequency;
+  if (['SemiMonthly', 'Monthly', 'Annual'].indexOf(f) < 0) fail_('Pick a pay frequency.');
+  var rows = (req.rows || []).map(function (r) { return { Frequency: f, Over: Number(r.Over), BaseTax: Number(r.BaseTax), Rate: Number(r.Rate) }; });
+  if (!rows.length) fail_('A tax table needs at least one bracket.');
+  rows.forEach(function (r) {
+    if (![r.Over, r.BaseTax, r.Rate].every(isFinite) || r.Over < 0 || r.BaseTax < 0) fail_('Every bracket needs a starting amount, base tax and rate.');
+    if (r.Rate < 0 || r.Rate > 1) fail_('Tax rates go from 0% to 100%.');
+  });
+  rows.sort(function (a, b) { return a.Over - b.Over; });
+  if (rows[0].Over !== 0) fail_('The first bracket has to start at ₱0.');
+  for (var i = 1; i < rows.length; i++) if (rows[i].Over === rows[i - 1].Over) fail_('Two brackets start at the same amount.');
+  var before = rows_('TaxTable').filter(function (r) { return r.Frequency === f; }).length;
+  rewrite_('TaxTable', function (r) { return r.Frequency !== f; }, rows);
+  append_('ChangeLog', [{ ChangedAt: now_(), EmpID: '', Field: 'Tax table ' + f, OldValue: before + ' brackets', NewValue: rows.length + ' brackets', ChangedBy: user.empId }]);
+  return { saved: rows.length };
+}
 
 function setSetting_(k, v) {
   var r = rows_('Settings').filter(function (x) { return x.Key === k; })[0];

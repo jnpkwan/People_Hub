@@ -1331,6 +1331,24 @@ html[data-theme=dark] .tp-it b{color:#fff}html[data-theme=dark] .tp-it:has(input
 .run-bar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:22px}.run-bar .back-row{margin:0}
 .run-acts{display:flex;flex-wrap:wrap;gap:10px;margin-left:auto;justify-content:flex-end}.run-acts .btn{min-height:46px;margin:0}
 @media (max-width:640px){.run-acts{margin-left:0;justify-content:flex-start}}
+.pr-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:22px;margin:22px 0}
+.pr-card{margin:0}.pr-fields{display:flex;flex-direction:column;gap:14px;margin-top:6px}
+.pr-f{display:grid;grid-template-columns:1fr 170px;gap:4px 14px;align-items:center}.pr-f small{grid-column:1/-1;color:var(--muted);font-size:12.5px;margin-top:-2px}
+.pr-l{font-size:15px;color:var(--carbon)}
+.pr-in{display:flex;align-items:center;border:1.5px solid var(--silver);border-radius:12px;background:#fff;transition:border-color .2s var(--ease),box-shadow .2s var(--ease);overflow:hidden}
+.pr-in:focus-within{border-color:var(--green);box-shadow:0 0 0 3px var(--g50)}
+.pr-in input{border:0;outline:0;background:transparent;font:600 16px var(--mont);color:var(--carbon);padding:10px 12px;width:100%;min-width:0;text-align:right;-moz-appearance:textfield}
+.pr-in input::-webkit-inner-spin-button{display:none}
+.pr-in i{font-style:normal;font:700 14px var(--mont);color:var(--muted);padding:0 12px;flex:none}.pr-in.peso i{padding-right:0}.pr-in.pct i,.pr-in.ot i{padding-left:0}
+.pr-f select{min-height:46px}
+.pr-bar{position:sticky;bottom:16px;z-index:5;display:flex;align-items:center;gap:12px;padding:14px 18px;border-radius:18px;background:var(--navy,#14213d);color:#fff;box-shadow:0 20px 40px -20px rgba(20,33,61,.6);transform:translateY(20px);opacity:0;pointer-events:none;transition:transform .3s var(--ease),opacity .3s var(--ease);margin-bottom:24px}
+.pr-bar.on{transform:none;opacity:1;pointer-events:auto}.pr-bar .btn.sec{background:transparent;color:#fff;border-color:rgba(255,255,255,.5)}
+.pr-taxcard{margin-top:8px}.pr-seg{display:inline-flex;gap:4px;padding:4px;border-radius:999px;background:var(--b50);margin-bottom:16px}
+.pr-seg button{border:0;background:transparent;font:700 14px var(--mont);color:var(--blue);padding:10px 18px;border-radius:999px;cursor:pointer;transition:background .2s var(--ease),color .2s var(--ease)}.pr-seg button.on{background:var(--blue);color:#fff}
+.pr-tax{width:100%;border-collapse:separate;border-spacing:0 8px}.pr-tax th{text-align:left;font:700 11px var(--mont);letter-spacing:.14em;text-transform:uppercase;color:var(--g700);padding:0 8px}
+.pr-tax td{padding:0 8px;vertical-align:middle}.pr-tax td:last-child{width:1%;white-space:nowrap}
+html[data-theme=dark] .pr-in{background:#1b1b1b;border-color:#3a3a3a}html[data-theme=dark] .pr-in input,html[data-theme=dark] .pr-l{color:#ededed}html[data-theme=dark] .pr-seg{background:#1e2738}html[data-theme=dark] .pr-seg button{color:#c9d8f2}html[data-theme=dark] .pr-seg button.on{background:#1B4DA0;color:#fff}
+@media (max-width:640px){.pr-f{grid-template-columns:1fr}.pr-tax th:nth-child(3){font-size:10px}.pr-grid{grid-template-columns:1fr}}
 @media (prefers-reduced-motion:reduce){.btn,.link,.add,.back-btn,.btn::after,.btn svg,.link svg{transition:none!important;animation:none!important}.btn:hover,.link:hover{transform:none}}
 </style>
 </head>
@@ -1712,6 +1730,9 @@ var ACTIONS = {
   saveEval: A_(saveEval_, { write: true }),
   closeFollowUp: A_(closeFollowUp_, { role: 'Manager', write: true }),
   reminderItems: A_(reminderItems_, { role: 'HR' }),
+  payRules: A_(payRules_, { role: 'Manager' }),
+  savePayRules: A_(savePayRules_, { role: 'Manager', write: true }),
+  saveTaxTable: A_(saveTaxTable_, { role: 'Manager', write: true }),
   deleteHistory: A_(deleteHistory_, { role: 'Manager', write: true }),
   sendReminder: A_(sendReminder_, { role: 'HR', write: true }),
   reopenEval: A_(reopenEval_, { write: true }),
@@ -5619,6 +5640,57 @@ function menuSetPassword__() {
 // DAILY BACKUP: a full copy of this Sheet every night, last 30 days kept
 // ===========================================================================
 
+/* ---------- Pay rules: the payroll Settings and the withholding tax table, edited in the hub by the HR Manager or an Admin ---------- */
+// [key, min, max] — values are stored as plain numbers (5% = 0.05).
+var PAY_RULE_KEYS = [['SSS_EE_Rate', 0, 1], ['SSS_ER_Rate', 0, 1], ['SSS_MSC_Min', 0, 1e6], ['SSS_MSC_Max', 0, 1e6], ['SSS_MSC_Step', 1, 1e5], ['SSS_EC_Low', 0, 1e4], ['SSS_EC_High', 0, 1e4], ['SSS_EC_Threshold', 0, 1e6],
+  ['PhilHealth_Rate', 0, 1], ['PhilHealth_Floor', 0, 1e6], ['PhilHealth_Ceiling', 0, 1e7],
+  ['PagIBIG_EE_Rate', 0, 1], ['PagIBIG_EE_LowRate', 0, 1], ['PagIBIG_LowThreshold', 0, 1e6], ['PagIBIG_ER_Rate', 0, 1], ['PagIBIG_MaxFundSalary', 0, 1e6],
+  ['OTMultiplier', 1, 5], ['RegularHolidayPremium', 0, 5], ['SpecialHolidayPremium', 0, 5], ['RestDayPremium', 0, 5], ['HoursPerDay', 1, 24], ['DaysPerYear', 200, 366], ['ThirteenthMonthExempt', 0, 1e7]];
+function payRules_(req, user) {
+  var vals = {};
+  PAY_RULE_KEYS.forEach(function (k) { vals[k[0]] = SN_(k[0]); });
+  vals.ContributionTiming = S_('ContributionTiming') === 'SecondCutoff' ? 'SecondCutoff' : 'Split';
+  var log = rows_('ChangeLog').filter(function (c) { return /^Pay rule|^Tax table/.test(String(c.Field)); }).slice(-1)[0];
+  return { values: vals, tax: rows_('TaxTable').map(function (r) { return { Frequency: r.Frequency, Over: num_(r.Over, 0), BaseTax: num_(r.BaseTax, 0), Rate: num_(r.Rate, 0) }; }),
+    last: log ? { at: String(log.ChangedAt), by: (function () { var e = people_().filter(function (p) { return p.EmpID === log.ChangedBy; })[0]; return e ? name_(e) : log.ChangedBy; })() } : null };
+}
+function savePayRules_(req, user) {
+  var v = req.values || {}, changed = [];
+  PAY_RULE_KEYS.forEach(function (k) {
+    if (!(k[0] in v)) return;
+    var n = Number(v[k[0]]);
+    if (v[k[0]] === '' || !isFinite(n)) fail_('Enter a number for ' + k[0] + '.');
+    if (n < k[1] || n > k[2]) fail_(k[0] + ' must be between ' + k[1] + ' and ' + k[2] + '.');
+    n = Math.round(n * 1e6) / 1e6;
+    var old = SN_(k[0]);
+    if (old !== n) { setSetting_(k[0], n); changed.push([k[0], old, n]); }
+  });
+  if ('ContributionTiming' in v) {
+    var t = v.ContributionTiming === 'SecondCutoff' ? 'SecondCutoff' : 'Split', ot = S_('ContributionTiming');
+    if (t !== ot) { setSetting_('ContributionTiming', t); changed.push(['ContributionTiming', ot, t]); }
+  }
+  if (+v.SSS_MSC_Min > +v.SSS_MSC_Max || +v.PhilHealth_Floor > +v.PhilHealth_Ceiling) fail_('A lowest amount is above its highest amount. Check SSS salary credits and the PhilHealth floor and ceiling.');
+  if (changed.length) append_('ChangeLog', changed.map(function (c) { return { ChangedAt: now_(), EmpID: '', Field: 'Pay rule ' + c[0], OldValue: c[1], NewValue: c[2], ChangedBy: user.empId }; }));
+  return { changed: changed.length };
+}
+function saveTaxTable_(req, user) {
+  var f = req.frequency;
+  if (['SemiMonthly', 'Monthly', 'Annual'].indexOf(f) < 0) fail_('Pick a pay frequency.');
+  var rows = (req.rows || []).map(function (r) { return { Frequency: f, Over: Number(r.Over), BaseTax: Number(r.BaseTax), Rate: Number(r.Rate) }; });
+  if (!rows.length) fail_('A tax table needs at least one bracket.');
+  rows.forEach(function (r) {
+    if (![r.Over, r.BaseTax, r.Rate].every(isFinite) || r.Over < 0 || r.BaseTax < 0) fail_('Every bracket needs a starting amount, base tax and rate.');
+    if (r.Rate < 0 || r.Rate > 1) fail_('Tax rates go from 0% to 100%.');
+  });
+  rows.sort(function (a, b) { return a.Over - b.Over; });
+  if (rows[0].Over !== 0) fail_('The first bracket has to start at ₱0.');
+  for (var i = 1; i < rows.length; i++) if (rows[i].Over === rows[i - 1].Over) fail_('Two brackets start at the same amount.');
+  var before = rows_('TaxTable').filter(function (r) { return r.Frequency === f; }).length;
+  rewrite_('TaxTable', function (r) { return r.Frequency !== f; }, rows);
+  append_('ChangeLog', [{ ChangedAt: now_(), EmpID: '', Field: 'Tax table ' + f, OldValue: before + ' brackets', NewValue: rows.length + ' brackets', ChangedBy: user.empId }]);
+  return { saved: rows.length };
+}
+
 function setSetting_(k, v) {
   var r = rows_('Settings').filter(function (x) { return x.Key === k; })[0];
   if (r) update_('Settings', r, { Value: v }); else append_('Settings', [{ Key: k, Value: v, Notes: '' }]);
@@ -6350,7 +6422,7 @@ const SECTIONS = [
   [['reviews', 'Evaluations']],
   [['team/people', 'Directory', 'Training'], ['team/org', 'Org chart', 'Training'], ['team/checklists', 'Onboarding', 'HR'], ['team/records', 'Records', 'HR'], ['team/cases', 'Cases', 'Manager']],
   [['team/leave', 'Leave', 'HR'], ['team/requests', 'Requests', 'HR'], ['team/attendance', 'Attendance upload', 'HR'], ['team/yearend', 'Year-end', 'Manager']],
-  [['team/payroll', 'Payroll runs', 'Manager'], ['team/govt', 'Government & tax', 'Manager']],
+  [['team/payroll', 'Payroll runs', 'Manager'], ['team/govt', 'Government & tax', 'Manager'], ['team/payrules', 'Pay rules', 'Manager']],
   [['team/product', 'Product training', 'Training'], ['team/product/modules', 'Modules', 'Training'], ['team/training', 'Courses', 'Training']],
   [['team/reviews', 'Evaluations', 'Manager'], ['team/openeval', 'Open evaluations', 'HR'], ['team/evalreport', 'Report', 'Manager']],
   [['team/reports', 'Reports', 'Training'], ['team/surveys', 'Surveys', 'HR']]];
@@ -7430,6 +7502,60 @@ function coeHTML(c) {
     <p>Issued this ${fd(c.today)} in ${esc(city)}, Philippines.</p>
     <div class="coe-sign"><div class="coe-line"></div><b>${esc(c.signatory)}</b><span>${esc(c.signatoryPosition)}</span></div></div>`;
 }
+/* ===================== Pay rules (HR Manager and Admin) ===================== */
+// kind: pct = stored 0.05, shown 5 % · peso = ₱ amount · num = plain number · ot = stored 1.25, shown 125 %
+const RULES = [
+  ['SSS', 'Social Security System', [['SSS_EE_Rate', 'Employee share', 'pct'], ['SSS_ER_Rate', 'Employer share', 'pct'], ['SSS_MSC_Min', 'Lowest salary credit', 'peso'], ['SSS_MSC_Max', 'Highest salary credit', 'peso'], ['SSS_MSC_Step', 'Salary credits go up in steps of', 'peso'],
+    ['SSS_EC_Low', 'EC (employer), lower amount', 'peso'], ['SSS_EC_High', 'EC (employer), higher amount', 'peso'], ['SSS_EC_Threshold', 'Higher EC from a salary credit of', 'peso']]],
+  ['PhilHealth', 'Split half and half between employee and employer', [['PhilHealth_Rate', 'Premium rate (total)', 'pct'], ['PhilHealth_Floor', 'Pay floor', 'peso'], ['PhilHealth_Ceiling', 'Pay ceiling', 'peso']]],
+  ['Pag-IBIG', 'Home Development Mutual Fund', [['PagIBIG_EE_Rate', 'Employee share', 'pct'], ['PagIBIG_EE_LowRate', 'Employee share for low earners', 'pct'], ['PagIBIG_LowThreshold', 'Low earners: monthly pay up to', 'peso'], ['PagIBIG_ER_Rate', 'Employer share', 'pct'], ['PagIBIG_MaxFundSalary', 'Pay counted is capped at', 'peso']]],
+  ['Overtime and premiums', 'What extra work pays, on top of the day’s rate', [['OTMultiplier', 'Overtime pays', 'ot', 'of the hourly rate'], ['RegularHolidayPremium', 'Extra for working a regular holiday', 'pct'], ['SpecialHolidayPremium', 'Extra for working a special non-working day', 'pct'], ['RestDayPremium', 'Extra for working a rest day', 'pct'],
+    ['HoursPerDay', 'Hours in a workday', 'num'], ['DaysPerYear', 'Workdays a year', 'num', '313 for a 6-day week, 261 for a 5-day week']]],
+  ['13th month', 'Year-end pay', [['ThirteenthMonthExempt', 'Tax-free up to', 'peso', '13th month and other benefits']]]];
+const ruleShow = (v, k) => k === 'pct' || k === 'ot' ? +(v * 100).toFixed(4) : v;
+const ruleStore = (v, k) => k === 'pct' || k === 'ot' ? +v / 100 : +v;
+on(/^team\/payrules$/, async () => {
+  hero('Payroll', 'Pay rules', 'Contribution rates, premiums and the withholding tax table that every payroll run uses.');
+  const d = await api('payRules'), V = d.values;
+  const field = ([key, label, kind, hint]) => `<label class="pr-f"><span class="pr-l">${esc(label)}</span><span class="pr-in ${kind}">${kind === 'peso' ? '<i>₱</i>' : ''}<input type="number" step="any" min="0" name="${key}" value="${esc(ruleShow(V[key], kind))}" data-kind="${kind}" data-was="${esc(ruleShow(V[key], kind))}" required>${kind === 'pct' || kind === 'ot' ? '<i>%</i>' : ''}</span>${hint ? `<small>${esc(hint)}</small>` : ''}</label>`;
+  let freq = 'SemiMonthly';
+  const taxRows = () => d.tax.filter(r => r.Frequency === freq).sort((a, b) => a.Over - b.Over);
+  const taxTable = () => `<table class="pr-tax"><thead><tr><th>Taxable pay over</th><th>Base tax</th><th>Plus rate on the excess</th><th></th></tr></thead><tbody>${taxRows().map(r => taxRow(r)).join('')}</tbody></table>
+    <div class="row wrap" style="margin-top:14px">${addBtn('Add a bracket', 'type="button" data-act="taxAdd"', '', true)}<span class="sp"></span><button class="btn" type="button" data-act="taxSave">Save ${{ SemiMonthly: 'semi-monthly', Monthly: 'monthly', Annual: 'annual' }[freq]} table</button></div>`;
+  const taxRow = r => `<tr><td><span class="pr-in peso"><i>₱</i><input type="number" step="any" min="0" data-c="Over" value="${r.Over}"></span></td><td><span class="pr-in peso"><i>₱</i><input type="number" step="any" min="0" data-c="BaseTax" value="${r.BaseTax}"></span></td><td><span class="pr-in pct"><input type="number" step="any" min="0" max="100" data-c="Rate" value="${+(r.Rate * 100).toFixed(4)}"><i>%</i></span></td><td>${delBtn('taxDel', '', 'Remove')}</td></tr>`;
+  const drawTax = () => { $('#prTax').innerHTML = taxTable(); };
+  ACT.taxFreq = a => { freq = a.dataset.f; $$('.pr-seg button').forEach(b => b.classList.toggle('on', b.dataset.f === freq)); drawTax(); };
+  ACT.taxAdd = () => { const tb = $('#prTax tbody'); tb.insertAdjacentHTML('beforeend', taxRow({ Over: '', BaseTax: '', Rate: '' })); tb.lastElementChild.querySelector('input').focus(); };
+  ACT.taxDel = a => a.closest('tr').remove();
+  ACT.taxSave = async a => {
+    const rows = $$('#prTax tbody tr').map(tr => { const g = c => tr.querySelector(`[data-c="${c}"]`).value; return { Over: g('Over'), BaseTax: g('BaseTax'), Rate: g('Rate') === '' ? '' : +g('Rate') / 100 }; });
+    if (!await confirmBox('Save this tax table?', 'The next payroll you compute or recompute uses it. Finalized runs keep their numbers.', 'Save')) return;
+    await api('saveTaxTable', { frequency: freq, rows }); burst(a); toast('Tax table saved.'); const r = await api('payRules'); d.tax = r.tax; drawTax();
+  };
+  after(() => { const f = $('#prForm'), bar = $('#prBar'); if (!f) return;
+    const count = () => $$('#prForm input[data-kind]').filter(i => String(i.value) !== String(i.dataset.was)).length + ($('#prTiming').value !== $('#prTiming').dataset.was ? 1 : 0);
+    const upd = () => { const n = count(); bar.classList.toggle('on', n > 0); $('#prN').textContent = n === 1 ? '1 change' : n + ' changes'; };
+    f.addEventListener('input', upd); f.addEventListener('change', upd); });
+  ACT.prReset = () => route();
+  return `<div class="callout">These decide every payroll the hub computes. Check them against the latest SSS, PhilHealth, Pag-IBIG and BIR tables before a real run. ${d.last ? `Last changed by ${esc(d.last.by)} on ${ldt(d.last.at.slice(0, 10))}.` : ''}</div>
+  <form id="prForm" data-form="payRules">
+    <div class="pr-grid">${RULES.map(([t, sub, fs]) => `<div class="card pr-card">${cardHead(esc(sub), esc(t))}<div class="pr-fields">${fs.map(field).join('')}</div>${t === 'SSS' || t === 'Pag-IBIG' ? '' : ''}</div>`).join('')}
+      <div class="card pr-card">${cardHead('When contributions come out', 'Timing')}<div class="pr-fields"><label class="pr-f"><span class="pr-l">Employee contributions are deducted</span>
+        <select class="input" name="ContributionTiming" id="prTiming" data-was="${V.ContributionTiming}"><option value="Split" ${V.ContributionTiming === 'Split' ? 'selected' : ''}>Half each cutoff</option><option value="SecondCutoff" ${V.ContributionTiming === 'SecondCutoff' ? 'selected' : ''}>All on the second cutoff</option></select></label></div></div>
+    </div>
+    <div class="pr-bar" id="prBar"><span><b id="prN">0 changes</b> not saved yet</span><span class="sp"></span><button type="button" class="btn sec" data-act="prReset">Undo</button><button class="btn">Save pay rules</button></div>
+  </form>
+  <div class="card pr-taxcard">${cardHead('BIR withholding', 'Tax table')}<p class="meta" style="margin:14px 0 16px">Tax = base tax + rate × (taxable pay − the bracket’s starting amount). Payroll uses the semi-monthly table; the annual table is for year-end and BIR 2316.</p>
+    <div class="pr-seg">${[['SemiMonthly', 'Semi-monthly'], ['Monthly', 'Monthly'], ['Annual', 'Annual']].map(([f, l]) => `<button type="button" data-act="taxFreq" data-f="${f}" class="${f === freq ? 'on' : ''}">${l}</button>`).join('')}</div>
+    <div id="prTax">${taxTable()}</div></div>`;
+});
+FORM.payRules = async (f, d, b) => {
+  const values = {};
+  $$('#prForm input[data-kind]').forEach(i => { values[i.name] = i.value === '' ? '' : ruleStore(i.value, i.dataset.kind); });
+  values.ContributionTiming = $('#prTiming').value;
+  if (!await confirmBox('Save these pay rules?', 'The next payroll you compute or recompute uses them. Finalized runs keep their numbers.', 'Save')) return;
+  const r = await api('savePayRules', { values }); burst(b); toast(r.changed ? `Saved ${r.changed} ${r.changed === 1 ? 'change' : 'changes'}.` : 'Nothing changed.'); route();
+};
 /* ===================== CEO People Report (one page) ===================== */
 const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
 function ceoHTML(d) {
