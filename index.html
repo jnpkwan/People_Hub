@@ -1344,8 +1344,11 @@ thead .cs-nm{z-index:4}.cs-corner{padding:0 18px!important;font:700 12px var(--m
 .cs-dep th{position:sticky;left:0;background:#F7F8FA;text-align:left;padding:0!important}.cs-dep span{position:sticky;left:0;display:inline-block;padding:9px 18px;font:700 12px var(--mont);letter-spacing:.14em;text-transform:uppercase;color:var(--g700)}
 .cs-h{min-width:62px}.cs-h button{display:flex;flex-direction:column;align-items:center;gap:1px;width:100%;min-height:64px;padding:8px 4px;border:0;background:transparent;cursor:pointer;transition:background .2s}
 .cs-h button:hover{background:var(--b50)}.cs-h b{font:800 18px/1 var(--mont);color:var(--ink)}.cs-h small{font:600 12px var(--mont);color:var(--muted)}
-.cs-h em{font:700 11px/1.25 var(--mont);font-style:normal;color:var(--g700);margin-top:4px;text-align:center}.cs-h u{text-decoration:none;font:600 10px/1.2 var(--mont);color:var(--muted);margin-top:2px}
-.cs-h.hol{min-width:104px}
+.cs-hd{width:6px;height:6px;border-radius:50%;background:var(--g700);margin-top:5px}
+.cs-h button{position:relative}
+.cs-h button[data-tip]::after{content:attr(data-tip) '\A' attr(data-tip2);white-space:pre;position:absolute;left:50%;top:calc(100% + 8px);z-index:6;padding:10px 14px;border-radius:12px;background:var(--ink);color:#fff;font:700 13px/1.45 var(--mont);text-align:center;box-shadow:0 14px 30px -14px rgba(16,33,59,.7);opacity:0;transform:translate(-50%,-4px);pointer-events:none;transition:opacity .18s,transform .22s var(--ease)}
+.cs-h button[data-tip]:hover::after,.cs-h button[data-tip]:focus-visible::after{opacity:1;transform:translate(-50%,0)}
+.cs-tb thead th.cs-h.hol{z-index:5}
 .cs-h.hol{background:#EAF6EE}.cs-h.rest small{color:#9aa3b1}.cs-h.now b{color:#fff;background:var(--blue);border-radius:999px;padding:4px 8px}
 .cs-c{height:54px;min-width:62px;text-align:center;vertical-align:middle;cursor:cell;position:relative;transition:background .15s,box-shadow .15s}
 .cs-c.hol{background:#F4FBF6}.cs-c:hover{background:#F2F6FD}
@@ -1726,7 +1729,7 @@ var SETTINGS_DEFAULTS = [
   ['OTMultiplier', '1.25', 'Ordinary-day overtime rate.'],
   ['RegularHolidayPremium', '1.0', 'Extra on top of the day’s pay for working a regular holiday (200% total).'],
   ['SpecialHolidayPremium', '0.3', 'Extra for working a special non-working day (130% total).'],
-  ['RestDayPremium', '0.3', 'Extra for working on a rest day (130% total).'],
+  ['RestDayPremium', '0.3', 'Extra for working on a day off (130% total).'],
   ['ContributionTiming', 'Split', 'Split = half of SSS/PhilHealth/Pag-IBIG each cutoff. SecondCutoff = all on the 2nd cutoff.'],
   ['SSS_EE_Rate', '0.05', '2026 rate (RA 11199).'],
   ['SSS_ER_Rate', '0.10', '2026 rate.'],
@@ -2856,7 +2859,7 @@ function logAbsence_(req, user) {
   if (dayList_(date, to).length > 31) fail_('Log at most a month at a time.');
   var mins = kind === 'Absent' ? '' : Math.round(num_(req.minutes, 0));
   if (kind !== 'Absent' && !(mins > 0 && mins < 600)) fail_(kind === 'Late' ? 'Enter how many minutes late, e.g. 15.' : 'Enter the minutes short, e.g. 45.');
-  // Over several days, rest days, holidays and days already logged are skipped; one day is checked as entered.
+  // Over several days, days off, holidays and days already logged are skipped; one day is checked as entered.
   var many = to > date, wd = workdays_(e), hol = allHolidays_(), skipped = 0;
   var days = dayList_(date, to).filter(function (d) {
     var off = many && (!wd[dow_(d)] || (hol[d] && hol[d].Observed)), dup = kind === 'Absent' && absRows_().some(function (a) { return a.EmpID === e.EmpID && a.Date === d && a.Kind === 'Absent'; });
@@ -2868,14 +2871,14 @@ function logAbsence_(req, user) {
     if (lv && (kind === 'Absent' || !yes_(lv.HalfDay))) fail_(name_(e) + ' has ' + (lv.Status === 'Pending' ? 'pending ' : '') + 'leave on ' + ld_(d) + '. ' + (lv.Status === 'Pending' ? 'Decide the leave first.' : 'Cancel the leave first if they were absent instead.'));
     return true;
   });
-  if (!days.length) fail_('Nothing to log: every day in that range is a rest day, a holiday or already logged.');
+  if (!days.length) fail_('Nothing to log: every day in that range is a day off, a holiday or already logged.');
   var note = String(req.notes || '').trim().slice(0, 300), at = now_();
   var rows = days.map(function (d) { return { AbsID: id_('AB'), EmpID: e.EmpID, Date: d, Kind: kind, Minutes: mins, Notes: note, EnteredBy: user.empId, EnteredAt: at }; });
   append_('Absences', rows);
   var out = rows[0]; out.count = rows.length; out.skipped = skipped;
   return out;
 }
-/* Extra pay and deductions for one person, logged by the HR Manager or an Admin. Overtime and holiday or rest-day work are
+/* Extra pay and deductions for one person, logged by the HR Manager or an Admin. Overtime and holiday or day-off work are
    suggested from the pay rules (hours × hourly rate × the rule's percentage) and saved as the amount HR confirms. */
 function extraRates_(req, user) {
   // Pay entries are payroll's: HR Manager and Admins only, like every other pay record.
@@ -2889,7 +2892,7 @@ function logExtra_(req, user) {
   var date = String(req.date || ''), type = String(req.type || ''), hours = num_(req.hours, 0), amt = r2_(num_(req.amount, NaN));
   if (!isIso_(date)) fail_('Pick the date.');
   if (paidPeriod_(date)) fail_('The payroll for ' + ld_(date) + ' is already finalized.');
-  var L = { ot: 'Overtime', regular: 'Regular holiday work', special: 'Special day work', rest: 'Rest-day work', earning: 'Other earning', deduction: 'Deduction' };
+  var L = { ot: 'Overtime', regular: 'Regular holiday work', special: 'Special day work', rest: 'Day-off work', earning: 'Other earning', deduction: 'Deduction' };
   if (!L[type]) fail_('Pick what to log.');
   var timed = ['ot', 'regular', 'special', 'rest'].indexOf(type) >= 0;
   if (timed && !(hours > 0 && hours <= 24)) fail_('Enter the hours, e.g. 2.5.');
@@ -2984,7 +2987,7 @@ function cutoffApply_(req, user) {
     try {
       if (mark === 'Absent' || mark === 'Late' || mark === 'Undertime') logAbsence_({ empId: c.empId, date: c.date, kind: mark, minutes: req.minutes, notes: req.notes }, user);
       else if (mark === 'worked') {
-        // Holiday or rest-day work: the day decides the premium.
+        // Holiday or day-off work: the day decides the premium.
         var h = allHolidays_()[c.date], off = !workdays_({})[dow_(c.date)];
         var ty = h && h.Observed ? (h.Type === 'Regular' ? 'regular' : 'special') : off ? 'rest' : '';
         if (!ty) fail_('That’s a regular workday. Use Overtime for extra hours.');
@@ -3045,7 +3048,7 @@ function checkLeave_(e, req, user, selfFiled, exceptId) {
   if (logged) fail_(e.EmpID === user.empId ? 'You’re logged ' + (logged.Kind === 'Absent' ? 'absent' : 'with undertime') + ' on ' + ld_(logged.Date) + '. Ask HR or your supervisor to remove it if it should be leave.'
     : name_(e) + ' is logged ' + (logged.Kind === 'Absent' ? 'absent' : 'with undertime') + ' on ' + ld_(logged.Date) + '. Remove that entry first if it should be leave instead.');
   var days = leaveDays_(e, start, end, half);
-  if (!days) fail_('No working days in that range (rest days and holidays don’t count).');
+  if (!days) fail_('No working days in that range (days off and holidays don’t count).');
   var clash = rows_('LeaveRequests').filter(function (r) {
     return r.EmpID === e.EmpID && r.ReqID !== exceptId && (r.Status === 'Pending' || r.Status === 'Approved') && r.StartDate <= end && r.EndDate >= start;
   })[0];
@@ -3567,7 +3570,7 @@ function attendance_(req, user, all) {
     var a = byDate[d], status;
     if (a && a.TimeIn) status = 'Present';
     else if (hol[d]) status = 'Holiday';
-    else if (!wd[dow_(d)]) status = 'Rest day';
+    else if (!wd[dow_(d)]) status = 'Day off';
     else if (leaves[d]) status = 'On leave';
     else if (d <= lastData) status = 'Absent';
     else status = 'No record';
@@ -3715,7 +3718,7 @@ function slipRegular_(e, start, end, ctx) {
       if (l.frac < 1 && hasAtt) k.absent += 1 - l.frac;
     } else if (hasAtt) k.absent++;
   });
-  if (k.restWorked) W.push(k.restWorked + ' rest-day(s) worked, paid at 130%');
+  if (k.restWorked) W.push(k.restWorked + ' day(s) off worked, paid at 130%');
 
   var RP = SN_('RegularHolidayPremium'), SP = SN_('SpecialHolidayPremium'), RDP = SN_('RestDayPremium');
   var basic, absence = 0, holidayPay;
@@ -6498,7 +6501,7 @@ function confirmBox(title, body, okLabel = 'Confirm', danger) {
 const PILL = { Approved: 'ok', Completed: 'ok', Final: 'ok', Present: 'ok', Regular: 'ok', Active: 'ok', Acknowledged: 'ok',
   Pending: 'warn', Draft: 'warn', 'In Progress': 'warn', Assigned: 'info', Probationary: 'warn', 'No time-out': 'warn',
   Rejected: 'bad', Overdue: 'bad', Absent: 'bad', Resigned: '', Terminated: 'bad',
-  Cancelled: '', Waived: '', 'Rest day': '', 'No record': '', Holiday: 'info', 'On leave': 'info', Contractual: 'info', Project: 'info' };
+  Cancelled: '', Waived: '', 'Day off': '', 'No record': '', Holiday: 'info', 'On leave': 'info', Contractual: 'info', Project: 'info' };
 const pill = (s, cls) => s ? `<span class="pill ${cls ?? PILL[s] ?? ''}">${esc(s)}</span>` : '';
 function bars(items, fmt = v => v) {
   const max = Math.max(1, ...items.map(i => +i.v || 0));
@@ -6785,7 +6788,7 @@ const TL = {
   'Type': 'Uri', 'Dates': 'Petsa', 'Days': 'Araw', 'Reason': 'Dahilan', 'Cancel': 'I-cancel',
   'No leave requests yet': 'Wala ka pang leave request', 'File one above. Your supervisor or HR gets notified right away.': 'Mag-file sa taas. Malalaman agad ng supervisor mo o ng HR.',
   'available': 'natitira', 'carried in': 'dala', 'earned': 'naipon', 'used': 'nagamit', 'File a leave': 'Mag-file ng leave', 'Short reason for your supervisor and HR': 'Maikling dahilan para sa supervisor at HR',
-  'Rest days and holidays aren’t counted.': 'Hindi kasama ang rest day at holiday.', 'Submit request': 'I-submit', 'All leave types': 'Lahat ng leave',
+  'Days off and holidays aren’t counted.': 'Hindi kasama ang day off at holiday.', 'Submit request': 'I-submit', 'All leave types': 'Lahat ng leave',
   'VL and SL accrue monthly once you’re regular. Unused days carry over up to the limit HR sets.': 'Nadadagdagan buwan-buwan ang VL at SL kapag regular ka na. Ang hindi nagamit ay nadadala sa susunod na taon, hanggang sa limit ng HR.',
   'Coming holidays': 'Mga susunod na holiday', 'My requests': 'Mga request ko', 'Filed. Your supervisor or HR will review it.': 'Na-file na. Titingnan ito ng supervisor mo o ng HR.',
   'Cancel this request?': 'I-cancel ang request?', 'You can file it again later.': 'Puwede mo itong i-file ulit.', 'Cancel request': 'I-cancel', 'Request cancelled.': 'Na-cancel na.',
@@ -7104,7 +7107,7 @@ function leaveFields(types, v = {}, rules = {}) {
       <label class="field"><span>${T('Reason')}</span><input name="reason" required maxlength="500" value="${esc(v.Reason || '')}" placeholder="${esc(T('Short reason'))}"></label></div>
     <div class="row lv-half"><label class="check"><input type="checkbox" name="halfDay" value="1" ${v.HalfDay === 'Y' ? 'checked' : ''} data-half> ${T('Half day')}</label>
       <label class="field" data-part ${v.HalfDay === 'Y' ? '' : 'hidden'}><select name="halfDayPart"><option value="AM" ${v.HalfDayPart === 'PM' ? '' : 'selected'}>${T('Morning')}</option><option value="PM" ${v.HalfDayPart === 'PM' ? 'selected' : ''}>${T('Afternoon')}</option></select></label>
-      <span class="meta">${T('Rest days and holidays aren’t counted.')}${rules.vlNotice ? ' ' + T('Vacation Leave: file at least') + ' ' + rules.vlNotice + ' ' + T('days ahead.') : ''}</span></div>`;
+      <span class="meta">${T('Days off and holidays aren’t counted.')}${rules.vlNotice ? ' ' + T('Vacation Leave: file at least') + ' ' + rules.vlNotice + ' ' + T('days ahead.') : ''}</span></div>`;
 }
 document.addEventListener('change', e => { const h = e.target.closest('[data-half]'); if (!h) return; const p = h.form.querySelector('[data-part]'); if (p) p.hidden = !h.checked; });
 const leavePayload = d => ({ code: d.code, start: d.start, end: d.halfDay ? d.start : d.end, halfDay: !!d.halfDay, halfDayPart: d.halfDay ? d.halfDayPart || 'AM' : '', reason: d.reason });
@@ -7213,7 +7216,7 @@ function absTable(rows, canEdit) {
     { k: 'AbsID', l: '', f: (v, r) => r.Paid ? pill(T('Deducted'), 'ok') : canEdit ? `<button class="link" type="button" data-act="delAbs" data-id="${esc(v)}">Remove</button>` : pill(T('Next payroll'), 'info') }], rows,
     { none: nothing(T('Nothing logged'), canEdit ? 'Absences without approved leave, lates and undertime go here. Each is deducted in the cutoff it falls in.' : '') });
 }
-const XP_TYPES = { ot: 'Overtime', regular: 'Regular holiday work', special: 'Special day work', rest: 'Rest-day work', earning: 'Other earning', deduction: 'Deduction' }, XP_TIMED = ['ot', 'regular', 'special', 'rest'];
+const XP_TYPES = { ot: 'Overtime', regular: 'Regular holiday work', special: 'Special day work', rest: 'Day-off work', earning: 'Other earning', deduction: 'Deduction' }, XP_TIMED = ['ot', 'regular', 'special', 'rest'];
 function extraTable(rows) {
   return tbl([{ k: 'Date', l: T('Date'), f: fd }, { k: 'Description', l: T('What'), f: (v, r) => esc(v) + (r.Kind === 'Earning' && r.Taxable === 'N' ? ' <span class="meta">· non-taxable</span>' : '') },
     { k: 'Amount', l: 'Amount', f: (v, r) => `<b class="${r.Kind === 'Deduction' ? 'xp-neg' : 'xp-pos'}">${r.Kind === 'Deduction' ? '−' : '+'}${money(v)}</b>` },
@@ -7234,11 +7237,11 @@ function personLeave(lv, empId, name, canLog, canRevoke, note = '') {
       <form id="mForm" class="form"><div class="grid g2" style="gap:16px;align-items:start">
       <label class="field"><span>What</span><select name="kind" data-abs-kind><option value="Absent">Absent, whole day</option><option value="Late">Late</option><option value="Undertime">Undertime (left early)</option></select></label>
       <label class="field"><span data-abs-dl>First day absent</span><input type="date" name="date" required value="${t}" max="${t}"></label>
-      <label class="field" data-abs-to><span>Last day absent</span><input type="date" name="dateTo" max="${t}" placeholder="Same day"><small class="meta">Leave blank for one day. Rest days and holidays are skipped.</small></label>
+      <label class="field" data-abs-to><span>Last day absent</span><input type="date" name="dateTo" max="${t}" placeholder="Same day"><small class="meta">Leave blank for one day. Days off and holidays are skipped.</small></label>
       <label class="field" data-abs-mins hidden><span data-abs-ml>Minutes</span><input type="number" name="minutes" min="1" max="599" inputmode="numeric" placeholder="e.g. 45"></label>
       <label class="field"><span>Note</span><input name="notes" maxlength="300" placeholder="Optional"></label></div>${mFoot('Log it')}</form>`,
       async (d, sub) => { const r = await api('logAbsence', { empId, date: d.date, dateTo: d.kind === 'Absent' ? d.dateTo : '', kind: d.kind, minutes: d.minutes, notes: d.notes }); closeModal(); burst(sub);
-        toast(d.kind === 'Absent' ? (r.count > 1 ? `${r.count} days absent logged.` : 'Absence logged.') + (r.skipped ? ` ${r.skipped} rest day${r.skipped > 1 ? 's' : ''} or holiday${r.skipped > 1 ? 's' : ''} skipped.` : '') : `${d.minutes} minutes ${d.kind === 'Late' ? 'late' : 'undertime'} logged.`); route(); });
+        toast(d.kind === 'Absent' ? (r.count > 1 ? `${r.count} days absent logged.` : 'Absence logged.') + (r.skipped ? ` ${r.skipped} day${r.skipped > 1 ? 's' : ''} off or holiday${r.skipped > 1 ? 's' : ''} skipped.` : '') : `${d.minutes} minutes ${d.kind === 'Late' ? 'late' : 'undertime'} logged.`); route(); });
   };
   const mgr = canLog && isStaff('Manager');
   ACT.logExtra = async () => {
@@ -7317,7 +7320,7 @@ const docFoot = (note, ref = '') => `<footer class="lh-foot"><p><span>${note}</s
 function payslipHTML(p) {
   const s = p.slip, r = p.run, e = p.employee || {};
   const earn = [['Basic pay', s.BasicPay], ['Absences', s.AbsenceDeduction ? -s.AbsenceDeduction : 0], ['Late / undertime', s.TardinessDeduction ? -s.TardinessDeduction : 0],
-    ['Overtime', s.OvertimePay], ['Holiday pay', s.HolidayPay], ['Rest-day pay', s.RestDayPay], ['De minimis', s.Allowance]]
+    ['Overtime', s.OvertimePay], ['Holiday pay', s.HolidayPay], ['Day-off pay', s.RestDayPay], ['De minimis', s.Allowance]]
     .concat((s.Lines || []).filter(l => l.kind === 'Earning').map(l => [l.description, l.amount])).filter(x => +x[1]);
   const ded = [['SSS', s.SSS_EE], ['PhilHealth', s.PhilHealth_EE], ['Pag-IBIG', s.PagIBIG_EE], ['Withholding tax', s.WithholdingTax]]
     .concat((s.Lines || []).filter(l => l.kind === 'Deduction').map(l => [l.description, l.amount])).filter(x => +x[1]);
@@ -7922,7 +7925,7 @@ const RULES = [
     ['SSS_EC_Low', 'EC (employer), lower amount', 'peso'], ['SSS_EC_High', 'EC (employer), higher amount', 'peso'], ['SSS_EC_Threshold', 'Higher EC from a salary credit of', 'peso']]],
   ['PhilHealth', 'Split half and half between employee and employer', [['PhilHealth_Rate', 'Premium rate (total)', 'pct'], ['PhilHealth_Floor', 'Pay floor', 'peso'], ['PhilHealth_Ceiling', 'Pay ceiling', 'peso']]],
   ['Pag-IBIG', 'Home Development Mutual Fund', [['PagIBIG_EE_Rate', 'Employee share', 'pct'], ['PagIBIG_EE_LowRate', 'Employee share for low earners', 'pct'], ['PagIBIG_LowThreshold', 'Low earners: monthly pay up to', 'peso'], ['PagIBIG_ER_Rate', 'Employer share', 'pct'], ['PagIBIG_MaxFundSalary', 'Pay counted is capped at', 'peso']]],
-  ['Overtime and premiums', 'What extra work pays, on top of the day’s rate', [['OTMultiplier', 'Overtime pays', 'ot', 'of the hourly rate'], ['RegularHolidayPremium', 'Extra for working a regular holiday', 'pct'], ['SpecialHolidayPremium', 'Extra for working a special non-working day', 'pct'], ['RestDayPremium', 'Extra for working a rest day', 'pct'],
+  ['Overtime and premiums', 'What extra work pays, on top of the day’s rate', [['OTMultiplier', 'Overtime pays', 'ot', 'of the hourly rate'], ['RegularHolidayPremium', 'Extra for working a regular holiday', 'pct'], ['SpecialHolidayPremium', 'Extra for working a special non-working day', 'pct'], ['RestDayPremium', 'Extra for working on a day off', 'pct'],
     ['HoursPerDay', 'Hours in a workday', 'num'], ['DaysPerYear', 'Workdays a year', 'num', '313 for a 6-day week, 261 for a 5-day week']]],
   ['13th month', 'Year-end pay', [['ThirteenthMonthExempt', 'Tax-free up to', 'peso', '13th month and other benefits']]]];
 const ruleShow = (v, k) => k === 'pct' || k === 'ot' ? +(v * 100).toFixed(4) : v;
@@ -8371,12 +8374,12 @@ const csKey = (e, d) => e + '|' + d;
 const csShift = (s, dir) => { const [y, m, d] = s.split('-').map(Number); if (dir > 0) return d === 1 ? { start: `${y}-${String(m).padStart(2, '0')}-16`, end: isoD(new Date(y, m, 0)) } : { start: isoD(new Date(y, m, 1)), end: isoD(new Date(y, m, 15)) };
   return d === 16 ? { start: `${y}-${String(m).padStart(2, '0')}-01`, end: `${y}-${String(m).padStart(2, '0')}-15` } : { start: isoD(new Date(y, m - 2, 16)), end: isoD(new Date(y, m - 1, 0)) }; };
 const isoD = dt => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
-const CS_TAG = { abs: ['Absent', 'a'], late: ['Late', 'l'], ut: ['Undertime', 'u'], ot: ['OT', 'o'], regular: ['Holiday', 'o'], special: ['Special day', 'o'], rest: ['Rest day', 'o'], earning: ['₱', 'x'], deduction: ['−₱', 'x'] };
+const CS_TAG = { abs: ['Absent', 'a'], late: ['Late', 'l'], ut: ['Undertime', 'u'], ot: ['OT', 'o'], regular: ['Holiday', 'o'], special: ['Special day', 'o'], rest: ['Day off', 'o'], earning: ['₱', 'x'], deduction: ['−₱', 'x'] };
 function csTags(list = []) {
   return list.filter(x => x.t !== 'att').map(x => {
     if (x.t === 'lv') return `<i class="cs-t v${x.pending ? ' pend' : ''}${x.unpaid ? ' unp' : ''}" title="${esc(x.name)}${x.pending ? ' (pending)' : ''}">${esc(x.code)}${x.half ? '½' : ''}</i>`;
     const [l, c] = CS_TAG[x.t] || ['•', 'x'];
-    const v = x.t === 'abs' ? 'A' : x.t === 'late' ? 'L ' + num(x.m) + 'm' : x.t === 'ut' ? 'UT ' + num(x.m) + 'm' : ['ot', 'regular', 'special', 'rest'].includes(x.t) ? (x.t === 'ot' ? 'OT ' : x.t === 'rest' ? 'RD ' : 'H ') + num(x.h) + 'h' : x.ded ? '−₱' : '+₱';
+    const v = x.t === 'abs' ? 'A' : x.t === 'late' ? 'L ' + num(x.m) + 'm' : x.t === 'ut' ? 'UT ' + num(x.m) + 'm' : ['ot', 'regular', 'special', 'rest'].includes(x.t) ? (x.t === 'ot' ? 'OT ' : x.t === 'rest' ? 'Off ' : 'H ') + num(x.h) + 'h' : x.ded ? '−₱' : '+₱';
     return `<i class="cs-t ${c}" title="${esc(x.desc || l)}">${v}</i>`;
   }).join('') + (list.some(x => x.t === 'att') ? '<i class="cs-in" title="Clocked in"></i>' : '');
 }
@@ -8397,7 +8400,7 @@ function csDraw() {
   }).join('');
   const t = todayISO();
   $('#csGrid').innerHTML = rows.length ? `<table class="cs-tb"><thead><tr><th class="cs-nm cs-corner">${rows.length} ${rows.length === 1 ? 'person' : 'people'}</th>
-    ${D.days.map(d => `<th class="cs-h${d.rest ? ' rest' : ''}${d.hol ? ' hol' : ''}${d.d === t ? ' now' : ''}" scope="col"><button type="button" data-cs-col="${d.d}" title="${d.hol ? esc(d.hol.name) + ' · ' : ''}Pick everyone on ${esc(ldt(d.d))}"><b>${+d.d.slice(8)}</b><small>${d.dow}</small>${d.hol ? `<em>${esc(d.hol.name)}</em><u>${d.hol.type === 'Regular' ? 'Regular holiday' : 'Special day'}</u>` : ''}</button></th>`).join('')}
+    ${D.days.map(d => `<th class="cs-h${d.rest ? ' rest' : ''}${d.hol ? ' hol' : ''}${d.d === t ? ' now' : ''}" scope="col"><button type="button" data-cs-col="${d.d}" ${d.hol ? `data-tip="${esc(d.hol.name)}" data-tip2="${d.hol.type === 'Regular' ? 'Regular holiday' : 'Special day'}" aria-label="${esc(d.hol.name)}, ${esc(ldt(d.d))}"` : `title="Pick everyone on ${esc(ldt(d.d))}"`}><b>${+d.d.slice(8)}</b><small>${d.dow}</small>${d.hol ? '<i class="cs-hd" aria-hidden="true"></i>' : ''}</button></th>`).join('')}
     <th class="cs-s">Absent</th><th class="cs-s">Late + UT min</th><th class="cs-s">OT h</th><th class="cs-s">Leave</th><th class="cs-end"></th></tr></thead><tbody>${body}</tbody></table>`
     : nothing('No one matches', 'Clear the search or pick another department.');
   const g = $('#csGrid'); g.scrollLeft = CS.sx;
@@ -8410,9 +8413,9 @@ function csDock() {
   const p1 = one && CS.data.people.find(p => p.EmpID === one[0]), has = one && p1 && (p1.marks[one[1]] || []).length;
   $('#csDockTxt').innerHTML = `<b>${n} ${n === 1 ? 'day' : 'days'}</b><span>${one ? esc(p1 ? p1.Name : '') + ' · ' + esc(ldt(one[1])) : who + ' ' + (who === 1 ? 'person' : 'people')}</span>`;
   $('#csOpen').hidden = !has;
-  // Holiday or rest-day work only shows when every picked day is one; its label says which.
+  // Holiday or day-off work only shows when every picked day is one; its label says which.
   const DD = Object.fromEntries(CS.data.days.map(d => [d.d, d])), kinds = new Set([...CS.sel].map(k => { const d = DD[k.split('|')[1]] || {}; return d.hol ? 'h' : d.rest ? 'r' : 'w'; }));
-  const wk = $('#csWorked'); wk.hidden = kinds.has('w'); wk.lastChild.textContent = kinds.size === 1 ? (kinds.has('h') ? 'Holiday work' : 'Rest-day work') : 'Holiday or rest-day work';
+  const wk = $('#csWorked'); wk.hidden = kinds.has('w'); wk.lastChild.textContent = kinds.size === 1 ? (kinds.has('h') ? 'Holiday work' : 'Day-off work') : 'Holiday or day-off work';
   dock.classList.add('up');
 }
 function csCells() { return [...CS.sel].map(k => { const [empId, date] = k.split('|'); return { empId, date }; }); }
@@ -8434,7 +8437,7 @@ const CS_MARKS = {
   Late: () => csAsk('Late', 'Minutes late', 'minutes', 'e.g. 15', m => csRun('cutoffApply', { mark: 'Late', minutes: m }, r => `${r.done} late${r.done === 1 ? '' : 's'} marked.`)),
   Undertime: () => csAsk('Undertime', 'Minutes short', 'minutes', 'e.g. 30', m => csRun('cutoffApply', { mark: 'Undertime', minutes: m }, r => `${r.done} undertime${r.done === 1 ? '' : 's'} marked.`)),
   ot: () => csAsk('Overtime', 'Hours of overtime', 'hours', 'e.g. 2', h => csRun('cutoffApply', { mark: 'ot', hours: h }, r => `Overtime added to ${r.done} ${r.done === 1 ? 'day' : 'days'}.`), 'Paid at the overtime rate in Pay rules.'),
-  worked: () => csAsk('Holiday or rest-day work', 'Hours worked', 'hours', 'e.g. 8', h => csRun('cutoffApply', { mark: 'worked', hours: h }, r => `Holiday or rest-day work added to ${r.done} ${r.done === 1 ? 'day' : 'days'}.`), 'Each day gets its own premium: regular holiday, special day or rest day.'),
+  worked: () => csAsk('Holiday or day-off work', 'Hours worked', 'hours', 'e.g. 8', h => csRun('cutoffApply', { mark: 'worked', hours: h }, r => `Holiday or day-off work added to ${r.done} ${r.done === 1 ? 'day' : 'days'}.`), 'Each day gets its own premium: regular holiday, special day or day off.'),
   leave: () => {
     const D = CS.data, ids = new Set(csCells().map(c => c.empId)), codes = D.leaveTypes.filter(t => [...ids].some(id => (D.leaveOpts[id] || []).includes(t.Code)));
     formModal(`<div class="eyebrow">${CS.sel.size} ${CS.sel.size === 1 ? 'day' : 'days'} · approved as you save</div><h2 class="h2">Mark as leave</h2><p class="meta" style="margin:4px 0 16px">Days next to each other become one request. It uses their balance, the same as logging it on their profile.</p>
@@ -8463,7 +8466,7 @@ function csOpenDay() {
     const del = x.id ? `data-cs-abs="${esc(x.id)}"` : `data-cs-adj="${esc(x.row)}"`;
     return `<li>${csTags([x])}<span class="grow">${esc(lbl)}${x.note ? `<small>${esc(x.note)}</small>` : ''}</span>${day.paid ? pill('Paid', 'ok') : delBtn('csDel', del, 'Remove')}</li>`;
   };
-  modal(`<div class="eyebrow">${esc(p.Name)}</div><h2 class="h2">${esc(ldt(d))}</h2><p class="meta" style="margin:4px 0 16px">${day.hol ? esc(day.hol.name) + ' · ' : ''}${day.rest ? 'Rest day · ' : ''}Saved to ${esc(p.Name.split(' ')[0])}’s records.</p>
+  modal(`<div class="eyebrow">${esc(p.Name)}</div><h2 class="h2">${esc(ldt(d))}</h2><p class="meta" style="margin:4px 0 16px">${day.hol ? esc(day.hol.name) + ' · ' : ''}${day.rest ? 'Day off · ' : ''}Saved to ${esc(p.Name.split(' ')[0])}’s records.</p>
     <ul class="cs-day">${list.map(row).join('')}</ul><div class="row" style="margin-top:20px"><span class="sp"></span><button class="btn sec" type="button" onclick="closeModal()">Done</button></div>`);
   const box = $('#modal');
   box.querySelectorAll('[data-cs-lv]').forEach(b => b.onclick = async () => { b.disabled = true; try { await api('decideLeave', { reqId: b.dataset.id, decision: b.dataset.csLv }); closeModal(); CS.sel.clear(); toast(b.dataset.csLv === 'Approved' ? 'Leave approved.' : 'Leave cancelled.'); route(); } catch (x) { b.disabled = false; toast(x.message); } });
@@ -8490,10 +8493,10 @@ on(/^team\/cutoff\/(\d{4}-\d{2}-\d{2})\/(\d{4}-\d{2}-\d{2})(?:\/([^/]+))?$/, asy
       <label class="cs-q">${I('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>')}<input id="csQ" type="search" placeholder="Find a person" value="${esc(CS.q)}" aria-label="Find a person"></label>
       <select id="csDep" class="cs-dsel" aria-label="Department"><option value="">All departments</option>${deps.map(d => `<option ${d === CS.dept ? 'selected' : ''}>${esc(d)}</option>`).join('')}</select>
       <p class="cs-how">Click a day, drag across days, or click a date or a name to pick a whole column or row. Hold ⌘ to add to what’s picked.</p></div>
-      <div class="cs-legend" aria-label="Legend"><span><i class="cs-t a">A</i>Absent</span><span><i class="cs-t l">L 15m</i>15 minutes late</span><span><i class="cs-t u">UT 30m</i>Left 30 minutes early</span><span><i class="cs-t o">OT 2h</i>2 hours overtime</span><span><i class="cs-t o">H 8h</i>Worked 8 hours on a holiday</span><span><i class="cs-t o">RD 8h</i>Worked 8 hours on a rest day</span><span><i class="cs-t v">VL</i>Leave</span><span><i class="cs-t v pend">SL</i>Pending leave</span><span><i class="cs-sw rest"></i>Rest day</span><span><i class="cs-sw hol"></i>Holiday</span></div>
+      <div class="cs-legend" aria-label="Legend"><span><i class="cs-t a">A</i>Absent</span><span><i class="cs-t l">L 15m</i>15 minutes late</span><span><i class="cs-t u">UT 30m</i>Left 30 minutes early</span><span><i class="cs-t o">OT 2h</i>2 hours overtime</span><span><i class="cs-t o">H 8h</i>Worked 8 hours on a holiday</span><span><i class="cs-t o">Off 8h</i>Worked 8 hours on a day off</span><span><i class="cs-t v">VL</i>Leave</span><span><i class="cs-t v pend">SL</i>Pending leave</span><span><i class="cs-sw rest"></i>Day off</span><span><i class="cs-sw hol"></i>Holiday</span></div>
       <div id="csGrid" class="cs-grid"></div></div>
     <div id="csDock" class="cs-dock noprint" role="toolbar" aria-label="Mark the picked days"><div id="csDockTxt" class="cs-dt"></div>
-      <div class="cs-acts">${[['Absent', 'Absent', 'a'], ['Late', 'Late', 'l'], ['Undertime', 'Undertime', 'u'], ['leave', 'Leave', 'v'], ['ot', 'Overtime', 'o'], ['worked', 'Holiday or rest day', 'o']].map(([m, l, c]) => `<button type="button" class="cs-mk ${c}" data-act="csMark" data-m="${m}"${m === 'worked' ? ' id="csWorked"' : ''}><i></i>${l}</button>`).join('')}
+      <div class="cs-acts">${[['Absent', 'Absent', 'a'], ['Late', 'Late', 'l'], ['Undertime', 'Undertime', 'u'], ['leave', 'Leave', 'v'], ['ot', 'Overtime', 'o'], ['worked', 'Holiday or day off', 'o']].map(([m, l, c]) => `<button type="button" class="cs-mk ${c}" data-act="csMark" data-m="${m}"${m === 'worked' ? ' id="csWorked"' : ''}><i></i>${l}</button>`).join('')}
         <button type="button" class="cs-mk open" id="csOpen" data-act="csOpen" hidden>See the day</button><button type="button" class="cs-mk clr" data-act="csMark" data-m="clear">Clear</button></div>
       <button type="button" class="cs-x" data-act="csNone" aria-label="Unpick all">${I('<path d="M6 6l12 12M18 6 6 18"/>')}</button></div>`;
 });
@@ -8540,7 +8543,7 @@ on(/^team\/run\/([^/]+)$/, async runId => {
   const er = t.SSS_ER + t.SSS_EC + t.PhilHealth_ER + t.PagIBIG_ER;
   const COLS = [['EmpID', 'EmpID'], ['Name', 'Name'], ['Department', 'Department'], ['Position', 'Position'], ['PayType', 'Pay type'], ['Rate', 'Rate'], ['DaysWorked', 'Days worked'], ['PaidLeaveDays', 'Paid leave days'], ['AbsentDays', 'Absent days'],
     ['LateMins', 'Late mins'], ['UndertimeMins', 'Undertime mins'], ['OTHours', 'OT hours'], ['BasicPay', 'Basic'], ['AbsenceDeduction', 'Absences'], ['TardinessDeduction', 'Late/UT'], ['OvertimePay', 'OT pay'], ['HolidayPay', 'Holiday pay'],
-    ['RestDayPay', 'Rest-day pay'], ['Allowance', 'De minimis'], ['OtherEarnings', 'Other earnings'], ['GrossPay', 'Gross'], ['SSS_EE', 'SSS EE'], ['PhilHealth_EE', 'PhilHealth EE'], ['PagIBIG_EE', 'Pag-IBIG EE'], ['TaxableIncome', 'Taxable'],
+    ['RestDayPay', 'Day-off pay'], ['Allowance', 'De minimis'], ['OtherEarnings', 'Other earnings'], ['GrossPay', 'Gross'], ['SSS_EE', 'SSS EE'], ['PhilHealth_EE', 'PhilHealth EE'], ['PagIBIG_EE', 'Pag-IBIG EE'], ['TaxableIncome', 'Taxable'],
     ['WithholdingTax', 'W/tax'], ['OtherDeductions', 'Other deductions'], ['NetPay', 'Net pay'], ['SSS_ER', 'SSS ER'], ['SSS_EC', 'SSS EC'], ['PhilHealth_ER', 'PhilHealth ER'], ['PagIBIG_ER', 'Pag-IBIG ER']].map(([k, l]) => ({ k, l }));
   // HR's detailed register: grouped columns, empty columns left out, net pay picked out, totals at the bottom.
   ACT.exportRun = () => {

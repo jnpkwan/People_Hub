@@ -120,7 +120,7 @@ var SETTINGS_DEFAULTS = [
   ['OTMultiplier', '1.25', 'Ordinary-day overtime rate.'],
   ['RegularHolidayPremium', '1.0', 'Extra on top of the day’s pay for working a regular holiday (200% total).'],
   ['SpecialHolidayPremium', '0.3', 'Extra for working a special non-working day (130% total).'],
-  ['RestDayPremium', '0.3', 'Extra for working on a rest day (130% total).'],
+  ['RestDayPremium', '0.3', 'Extra for working on a day off (130% total).'],
   ['ContributionTiming', 'Split', 'Split = half of SSS/PhilHealth/Pag-IBIG each cutoff. SecondCutoff = all on the 2nd cutoff.'],
   ['SSS_EE_Rate', '0.05', '2026 rate (RA 11199).'],
   ['SSS_ER_Rate', '0.10', '2026 rate.'],
@@ -1250,7 +1250,7 @@ function logAbsence_(req, user) {
   if (dayList_(date, to).length > 31) fail_('Log at most a month at a time.');
   var mins = kind === 'Absent' ? '' : Math.round(num_(req.minutes, 0));
   if (kind !== 'Absent' && !(mins > 0 && mins < 600)) fail_(kind === 'Late' ? 'Enter how many minutes late, e.g. 15.' : 'Enter the minutes short, e.g. 45.');
-  // Over several days, rest days, holidays and days already logged are skipped; one day is checked as entered.
+  // Over several days, days off, holidays and days already logged are skipped; one day is checked as entered.
   var many = to > date, wd = workdays_(e), hol = allHolidays_(), skipped = 0;
   var days = dayList_(date, to).filter(function (d) {
     var off = many && (!wd[dow_(d)] || (hol[d] && hol[d].Observed)), dup = kind === 'Absent' && absRows_().some(function (a) { return a.EmpID === e.EmpID && a.Date === d && a.Kind === 'Absent'; });
@@ -1262,14 +1262,14 @@ function logAbsence_(req, user) {
     if (lv && (kind === 'Absent' || !yes_(lv.HalfDay))) fail_(name_(e) + ' has ' + (lv.Status === 'Pending' ? 'pending ' : '') + 'leave on ' + ld_(d) + '. ' + (lv.Status === 'Pending' ? 'Decide the leave first.' : 'Cancel the leave first if they were absent instead.'));
     return true;
   });
-  if (!days.length) fail_('Nothing to log: every day in that range is a rest day, a holiday or already logged.');
+  if (!days.length) fail_('Nothing to log: every day in that range is a day off, a holiday or already logged.');
   var note = String(req.notes || '').trim().slice(0, 300), at = now_();
   var rows = days.map(function (d) { return { AbsID: id_('AB'), EmpID: e.EmpID, Date: d, Kind: kind, Minutes: mins, Notes: note, EnteredBy: user.empId, EnteredAt: at }; });
   append_('Absences', rows);
   var out = rows[0]; out.count = rows.length; out.skipped = skipped;
   return out;
 }
-/* Extra pay and deductions for one person, logged by the HR Manager or an Admin. Overtime and holiday or rest-day work are
+/* Extra pay and deductions for one person, logged by the HR Manager or an Admin. Overtime and holiday or day-off work are
    suggested from the pay rules (hours × hourly rate × the rule's percentage) and saved as the amount HR confirms. */
 function extraRates_(req, user) {
   // Pay entries are payroll's: HR Manager and Admins only, like every other pay record.
@@ -1283,7 +1283,7 @@ function logExtra_(req, user) {
   var date = String(req.date || ''), type = String(req.type || ''), hours = num_(req.hours, 0), amt = r2_(num_(req.amount, NaN));
   if (!isIso_(date)) fail_('Pick the date.');
   if (paidPeriod_(date)) fail_('The payroll for ' + ld_(date) + ' is already finalized.');
-  var L = { ot: 'Overtime', regular: 'Regular holiday work', special: 'Special day work', rest: 'Rest-day work', earning: 'Other earning', deduction: 'Deduction' };
+  var L = { ot: 'Overtime', regular: 'Regular holiday work', special: 'Special day work', rest: 'Day-off work', earning: 'Other earning', deduction: 'Deduction' };
   if (!L[type]) fail_('Pick what to log.');
   var timed = ['ot', 'regular', 'special', 'rest'].indexOf(type) >= 0;
   if (timed && !(hours > 0 && hours <= 24)) fail_('Enter the hours, e.g. 2.5.');
@@ -1378,7 +1378,7 @@ function cutoffApply_(req, user) {
     try {
       if (mark === 'Absent' || mark === 'Late' || mark === 'Undertime') logAbsence_({ empId: c.empId, date: c.date, kind: mark, minutes: req.minutes, notes: req.notes }, user);
       else if (mark === 'worked') {
-        // Holiday or rest-day work: the day decides the premium.
+        // Holiday or day-off work: the day decides the premium.
         var h = allHolidays_()[c.date], off = !workdays_({})[dow_(c.date)];
         var ty = h && h.Observed ? (h.Type === 'Regular' ? 'regular' : 'special') : off ? 'rest' : '';
         if (!ty) fail_('That’s a regular workday. Use Overtime for extra hours.');
@@ -1439,7 +1439,7 @@ function checkLeave_(e, req, user, selfFiled, exceptId) {
   if (logged) fail_(e.EmpID === user.empId ? 'You’re logged ' + (logged.Kind === 'Absent' ? 'absent' : 'with undertime') + ' on ' + ld_(logged.Date) + '. Ask HR or your supervisor to remove it if it should be leave.'
     : name_(e) + ' is logged ' + (logged.Kind === 'Absent' ? 'absent' : 'with undertime') + ' on ' + ld_(logged.Date) + '. Remove that entry first if it should be leave instead.');
   var days = leaveDays_(e, start, end, half);
-  if (!days) fail_('No working days in that range (rest days and holidays don’t count).');
+  if (!days) fail_('No working days in that range (days off and holidays don’t count).');
   var clash = rows_('LeaveRequests').filter(function (r) {
     return r.EmpID === e.EmpID && r.ReqID !== exceptId && (r.Status === 'Pending' || r.Status === 'Approved') && r.StartDate <= end && r.EndDate >= start;
   })[0];
@@ -1961,7 +1961,7 @@ function attendance_(req, user, all) {
     var a = byDate[d], status;
     if (a && a.TimeIn) status = 'Present';
     else if (hol[d]) status = 'Holiday';
-    else if (!wd[dow_(d)]) status = 'Rest day';
+    else if (!wd[dow_(d)]) status = 'Day off';
     else if (leaves[d]) status = 'On leave';
     else if (d <= lastData) status = 'Absent';
     else status = 'No record';
@@ -2109,7 +2109,7 @@ function slipRegular_(e, start, end, ctx) {
       if (l.frac < 1 && hasAtt) k.absent += 1 - l.frac;
     } else if (hasAtt) k.absent++;
   });
-  if (k.restWorked) W.push(k.restWorked + ' rest-day(s) worked, paid at 130%');
+  if (k.restWorked) W.push(k.restWorked + ' day(s) off worked, paid at 130%');
 
   var RP = SN_('RegularHolidayPremium'), SP = SN_('SpecialHolidayPremium'), RDP = SN_('RestDayPremium');
   var basic, absence = 0, holidayPay;
