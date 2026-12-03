@@ -59,6 +59,8 @@ var SCHEMA = {
   Photos: ['EmpID', 'Thumb', 'Photo', 'UpdatedAt', 'UpdatedBy'],
   ChangeLog: ['ChangedAt', 'EmpID', 'Field', 'OldValue', 'NewValue', 'ChangedBy'],
   Activity: ['At', 'By', 'Action', 'Summary', 'EmpID', 'Ref'],
+  Loans: ['LoanID', 'EmpID', 'Kind', 'Description', 'Principal', 'PerCutoff', 'StartDate', 'Status', 'Notes', 'EnteredBy', 'EnteredAt'],
+  Remittances: ['Month', 'Agency', 'Amount', 'PaidOn', 'Reference', 'Notes', 'EnteredBy', 'EnteredAt'],
   Stores: ['StoreCode', 'StoreName', 'Island', 'Region', 'CoordinatorID', 'RequiredMerchandisers', 'Active'],
   Roster: ['RosterID', 'EmpID', 'StoreCode', 'Days', 'From', 'To', 'Notes'],
   ProductModules: ['ModuleID', 'Brand', 'Code', 'Title', 'ParentID', 'PassScore', 'Active', 'Notes'],
@@ -94,6 +96,8 @@ var DROPDOWNS = {
   PayAdjustments: { Kind: ['Earning', 'Deduction'], Taxable: ['Y', 'N'] },
   PayrollRuns: { Status: ['Draft', 'Final'], Type: ['Regular', '13th Month', 'Test'] },
   Absences: { Kind: ['Absent', 'Late', 'Undertime'] },
+  Loans: { Kind: ['SSS salary loan', 'SSS calamity loan', 'Pag-IBIG multi-purpose loan', 'Pag-IBIG calamity loan', 'Cash advance', 'Company loan', 'Other'], Status: ['Active', 'Stopped'] },
+  Remittances: { Agency: ['SSS', 'PhilHealth', 'Pag-IBIG', 'BIR 1601-C'] },
   Evaluations: { Status: ['Open', 'Draft', 'Final'], Type: ['New hire probation', 'PIP', 'Quarterly', 'Annual'] }, EvalPeriods: { Type: ['Quarterly', 'Annual'] },
   TrainingPlan: { Status: ['Assigned', 'In Progress', 'Completed', 'Waived'] },
   TaxTable: { Frequency: ['SemiMonthly', 'Monthly', 'Annual'] },
@@ -283,6 +287,12 @@ var ACTIONS = {
   deleteExtra: A_(deleteExtra_, { role: 'Manager', write: true }),
   cutoffSheet: A_(cutoffSheet_, { role: 'Manager' }),
   activity: A_(activity_, { role: 'Manager' }),
+  loans: A_(loans_, { role: 'Manager' }),
+  saveLoan: A_(saveLoan_, { role: 'Manager', write: true }),
+  deleteLoan: A_(deleteLoan_, { role: 'Manager', write: true }),
+  remittances: A_(remittances_, { role: 'Manager' }),
+  saveRemit: A_(saveRemit_, { role: 'Manager', write: true }),
+  deleteRemit: A_(deleteRemit_, { role: 'Manager', write: true }),
   health: A_(health_, { role: 'Admin' }),
   syncClosed: A_(syncClosed_, { role: 'HR', write: true }),
   cutoffApply: A_(cutoffApply_, { role: 'Manager', write: true }),
@@ -735,6 +745,8 @@ function actLabel_(action, req, d) {
     resetPassword: 'Reset a password', changePassword: 'Changed their password', sendReminder: 'Sent a reminder email',
     uploadRecordFile: 'Uploaded a file', saveDocRecord: 'Saved a 201 record', uploadPhoto: 'Changed a photo', removePhoto: 'Removed a photo',
     fileRequest: 'Sent a request to HR', handleRequest: function () { return 'Marked a request ' + String(req.status || '').toLowerCase(); }, deleteRequest: 'Deleted a request',
+    saveLoan: function () { return req.loanId ? (req.status === 'Stopped' ? 'Stopped a loan deduction' : req.status === 'Active' ? 'Resumed a loan deduction' : 'Changed a loan') : 'Added ' + String(req.kind || 'a loan').toLowerCase().replace(/^(sss|pag-ibig)/i, function (m) { return m.toUpperCase().replace('PAG-IBIG', 'Pag-IBIG'); }); },
+    deleteLoan: 'Deleted a loan', saveRemit: function () { return 'Recorded the ' + req.agency + ' payment for ' + req.month; }, deleteRemit: function () { return 'Removed the ' + req.agency + ' payment for ' + req.month; },
     uploadMedCert: 'Uploaded a medical certificate', setMedCert: 'Updated a medical certificate', syncClosed: function () { return 'Updated company-closed days from the calendar'; }
   }[action];
   if (typeof L === 'function') return L();
@@ -864,8 +876,106 @@ function health_(req, user) {
   var mism = runs.filter(function (r) { return r.Status === 'Final' && +r.Headcount !== (cnt[r.RunID] || 0); }).map(function (r) { return { name: r.RunID, note: (cnt[r.RunID] || 0) + ' payslips, run says ' + r.Headcount }; });
   var loose = Object.keys(cnt).filter(function (k) { return !runIds[k]; }).map(function (k) { return { name: k, note: cnt[k] + ' payslips without a run' }; });
   add('Payroll', mism.length || loose.length ? 'bad' : 'ok', mism.length || loose.length ? 'Payslips don’t match their run' : 'Every finalized run has all its payslips', mism.length || loose.length ? 'Rows were edited or deleted in the Payslips tab. Reopen and recompute the run.' : '', mism.concat(loose), '#/team/payroll');
+  var pm = addDays_(t.slice(0, 8) + '01', -1).slice(0, 7), rd2 = Math.min(28, Math.max(1, Math.round(SN_('RemittanceDueDay') || 10))), dueDay = t.slice(0, 8) + (rd2 < 10 ? '0' : '') + rd2;
+  if (remitDue_(pm).slips) { var R0 = remittances_({ month: pm }, user), miss = R0.rows.filter(function (r) { return !r.Paid; }).map(function (r) { return { name: r.Agency, note: '₱' + r.Due.toLocaleString('en-US', { minimumFractionDigits: 2 }) + ' due' }; }),
+      off = R0.rows.filter(function (r) { return r.Paid && Math.abs(r.Diff) >= 1; }).map(function (r) { return { name: r.Agency, note: (r.Diff > 0 ? 'paid ₱' : 'short ₱') + Math.abs(r.Diff).toLocaleString('en-US', { minimumFractionDigits: 2 }) + (r.Diff > 0 ? ' more than payroll' : '') }; });
+    var late = t > dueDay;
+    add('Payroll', miss.length ? (late ? 'bad' : 'warn') : off.length ? 'warn' : 'ok', miss.length ? 'Remittances for ' + ld_(pm + '-01').replace(/ 1,/, '') + ' not recorded' + (late ? ' (past due)' : '') : off.length ? 'Remittances don’t match payroll' : 'Remittances for ' + ld_(pm + '-01').replace(/ 1,/, '') + ' are recorded',
+      miss.length ? 'Record each payment on Government & tax once it’s paid.' : off.length ? 'What was paid differs from what payroll deducted. Check the amounts on Government & tax.' : '', miss.concat(off), '#/team/govt'); }
   var order = { bad: 0, warn: 1, ok: 2 };
   return { at: now_(), checks: out, bad: out.filter(function (c) { return c.level === 'bad'; }).length, warn: out.filter(function (c) { return c.level === 'warn'; }).length };
+}
+/* ---------- Loans and cash advances ----------
+   Each has a total and an amount per cutoff. Payroll deducts it every cutoff from the start date until finalized payslips
+   add up to the total. Stopped ones are skipped. Only finalized runs count toward what's been paid. */
+function loanPaid_() {
+  return memo_('loanPaid', function () {
+    var runs = {}, m = {}; rows_('PayrollRuns').forEach(function (r) { if (r.Status === 'Final' && r.Type !== 'Test') runs[r.RunID] = 1; });
+    rows_('Payslips').forEach(function (p) { if (!runs[p.RunID] || !p.Lines) return; var L = []; try { L = JSON.parse(p.Lines); } catch (x) { }
+      L.forEach(function (l) { if (l.loan) m[l.loan] = r2_((m[l.loan] || 0) + num_(l.amount, 0)); }); });
+    return m;
+  });
+}
+function loanRows_() { try { return rows_('Loans').filter(function (l) { return l.LoanID && l.EmpID; }); } catch (x) { return []; } }
+function loanView_(l) {
+  var paid = loanPaid_()[l.LoanID] || 0, total = num_(l.Principal, 0), left = r2_(Math.max(0, total - paid));
+  var status = l.Status === 'Stopped' ? 'Stopped' : left <= 0 ? 'Paid off' : isIso_(l.StartDate) && l.StartDate > today_() ? 'Starts ' + ld_(l.StartDate) : 'Active';
+  var o = clean_(l); o.Paid = paid; o.Left = left; o.State = status; o.Label = l.Kind === 'Other' ? (l.Description || 'Deduction') : l.Kind + (l.Description ? ' (' + l.Description + ')' : ''); return o;
+}
+function loanDue_(empId, end) {
+  return loanRows_().filter(function (l) { return l.EmpID === empId && l.Status !== 'Stopped' && (!isIso_(l.StartDate) || l.StartDate <= end); }).map(function (l) {
+    var v = loanView_(l), per = num_(l.PerCutoff, 0), amt = r2_(Math.min(per, v.Left));
+    return { LoanID: l.LoanID, Kind: l.Kind, label: v.Label, amt: amt, left: r2_(v.Left - amt) };
+  }).filter(function (x) { return x.amt > 0; });
+}
+function loans_(req, user) {
+  var list = loanRows_().filter(function (l) { return !req.empId || l.EmpID === req.empId; }).map(loanView_), names = {};
+  people_().forEach(function (p) { names[p.EmpID] = name_(p); });
+  list.forEach(function (l) { l.Name = names[l.EmpID] || l.EmpID; });
+  return list.sort(function (a, b) { var r = function (x) { return x.State === 'Active' ? 0 : /^Starts/.test(x.State) ? 1 : x.State === 'Stopped' ? 2 : 3; }; return r(a) - r(b) || (a.Name < b.Name ? -1 : 1); });
+}
+function saveLoan_(req, user) {
+  if (req.loanId) {
+    var l = loanRows_().filter(function (x) { return x.LoanID === req.loanId; })[0]; if (!l) fail_('That loan is gone. Refresh the page.');
+    var ch = {};
+    if (req.status) { if (['Active', 'Stopped'].indexOf(req.status) < 0) fail_('Bad status.'); ch.Status = req.status; }
+    if (req.perCutoff !== undefined) { var pc = r2_(num_(req.perCutoff, NaN)); if (!(pc > 0)) fail_('Enter the amount per cutoff.'); ch.PerCutoff = pc; }
+    if (req.notes !== undefined) ch.Notes = String(req.notes || '').trim().slice(0, 300);
+    update_('Loans', l, ch); return loanView_(Object.assign({}, l, ch));
+  }
+  var e = emp_(req.empId), kind = String(req.kind || ''), total = r2_(num_(req.principal, NaN)), per = r2_(num_(req.perCutoff, NaN)), start = String(req.start || '');
+  if (DROPDOWNS.Loans.Kind.indexOf(kind) < 0) fail_('Pick what kind of loan it is.');
+  if (kind === 'Other' && !String(req.description || '').trim()) fail_('Say what it’s for.');
+  if (!(total > 0)) fail_('Enter the total to deduct.');
+  if (!(per > 0)) fail_('Enter how much comes off each cutoff.');
+  if (per > total) fail_('The amount per cutoff is more than the total.');
+  if (!isIso_(start)) fail_('Pick the first cutoff to deduct from.');
+  var row = { LoanID: id_('LN'), EmpID: e.EmpID, Kind: kind, Description: String(req.description || '').trim().slice(0, 120), Principal: total, PerCutoff: per, StartDate: start, Status: 'Active',
+    Notes: String(req.notes || '').trim().slice(0, 300), EnteredBy: user.empId, EnteredAt: now_() };
+  append_('Loans', [row]); return loanView_(row);
+}
+function deleteLoan_(req, user) {
+  var l = loanRows_().filter(function (x) { return x.LoanID === req.loanId; })[0]; if (!l) fail_('That loan is gone.');
+  if ((loanPaid_()[l.LoanID] || 0) > 0) fail_('Part of it was already deducted in a finalized payroll. Stop it instead, so the record stays.');
+  rewrite_('Loans', function (x) { return x.LoanID !== l.LoanID; }, []);
+  logDel_(user, l.EmpID, 'Loan ' + l.Kind + ' ' + l.Principal + ' from ' + l.StartDate);
+  return true;
+}
+
+/* ---------- Remittance log: what was paid to SSS, PhilHealth, Pag-IBIG and BIR, and whether it matches payroll ---------- */
+var REMIT_AG_ = ['SSS', 'PhilHealth', 'Pag-IBIG', 'BIR 1601-C'];
+function remitDue_(month) {
+  var end = addDays_(isoMonthNext_(month) + '-01', -1), sl = finalSlips_(month + '-01', end), S = function (k) { return r2_(sum_(sl, function (p) { return num_(p[k], 0); })); };
+  return { SSS: r2_(S('SSS_EE') + S('SSS_ER') + S('SSS_EC')), PhilHealth: r2_(S('PhilHealth_EE') + S('PhilHealth_ER')), 'Pag-IBIG': r2_(S('PagIBIG_EE') + S('PagIBIG_ER')), 'BIR 1601-C': S('WithholdingTax'), slips: sl.length };
+}
+function isoMonthNext_(m) { var y = +m.slice(0, 4), mo = +m.slice(5, 7) + 1; if (mo > 12) { mo = 1; y++; } return y + '-' + (mo < 10 ? '0' : '') + mo; }
+function remitRows_() { try { return rows_('Remittances').filter(function (r) { return r.Month && r.Agency; }).map(function (r) { var o = clean_(r); o.Month = String(r.Month).slice(0, 7); return o; }); } catch (x) { return []; } }
+function remittances_(req, user) {
+  var t = today_(), prev = addDays_(t.slice(0, 8) + '01', -1).slice(0, 7);
+  var month = /^\d{4}-\d{2}$/.test(String(req.month || '')) ? req.month : prev, due = remitDue_(month), rec = remitRows_(), dd = Math.min(28, Math.max(1, Math.round(SN_('RemittanceDueDay') || 10)));
+  var dueOn = isoMonthNext_(month) + '-' + (dd < 10 ? '0' : '') + dd;
+  var rows = REMIT_AG_.map(function (a) { var r = rec.filter(function (x) { return x.Month === month && x.Agency === a; })[0];
+    return { Agency: a, Due: due[a], Paid: r || null, Diff: r ? r2_(num_(r.Amount, 0) - due[a]) : null }; });
+  var months = []; for (var i = 0, m = month; i < 6; i++) { months.push(m); var d = addDays_(m + '-01', -1); m = d.slice(0, 7); }
+  var history = months.map(function (m) { return { Month: m, Done: REMIT_AG_.map(function (a) { return rec.some(function (x) { return x.Month === m && x.Agency === a; }); }) }; });
+  return { month: month, dueOn: dueOn, slips: due.slips, rows: rows, history: history, agencies: REMIT_AG_ };
+}
+function saveRemit_(req, user) {
+  var month = String(req.month || ''), ag = String(req.agency || ''), amt = r2_(num_(req.amount, NaN));
+  if (!/^\d{4}-\d{2}$/.test(month)) fail_('Pick the month it’s for.');
+  if (REMIT_AG_.indexOf(ag) < 0) fail_('Pick the agency.');
+  if (!(amt >= 0)) fail_('Enter the amount paid.');
+  if (!isIso_(req.paidOn)) fail_('Enter the date it was paid.');
+  var row = { Month: month, Agency: ag, Amount: amt, PaidOn: req.paidOn, Reference: String(req.reference || '').trim().slice(0, 80), Notes: String(req.notes || '').trim().slice(0, 300), EnteredBy: user.empId, EnteredAt: now_() };
+  var old = remitRows_().filter(function (x) { return x.Month === month && x.Agency === ag; })[0];
+  if (old) update_('Remittances', old, row); else append_('Remittances', [row]);
+  return row;
+}
+function deleteRemit_(req, user) {
+  var old = remitRows_().filter(function (x) { return x.Month === req.month && x.Agency === req.agency; })[0]; if (!old) fail_('That payment record is gone.');
+  rewrite_('Remittances', function (x) { return !(String(x.Month).slice(0, 7) === req.month && x.Agency === req.agency); }, []);
+  logDel_(user, '', 'Remittance ' + req.agency + ' ' + req.month + ' ' + old.Amount);
+  return true;
 }
 /** What every printed document's letterhead shows. */
 function lh_() { return { company: S_('CompanyName') || 'Acacia Home Builders Corporation', address: S_('CompanyAddress') || '', phone: S_('CompanyPhone') || '' }; }
@@ -2336,7 +2446,15 @@ function slipRegular_(e, start, end, ctx) {
   var allowance = c.PayType === 'Daily' ? alw * (k.worked + k.regWorked + k.specWorked + k.restWorked)
     : alw / 2 * (full ? 1 : (k.schedFull ? k.sched / k.schedFull : 0));
 
+  // Leave still waiting for a decision is paid as a worked day: say so before anyone finalizes.
+  rows_('LeaveRequests').filter(function (r) { return r.EmpID === e.EmpID && r.Status === 'Pending' && r.StartDate <= we && (r.EndDate || r.StartDate) >= ws; })
+    .forEach(function (r) { W.push('Pending leave ' + ld_(r.StartDate) + ((r.EndDate || r.StartDate) !== r.StartDate ? ' to ' + ld_(r.EndDate) : '') + ' (' + r.LeaveCode + ') is paid as worked until it’s decided'); });
   var lines = [], earnT = 0, earnN = 0, ded = 0;
+  // Loans and cash advances: the set amount each cutoff until the balance is paid.
+  loanDue_(e.EmpID, end).forEach(function (L) {
+    lines.push({ kind: 'Deduction', taxable: false, description: L.label + ' · ' + (L.left > 0 ? '₱' + L.left.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' left after this' : 'paid off with this'), amount: L.amt, loan: L.LoanID, loanKind: L.Kind });
+    ded += L.amt;
+  });
   (ctx.adj[e.EmpID] || []).forEach(function (p) {
     var amt = num_(p.Amount, NaN);
     if (isNaN(amt)) { W.push('Ignored PayAdjustment with blank/invalid Amount: ' + (p.Description || '')); return; }
@@ -4192,7 +4310,8 @@ function inbox_(req, user) {
     if (noPw.length) F('low', 'Setup', plural(noPw.length, 'person', 'people') + ' can’t log in yet', 'Issue a password from their profile.', '#/team/people', 'Open', noPw.map(function (e) { return nm[e.EmpID]; }));
     // ---- Calendar: people moves and leave. Pay days, remittances and BIR dates stay off it (fixed dates, clutter); due remittances show as a to-do instead.
     var rd = Math.min(28, Math.max(1, Math.round(SN_('RemittanceDueDay') || 10))), prevMo = MO[(m + 10) % 12];
-    if (d <= rd && days(t, t.slice(0, 8) + pad2_(rd)) <= 5) F('med', 'Payroll', 'Remittances and 1601-C for ' + prevMo + ' due ' + fmt(t.slice(0, 8) + pad2_(rd)), 'Export the data sheets and file. Change the reminder day in Settings → RemittanceDueDay.', '#/team/govt', 'Export');
+    var pmIso = addDays_(t.slice(0, 8) + '01', -1).slice(0, 7), notPaid = REMIT_AG_.filter(function (a) { return !remitRows_().some(function (x) { return x.Month === pmIso && x.Agency === a; }); });
+    if (notPaid.length && d <= rd && days(t, t.slice(0, 8) + pad2_(rd)) <= 5) F('med', 'Payroll', (notPaid.length < 4 ? notPaid.join(', ') : 'Remittances and 1601-C') + ' for ' + prevMo + ' due ' + fmt(t.slice(0, 8) + pad2_(rd)), 'Export the data sheets and file, then record each payment on Government & tax so this reminder clears.', '#/team/govt', 'Open');
     all.forEach(function (e) {
       if (e.HireDate && e.HireDate > t) C(e.HireDate, 'Start', nm[e.EmpID] + ' starts', '', '#/team/person/' + e.EmpID + '/checklist');
       if (e.SeparationDate && e.SeparationDate >= t) C(e.SeparationDate, 'Last day', nm[e.EmpID] + '’s last day', 'Offboarding and final pay', '#/team/person/' + e.EmpID + '/checklist');

@@ -1442,6 +1442,21 @@ a.hc-p:hover{background:#DCE7FB;transform:translateY(-1px)}
 html[data-theme=dark] .hc,html[data-theme=dark] .si-t{background:#232323}html[data-theme=dark] .hc-b>b,html[data-theme=dark] .si-t b,html[data-theme=dark] .hx-l b,html[data-theme=dark] .ax-r b{color:#eee}html[data-theme=dark] .hc-p{background:#1e2738;color:#eee}
 @media (max-width:640px){.si-tiles{grid-template-columns:1fr}.hc{flex-wrap:wrap}.hc-more{width:100%}.hs-go{margin-left:0;width:100%}.ax-r{flex-direction:column;gap:2px}}
 @media (prefers-reduced-motion:reduce){.hs-i,.hc,.hc.open .hc-list{animation:none}}
+/* Loans and remittances */
+.ln-l{list-style:none;margin:6px 0 0;padding:0}.ln-l li{display:flex;align-items:center;gap:18px;flex-wrap:wrap;padding:14px 0;border-bottom:1px solid #EEF0F3}.ln-l li:last-child{border-bottom:0}
+.ln-l .grow{flex:1 1 280px;min-width:0}.ln-l b{display:block;font:700 15.5px var(--mont);color:var(--ink)}.ln-l .meta{display:block;font-size:13px;margin-top:2px}.ln-n{display:block;font:700 13px var(--mont);color:var(--blue);text-decoration:none;margin-bottom:2px}
+.ln-bar{display:flex;align-items:center;gap:12px;margin-top:8px}.ln-bar .prog{flex:0 1 220px;height:8px;border-radius:99px;background:var(--b50);overflow:hidden}.ln-bar .prog i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--green),var(--blue));transition:width .6s var(--ease)}
+.ln-bar small{font-size:13px;color:var(--muted)}.ln-bar small b{display:inline;font:700 13px var(--mont);color:var(--ink)}
+.ln-a{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.ln-calc{min-height:20px;margin:12px 0 0;color:var(--blue);font-weight:600}
+.rm-card{margin-bottom:22px}.rm-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap}.rm-m{margin:0;min-width:200px}
+.rm-l{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:10px}
+.rm-r{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:14px 16px;border-radius:16px;background:var(--b50);transition:background .25s}
+.rm-r.done{background:var(--g50)}.rl-ck{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;flex:none;border:2px dashed var(--b300);color:#fff}
+.rm-r.done .rl-ck{border:0;background:var(--green);animation:hsPop .5s var(--ease) both}.rl-ck svg{width:16px;height:16px;stroke-width:3}
+.rm-r .grow{flex:1 1 220px;min-width:0}.rm-r b{display:block;font:700 15.5px var(--mont);color:var(--ink)}.rm-r .meta{display:block;font-size:13.5px;margin-top:2px}.rm-off{display:block;margin-top:4px;font:700 13px var(--mont);color:#A52A24}
+.rm-hist{display:flex;gap:18px;margin-top:18px;padding-top:14px;border-top:1px solid #EEF0F3}.rm-hist div{display:flex;flex-direction:column;align-items:center;gap:6px;font:700 12px var(--mont);color:var(--muted)}
+.rm-hist i{width:14px;height:14px;border-radius:50%;border:2px solid var(--b300)}.rm-hist i.all{background:var(--green);border-color:var(--green)}.rm-hist i.some{background:linear-gradient(90deg,var(--green) 50%,transparent 50%);border-color:var(--green)}
+html[data-theme=dark] .rm-r{background:#1e2738}html[data-theme=dark] .rm-r.done{background:#18261d}html[data-theme=dark] .rm-r b,html[data-theme=dark] .ln-l b{color:#eee}
 /* Payroll run action bar: one quiet row beside Back; the next step is the only filled button. */
 .rd{position:relative;z-index:20;display:flex;align-items:center;gap:12px 16px;flex-wrap:wrap;margin:0 0 24px}.rd .back-row{margin:0}
 .rd-acts{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-left:auto;justify-content:flex-end}
@@ -1733,6 +1748,8 @@ var SCHEMA = {
   Photos: ['EmpID', 'Thumb', 'Photo', 'UpdatedAt', 'UpdatedBy'],
   ChangeLog: ['ChangedAt', 'EmpID', 'Field', 'OldValue', 'NewValue', 'ChangedBy'],
   Activity: ['At', 'By', 'Action', 'Summary', 'EmpID', 'Ref'],
+  Loans: ['LoanID', 'EmpID', 'Kind', 'Description', 'Principal', 'PerCutoff', 'StartDate', 'Status', 'Notes', 'EnteredBy', 'EnteredAt'],
+  Remittances: ['Month', 'Agency', 'Amount', 'PaidOn', 'Reference', 'Notes', 'EnteredBy', 'EnteredAt'],
   Stores: ['StoreCode', 'StoreName', 'Island', 'Region', 'CoordinatorID', 'RequiredMerchandisers', 'Active'],
   Roster: ['RosterID', 'EmpID', 'StoreCode', 'Days', 'From', 'To', 'Notes'],
   ProductModules: ['ModuleID', 'Brand', 'Code', 'Title', 'ParentID', 'PassScore', 'Active', 'Notes'],
@@ -1768,6 +1785,8 @@ var DROPDOWNS = {
   PayAdjustments: { Kind: ['Earning', 'Deduction'], Taxable: ['Y', 'N'] },
   PayrollRuns: { Status: ['Draft', 'Final'], Type: ['Regular', '13th Month', 'Test'] },
   Absences: { Kind: ['Absent', 'Late', 'Undertime'] },
+  Loans: { Kind: ['SSS salary loan', 'SSS calamity loan', 'Pag-IBIG multi-purpose loan', 'Pag-IBIG calamity loan', 'Cash advance', 'Company loan', 'Other'], Status: ['Active', 'Stopped'] },
+  Remittances: { Agency: ['SSS', 'PhilHealth', 'Pag-IBIG', 'BIR 1601-C'] },
   Evaluations: { Status: ['Open', 'Draft', 'Final'], Type: ['New hire probation', 'PIP', 'Quarterly', 'Annual'] }, EvalPeriods: { Type: ['Quarterly', 'Annual'] },
   TrainingPlan: { Status: ['Assigned', 'In Progress', 'Completed', 'Waived'] },
   TaxTable: { Frequency: ['SemiMonthly', 'Monthly', 'Annual'] },
@@ -1957,6 +1976,12 @@ var ACTIONS = {
   deleteExtra: A_(deleteExtra_, { role: 'Manager', write: true }),
   cutoffSheet: A_(cutoffSheet_, { role: 'Manager' }),
   activity: A_(activity_, { role: 'Manager' }),
+  loans: A_(loans_, { role: 'Manager' }),
+  saveLoan: A_(saveLoan_, { role: 'Manager', write: true }),
+  deleteLoan: A_(deleteLoan_, { role: 'Manager', write: true }),
+  remittances: A_(remittances_, { role: 'Manager' }),
+  saveRemit: A_(saveRemit_, { role: 'Manager', write: true }),
+  deleteRemit: A_(deleteRemit_, { role: 'Manager', write: true }),
   health: A_(health_, { role: 'Admin' }),
   syncClosed: A_(syncClosed_, { role: 'HR', write: true }),
   cutoffApply: A_(cutoffApply_, { role: 'Manager', write: true }),
@@ -2409,6 +2434,8 @@ function actLabel_(action, req, d) {
     resetPassword: 'Reset a password', changePassword: 'Changed their password', sendReminder: 'Sent a reminder email',
     uploadRecordFile: 'Uploaded a file', saveDocRecord: 'Saved a 201 record', uploadPhoto: 'Changed a photo', removePhoto: 'Removed a photo',
     fileRequest: 'Sent a request to HR', handleRequest: function () { return 'Marked a request ' + String(req.status || '').toLowerCase(); }, deleteRequest: 'Deleted a request',
+    saveLoan: function () { return req.loanId ? (req.status === 'Stopped' ? 'Stopped a loan deduction' : req.status === 'Active' ? 'Resumed a loan deduction' : 'Changed a loan') : 'Added ' + String(req.kind || 'a loan').toLowerCase().replace(/^(sss|pag-ibig)/i, function (m) { return m.toUpperCase().replace('PAG-IBIG', 'Pag-IBIG'); }); },
+    deleteLoan: 'Deleted a loan', saveRemit: function () { return 'Recorded the ' + req.agency + ' payment for ' + req.month; }, deleteRemit: function () { return 'Removed the ' + req.agency + ' payment for ' + req.month; },
     uploadMedCert: 'Uploaded a medical certificate', setMedCert: 'Updated a medical certificate', syncClosed: function () { return 'Updated company-closed days from the calendar'; }
   }[action];
   if (typeof L === 'function') return L();
@@ -2538,8 +2565,106 @@ function health_(req, user) {
   var mism = runs.filter(function (r) { return r.Status === 'Final' && +r.Headcount !== (cnt[r.RunID] || 0); }).map(function (r) { return { name: r.RunID, note: (cnt[r.RunID] || 0) + ' payslips, run says ' + r.Headcount }; });
   var loose = Object.keys(cnt).filter(function (k) { return !runIds[k]; }).map(function (k) { return { name: k, note: cnt[k] + ' payslips without a run' }; });
   add('Payroll', mism.length || loose.length ? 'bad' : 'ok', mism.length || loose.length ? 'Payslips don’t match their run' : 'Every finalized run has all its payslips', mism.length || loose.length ? 'Rows were edited or deleted in the Payslips tab. Reopen and recompute the run.' : '', mism.concat(loose), '#/team/payroll');
+  var pm = addDays_(t.slice(0, 8) + '01', -1).slice(0, 7), rd2 = Math.min(28, Math.max(1, Math.round(SN_('RemittanceDueDay') || 10))), dueDay = t.slice(0, 8) + (rd2 < 10 ? '0' : '') + rd2;
+  if (remitDue_(pm).slips) { var R0 = remittances_({ month: pm }, user), miss = R0.rows.filter(function (r) { return !r.Paid; }).map(function (r) { return { name: r.Agency, note: '₱' + r.Due.toLocaleString('en-US', { minimumFractionDigits: 2 }) + ' due' }; }),
+      off = R0.rows.filter(function (r) { return r.Paid && Math.abs(r.Diff) >= 1; }).map(function (r) { return { name: r.Agency, note: (r.Diff > 0 ? 'paid ₱' : 'short ₱') + Math.abs(r.Diff).toLocaleString('en-US', { minimumFractionDigits: 2 }) + (r.Diff > 0 ? ' more than payroll' : '') }; });
+    var late = t > dueDay;
+    add('Payroll', miss.length ? (late ? 'bad' : 'warn') : off.length ? 'warn' : 'ok', miss.length ? 'Remittances for ' + ld_(pm + '-01').replace(/ 1,/, '') + ' not recorded' + (late ? ' (past due)' : '') : off.length ? 'Remittances don’t match payroll' : 'Remittances for ' + ld_(pm + '-01').replace(/ 1,/, '') + ' are recorded',
+      miss.length ? 'Record each payment on Government & tax once it’s paid.' : off.length ? 'What was paid differs from what payroll deducted. Check the amounts on Government & tax.' : '', miss.concat(off), '#/team/govt'); }
   var order = { bad: 0, warn: 1, ok: 2 };
   return { at: now_(), checks: out, bad: out.filter(function (c) { return c.level === 'bad'; }).length, warn: out.filter(function (c) { return c.level === 'warn'; }).length };
+}
+/* ---------- Loans and cash advances ----------
+   Each has a total and an amount per cutoff. Payroll deducts it every cutoff from the start date until finalized payslips
+   add up to the total. Stopped ones are skipped. Only finalized runs count toward what's been paid. */
+function loanPaid_() {
+  return memo_('loanPaid', function () {
+    var runs = {}, m = {}; rows_('PayrollRuns').forEach(function (r) { if (r.Status === 'Final' && r.Type !== 'Test') runs[r.RunID] = 1; });
+    rows_('Payslips').forEach(function (p) { if (!runs[p.RunID] || !p.Lines) return; var L = []; try { L = JSON.parse(p.Lines); } catch (x) { }
+      L.forEach(function (l) { if (l.loan) m[l.loan] = r2_((m[l.loan] || 0) + num_(l.amount, 0)); }); });
+    return m;
+  });
+}
+function loanRows_() { try { return rows_('Loans').filter(function (l) { return l.LoanID && l.EmpID; }); } catch (x) { return []; } }
+function loanView_(l) {
+  var paid = loanPaid_()[l.LoanID] || 0, total = num_(l.Principal, 0), left = r2_(Math.max(0, total - paid));
+  var status = l.Status === 'Stopped' ? 'Stopped' : left <= 0 ? 'Paid off' : isIso_(l.StartDate) && l.StartDate > today_() ? 'Starts ' + ld_(l.StartDate) : 'Active';
+  var o = clean_(l); o.Paid = paid; o.Left = left; o.State = status; o.Label = l.Kind === 'Other' ? (l.Description || 'Deduction') : l.Kind + (l.Description ? ' (' + l.Description + ')' : ''); return o;
+}
+function loanDue_(empId, end) {
+  return loanRows_().filter(function (l) { return l.EmpID === empId && l.Status !== 'Stopped' && (!isIso_(l.StartDate) || l.StartDate <= end); }).map(function (l) {
+    var v = loanView_(l), per = num_(l.PerCutoff, 0), amt = r2_(Math.min(per, v.Left));
+    return { LoanID: l.LoanID, Kind: l.Kind, label: v.Label, amt: amt, left: r2_(v.Left - amt) };
+  }).filter(function (x) { return x.amt > 0; });
+}
+function loans_(req, user) {
+  var list = loanRows_().filter(function (l) { return !req.empId || l.EmpID === req.empId; }).map(loanView_), names = {};
+  people_().forEach(function (p) { names[p.EmpID] = name_(p); });
+  list.forEach(function (l) { l.Name = names[l.EmpID] || l.EmpID; });
+  return list.sort(function (a, b) { var r = function (x) { return x.State === 'Active' ? 0 : /^Starts/.test(x.State) ? 1 : x.State === 'Stopped' ? 2 : 3; }; return r(a) - r(b) || (a.Name < b.Name ? -1 : 1); });
+}
+function saveLoan_(req, user) {
+  if (req.loanId) {
+    var l = loanRows_().filter(function (x) { return x.LoanID === req.loanId; })[0]; if (!l) fail_('That loan is gone. Refresh the page.');
+    var ch = {};
+    if (req.status) { if (['Active', 'Stopped'].indexOf(req.status) < 0) fail_('Bad status.'); ch.Status = req.status; }
+    if (req.perCutoff !== undefined) { var pc = r2_(num_(req.perCutoff, NaN)); if (!(pc > 0)) fail_('Enter the amount per cutoff.'); ch.PerCutoff = pc; }
+    if (req.notes !== undefined) ch.Notes = String(req.notes || '').trim().slice(0, 300);
+    update_('Loans', l, ch); return loanView_(Object.assign({}, l, ch));
+  }
+  var e = emp_(req.empId), kind = String(req.kind || ''), total = r2_(num_(req.principal, NaN)), per = r2_(num_(req.perCutoff, NaN)), start = String(req.start || '');
+  if (DROPDOWNS.Loans.Kind.indexOf(kind) < 0) fail_('Pick what kind of loan it is.');
+  if (kind === 'Other' && !String(req.description || '').trim()) fail_('Say what it’s for.');
+  if (!(total > 0)) fail_('Enter the total to deduct.');
+  if (!(per > 0)) fail_('Enter how much comes off each cutoff.');
+  if (per > total) fail_('The amount per cutoff is more than the total.');
+  if (!isIso_(start)) fail_('Pick the first cutoff to deduct from.');
+  var row = { LoanID: id_('LN'), EmpID: e.EmpID, Kind: kind, Description: String(req.description || '').trim().slice(0, 120), Principal: total, PerCutoff: per, StartDate: start, Status: 'Active',
+    Notes: String(req.notes || '').trim().slice(0, 300), EnteredBy: user.empId, EnteredAt: now_() };
+  append_('Loans', [row]); return loanView_(row);
+}
+function deleteLoan_(req, user) {
+  var l = loanRows_().filter(function (x) { return x.LoanID === req.loanId; })[0]; if (!l) fail_('That loan is gone.');
+  if ((loanPaid_()[l.LoanID] || 0) > 0) fail_('Part of it was already deducted in a finalized payroll. Stop it instead, so the record stays.');
+  rewrite_('Loans', function (x) { return x.LoanID !== l.LoanID; }, []);
+  logDel_(user, l.EmpID, 'Loan ' + l.Kind + ' ' + l.Principal + ' from ' + l.StartDate);
+  return true;
+}
+
+/* ---------- Remittance log: what was paid to SSS, PhilHealth, Pag-IBIG and BIR, and whether it matches payroll ---------- */
+var REMIT_AG_ = ['SSS', 'PhilHealth', 'Pag-IBIG', 'BIR 1601-C'];
+function remitDue_(month) {
+  var end = addDays_(isoMonthNext_(month) + '-01', -1), sl = finalSlips_(month + '-01', end), S = function (k) { return r2_(sum_(sl, function (p) { return num_(p[k], 0); })); };
+  return { SSS: r2_(S('SSS_EE') + S('SSS_ER') + S('SSS_EC')), PhilHealth: r2_(S('PhilHealth_EE') + S('PhilHealth_ER')), 'Pag-IBIG': r2_(S('PagIBIG_EE') + S('PagIBIG_ER')), 'BIR 1601-C': S('WithholdingTax'), slips: sl.length };
+}
+function isoMonthNext_(m) { var y = +m.slice(0, 4), mo = +m.slice(5, 7) + 1; if (mo > 12) { mo = 1; y++; } return y + '-' + (mo < 10 ? '0' : '') + mo; }
+function remitRows_() { try { return rows_('Remittances').filter(function (r) { return r.Month && r.Agency; }).map(function (r) { var o = clean_(r); o.Month = String(r.Month).slice(0, 7); return o; }); } catch (x) { return []; } }
+function remittances_(req, user) {
+  var t = today_(), prev = addDays_(t.slice(0, 8) + '01', -1).slice(0, 7);
+  var month = /^\d{4}-\d{2}$/.test(String(req.month || '')) ? req.month : prev, due = remitDue_(month), rec = remitRows_(), dd = Math.min(28, Math.max(1, Math.round(SN_('RemittanceDueDay') || 10)));
+  var dueOn = isoMonthNext_(month) + '-' + (dd < 10 ? '0' : '') + dd;
+  var rows = REMIT_AG_.map(function (a) { var r = rec.filter(function (x) { return x.Month === month && x.Agency === a; })[0];
+    return { Agency: a, Due: due[a], Paid: r || null, Diff: r ? r2_(num_(r.Amount, 0) - due[a]) : null }; });
+  var months = []; for (var i = 0, m = month; i < 6; i++) { months.push(m); var d = addDays_(m + '-01', -1); m = d.slice(0, 7); }
+  var history = months.map(function (m) { return { Month: m, Done: REMIT_AG_.map(function (a) { return rec.some(function (x) { return x.Month === m && x.Agency === a; }); }) }; });
+  return { month: month, dueOn: dueOn, slips: due.slips, rows: rows, history: history, agencies: REMIT_AG_ };
+}
+function saveRemit_(req, user) {
+  var month = String(req.month || ''), ag = String(req.agency || ''), amt = r2_(num_(req.amount, NaN));
+  if (!/^\d{4}-\d{2}$/.test(month)) fail_('Pick the month it’s for.');
+  if (REMIT_AG_.indexOf(ag) < 0) fail_('Pick the agency.');
+  if (!(amt >= 0)) fail_('Enter the amount paid.');
+  if (!isIso_(req.paidOn)) fail_('Enter the date it was paid.');
+  var row = { Month: month, Agency: ag, Amount: amt, PaidOn: req.paidOn, Reference: String(req.reference || '').trim().slice(0, 80), Notes: String(req.notes || '').trim().slice(0, 300), EnteredBy: user.empId, EnteredAt: now_() };
+  var old = remitRows_().filter(function (x) { return x.Month === month && x.Agency === ag; })[0];
+  if (old) update_('Remittances', old, row); else append_('Remittances', [row]);
+  return row;
+}
+function deleteRemit_(req, user) {
+  var old = remitRows_().filter(function (x) { return x.Month === req.month && x.Agency === req.agency; })[0]; if (!old) fail_('That payment record is gone.');
+  rewrite_('Remittances', function (x) { return !(String(x.Month).slice(0, 7) === req.month && x.Agency === req.agency); }, []);
+  logDel_(user, '', 'Remittance ' + req.agency + ' ' + req.month + ' ' + old.Amount);
+  return true;
 }
 /** What every printed document's letterhead shows. */
 function lh_() { return { company: S_('CompanyName') || 'Acacia Home Builders Corporation', address: S_('CompanyAddress') || '', phone: S_('CompanyPhone') || '' }; }
@@ -4010,7 +4135,15 @@ function slipRegular_(e, start, end, ctx) {
   var allowance = c.PayType === 'Daily' ? alw * (k.worked + k.regWorked + k.specWorked + k.restWorked)
     : alw / 2 * (full ? 1 : (k.schedFull ? k.sched / k.schedFull : 0));
 
+  // Leave still waiting for a decision is paid as a worked day: say so before anyone finalizes.
+  rows_('LeaveRequests').filter(function (r) { return r.EmpID === e.EmpID && r.Status === 'Pending' && r.StartDate <= we && (r.EndDate || r.StartDate) >= ws; })
+    .forEach(function (r) { W.push('Pending leave ' + ld_(r.StartDate) + ((r.EndDate || r.StartDate) !== r.StartDate ? ' to ' + ld_(r.EndDate) : '') + ' (' + r.LeaveCode + ') is paid as worked until it’s decided'); });
   var lines = [], earnT = 0, earnN = 0, ded = 0;
+  // Loans and cash advances: the set amount each cutoff until the balance is paid.
+  loanDue_(e.EmpID, end).forEach(function (L) {
+    lines.push({ kind: 'Deduction', taxable: false, description: L.label + ' · ' + (L.left > 0 ? '₱' + L.left.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' left after this' : 'paid off with this'), amount: L.amt, loan: L.LoanID, loanKind: L.Kind });
+    ded += L.amt;
+  });
   (ctx.adj[e.EmpID] || []).forEach(function (p) {
     var amt = num_(p.Amount, NaN);
     if (isNaN(amt)) { W.push('Ignored PayAdjustment with blank/invalid Amount: ' + (p.Description || '')); return; }
@@ -5866,7 +5999,8 @@ function inbox_(req, user) {
     if (noPw.length) F('low', 'Setup', plural(noPw.length, 'person', 'people') + ' can’t log in yet', 'Issue a password from their profile.', '#/team/people', 'Open', noPw.map(function (e) { return nm[e.EmpID]; }));
     // ---- Calendar: people moves and leave. Pay days, remittances and BIR dates stay off it (fixed dates, clutter); due remittances show as a to-do instead.
     var rd = Math.min(28, Math.max(1, Math.round(SN_('RemittanceDueDay') || 10))), prevMo = MO[(m + 10) % 12];
-    if (d <= rd && days(t, t.slice(0, 8) + pad2_(rd)) <= 5) F('med', 'Payroll', 'Remittances and 1601-C for ' + prevMo + ' due ' + fmt(t.slice(0, 8) + pad2_(rd)), 'Export the data sheets and file. Change the reminder day in Settings → RemittanceDueDay.', '#/team/govt', 'Export');
+    var pmIso = addDays_(t.slice(0, 8) + '01', -1).slice(0, 7), notPaid = REMIT_AG_.filter(function (a) { return !remitRows_().some(function (x) { return x.Month === pmIso && x.Agency === a; }); });
+    if (notPaid.length && d <= rd && days(t, t.slice(0, 8) + pad2_(rd)) <= 5) F('med', 'Payroll', (notPaid.length < 4 ? notPaid.join(', ') : 'Remittances and 1601-C') + ' for ' + prevMo + ' due ' + fmt(t.slice(0, 8) + pad2_(rd)), 'Export the data sheets and file, then record each payment on Government & tax so this reminder clears.', '#/team/govt', 'Open');
     all.forEach(function (e) {
       if (e.HireDate && e.HireDate > t) C(e.HireDate, 'Start', nm[e.EmpID] + ' starts', '', '#/team/person/' + e.EmpID + '/checklist');
       if (e.SeparationDate && e.SeparationDate >= t) C(e.SeparationDate, 'Last day', nm[e.EmpID] + '’s last day', 'Offboarding and final pay', '#/team/person/' + e.EmpID + '/checklist');
@@ -6855,9 +6989,8 @@ function csv(rows, cols) { const q = v => { v = blank(v) ? '' : String(v); retur
 const XE = v => String(v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, '');
 /* opts: true = plain (header in row 1, for other systems), or { subtitle, groups: [{ label, keys, tone }], totals, highlight: [keys], freezeCols } */
 function xlsx(filename, title, columns, rows, opts = false) {
-  const o = typeof opts === 'object' && opts ? opts : { plain: !!opts }, plain = !!o.plain;
   const GT = { navy: ['E8EEF8', '1B4DA0'], slate: ['EEF0F3', '4A5565'], green: ['E7F5EC', '1A713E'], red: ['FBECEA', 'A52A24'], deep: ['D9F0E1', '14532D'], blue: ['EAF0FB', '1B4DA0'] };
-  const tones = Object.keys(GT), hi = new Set(o.highlight || []);
+  const tones = Object.keys(GT);
   const col = i => { let s = ''; i++; while (i) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
   const cell = (v, r, c, st) => {
     const ref = col(c) + r;
@@ -6865,6 +6998,10 @@ function xlsx(filename, title, columns, rows, opts = false) {
     if (typeof v === 'number' && isFinite(v)) return `<c r="${ref}" s="${st}"><v>${v}</v></c>`;
     return `<c r="${ref}" s="${st}" t="inlineStr"><is><t xml:space="preserve">${XE(v)}</t></is></c>`;
   };
+  const stamp = new Date().toLocaleString('en-PH', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+  // One worksheet; the file can carry more (opts.more = [{ title, columns, rows, opts }]), all sharing the styles below.
+  const sheet = (title, columns, rows, opts) => {
+  const o = typeof opts === 'object' && opts ? opts : { plain: !!opts }, plain = !!o.plain, hi = new Set(o.highlight || []);
   /* Styles: 1 title · 2 subtitle · 3/4 header (text/number) · 5-7 body text/money/num · 8-10 the same on a banded row */
   const isNum = t => t === 'money' || t === 'num';
   const style = (t, band, k) => hi.has(k) && isNum(t) ? 13 : (t === 'money' ? 6 : t === 'num' ? 7 : 5) + (band ? 3 : 0);
@@ -6872,7 +7009,6 @@ function xlsx(filename, title, columns, rows, opts = false) {
   const widths = columns.map(c => Math.min(52, Math.max(Math.ceil(c.l.length * 1.25) + 4, ...rows.slice(0, 300).map(r => String(r[c.k] ?? '').length + 4), 10)));
   const groups = plain ? [] : (o.groups || []).map(g => ({ ...g, idx: columns.map((c, i) => g.keys.includes(c.k) ? i : -1).filter(i => i >= 0) })).filter(g => g.idx.length);
   const last = col(columns.length - 1), H = plain ? 1 : 4, end = rows.length + H, fc = o.freezeCols || 0;
-  const stamp = new Date().toLocaleString('en-PH', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
   let x = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0" showGridLines="0">${fc ? `<pane xSplit="${fc}" ySplit="${H}" topLeftCell="${col(fc)}${H + 1}" activePane="bottomRight" state="frozen"/>` : `<pane ySplit="${H}" topLeftCell="A${H + 1}" activePane="bottomLeft" state="frozen"/>`}</sheetView></sheetViews><sheetFormatPr defaultRowHeight="20" customHeight="1"/><cols>${widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>`;
   if (!plain) {
     x += `<row r="1" ht="34" customHeight="1">${cell(title, 1, 0, 1)}</row>`;
@@ -6893,6 +7029,9 @@ function xlsx(filename, title, columns, rows, opts = false) {
   }
   const merges = groups.filter(g => g.idx.length > 1).map(g => `<mergeCell ref="${col(g.idx[0])}3:${col(g.idx[g.idx.length - 1])}3"/>`);
   x += `</sheetData><autoFilter ref="A${H}:${last}${end}"/>${merges.length ? `<mergeCells count="${merges.length}">${merges.join('')}</mergeCells>` : ''}<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>`;
+  return { x, H, last, end, name: XE(title.replace(/[\\\/?*\[\]:']/g, ' ').slice(0, 31)) };
+  };
+  const S = [sheet(title, columns, rows, opts)].concat(((typeof opts === 'object' && opts && opts.more) || []).map(m => sheet(m.title, m.columns, m.rows, m.opts || {})));
   const font = (name, sz, rgb, b) => `<font>${b ? '<b/>' : ''}<sz val="${sz}"/><color rgb="FF${rgb}"/><name val="${name}"/><family val="2"/></font>`;
   const fill = rgb => `<fill><patternFill patternType="solid"><fgColor rgb="FF${rgb}"/><bgColor indexed="64"/></patternFill></fill>`;
   const al = (h, ind) => `<alignment vertical="center"${h ? ` horizontal="${h}"` : ''}${ind ? ` indent="${ind}"` : ''}/>`;
@@ -6908,11 +7047,12 @@ function xlsx(filename, title, columns, rows, opts = false) {
     + `${xf(49, 5, 4, al('', 1), 1)}${xf(164, 5, 4, al('right', 1), 1)}${xf(164, 6, 5, al('right', 1))}${xf(164, 6, 5, al('right', 1), 1)}${tones.map((t, i) => xf(49, 7 + i, 6 + i, al('', 1))).join('')}</cellXfs>`
     + `<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
   const files = {
-    '[Content_Types].xml': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>',
+    '[Content_Types].xml': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' + S.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('') + '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>',
     '_rels/.rels': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>',
-    'xl/workbook.xml': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${XE(title.replace(/[\\\/?*\[\]:]/g, ' ').slice(0, 31))}" sheetId="1" r:id="rId1"/></sheets><definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">'${XE(title.replace(/[\\\/?*\[\]:']/g, ' ').slice(0, 31))}'!$A$${H}:$${last}$${end}</definedName><definedName name="_xlnm.Print_Titles" localSheetId="0">'${XE(title.replace(/[\\\/?*\[\]:']/g, ' ').slice(0, 31))}'!$${H}:$${H}</definedName></definedNames></workbook>`,
-    'xl/_rels/workbook.xml.rels': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>',
-    'xl/styles.xml': styles, 'xl/worksheets/sheet1.xml': x };
+    'xl/workbook.xml': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${S.map((w, i) => `<sheet name="${w.name}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets><definedNames>${S.map((w, i) => `<definedName name="_xlnm._FilterDatabase" localSheetId="${i}" hidden="1">'${w.name}'!$A$${w.H}:$${w.last}$${w.end}</definedName><definedName name="_xlnm.Print_Titles" localSheetId="${i}">'${w.name}'!$${w.H}:$${w.H}</definedName>`).join('')}</definedNames></workbook>`,
+    'xl/_rels/workbook.xml.rels': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + S.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('') + `<Relationship Id="rId${S.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`,
+    'xl/styles.xml': styles };
+  S.forEach((w, i) => { files[`xl/worksheets/sheet${i + 1}.xml`] = w.x; });
   const blob = zipStore(files);
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
@@ -8453,8 +8593,10 @@ on(/^team\/person\/([^/]+)(?:\/([a-z]+))?$/, async (id, tab = '') => {
     body = personLeave(lv, id, p.Name || id, true, true, '<p class="note" style="margin-top:16px">Opening balances and corrections: add a row in the LeaveAdjustments tab.</p>');
   } else if (tab === 'attendance') body = await attendanceView(id);
   else if (tab === 'pay') {
-    const ps = await api('payslips', { empId: id });
-    body = `<div class="card lead"><div class="eyebrow">Payroll</div><h2 class="h2">Payslips</h2>${tbl([{ k: 'PeriodStart', l: 'Period', f: (v, r) => `<b>${period(v, r.PeriodEnd)}</b> ${r.Type !== 'Regular' ? pill(r.Type, 'info') : ''}` }, { k: 'Status', l: 'Status', f: v => pill(v) },
+    const [ps, lns] = await Promise.all([api('payslips', { empId: id }), api('loans', { empId: id })]);
+    loanActs(id);
+    const lnCard = `<div class="card">${cardHead('Deducted every cutoff', 'Loans and cash advances', addBtn('Add a loan or cash advance', 'data-act="addLoan"'))}${loanList(lns, false) || nothing('None', 'SSS and Pag-IBIG salary loans, cash advances and company loans go here. Payroll deducts them each cutoff until they’re paid.')}</div>`;
+    body = lnCard + `<div class="card"><div class="eyebrow">Payroll</div><h2 class="h2">Payslips</h2>${tbl([{ k: 'PeriodStart', l: 'Period', f: (v, r) => `<b>${period(v, r.PeriodEnd)}</b> ${r.Type !== 'Regular' ? pill(r.Type, 'info') : ''}` }, { k: 'Status', l: 'Status', f: v => pill(v) },
       { k: 'GrossPay', l: 'Gross', n: 1, f: money }, { k: 'NetPay', l: 'Net', n: 1, f: v => `<b>${money(v)}</b>` }], ps, { href: r => `#/team/slip/${r.RunID}/${id}` })}</div>`;
   } else if (tab === 'reviews') {
     const ev = await api('evals', { empId: id });
@@ -8627,7 +8769,8 @@ function cutoff() { const t = todayISO(), [y, m, d] = t.split('-').map(Number); 
   return +d <= 15 ? { start: `${y}-${mm}-01`, end: `${y}-${mm}-15` } : { start: `${y}-${mm}-16`, end: `${y}-${mm}-${last}` }; }
 on(/^team\/payroll$/, async () => {
   hero('Team', 'Payroll');
-  const [runs, ppl] = await Promise.all([api('payrollRuns'), people()]), c = cutoff(), y = todayISO().slice(0, 4);
+  const [runs, ppl, lnAll] = await Promise.all([api('payrollRuns'), people(), api('loans', {})]), c = cutoff(), y = todayISO().slice(0, 4);
+  const lnAct = lnAll.filter(l => l.State === 'Active' || /^Starts/.test(l.State)), lnLeft = lnAct.reduce((a, l) => a + l.Left, 0);
   const payable = ppl.filter(p => p.Active && p.EmploymentStatus !== 'Agency');
   after(() => { const f = $('#computeForm'); if (!f) return;
     f.querySelectorAll('input[name=type]').forEach(r => r.onchange = () => { const v = f.querySelector('input[name=type]:checked').value;
@@ -8646,7 +8789,8 @@ on(/^team\/payroll$/, async () => {
       <p class="meta pc-note">Uses ${attOn() ? 'attendance, ' : ''}approved leave, holidays, each person’s rate and PayAdjustments.${attOn() ? '' : ' Attendance is off, so everyone is paid for every workday except unpaid leave.'} Recomputing a draft replaces it.</p></form></div>
   <div class="card"><div class="eyebrow">History</div><h2 class="h2">Runs</h2>${tbl([{ k: 'PeriodStart', l: 'Period', f: (v, r) => `<b>${period(v, r.PeriodEnd)}</b> ${r.Type !== 'Regular' ? pill(r.Type, 'info') : ''}` },
     { k: 'PayDate', l: 'Pay date', f: fd }, { k: 'Status', l: 'Status', f: v => pill(v) }, { k: 'Headcount', l: 'People', n: 1 }, { k: 'TotalGross', l: 'Gross', n: 1, f: money }, { k: 'TotalNet', l: 'Net', n: 1, f: v => `<b>${money(v)}</b>` }],
-    runs, { href: r => '#/team/run/' + r.RunID, none: nothing('No payroll runs yet', `${attOn() ? 'Upload attendance for the cutoff, then compute' : 'Compute'} your first draft above. Nothing reaches employees until an Admin finalizes it.`) })}</div>`;
+    runs, { href: r => '#/team/run/' + r.RunID, none: nothing('No payroll runs yet', `${attOn() ? 'Upload attendance for the cutoff, then compute' : 'Compute'} your first draft above. Nothing reaches employees until an Admin finalizes it.`) })}</div>
+  <div class="card">${cardHead('Deducted every cutoff', 'Loans and cash advances')}${lnAct.length ? `<p class="meta" style="margin:-4px 0 6px">${lnAct.length} running · ${money(lnLeft)} still to collect. Add or stop them on each person’s Payslips tab.</p>${loanList(lnAct, true)}` : nothing('None running', 'Add SSS and Pag-IBIG loans or cash advances on a person’s Payslips tab.')}</div>`;
 });
 FORM.compute = async (f, d) => {
   if (d.type === 'Test') { d.empIds = Object.keys(d).filter(k => k.startsWith('emp_')).map(k => k.slice(4)); if (!d.empIds.length) throw new Error('Tick at least one person for the test run.'); }
@@ -8854,10 +8998,29 @@ on(/^team\/run\/([^/]+)$/, async runId => {
       { subtitle: `${period(run.PeriodStart, run.PeriodEnd)}   ·   Pay date ${ldt(run.PayDate)}   ·   ${status}`, groups: G, totals: true, noTotal: ['Rate'], highlight: ['NetPay'], freezeCols: 2 });
   };
   ACT.printAll = () => printHTML(R.slips.map(s => payslipHTML({ run, slip: s, company: R.company, lh: R.lh, employee: {} })).join(''));
-  ACT.finalize = async () => { if (!await confirmBox('Finalize this run?', 'Employees will see these payslips. Only an Admin can reopen it.', 'Finalize')) return; const r = await api('finalizePayroll', { runId }); burst($('[data-act=finalize]')); toast(`Run finalized. Payslips released${r && r.emailed !== undefined ? ` · ${r.emailed} emailed${r.notEmailed ? `, ${r.notEmailed} without email` : ''}` : ''}.`); route(); };
+  ACT.finalize = async () => { const pend = R.slips.filter(s => s.Warnings.some(w => /^Pending leave/.test(w)));
+    if (!await confirmBox('Finalize this run?', (pend.length ? `${pend.length} ${pend.length === 1 ? 'person has' : 'people have'} leave still waiting for a decision in this cutoff (${pend.map(s => s.Name).join(', ')}). It’s paid as worked days. ` : '') + 'Employees will see these payslips. Only an Admin can reopen it.', pend.length ? 'Finalize anyway' : 'Finalize')) return; const r = await api('finalizePayroll', { runId }); burst($('[data-act=finalize]')); toast(`Run finalized. Payslips released${r && r.emailed !== undefined ? ` · ${r.emailed} emailed${r.notEmailed ? `, ${r.notEmailed} without email` : ''}` : ''}.`); route(); };
   ACT.reopen = async () => { if (!await confirmBox('Reopen this run?', 'Employees will stop seeing these payslips until it’s finalized again.', 'Reopen', true)) return; await api('reopenPayroll', { runId }); toast('Run reopened as draft.'); route(); };
   ACT.delRun = () => delThing('this draft payroll run', 'deleteRun', { runId }, () => { location.hash = '#/team/payroll'; });
   ACT.recompute = async () => { const r = await api('computePayroll', { type: run.Type, start: run.PeriodStart, end: run.PeriodEnd, payDate: run.PayDate, empIds: R.slips.map(s => s.EmpID) }); toast('Recomputed.'); route(); };
+  /* The payroll journal entry for accounting: salaries by department and the employer's share on the debit side; what's owed to
+     the agencies, the BIR, loans and the employees on the credit side. Debits equal credits. */
+  const journal = () => {
+    const r2 = v => Math.round(v * 100) / 100, sum = (k, L = R.slips) => r2(L.reduce((a, s) => a + (+s[k] || 0), 0)), memo = `${run.Type === 'Test' ? 'TEST · ' : ''}Payroll ${period(run.PeriodStart, run.PeriodEnd)} · ${run.RunID}`, out = [];
+    const D = (a, v) => { if (v) out.push({ Account: a, Debit: r2(v), Credit: '', Memo: memo }); }, Cr = (a, v) => { if (v) out.push({ Account: a, Debit: '', Credit: r2(v), Memo: memo }); };
+    const deps = [...new Set(R.slips.map(s => s.Department || 'No department'))].sort();
+    deps.forEach(dp => D(`Salaries and wages · ${dp}`, sum('GrossPay', R.slips.filter(s => (s.Department || 'No department') === dp))));
+    D('SSS contributions (employer share)', sum('SSS_ER') + sum('SSS_EC')); D('PhilHealth contributions (employer share)', sum('PhilHealth_ER')); D('Pag-IBIG contributions (employer share)', sum('PagIBIG_ER'));
+    Cr('SSS payable', sum('SSS_EE') + sum('SSS_ER') + sum('SSS_EC')); Cr('PhilHealth payable', sum('PhilHealth_EE') + sum('PhilHealth_ER')); Cr('Pag-IBIG payable', sum('PagIBIG_EE') + sum('PagIBIG_ER'));
+    Cr('Withholding tax payable', sum('WithholdingTax'));
+    const DED = {}; R.slips.forEach(s => (s.Lines || []).filter(l => l.kind === 'Deduction').forEach(l => { const k = /^SSS/.test(l.loanKind || '') ? 'SSS loans payable' : /^Pag-IBIG/.test(l.loanKind || '') ? 'Pag-IBIG loans payable'
+      : l.loanKind === 'Cash advance' ? 'Advances to employees' : l.loanKind ? 'Loans to employees' : 'Other deductions from pay'; DED[k] = (DED[k] || 0) + (+l.amount || 0); }));
+    Object.keys(DED).sort().forEach(k => Cr(k, DED[k]));
+    Cr('Salaries payable (net pay to release)', sum('NetPay'));
+    const td = r2(out.reduce((a, x) => a + (+x.Debit || 0), 0)), tc = r2(out.reduce((a, x) => a + (+x.Credit || 0), 0));
+    out.push({ Account: td === tc ? 'Total (balanced)' : 'Total (does not balance: check the register)', Debit: td, Credit: tc, Memo: '' });
+    return { title: 'Journal entry', columns: [{ k: 'Account', l: 'Account', t: 'text' }, { k: 'Debit', l: 'Debit', t: 'money' }, { k: 'Credit', l: 'Credit', t: 'money' }, { k: 'Memo', l: 'Memo', t: 'text' }], rows: out, opts: { plain: true } };
+  };
   // For accounting: one row per person, header in row 1, numbers as numbers, nothing else on the sheet, so their system can read it as is.
   const isTest = run.Type === 'Test', canRelease = run.Status === 'Final' || isTest;
   ACT.accountingFile = () => {
@@ -8869,8 +9032,8 @@ on(/^team\/run\/([^/]+)$/, async runId => {
     const cols = [T_('PayDate', 'Pay date'), T_('PeriodStart', 'Period start'), T_('PeriodEnd', 'Period end'), T_('RunID', 'Run ID'), T_('Status', 'Status'), T_('EmpID', 'Employee ID'), T_('Name', 'Employee'), T_('Department', 'Department'), T_('Position', 'Position'),
       M('GrossPay', 'Gross pay'), M('SSS_EE', 'SSS (employee)'), M('PhilHealth_EE', 'PhilHealth (employee)'), M('PagIBIG_EE', 'Pag-IBIG (employee)'), M('WithholdingTax', 'Withholding tax'), M('OtherDeductions', 'Other deductions'), M('NetPay', 'Net pay to release'),
       M('SSS_ER', 'SSS (employer)'), M('SSS_EC', 'SSS EC (employer)'), M('PhilHealth_ER', 'PhilHealth (employer)'), M('PagIBIG_ER', 'Pag-IBIG (employer)'), M('EmployerCost', 'Total employer cost')];
-    xlsx(`${isTest ? 'TEST-' : ''}payroll-release-${run.PayDate}.xlsx`, 'Payroll release', cols, rows, { plain: true, highlight: ['NetPay'] });
-    toast(`Accounting file downloaded: ${money(t.NetPay)} to release.`);
+    xlsx(`${isTest ? 'TEST-' : ''}payroll-release-${run.PayDate}.xlsx`, 'Payroll release', cols, rows, { plain: true, highlight: ['NetPay'], more: [journal()] });
+    toast(`Accounting file downloaded: ${money(t.NetPay)} to release, with the journal entry on the second sheet.`);
   };
   const admin = S.user.role === 'Admin';
   // One action bar: what you can change, what you can take away, and the one next step.
@@ -8885,7 +9048,7 @@ on(/^team\/run\/([^/]+)$/, async runId => {
   // Downloads and printing sit behind one button; each item says what it's for.
   const mi = (act, icon, label, sub) => `<button type="button" role="menuitem" class="rd-mi" data-act="${act}"><i aria-hidden="true">${I(IC[icon])}</i><span><b>${label}</b><small>${sub}</small></span></button>`;
   const files = `<div class="rd-dd"><button type="button" class="ra" data-act="rdMenu" aria-haspopup="menu" aria-expanded="false"><i aria-hidden="true"><span class="fx-drop">${I(IC.dl)}</span></i>Download<svg class="rd-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
-    <div class="rd-menu" role="menu">${canRelease && run.Status !== 'Final' ? mi('accountingFile', 'dl', 'Excel for accounting', 'One row per person, for their system') : ''}${mi('exportRun', 'grid', 'Detailed register', 'Every pay line, grouped, with totals')}${mi('printAll', 'print', 'Print all payslips', 'One Letter page each')}</div></div>`;
+    <div class="rd-menu" role="menu">${canRelease && run.Status !== 'Final' ? mi('accountingFile', 'dl', 'Excel for accounting', 'One row per person, plus the journal entry') : ''}${mi('exportRun', 'grid', 'Detailed register', 'Every pay line, grouped, with totals')}${mi('printAll', 'print', 'Print all payslips', 'One Letter page each')}</div></div>`;
   ACT.rdMenu = b => { const dd = b.closest('.rd-dd'), open = !dd.classList.contains('open'); dd.classList.toggle('open', open); b.setAttribute('aria-expanded', open);
     if (open) setTimeout(() => document.addEventListener('click', function off(e) { if (!dd.contains(e.target) || e.target.closest('.rd-mi')) { dd.classList.remove('open'); b.setAttribute('aria-expanded', 'false'); document.removeEventListener('click', off); } }), 0); };
   const next = draft && admin && !isTest ? ['finalize', 'Finalize', 'Releases the payslips to employees'] : run.Status === 'Final' ? ['accountingFile', 'Excel for accounting', `${money(t.NetPay)} to release`] : null;
@@ -9901,10 +10064,65 @@ ACT.caseEdit = async a => {
 /* =====================================================================
    GOVERNMENT & TAX
    ===================================================================== */
+/* ----- Loans and cash advances (HR Manager and Admin) ----- */
+const LOAN_KINDS = ['SSS salary loan', 'SSS calamity loan', 'Pag-IBIG multi-purpose loan', 'Pag-IBIG calamity loan', 'Cash advance', 'Company loan', 'Other'];
+const loanState = s => pill(s, s === 'Active' ? 'info' : s === 'Paid off' ? 'ok' : s === 'Stopped' ? 'bad' : '');
+const loanBar = l => { const pct = l.Principal ? Math.min(100, Math.round(l.Paid / l.Principal * 100)) : 0;
+  return `<div class="ln-bar"><span class="prog"><i style="width:${pct}%"></i></span><small>${money(l.Paid)} of ${money(l.Principal)} paid · <b>${money(l.Left)} left</b></small></div>`; };
+function loanActs(empId) {
+  ACT.addLoan = () => { const t = todayISO(), c = cutoff(), next = t > c.start ? (c.start.slice(8) === '01' ? c.start.slice(0, 8) + '16' : addDays(c.end, 1)) : c.start;
+    formModal(`<div class="eyebrow">Deducted every cutoff</div><h2 class="h2">Add a loan or cash advance</h2><p class="meta" style="margin:4px 0 16px">Payroll takes the amount off each cutoff until the total is paid, and shows what’s left on every payslip.</p>
+      <form id="mForm" class="form"><div class="grid g2" style="gap:16px;align-items:start">
+      <label class="field"><span>What</span><select name="kind" required>${LOAN_KINDS.map(k => `<option>${esc(k)}</option>`).join('')}</select></label>
+      <label class="field"><span>Note on the payslip</span><input name="description" maxlength="120" placeholder="Optional, e.g. October advance"></label>
+      <label class="field"><span>Total to deduct</span><input name="principal" type="number" min="1" step="0.01" inputmode="decimal" required placeholder="₱"></label>
+      <label class="field"><span>Each cutoff</span><input name="perCutoff" type="number" min="1" step="0.01" inputmode="decimal" required placeholder="₱"></label>
+      <label class="field"><span>Start with the cutoff on</span><input name="start" type="date" required value="${next}"></label>
+      <label class="field"><span>Notes</span><input name="notes" maxlength="300" placeholder="Optional, e.g. SSS loan number"></label></div>
+      <p class="meta ln-calc" data-ln-calc></p>${mFoot('Add it')}</form>`,
+      async (d, b) => { await api('saveLoan', Object.assign({ empId }, d)); closeModal(); burst(b); toast(`${d.kind} added.`); route(); });
+    const f = $('#mForm'), calc = () => { const tot = +f.principal.value, per = +f.perCutoff.value; $('[data-ln-calc]').textContent = tot > 0 && per > 0 ? `About ${Math.ceil(tot / per)} cutoffs, so roughly ${Math.ceil(tot / per / 2)} month${Math.ceil(tot / per / 2) === 1 ? '' : 's'}.` : ''; };
+    f.addEventListener('input', calc); };
+  ACT.loanStop = async a => { const stop = a.dataset.s === 'Stopped'; if (stop && !await confirmBox('Stop this deduction?', 'Payroll stops taking it from the next computed run. What’s been paid stays on record. You can resume it.', 'Stop', true)) return;
+    await api('saveLoan', { loanId: a.dataset.id, status: a.dataset.s }); toast(stop ? 'Deduction stopped.' : 'Deduction resumed.'); route(); };
+  ACT.loanDel = a => delThing('this loan', 'deleteLoan', { loanId: a.dataset.id });
+}
+function loanList(list, withName) {
+  return list.length ? `<ul class="ln-l">${list.map(l => `<li><div class="grow">${withName ? `<a class="ln-n" href="#/team/person/${esc(l.EmpID)}/pay">${esc(l.Name)}</a>` : ''}<b>${esc(l.Label)}</b>
+      <span class="meta">${money(l.PerCutoff)} each cutoff · from ${fd(l.StartDate)}${l.Notes ? ' · ' + esc(l.Notes) : ''}</span>${loanBar(l)}</div>
+      <div class="ln-a">${loanState(l.State)}${withName ? '' : l.State === 'Stopped' ? `<button type="button" class="ra" data-act="loanStop" data-s="Active" data-id="${esc(l.LoanID)}"><i aria-hidden="true"><span class="fx-spin">${I('<path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v5h-5"/>')}</span></i>Resume</button>`
+        : l.State !== 'Paid off' ? `<button type="button" class="ra danger" data-act="loanStop" data-s="Stopped" data-id="${esc(l.LoanID)}"><i aria-hidden="true"><span class="fx-tilt">${I('<rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/>')}</span></i>Stop</button>` : ''}
+        ${!withName && !l.Paid ? delBtn('loanDel', `data-id="${esc(l.LoanID)}"`) : ''}</div></li>`).join('')}</ul>` : '';
+}
+/* ----- Remittance log on Government & tax ----- */
+async function remitCard(month) {
+  const R = await api('remittances', { month }), mName = m => new Date(m + '-01T00:00:00').toLocaleDateString('en-PH', { month: 'long', year: 'numeric' });
+  ACT.remitPay = a => { const r = R.rows.find(x => x.Agency === a.dataset.ag), p = r.Paid || {};
+    formModal(`<div class="eyebrow">${esc(mName(R.month))}</div><h2 class="h2">${esc(r.Agency)} payment</h2><p class="meta" style="margin:4px 0 16px">Payroll deducted and owes <b>${money(r.Due)}</b> for this month${r.Agency === 'BIR 1601-C' ? ' in withholding tax' : ', employee and employer shares together'}.</p>
+      <form id="mForm" class="form"><div class="grid g2" style="gap:16px;align-items:start">
+      <label class="field"><span>Amount paid</span><input name="amount" type="number" min="0" step="0.01" inputmode="decimal" required value="${p.Amount !== undefined ? p.Amount : r.Due}"></label>
+      <label class="field"><span>Date paid</span><input name="paidOn" type="date" required value="${p.PaidOn || todayISO()}"></label>
+      <label class="field"><span>Reference number</span><input name="reference" maxlength="80" value="${esc(p.Reference || '')}" placeholder="PRN, SPA or eFPS reference"></label>
+      <label class="field"><span>Notes</span><input name="notes" maxlength="300" value="${esc(p.Notes || '')}" placeholder="Optional"></label></div>${mFoot('Save payment', r.Paid ? `<button type="button" class="link danger del" data-act="remitDel" data-ag="${esc(r.Agency)}"><i aria-hidden="true">${I('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>')}</i>Remove</button>` : '')}</form>`,
+      async (d, b) => { await api('saveRemit', Object.assign({ month: R.month, agency: r.Agency }, d)); closeModal(); burst(b); toast(`${r.Agency} payment recorded.`); route(); }); };
+  ACT.remitDel = async a => { if (!await confirmBox('Remove this payment record?', 'The payment itself isn’t affected, only the record here.', 'Remove', true)) return; await api('deleteRemit', { month: R.month, agency: a.dataset.ag }); closeModal(); toast('Removed.'); route(); };
+  ACT.remitMonth = i => { REMIT_M = i.value; route(); };
+  const row = r => { const p = r.Paid, off = p && Math.abs(r.Diff) >= 1;
+    return `<li class="rm-r${p ? ' done' : ''}"><span class="rl-ck" aria-hidden="true">${p ? I('<path d="M5 12.5l4.5 4.5L19 7.5"/>') : ''}</span><div class="grow"><b>${esc(r.Agency)}</b>
+      <span class="meta">${p ? `Paid ${money(p.Amount)} on ${fd(p.PaidOn)}${p.Reference ? ' · Ref ' + esc(p.Reference) : ''}` : `${money(r.Due)} to pay by ${fd(R.dueOn)}`}</span>
+      ${off ? `<span class="rm-off">${r.Diff > 0 ? money(r.Diff) + ' more than' : money(-r.Diff) + ' less than'} payroll deducted (${money(r.Due)})</span>` : ''}</div>
+      <button type="button" class="ra" data-act="remitPay" data-ag="${esc(r.Agency)}"><i aria-hidden="true"><span class="fx-tilt">${I(p ? '<path d="M4 20h4L19 9l-4-4L4 16z"/>' : '<path d="M12 5v14M5 12h14"/>')}</span></i>${p ? 'Edit' : 'Record payment'}</button></li>`; };
+  return `<div class="card lead rm-card"><div class="rm-head"><div><div class="eyebrow">Paid to the agencies</div><h2 class="h2">Remittance log</h2></div>
+      <label class="field rm-m"><span>Month</span><input type="month" value="${R.month}" onchange="ACT.remitMonth(this)"></label></div>
+    ${R.slips ? `<ul class="rm-l">${R.rows.map(row).join('')}</ul>` : nothing('No finalized payroll that month', 'Pick another month. Amounts due come from finalized payslips.')}
+    <div class="rm-hist" aria-label="Last six months">${R.history.slice().reverse().map(h => `<div><span>${new Date(h.Month + '-01T00:00:00').toLocaleDateString('en-PH', { month: 'short' })}</span><i class="${h.Done.every(Boolean) ? 'all' : h.Done.some(Boolean) ? 'some' : ''}" title="${R.agencies.filter((a, i) => h.Done[i]).join(', ') || 'Nothing recorded'}"></i></div>`).join('')}</div></div>`;
+}
+let REMIT_M = '';
 on(/^team\/govt$/, async () => {
   hero('Team', 'Government & tax', 'Built from finalized payroll only.');
   const t = todayISO(), [y, m] = t.split('-').map(Number), prev = m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`, ly = m <= 2 ? y - 1 : y;
-  return `<div class="grid g2"><form class="card lead" data-form="govMonth"><div class="eyebrow">Monthly</div><h2 class="h2">Remittances</h2>
+  const log = await remitCard(REMIT_M || undefined);
+  return `${log}<div class="grid g2"><form class="card" data-form="govMonth"><div class="eyebrow">Monthly</div><h2 class="h2">Remittance data sheets</h2>
     <p class="meta" style="margin:8px 0 16px">Per-employee contributions for the month, laid out like each agency’s form, for encoding into the SSS, PhilHealth and Pag-IBIG portals and your 1601-C.</p>
     ${fld('Month', `<input type="month" name="month" value="${prev}" required>`)}
     <div class="row" style="margin-top:16px"><button class="btn sm" name="type" value="sss">SSS (R3)</button><button class="btn sm" name="type" value="philhealth">PhilHealth (RF1)</button><button class="btn sm" name="type" value="pagibig">Pag-IBIG (MCRF)</button><button class="btn sec sm" name="type" value="withholding">Tax withheld</button></div></form>
