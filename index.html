@@ -1314,6 +1314,72 @@ html[data-theme=dark] .td-ppl summary{background:#1e2738;color:#c9d8f2}html[data
 .rm-btn:hover .rm-plane{animation:rmFly .7s var(--ease)}
 .rm-btn:active{transform:scale(.96)}
 .rm-btn:focus-visible{outline:3px solid var(--g300);outline-offset:3px}
+/* Cutoff sheet */
+.cs-top{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:4px}.cs-top .back-row{flex:none}
+.cs-per{display:flex;align-items:center;gap:6px;margin:0 auto;padding:6px;border-radius:999px;background:var(--surface);box-shadow:0 8px 24px -16px rgba(16,33,59,.5)}
+.cs-per b{font:800 17px var(--mont);color:var(--ink);padding:0 10px;white-space:nowrap}
+.cs-arw{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;color:var(--blue);background:var(--b50);transition:transform .2s var(--ease),background .2s var(--ease)}.cs-arw svg{width:20px;height:20px}
+.cs-arw:hover{background:var(--blue);color:#fff;transform:scale(1.06)}
+.cs-go{display:inline-flex;align-items:center;gap:14px;min-height:56px;padding:6px 8px 6px 26px;border:0;border-radius:999px;cursor:pointer;background:var(--blue);color:#fff;font:800 16px var(--mont);box-shadow:0 16px 34px -18px var(--blue);transition:transform .25s var(--ease),box-shadow .25s var(--ease),background .25s var(--ease)}
+.cs-go>i{display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:rgba(255,255,255,.16);transition:transform .3s var(--ease)}.cs-go svg{width:20px;height:20px}
+.cs-go:hover{transform:translateY(-2px);background:var(--b700);box-shadow:0 22px 40px -18px var(--blue)}.cs-go:hover>i{transform:translateX(4px)}.cs-go:active{transform:scale(.97)}.cs-go:disabled{opacity:.6;cursor:wait}
+.cs-card{padding:22px 0 0;overflow:hidden}
+.cs-tools{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:0 24px}
+.cs-q{display:flex;align-items:center;gap:10px;min-height:50px;padding:0 16px;border:1.5px solid var(--silver);border-radius:999px;background:var(--surface);flex:0 1 280px;transition:border-color .2s}.cs-q:focus-within{border-color:var(--blue)}
+.cs-q svg{width:18px;height:18px;color:var(--muted);flex:none}.cs-q input{border:0;outline:0;background:transparent;font-size:16px;width:100%;min-width:0;color:inherit}
+.cs-dsel{min-height:50px;border:1.5px solid var(--silver);border-radius:999px;padding:0 44px 0 18px;font:600 15px var(--mont);color:var(--ink);background:var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23264b9b' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 16px center;-webkit-appearance:none;appearance:none;cursor:pointer}
+.cs-how{flex:1 1 260px;margin:0;font-size:14px;line-height:1.45;color:var(--muted)}
+.cs-legend{display:flex;flex-wrap:wrap;gap:8px 18px;padding:14px 24px 16px;font-size:13.5px;color:var(--muted)}.cs-legend span{display:inline-flex;align-items:center;gap:7px}
+.cs-sw{display:inline-block;width:18px;height:18px;border-radius:5px;border:1px solid var(--silver)}
+.cs-sw.rest,.cs-c.rest{background:repeating-linear-gradient(135deg,transparent 0 6px,rgba(16,33,59,.045) 6px 7px)}
+.cs-sw.hol{background:#EAF6EE;border-color:var(--g300)}
+.cs-grid{overflow:auto;max-height:calc(100vh - 200px);border-top:1px solid var(--silver);overscroll-behavior:contain}
+.cs-tb{border-collapse:separate;border-spacing:0;min-width:100%;user-select:none;-webkit-user-select:none}
+.cs-tb th,.cs-tb td{border-bottom:1px solid #EEF0F3;border-right:1px solid #F1F2F5;padding:0}
+.cs-tb thead th{position:sticky;top:0;z-index:3;background:var(--surface);border-bottom:1.5px solid var(--silver)}
+.cs-nm{position:sticky;left:0;z-index:2;background:var(--surface);min-width:210px;max-width:250px;text-align:left;box-shadow:1px 0 0 var(--silver)}
+thead .cs-nm{z-index:4}.cs-corner{padding:0 18px!important;font:700 12px var(--mont);letter-spacing:.12em;text-transform:uppercase;color:var(--g700);vertical-align:middle}
+.cs-nm button{display:block;width:100%;min-height:54px;padding:8px 18px;border:0;background:transparent;text-align:left;cursor:pointer;transition:background .2s}
+.cs-nm button:hover{background:var(--b50)}.cs-nm b{display:block;font:700 15px/1.25 var(--mont);color:var(--ink)}.cs-nm small{display:block;font-size:12.5px;color:var(--muted);margin-top:2px}
+.cs-dep th{position:sticky;left:0;background:#F7F8FA;text-align:left;padding:0!important}.cs-dep span{position:sticky;left:0;display:inline-block;padding:9px 18px;font:700 12px var(--mont);letter-spacing:.14em;text-transform:uppercase;color:var(--g700)}
+.cs-h{min-width:62px}.cs-h button{display:flex;flex-direction:column;align-items:center;gap:1px;width:100%;min-height:64px;padding:8px 4px;border:0;background:transparent;cursor:pointer;transition:background .2s}
+.cs-h button:hover{background:var(--b50)}.cs-h b{font:800 18px/1 var(--mont);color:var(--ink)}.cs-h small{font:600 12px var(--mont);color:var(--muted)}
+.cs-h em{font:700 10px var(--mont);font-style:normal;letter-spacing:.06em;text-transform:uppercase;color:var(--g700);margin-top:2px}
+.cs-h.hol{background:#EAF6EE}.cs-h.rest small{color:#9aa3b1}.cs-h.now b{color:#fff;background:var(--blue);border-radius:999px;padding:4px 8px}
+.cs-c{height:54px;min-width:62px;text-align:center;vertical-align:middle;cursor:cell;position:relative;transition:background .15s,box-shadow .15s}
+.cs-c.hol{background:#F4FBF6}.cs-c:hover{background:#F2F6FD}
+.cs-c.on{background:#DCE7FB;box-shadow:inset 0 0 0 2px var(--blue)}.cs-c.on .cs-t{transform:scale(1.04)}
+.cs-c.lock{cursor:not-allowed;opacity:.55}
+.cs-t{display:inline-block;margin:2px;padding:4px 7px;border-radius:7px;font:800 12px/1 var(--mont);font-style:normal;white-space:nowrap;transition:transform .15s var(--ease)}
+.cs-t.a{background:#FDE8E7;color:#B3261E}.cs-t.l{background:#FFF1CC;color:#7A5200}.cs-t.u{background:#FFE6D5;color:#9A4300}.cs-t.o{background:#E3ECFA;color:var(--blue)}
+.cs-t.v{background:var(--g50);color:var(--g700)}.cs-t.v.unp{background:#FFF1CC;color:#7A5200}.cs-t.v.pend{background:transparent;box-shadow:inset 0 0 0 1.5px var(--g700);border:0}.cs-t.x{background:#EEF0F3;color:#4a5260}
+.cs-in{position:absolute;right:6px;top:6px;width:6px;height:6px;border-radius:50%;background:var(--green)}
+.cs-s{min-width:74px;text-align:center;font:800 15px var(--mont);color:var(--ink);background:#FAFBFC}thead .cs-s{font:700 11px/1.25 var(--mont);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:6px 8px!important}
+td.cs-s.a{color:#B3261E}td.cs-s.l{color:#7A5200}td.cs-s.o{color:var(--blue)}td.cs-s.v{color:var(--g700)}
+.cs-end{width:100%;border-right:0!important}
+.cs-dock{position:fixed;left:50%;bottom:22px;z-index:60;display:flex;align-items:center;gap:14px;max-width:min(1100px,calc(100vw - 32px));padding:10px 10px 10px 22px;border-radius:24px;background:var(--ink);color:#fff;box-shadow:0 28px 60px -20px rgba(16,33,59,.65);transform:translate(-50%,160%);opacity:0;pointer-events:none;transition:transform .45s cubic-bezier(.2,1.3,.4,1),opacity .25s}
+.cs-dock.up{transform:translate(-50%,0);opacity:1;pointer-events:auto}
+.cs-dt{flex:none;display:flex;flex-direction:column;min-width:96px}.cs-dt b{font:800 17px var(--mont)}.cs-dt span{font-size:12.5px;color:#b9c6dd;max-width:200px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cs-acts{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;flex:1 1 auto;min-width:0}
+@media (min-width:900px){.cs-dock{left:calc(50% + 132px);max-width:calc(100vw - 264px - 40px)}}.cs-acts::-webkit-scrollbar{display:none}
+.cs-mk{flex:none;display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:0 16px;border:0;border-radius:14px;cursor:pointer;background:rgba(255,255,255,.08);color:#fff;font:700 14.5px var(--mont);white-space:nowrap;transition:background .2s,transform .2s var(--ease)}
+.cs-mk i{width:10px;height:10px;border-radius:50%;background:currentColor}.cs-mk.a i{background:#FF8A80}.cs-mk.l i{background:#FFD166}.cs-mk.u i{background:#FFB07A}.cs-mk.o i{background:#8FB4F5}.cs-mk.v i{background:#7BD79A}
+.cs-mk:hover{background:rgba(255,255,255,.18);transform:translateY(-2px)}.cs-mk:active{transform:scale(.95)}
+.cs-mk[hidden]{display:none}.cs-mk.open{background:#fff;color:var(--ink)}.cs-mk.open:hover{background:#E3ECFA}.cs-mk.clr{color:#FFB4AE}
+.cs-x{flex:none;display:grid;place-items:center;width:44px;height:44px;border:0;border-radius:50%;cursor:pointer;background:rgba(255,255,255,.1);color:#fff;transition:background .2s,transform .3s var(--ease)}.cs-x svg{width:18px;height:18px}.cs-x:hover{background:rgba(255,255,255,.2);transform:rotate(90deg)}
+.cs-day{list-style:none;margin:0;padding:0;display:grid;gap:10px}.cs-day li{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 14px;border-radius:14px;background:var(--b50)}
+.cs-day .grow{flex:1 1 180px;font-size:15px}.cs-day small{display:block;font-size:13px;color:var(--muted);margin-top:2px}
+.pc-start{display:flex;align-items:center;gap:18px;padding:18px 20px;margin-bottom:22px;border-radius:20px;background:linear-gradient(120deg,var(--b50),#EAF6EE);color:inherit;text-decoration:none;transition:transform .25s var(--ease),box-shadow .25s var(--ease)}
+.pc-start:hover{transform:translateY(-2px);box-shadow:0 18px 36px -22px rgba(16,33,59,.55)}
+.pc-start .pc-n{flex:none}.pc-start b{display:block;font:800 18px/1.25 var(--mont);color:var(--ink)}.pc-start small{display:block;font-size:14px;color:var(--muted);margin-top:3px}
+.pc-start>i{margin-left:auto;flex:none;display:grid;place-items:center;width:48px;height:48px;border-radius:50%;background:var(--blue);color:#fff;transition:transform .3s var(--ease)}.pc-start>i svg{width:22px;height:22px}.pc-start:hover>i{transform:translateX(5px)}
+html[data-theme=dark] .cs-tb th,html[data-theme=dark] .cs-tb td{border-color:#2c2c2c}html[data-theme=dark] .cs-dep th{background:#1b1b1b}html[data-theme=dark] .cs-s{background:#202020}
+html[data-theme=dark] .cs-c:hover{background:#1f2a3d}html[data-theme=dark] .cs-c.on{background:#20335a}html[data-theme=dark] .cs-c.hol,html[data-theme=dark] .cs-h.hol{background:#18261d}
+html[data-theme=dark] .cs-nm b,html[data-theme=dark] .cs-h b,html[data-theme=dark] .cs-per b,html[data-theme=dark] .pc-start b,html[data-theme=dark] td.cs-s{color:#eee}html[data-theme=dark] .pc-start{background:linear-gradient(120deg,#1e2738,#18261d)}
+@media (max-width:760px){.cs-per{order:3;margin:0;width:100%;justify-content:space-between}.cs-go{order:2;margin-left:auto}.cs-nm{min-width:150px}.cs-nm button{padding:8px 12px}.cs-tools,.cs-legend{padding-left:16px;padding-right:16px}
+  .cs-dock{left:0;right:0;bottom:0;max-width:none;border-radius:20px 20px 0 0;transform:translateY(110%);padding:10px 12px calc(10px + env(safe-area-inset-bottom))}.cs-dock.up{transform:none}.cs-dt{min-width:70px}}
+@media (max-width:640px){.cs-go{width:100%;justify-content:space-between}.cs-top .back-row{width:100%}}
+@media (prefers-reduced-motion:reduce){.cs-dock,.cs-go,.cs-go>i,.pc-start,.pc-start>i,.cs-x{transition:none}}
 .coe-btn{display:inline-flex;align-items:center;gap:12px;min-height:52px;padding:6px 24px 6px 6px;border:1.5px solid var(--blue);border-radius:999px;cursor:pointer;background:var(--surface,#fff);color:var(--blue);font:700 16px/1.2 var(--mont);transition:transform .25s var(--ease),box-shadow .25s var(--ease),background .25s var(--ease),color .25s var(--ease)}
 .coe-btn>i{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--b50);flex:none;transition:background .25s var(--ease)}
 .coe-pg{display:grid;place-items:center}.coe-pg svg{width:19px;height:19px}
@@ -1570,7 +1636,7 @@ var SCHEMA = {
   LeaveAdjustments: ['EmpID', 'LeaveCode', 'Date', 'Days', 'Reason', 'EnteredBy'],
   Holidays: ['Date', 'Name', 'Type', 'Observed'],
   Attendance: ['EmpID', 'Date', 'TimeIn', 'TimeOut', 'LateMins', 'UndertimeMins', 'OTHours', 'Remarks', 'Source'],
-  PayAdjustments: ['EmpID', 'Kind', 'Taxable', 'Amount', 'Description', 'From', 'To', 'EnteredBy'],
+  PayAdjustments: ['EmpID', 'Kind', 'Taxable', 'Amount', 'Description', 'From', 'To', 'EnteredBy', 'Type', 'Hours'],
   Absences: ['AbsID', 'EmpID', 'Date', 'Kind', 'Minutes', 'Notes', 'EnteredBy', 'EnteredAt'],
   LeaveYearEnd: ['Year', 'EmpID', 'LeaveCode', 'Balance', 'CarryOver', 'PayOut', 'Forfeit', 'PayDate', 'Amount', 'DecidedBy', 'DecidedAt'],
   PayrollRuns: ['RunID', 'Type', 'PeriodStart', 'PeriodEnd', 'PayDate', 'Status', 'Headcount', 'TotalGross', 'TotalNet', 'CreatedBy', 'CreatedAt', 'FinalizedBy', 'FinalizedAt', 'Notes'],
@@ -1809,6 +1875,9 @@ var ACTIONS = {
   extraRates: A_(extraRates_, { role: 'Manager' }),
   logExtra: A_(logExtra_, { role: 'Manager', write: true }),
   deleteExtra: A_(deleteExtra_, { role: 'Manager', write: true }),
+  cutoffSheet: A_(cutoffSheet_, { role: 'Manager' }),
+  cutoffApply: A_(cutoffApply_, { role: 'Manager', write: true }),
+  cutoffClear: A_(cutoffClear_, { role: 'Manager', write: true }),
   payRules: A_(payRules_, { role: 'Manager' }),
   savePayRules: A_(savePayRules_, { role: 'Manager', write: true }),
   saveTaxTable: A_(saveTaxTable_, { role: 'Manager', write: true }),
@@ -2825,7 +2894,7 @@ function logExtra_(req, user) {
   var desc = timed ? L[type] + ', ' + hours + ' h on ' + ld_(date) : (note || L[type]);
   if (timed && note) desc += ' · ' + note;
   var row = { EmpID: e.EmpID, Kind: type === 'deduction' ? 'Deduction' : 'Earning', Taxable: type === 'deduction' ? 'N' : (type === 'earning' && req.taxable === 'N' ? 'N' : 'Y'),
-    Amount: amt, Description: desc, From: date, To: date, EnteredBy: user.empId };
+    Amount: amt, Description: desc, From: date, To: date, EnteredBy: user.empId, Type: type, Hours: timed ? hours : '' };
   append_('PayAdjustments', [row]);
   return row;
 }
@@ -2842,6 +2911,98 @@ function deleteExtra_(req, user) {
   rewrite_('PayAdjustments', function (x) { return x._row !== p._row; }, []);
   logDel_(user, p.EmpID, 'PayAdjustment ' + p.From + ' ' + p.Kind + ' ' + p.Amount + ' ' + (p.Description || ''));
   return true;
+}
+/* ---------- The cutoff sheet: everyone on payroll × every day of the cutoff, so HR can fix attendance, leave and
+   overtime in one place before computing. Every mark is saved to the person's own records, same as from their profile. ---------- */
+function cutoffPeople_(start, end) {
+  return people_().filter(function (e) { return !e._agency && e.HireDate && e.HireDate <= end && !(e.SeparationDate && e.SeparationDate < start); });
+}
+function cutoffRange_(req) {
+  var start = String(req.start || ''), end = String(req.end || '');
+  if (!isIso_(start) || !isIso_(end) || start > end) fail_('Pick the cutoff dates.');
+  if (dayList_(start, end).length > 16) fail_('A cutoff is at most 16 days.');
+  return { start: start, end: end };
+}
+function cutoffSheet_(req, user) {
+  var R = cutoffRange_(req), start = R.start, end = R.end, hol = allHolidays_(), wdDefault = workdays_({});
+  var days = dayList_(start, end).map(function (d) { var h = hol[d]; return { d: d, dow: dow_(d), hol: h && h.Observed ? { name: h.Name, type: h.Type } : null, rest: !wdDefault[dow_(d)], paid: !!paidPeriod_(d) }; });
+  var ppl = cutoffPeople_(start, end), M = {}, idx = {};
+  ppl.forEach(function (e) { M[e.EmpID] = {}; idx[e.EmpID] = 1; });
+  var put = function (id, d, x) { if (!idx[id] || d < start || d > end) return; (M[id][d] = M[id][d] || []).push(x); };
+  absRows_().forEach(function (a) { put(a.EmpID, a.Date, { t: a.Kind === 'Late' ? 'late' : a.Kind === 'Undertime' ? 'ut' : 'abs', id: a.AbsID, m: num_(a.Minutes, 0), note: a.Notes || '' }); });
+  var LT = {}; leaveTypes_().forEach(function (t) { LT[t.Code] = t; });
+  rows_('LeaveRequests').forEach(function (r) {
+    if (!idx[r.EmpID] || (r.Status !== 'Approved' && r.Status !== 'Pending')) return;
+    var e2 = r.EndDate || r.StartDate; if (r.StartDate > end || e2 < start) return;
+    var t = LT[r.LeaveCode] || {};
+    dayList_(maxS_(r.StartDate, start), minS_(e2, end)).forEach(function (d) {
+      put(r.EmpID, d, { t: 'lv', id: r.ReqID, code: r.LeaveCode, name: t.Name || r.LeaveCode, unpaid: t.Paid === false, half: yes_(r.HalfDay), part: r.HalfDayPart || '', pending: r.Status === 'Pending', from: r.StartDate, to: e2, reason: r.Reason || '' });
+    });
+  });
+  rows_('PayAdjustments').forEach(function (p) {
+    if (!isIso_(p.From)) return;
+    put(p.EmpID, p.From, { t: p.Type || (p.Kind === 'Deduction' ? 'deduction' : 'earning'), row: p._row, h: num_(p.Hours, 0), amt: num_(p.Amount, 0), desc: p.Description || '', ded: p.Kind === 'Deduction' });
+  });
+  if (useAtt_()) attRows_(start, end).forEach(function (a) { put(a.EmpID, a.Date, { t: 'att', tin: a.TimeIn || '', tout: a.TimeOut || '', ot: num_(a.OTHours, 0) }); });
+  var leaveOpts = {};
+  ppl.forEach(function (e) { leaveOpts[e.EmpID] = balances_(e, today_()).filter(function (b) { return !b.RequiresBalance || b.Eligible; }).map(function (b) { return b.Code; }); });
+  return { start: start, end: end, days: days, rates: { ot: SN_('OTMultiplier'), regular: SN_('RegularHolidayPremium'), special: SN_('SpecialHolidayPremium'), rest: SN_('RestDayPremium') },
+    leaveTypes: leaveTypes_().map(function (t) { return { Code: t.Code, Name: t.Name }; }), leaveOpts: leaveOpts,
+    people: ppl.map(function (e) { var sm = summary_(e, false) || {}; return { EmpID: e.EmpID, Name: name_(e), Department: sm.Department || '', Position: sm.Position || '', marks: M[e.EmpID] }; })
+      .sort(function (a, b) { return a.Department === b.Department ? (a.Name < b.Name ? -1 : 1) : a.Department < b.Department ? -1 : 1; }) };
+}
+/** Marks many days at once. Each day is checked the same way as logging it from the profile; days that can't take the mark are listed, not fatal. */
+function cutoffApply_(req, user) {
+  var cells = (req.cells || []).filter(function (c) { return c && c.empId && isIso_(c.date); }).slice(0, 2000), mark = String(req.mark || ''), done = 0, skipped = [];
+  if (!cells.length) fail_('Pick at least one day.');
+  var why = function (c, x) { var n = c.empId; try { n = name_(emp_(c.empId)); } catch (y) { } skipped.push({ name: n, date: c.date, why: String(x && x.message || x) }); };
+  if (mark === 'leave') {
+    // One request per person per run of days next to each other.
+    var by = {}; cells.forEach(function (c) { (by[c.empId] = by[c.empId] || []).push(c.date); });
+    Object.keys(by).forEach(function (id) {
+      var ds = by[id].filter(function (d, i, a) { return a.indexOf(d) === i; }).sort(), runs = [];
+      ds.forEach(function (d) { var last = runs[runs.length - 1]; if (last && addDays_(last.to, 1) === d) last.to = d; else runs.push({ from: d, to: d }); });
+      runs.forEach(function (r) {
+        try { var x = fileLeave_({ empId: id, code: req.code, start: r.from, end: r.to, halfDay: !!req.halfDay && r.from === r.to, halfDayPart: req.halfDayPart || 'AM', reason: String(req.reason || '').trim() || 'Logged from the payroll cutoff sheet' }, user); done += num_(x.Days, 0); }
+        catch (x) { why({ empId: id, date: r.from }, x); }
+      });
+    });
+    return { done: done, skipped: skipped, unit: 'leave days' };
+  }
+  cells.forEach(function (c) {
+    try {
+      if (mark === 'Absent' || mark === 'Late' || mark === 'Undertime') logAbsence_({ empId: c.empId, date: c.date, kind: mark, minutes: req.minutes, notes: req.notes }, user);
+      else if (mark === 'worked') {
+        // Holiday or rest-day work: the day decides the premium.
+        var h = allHolidays_()[c.date], off = !workdays_({})[dow_(c.date)];
+        var ty = h && h.Observed ? (h.Type === 'Regular' ? 'regular' : 'special') : off ? 'rest' : '';
+        if (!ty) fail_('That’s a regular workday. Use Overtime for extra hours.');
+        logExtra_({ empId: c.empId, date: c.date, type: ty, hours: req.hours, notes: req.notes }, user);
+      }
+      else if (['ot', 'regular', 'special', 'rest'].indexOf(mark) >= 0) logExtra_({ empId: c.empId, date: c.date, type: mark, hours: req.hours, notes: req.notes }, user);
+      else fail_('Pick what to mark.');
+      done++;
+    } catch (x) { why(c, x); }
+  });
+  return { done: done, skipped: skipped, unit: 'days' };
+}
+/** Clears the hub's own marks on the picked days: absences, lates, undertime and overtime or holiday work. Leave is cancelled
+    only when the whole request is inside what was picked. One-off earnings and deductions stay; remove those from the day itself. */
+function cutoffClear_(req, user) {
+  var cells = (req.cells || []).filter(function (c) { return c && c.empId && isIso_(c.date); }).slice(0, 2000), pick = {}, n = 0, kept = [];
+  if (!cells.length) fail_('Pick at least one day.');
+  cells.forEach(function (c) { pick[c.empId + '|' + c.date] = 1; });
+  var hit = function (id, d) { return pick[id + '|' + d] && !paidPeriod_(d); };
+  var absGone = absRows_().filter(function (a) { return hit(a.EmpID, a.Date); });
+  if (absGone.length) { var ids = {}; absGone.forEach(function (a) { ids[a.AbsID] = 1; }); rewrite_('Absences', function (x) { return !ids[x.AbsID]; }, []); n += absGone.length; }
+  var adjGone = rows_('PayAdjustments').filter(function (p) { return ['ot', 'regular', 'special', 'rest'].indexOf(p.Type) >= 0 && hit(p.EmpID, p.From); });
+  if (adjGone.length) { var rws = {}; adjGone.forEach(function (p) { rws[p._row] = 1; logDel_(user, p.EmpID, 'PayAdjustment ' + p.From + ' ' + p.Amount + ' ' + (p.Description || '')); }); rewrite_('PayAdjustments', function (x) { return !rws[x._row]; }, []); n += adjGone.length; }
+  rows_('LeaveRequests').filter(function (r) { return (r.Status === 'Approved' || r.Status === 'Pending') && dayList_(r.StartDate, r.EndDate || r.StartDate).some(function (d) { return pick[r.EmpID + '|' + d]; }); }).forEach(function (r) {
+    var all = dayList_(r.StartDate, r.EndDate || r.StartDate).every(function (d) { return pick[r.EmpID + '|' + d]; });
+    if (!all) { kept.push(name_(emp_(r.EmpID)) + '’s leave ' + ld_(r.StartDate) + '–' + ld_(r.EndDate || r.StartDate)); return; }
+    try { decideLeave_({ reqId: r.ReqID, decision: 'Cancelled' }, user); n++; } catch (x) { kept.push(name_(emp_(r.EmpID)) + ': ' + x.message); }
+  });
+  return { cleared: n, kept: kept };
 }
 function deleteAbsence_(req, user) {
   var a = absRows_().filter(function (x) { return x.AbsID === req.absId; })[0];
@@ -3642,7 +3803,9 @@ function computePayroll_(req, user) {
   var type = req.type === '13th Month' ? '13th Month' : req.type === 'Test' ? 'Test' : 'Regular';
   var only = null;
   if (type === 'Test') { only = {}; (req.empIds || []).forEach(function (x) { only[x] = 1; }); var n = Object.keys(only).length; if (!n) fail_('Pick at least one person for the test run.'); if (n > 10) fail_('A test run takes up to 10 people.'); }
-  var start = req.start, end = req.end, payDate = req.payDate || req.end;
+  var start = req.start, end = req.end, runId0 = (type === 'Regular' ? 'REG-' : type === 'Test' ? 'TEST-' : '13M-') + end;
+  // Recomputing keeps the run's pay date unless a new one is given.
+  var was = rows_('PayrollRuns').filter(function (r) { return r.RunID === runId0; })[0], payDate = req.payDate || (was && was.PayDate) || req.end;
   if (!isIso_(start) || !isIso_(end) || !isIso_(payDate)) fail_('Enter valid period and pay dates.');
   if (start > end) fail_('Period start is after period end.');
   if (type !== '13th Month' && dayList_(start, end).length > 16) fail_('A semi-monthly period can’t be longer than 16 days.');
@@ -6721,7 +6884,7 @@ function tabs(path) {
   const team = path.startsWith('team');
   S.mode = team ? 'team' : 'me';
   const base = path.split('/').slice(0, team ? 2 : 1).join('/');
-  const ALIAS_TAB = { 'team/person': 'team/people', 'team/run': 'team/payroll', 'team/slip': 'team/payroll', 'team/review': 'team/reviews', 'team/2316': 'team/govt', 'team/product': 'team/product', payslip: 'payslips', review: 'reviews', feedback: 'reviews' };
+  const ALIAS_TAB = { 'team/person': 'team/people', 'team/run': 'team/payroll', 'team/cutoff': 'team/payroll', 'team/slip': 'team/payroll', 'team/review': 'team/reviews', 'team/2316': 'team/govt', 'team/product': 'team/product', payslip: 'payslips', review: 'reviews', feedback: 'reviews' };
   const al = ALIAS_TAB[base] || base, sec = sectionOf(al), match = sec ? sec[0][0] : al;
   $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.k === match));
   moveInk();
@@ -8162,10 +8325,8 @@ on(/^team\/payroll$/, async () => {
     f.querySelectorAll('input[name=type]').forEach(r => r.onchange = () => { const v = f.querySelector('input[name=type]:checked').value;
       $('#testPick').hidden = v !== 'Test'; $('#computeBtn').textContent = v === 'Test' ? 'Compute test run' : 'Compute draft';
       if (v === '13th Month') { f.start.value = y + '-01-01'; f.end.value = y + '-12-31'; f.payDate.value = y + '-12-15'; } else { f.start.value = c.start; f.end.value = c.end; f.payDate.value = c.end; } }); });
-  const steps = attOn() ? [['Upload attendance', 'for the cutoff'], ['Settle leave', 'approve or reject what’s pending'], ['Add extras', 'OT and one-off items in PayAdjustments']]
-    : [['Settle leave', 'approve or reject what’s pending'], ['Add extras', 'OT, holiday work and one-off items'], ['Compute and review', 'an Admin finalizes for payslips']];
-  return `<div class="card lead pc"><div class="pc-head"><div><div class="eyebrow">New run</div><h2 class="h2">Compute payroll</h2></div>
-      <ol class="pc-steps" aria-label="Before you compute">${steps.map(([b, t], i) => `<li><span class="pc-n">${i + 1}</span><span><b>${b}</b><small>${t}</small></span></li>`).join('')}</ol></div>
+  return `<div class="card lead pc"><div class="pc-head"><div><div class="eyebrow">New run</div><h2 class="h2">Compute payroll</h2></div></div>
+      <a class="pc-start" href="#/team/cutoff/${c.start}/${c.end}"><span class="pc-n">1</span><span><b>Check attendance for ${period(c.start, c.end)}</b><small>Absences, lates, leave and overtime for everyone, on one sheet${attOn() ? ', with the fingerprint upload' : ''}. Then compute from there.</small></span><i aria-hidden="true">${I('<path d="M5 12h14M13 6l6 6-6 6"/>')}</i></a>
     <form class="pc-form" data-form="compute" id="computeForm">
       <div class="pc-seg" role="radiogroup" aria-label="Type">${[['Regular', 'Regular cutoff'], ['13th Month', '13th month'], ['Test', 'Test run']].map(([v, l], i) => `<label><input type="radio" name="type" value="${v}" ${i ? '' : 'checked'}><span>${l}</span></label>`).join('')}</div>
       <div id="testPick" class="tp" hidden><p class="meta" style="margin:0 0 10px">Pick the people to test. A test run can’t be finalized, never reaches employees, and you delete it when you’re done.</p>
@@ -8183,6 +8344,171 @@ FORM.compute = async (f, d) => {
   if (d.type === 'Test') { d.empIds = Object.keys(d).filter(k => k.startsWith('emp_')).map(k => k.slice(4)); if (!d.empIds.length) throw new Error('Tick at least one person for the test run.'); }
   Object.keys(d).filter(k => k.startsWith('emp_')).forEach(k => delete d[k]);
   const r = await api('computePayroll', d); toast(d.type === 'Test' ? `Test run computed for ${r.slips.length} ${r.slips.length === 1 ? 'person' : 'people'}.` : `Draft computed for ${r.slips.length} people.`); location.hash = '#/team/run/' + r.run.RunID; };
+/* ----- Cutoff sheet: everyone × every day of the cutoff. Pick days (click, drag, a day's header, a person's name), then mark them. ----- */
+const CS = { sel: new Set(), data: null, q: '', dept: '', sx: 0 };
+const csKey = (e, d) => e + '|' + d;
+const csShift = (s, dir) => { const [y, m, d] = s.split('-').map(Number); if (dir > 0) return d === 1 ? { start: `${y}-${String(m).padStart(2, '0')}-16`, end: isoD(new Date(y, m, 0)) } : { start: isoD(new Date(y, m, 1)), end: isoD(new Date(y, m, 15)) };
+  return d === 16 ? { start: `${y}-${String(m).padStart(2, '0')}-01`, end: `${y}-${String(m).padStart(2, '0')}-15` } : { start: isoD(new Date(y, m - 2, 16)), end: isoD(new Date(y, m - 1, 0)) }; };
+const isoD = dt => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+const CS_TAG = { abs: ['Absent', 'a'], late: ['Late', 'l'], ut: ['Undertime', 'u'], ot: ['OT', 'o'], regular: ['Holiday', 'o'], special: ['Special day', 'o'], rest: ['Rest day', 'o'], earning: ['₱', 'x'], deduction: ['−₱', 'x'] };
+function csTags(list = []) {
+  return list.filter(x => x.t !== 'att').map(x => {
+    if (x.t === 'lv') return `<i class="cs-t v${x.pending ? ' pend' : ''}${x.unpaid ? ' unp' : ''}" title="${esc(x.name)}${x.pending ? ' (pending)' : ''}">${esc(x.code)}${x.half ? '½' : ''}</i>`;
+    const [l, c] = CS_TAG[x.t] || ['•', 'x'];
+    const v = x.t === 'abs' ? 'A' : x.t === 'late' ? 'L ' + num(x.m) : x.t === 'ut' ? 'UT ' + num(x.m) : ['ot', 'regular', 'special', 'rest'].includes(x.t) ? (x.t === 'ot' ? 'OT ' : x.t === 'rest' ? 'RD ' : 'H ') + num(x.h) : x.ded ? '−₱' : '+₱';
+    return `<i class="cs-t ${c}" title="${esc(x.desc || l)}">${v}</i>`;
+  }).join('') + (list.some(x => x.t === 'att') ? '<i class="cs-in" title="Clocked in"></i>' : '');
+}
+function csSum(m) {
+  const s = { abs: 0, late: 0, ut: 0, ot: 0, lv: 0 };
+  Object.values(m).forEach(l => l.forEach(x => { if (x.t === 'abs') s.abs++; else if (x.t === 'late') s.late += x.m; else if (x.t === 'ut') s.ut += x.m; else if (['ot', 'regular', 'special', 'rest'].includes(x.t)) s.ot += x.h; else if (x.t === 'lv' && !x.pending) s.lv += x.half ? .5 : 1; }));
+  return s;
+}
+function csDraw() {
+  const D = CS.data, q = CS.q.toLowerCase(), rows = D.people.filter(p => (!CS.dept || p.Department === CS.dept) && (!q || p.Name.toLowerCase().includes(q)));
+  let dep = null;
+  const body = rows.map(p => {
+    const s = csSum(p.marks), head = p.Department !== dep ? (dep = p.Department, `<tr class="cs-dep"><th colspan="${D.days.length + 6}"><span>${esc(dep || 'No department')}</span></th></tr>`) : '';
+    return head + `<tr><th class="cs-nm" scope="row"><button type="button" data-cs-row="${esc(p.EmpID)}" title="Pick all of ${esc(p.Name)}’s days"><b>${esc(p.Name)}</b><small>${esc(p.Position || '')}</small></button></th>
+      ${D.days.map(d => { const k = csKey(p.EmpID, d.d), m = p.marks[d.d] || [];
+        return `<td class="cs-c${d.rest ? ' rest' : ''}${d.hol ? ' hol' : ''}${d.paid ? ' lock' : ''}${CS.sel.has(k) ? ' on' : ''}${m.length ? ' has' : ''}" data-e="${esc(p.EmpID)}" data-d="${d.d}">${csTags(m)}</td>`; }).join('')}
+      <td class="cs-s a">${s.abs || ''}</td><td class="cs-s l">${s.late + s.ut ? num(s.late + s.ut) : ''}</td><td class="cs-s o">${s.ot ? num(s.ot) : ''}</td><td class="cs-s v">${s.lv ? num(s.lv) : ''}</td><td class="cs-end"></td></tr>`;
+  }).join('');
+  const t = todayISO();
+  $('#csGrid').innerHTML = rows.length ? `<table class="cs-tb"><thead><tr><th class="cs-nm cs-corner">${rows.length} ${rows.length === 1 ? 'person' : 'people'}</th>
+    ${D.days.map(d => `<th class="cs-h${d.rest ? ' rest' : ''}${d.hol ? ' hol' : ''}${d.d === t ? ' now' : ''}" scope="col"><button type="button" data-cs-col="${d.d}" title="${d.hol ? esc(d.hol.name) + ' · ' : ''}Pick everyone on ${esc(ldt(d.d))}"><b>${+d.d.slice(8)}</b><small>${d.dow}</small>${d.hol ? `<em>${d.hol.type === 'Regular' ? 'Holiday' : 'Special'}</em>` : ''}</button></th>`).join('')}
+    <th class="cs-s">Absent</th><th class="cs-s">Late + UT min</th><th class="cs-s">OT h</th><th class="cs-s">Leave</th><th class="cs-end"></th></tr></thead><tbody>${body}</tbody></table>`
+    : nothing('No one matches', 'Clear the search or pick another department.');
+  const g = $('#csGrid'); g.scrollLeft = CS.sx;
+  csDock();
+}
+function csDock() {
+  const n = CS.sel.size, dock = $('#csDock'); if (!dock) return;
+  if (!n) { dock.classList.remove('up'); return; }
+  const who = new Set([...CS.sel].map(k => k.split('|')[0])).size, one = n === 1 ? [...CS.sel][0].split('|') : null;
+  const p1 = one && CS.data.people.find(p => p.EmpID === one[0]), has = one && p1 && (p1.marks[one[1]] || []).length;
+  $('#csDockTxt').innerHTML = `<b>${n} ${n === 1 ? 'day' : 'days'}</b><span>${one ? esc(p1 ? p1.Name : '') + ' · ' + esc(ldt(one[1])) : who + ' ' + (who === 1 ? 'person' : 'people')}</span>`;
+  $('#csOpen').hidden = !has;
+  dock.classList.add('up');
+}
+function csCells() { return [...CS.sel].map(k => { const [empId, date] = k.split('|'); return { empId, date }; }); }
+async function csRun(action, params, label) {
+  CS.sx = $('#csGrid') ? $('#csGrid').scrollLeft : 0;
+  const r = await api(action, Object.assign({ start: CS.data.start, end: CS.data.end, cells: csCells() }, params));
+  CS.sel.clear();
+  if (r.skipped && r.skipped.length) {
+    // Grouped by reason: "The date can’t be in the future: Grace Lim (Dec 4, 5), Andrea Villanueva (Dec 4)."
+    const by = {}; r.skipped.forEach(s => { const w = s.why.replace(/ on [A-Z][a-z]+ \d+, \d{4}/, ''); ((by[w] = by[w] || {})[s.name] = by[w][s.name] || []).push(s.date); });
+    const sd = d => new Date(d + 'T00:00:00').toLocaleDateString('en-PH', { month: 'short', day: 'numeric' });
+    headsUp(`${r.skipped.length} ${r.skipped.length === 1 ? 'day wasn’t' : 'days weren’t'} marked. ` + Object.entries(by).map(([w, ppl]) => `${w.replace(/\.$/, '')}: ${Object.entries(ppl).map(([n, ds]) => `${n} (${ds.sort().map(sd).join(', ')})`).join(', ')}.`).join(' '));
+  }
+  if (r.kept && r.kept.length) headsUp('Leave kept, because only part of it was picked: ' + r.kept.join(' · ') + '. Pick all its days, or open the day to change it.');
+  toast(label(r)); route();
+}
+const CS_MARKS = {
+  Absent: () => csRun('cutoffApply', { mark: 'Absent' }, r => `${r.done} ${r.done === 1 ? 'day' : 'days'} marked absent.`),
+  Late: () => csAsk('Late', 'Minutes late', 'minutes', 'e.g. 15', m => csRun('cutoffApply', { mark: 'Late', minutes: m }, r => `${r.done} late${r.done === 1 ? '' : 's'} marked.`)),
+  Undertime: () => csAsk('Undertime', 'Minutes short', 'minutes', 'e.g. 30', m => csRun('cutoffApply', { mark: 'Undertime', minutes: m }, r => `${r.done} undertime${r.done === 1 ? '' : 's'} marked.`)),
+  ot: () => csAsk('Overtime', 'Hours of overtime', 'hours', 'e.g. 2', h => csRun('cutoffApply', { mark: 'ot', hours: h }, r => `Overtime added to ${r.done} ${r.done === 1 ? 'day' : 'days'}.`), 'Paid at the overtime rate in Pay rules.'),
+  worked: () => csAsk('Holiday or rest-day work', 'Hours worked', 'hours', 'e.g. 8', h => csRun('cutoffApply', { mark: 'worked', hours: h }, r => `Holiday or rest-day work added to ${r.done} ${r.done === 1 ? 'day' : 'days'}.`), 'Each day gets its own premium: regular holiday, special day or rest day.'),
+  leave: () => {
+    const D = CS.data, ids = new Set(csCells().map(c => c.empId)), codes = D.leaveTypes.filter(t => [...ids].some(id => (D.leaveOpts[id] || []).includes(t.Code)));
+    formModal(`<div class="eyebrow">${CS.sel.size} ${CS.sel.size === 1 ? 'day' : 'days'} · approved as you save</div><h2 class="h2">Mark as leave</h2><p class="meta" style="margin:4px 0 16px">Days next to each other become one request. It uses their balance, the same as logging it on their profile.</p>
+      <form id="mForm" class="form"><label class="field"><span>Leave type</span><select name="code" required>${codes.map(t => `<option value="${esc(t.Code)}">${esc(t.Name)}</option>`).join('')}</select></label>
+      ${CS.sel.size === 1 ? `<label class="field"><span>How long</span><select name="half"><option value="">Whole day</option><option value="AM">Morning only</option><option value="PM">Afternoon only</option></select></label>` : ''}
+      <label class="field"><span>Reason</span><input name="reason" maxlength="300" placeholder="e.g. Called in sick"></label>${mFoot('Mark as leave')}</form>`,
+      async d => { closeModal(); await csRun('cutoffApply', { mark: 'leave', code: d.code, reason: d.reason, halfDay: !!d.half, halfDayPart: d.half || '' }, r => `${num(r.done)} leave ${r.done === 1 ? 'day' : 'days'} logged and approved.`); });
+  },
+  clear: async () => { if (!await confirmBox(`Clear ${CS.sel.size} ${CS.sel.size === 1 ? 'day' : 'days'}?`, 'Removes absences, lates, undertime and overtime on these days, and cancels leave that falls wholly inside them. One-off earnings and deductions stay.', 'Clear', true)) return;
+    csRun('cutoffClear', {}, r => r.cleared ? `${r.cleared} ${r.cleared === 1 ? 'mark' : 'marks'} cleared.` : 'Nothing to clear.'); },
+};
+function csAsk(title, label, name, ph, go, note = '') {
+  formModal(`<div class="eyebrow">${CS.sel.size} ${CS.sel.size === 1 ? 'day' : 'days'}</div><h2 class="h2">${esc(title)}</h2>${note ? `<p class="meta" style="margin:4px 0 16px">${esc(note)}</p>` : ''}
+    <form id="mForm" class="form"><label class="field"><span>${esc(label)}</span><input name="v" type="number" required min="${name === 'hours' ? '0.25' : '1'}" max="${name === 'hours' ? '24' : '599'}" step="${name === 'hours' ? '0.25' : '1'}" inputmode="decimal" placeholder="${esc(ph)}" autofocus></label>
+    <p class="meta" style="margin:-4px 0 4px">The same ${name} go on every picked day.</p>${mFoot('Mark ' + (CS.sel.size === 1 ? 'it' : 'them'))}</form>`,
+    async d => { closeModal(); await go(+d.v); });
+}
+/* One day, in full: everything on it, each removable, and leave to approve or cancel. */
+function csOpenDay() {
+  const [id, d] = [...CS.sel][0].split('|'), p = CS.data.people.find(x => x.EmpID === id), list = p.marks[d] || [], day = CS.data.days.find(x => x.d === d);
+  const row = x => {
+    if (x.t === 'att') return `<li><span class="cs-t x">In</span><span class="grow">Clocked ${esc(x.tin || '—')} to ${esc(x.tout || '—')}${x.ot ? ` · ${num(x.ot)} h OT` : ''}</span></li>`;
+    if (x.t === 'lv') return `<li><span class="cs-t v${x.pending ? ' pend' : ''}">${esc(x.code)}</span><span class="grow"><b>${esc(x.name)}${x.half ? ', half day' : ''}</b><small>${x.pending ? 'Pending · ' : ''}${period(x.from, x.to)}${x.reason ? ' · ' + esc(x.reason) : ''}</small></span>
+      ${x.pending ? `<button class="btn sm" type="button" data-cs-lv="Approved" data-id="${esc(x.id)}">Approve</button>` : ''}<button class="btn sec sm" type="button" data-cs-lv="Cancelled" data-id="${esc(x.id)}">Cancel leave</button></li>`;
+    const lbl = x.t === 'abs' ? 'Absent, whole day' : x.t === 'late' ? `Late, ${num(x.m)} min` : x.t === 'ut' ? `Undertime, ${num(x.m)} min` : `${x.desc} · ${x.ded ? '−' : '+'}${money(x.amt)}`;
+    const del = x.id ? `data-cs-abs="${esc(x.id)}"` : `data-cs-adj="${esc(x.row)}"`;
+    return `<li>${csTags([x])}<span class="grow">${esc(lbl)}${x.note ? `<small>${esc(x.note)}</small>` : ''}</span>${day.paid ? pill('Paid', 'ok') : delBtn('csDel', del, 'Remove')}</li>`;
+  };
+  modal(`<div class="eyebrow">${esc(p.Name)}</div><h2 class="h2">${esc(ldt(d))}</h2><p class="meta" style="margin:4px 0 16px">${day.hol ? esc(day.hol.name) + ' · ' : ''}${day.rest ? 'Rest day · ' : ''}Saved to ${esc(p.Name.split(' ')[0])}’s records.</p>
+    <ul class="cs-day">${list.map(row).join('')}</ul><div class="row" style="margin-top:20px"><span class="sp"></span><button class="btn sec" type="button" onclick="closeModal()">Done</button></div>`);
+  const box = $('#modal');
+  box.querySelectorAll('[data-cs-lv]').forEach(b => b.onclick = async () => { b.disabled = true; try { await api('decideLeave', { reqId: b.dataset.id, decision: b.dataset.csLv }); closeModal(); CS.sel.clear(); toast(b.dataset.csLv === 'Approved' ? 'Leave approved.' : 'Leave cancelled.'); route(); } catch (x) { b.disabled = false; toast(x.message); } });
+  ACT.csDel = async a => { a.disabled = true; try { if (a.dataset.csAbs) await api('deleteAbsence', { absId: a.dataset.csAbs }); else await api('deleteExtra', { empId: id, row: a.dataset.csAdj, date: d }); closeModal(); CS.sel.clear(); toast('Removed.'); route(); } catch (x) { a.disabled = false; toast(x.message); } };
+}
+on(/^team\/cutoff\/(\d{4}-\d{2}-\d{2})\/(\d{4}-\d{2}-\d{2})(?:\/([^/]+))?$/, async (start, end, runId) => {
+  const fresh = !CS.data || CS.data.start !== start || CS.data.end !== end;
+  CS.data = await api('cutoffSheet', { start, end }); if (fresh) { CS.sel.clear(); CS.sx = 0; }
+  hero('Payroll · Step 1 of 3', 'Attendance', period(start, end));
+  const prev = csShift(start, -1), next = csShift(start, 1), deps = [...new Set(CS.data.people.map(p => p.Department).filter(Boolean))].sort();
+  ACT.csMark = a => CS_MARKS[a.dataset.m]();
+  ACT.csNone = () => { CS.sel.clear(); csDraw(); };
+  ACT.csOpen = () => csOpenDay();
+  ACT.csCompute = async b => { b.disabled = true; try {
+    // Back to the run it came from (same type, people and pay date), or a new regular draft.
+    const test = runId && runId.startsWith('TEST-'), ids = test ? (await api('payrollRegister', { runId })).slips.map(s => s.EmpID) : null;
+    const r = await api('computePayroll', test ? { type: 'Test', start, end, empIds: ids } : { type: 'Regular', start, end });
+    toast(`${runId ? 'Recomputed' : 'Draft computed'} for ${r.slips.length} people.`); location.hash = '#/team/run/' + r.run.RunID; } catch (x) { b.disabled = false; toast(x.message); } };
+  after(csWire);
+  return `<div class="cs-top noprint">${backBtn(runId ? '#/team/run/' + runId : '#/team/payroll', runId ? 'the payroll run' : 'Payroll')}
+      <div class="cs-per"><a class="cs-arw" href="#/team/cutoff/${prev.start}/${prev.end}" aria-label="Previous cutoff">${I('<path d="M15 6l-6 6 6 6"/>')}</a><b>${period(start, end)}</b><a class="cs-arw" href="#/team/cutoff/${next.start}/${next.end}" aria-label="Next cutoff">${I('<path d="M9 6l6 6-6 6"/>')}</a></div>
+      <button class="cs-go" type="button" data-act="csCompute"><span>${runId ? 'Recompute payroll' : 'Next: compute payroll'}</span><i aria-hidden="true">${I('<path d="M5 12h14M13 6l6 6-6 6"/>')}</i></button></div>
+    <div class="card cs-card"><div class="cs-tools">
+      <label class="cs-q">${I('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>')}<input id="csQ" type="search" placeholder="Find a person" value="${esc(CS.q)}" aria-label="Find a person"></label>
+      <select id="csDep" class="cs-dsel" aria-label="Department"><option value="">All departments</option>${deps.map(d => `<option ${d === CS.dept ? 'selected' : ''}>${esc(d)}</option>`).join('')}</select>
+      <p class="cs-how">Click a day, drag across days, or click a date or a name to pick a whole column or row. Hold ⌘ to add to what’s picked.</p></div>
+      <div class="cs-legend" aria-label="Legend"><span><i class="cs-t a">A</i>Absent</span><span><i class="cs-t l">L 15</i>Late, minutes</span><span><i class="cs-t u">UT 30</i>Undertime, minutes</span><span><i class="cs-t o">OT 2</i>Overtime or holiday hours</span><span><i class="cs-t v">VL</i>Leave</span><span><i class="cs-t v pend">SL</i>Pending leave</span><span><i class="cs-sw rest"></i>Rest day</span><span><i class="cs-sw hol"></i>Holiday</span></div>
+      <div id="csGrid" class="cs-grid"></div></div>
+    <div id="csDock" class="cs-dock noprint" role="toolbar" aria-label="Mark the picked days"><div id="csDockTxt" class="cs-dt"></div>
+      <div class="cs-acts">${[['Absent', 'Absent', 'a'], ['Late', 'Late', 'l'], ['Undertime', 'Undertime', 'u'], ['leave', 'Leave', 'v'], ['ot', 'Overtime', 'o'], ['worked', 'Holiday or rest day', 'o']].map(([m, l, c]) => `<button type="button" class="cs-mk ${c}" data-act="csMark" data-m="${m}"><i></i>${l}</button>`).join('')}
+        <button type="button" class="cs-mk open" id="csOpen" data-act="csOpen" hidden>See the day</button><button type="button" class="cs-mk clr" data-act="csMark" data-m="clear">Clear</button></div>
+      <button type="button" class="cs-x" data-act="csNone" aria-label="Unpick all">${I('<path d="M6 6l12 12M18 6 6 18"/>')}</button></div>`;
+});
+function csWire() {
+  const g = $('#csGrid'); if (!g) return;
+  csDraw();
+  $('#csQ').oninput = e => { CS.q = e.target.value; csDraw(); };
+  $('#csDep').onchange = e => { CS.dept = e.target.value; csDraw(); };
+  g.onscroll = () => { CS.sx = g.scrollLeft; };
+  const cellAt = (x, y) => { const el = document.elementFromPoint(x, y); return el && el.closest && el.closest('td.cs-c'); };
+  const vis = () => [...g.querySelectorAll('td.cs-c')];
+  const rect = (a, b) => { const R = [...g.querySelectorAll('tbody tr')].filter(tr => tr.querySelector('td.cs-c')), ri = c => R.indexOf(c.parentElement), ci = c => [...c.parentElement.children].indexOf(c);
+    const [r1, r2] = [ri(a), ri(b)].sort((x, y) => x - y), [c1, c2] = [ci(a), ci(b)].sort((x, y) => x - y), out = [];
+    for (let r = r1; r <= r2; r++) for (let c = c1; c <= c2; c++) { const td = R[r].children[c]; if (td && td.matches('td.cs-c:not(.lock)')) out.push(csKey(td.dataset.e, td.dataset.d)); } return out; };
+  const paint = () => vis().forEach(td => td.classList.toggle('on', CS.sel.has(csKey(td.dataset.e, td.dataset.d))));
+  CS.paint = paint;
+  g.onpointerdown = e => {
+    const td = e.target.closest('td.cs-c'); if (!td || td.classList.contains('lock') || e.button) return;
+    const add = e.metaKey || e.ctrlKey, k = csKey(td.dataset.e, td.dataset.d);
+    if (e.pointerType === 'touch') { CS.sel.has(k) ? CS.sel.delete(k) : CS.sel.add(k); paint(); csDock(); return; }
+    e.preventDefault();
+    const base = add ? new Set(CS.sel) : new Set(), solo = !add && CS.sel.size === 1 && CS.sel.has(k);
+    CS.drag = { a: td, base, solo, moved: false, rect };
+    CS.sel = new Set([...base, k]); paint(); csDock();
+  };
+  g.onpointermove = e => { const dr = CS.drag; if (!dr) return; const td = cellAt(e.clientX, e.clientY); if (!td || td === dr.last) return; dr.last = td; dr.moved = true;
+    CS.sel = new Set([...dr.base, ...rect(dr.a, td)]); paint(); csDock(); };
+  g.ondblclick = e => { const td = e.target.closest('td.cs-c.has'); if (!td) return; CS.sel = new Set([csKey(td.dataset.e, td.dataset.d)]); paint(); csOpenDay(); };
+  g.onclick = e => {
+    const col = e.target.closest('[data-cs-col]'), row = e.target.closest('[data-cs-row]'); if (!col && !row) return;
+    const add = e.metaKey || e.ctrlKey, keys = vis().filter(td => !td.classList.contains('lock') && (col ? td.dataset.d === col.dataset.csCol : td.dataset.e === row.dataset.csRow)).map(td => csKey(td.dataset.e, td.dataset.d));
+    const all = keys.every(k => CS.sel.has(k));
+    if (!add) CS.sel.clear(); keys.forEach(k => all && add ? CS.sel.delete(k) : CS.sel.add(k)); paint(); csDock();
+  };
+}
+// Clicking a day that's already the only one picked opens it.
+window.addEventListener('pointerup', () => { const dr = CS.drag; CS.drag = null; if (!dr || !dr.solo || dr.moved || !$('#csGrid')) return; const p = CS.data.people.find(x => x.EmpID === dr.a.dataset.e); if (p && (p.marks[dr.a.dataset.d] || []).length) csOpenDay(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && CS.sel.size && $('#csGrid') && $('#modal').classList.contains('hidden')) { CS.sel.clear(); $$('#csGrid td.on').forEach(t => t.classList.remove('on')); csDock(); } });
+
 on(/^team\/run\/([^/]+)$/, async runId => {
   const R = await api('payrollRegister', { runId }), run = R.run, t = R.totals;
   hero('Payroll · ' + run.Status + (run.Type !== 'Regular' ? ' · ' + run.Type : ''), period(run.PeriodStart, run.PeriodEnd), 'Pay date ' + fd(run.PayDate).replace(/<[^>]+>/g, ''));
@@ -8230,7 +8556,7 @@ on(/^team\/run\/([^/]+)$/, async runId => {
   const admin = S.user.role === 'Admin';
   return `<div class="run-bar noprint">${backBtn(`#/team/payroll`, 'All runs')}<div class="run-acts">
     ${canRelease ? `<button class="btn sm" data-act="accountingFile">${I('<path d="M12 4v11M7 10l5 5 5-5"/><path d="M5 20h14"/>')}Excel for accounting</button>` : ''}<button class="link" data-act="exportRun">${I('<path d="M4 4h16v16H4zM4 10h16M10 4v16"/>')}Detailed register (HR)</button><button class="btn sec sm" data-act="printAll">Print all payslips</button>
-    ${run.Status === 'Draft' ? `<button class="btn danger sm" data-act="delRun">Delete ${isTest ? 'test run' : 'draft'}</button><button class="btn sec sm" data-act="recompute">Recompute</button>${admin && !isTest ? '<button class="btn sm" data-act="finalize">Finalize</button>' : ''}` : admin ? '<button class="btn danger sm" data-act="reopen">Reopen</button>' : ''}</div></div>
+    ${run.Status === 'Draft' ? `<button class="btn danger sm" data-act="delRun">Delete ${isTest ? 'test run' : 'draft'}</button>${run.Type !== '13th Month' ? `<a class="btn sec sm" href="#/team/cutoff/${run.PeriodStart}/${run.PeriodEnd}/${esc(runId)}">Fix attendance</a>` : ''}<button class="btn sec sm" data-act="recompute">Recompute</button>${admin && !isTest ? '<button class="btn sm" data-act="finalize">Finalize</button>' : ''}` : admin ? '<button class="btn danger sm" data-act="reopen">Reopen</button>' : ''}</div></div>
   <div class="grid g4">
     <div class="card lead stat"><div class="num m">${cnt(t.NetPay, 'money')}</div><div class="eyebrow">Net pay · ${R.slips.length} people</div></div>
     <div class="card stat"><div class="num m">${cnt(t.GrossPay, 'money')}</div><div class="eyebrow">Gross</div></div>

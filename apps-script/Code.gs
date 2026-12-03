@@ -38,7 +38,7 @@ var SCHEMA = {
   LeaveAdjustments: ['EmpID', 'LeaveCode', 'Date', 'Days', 'Reason', 'EnteredBy'],
   Holidays: ['Date', 'Name', 'Type', 'Observed'],
   Attendance: ['EmpID', 'Date', 'TimeIn', 'TimeOut', 'LateMins', 'UndertimeMins', 'OTHours', 'Remarks', 'Source'],
-  PayAdjustments: ['EmpID', 'Kind', 'Taxable', 'Amount', 'Description', 'From', 'To', 'EnteredBy'],
+  PayAdjustments: ['EmpID', 'Kind', 'Taxable', 'Amount', 'Description', 'From', 'To', 'EnteredBy', 'Type', 'Hours'],
   Absences: ['AbsID', 'EmpID', 'Date', 'Kind', 'Minutes', 'Notes', 'EnteredBy', 'EnteredAt'],
   LeaveYearEnd: ['Year', 'EmpID', 'LeaveCode', 'Balance', 'CarryOver', 'PayOut', 'Forfeit', 'PayDate', 'Amount', 'DecidedBy', 'DecidedAt'],
   PayrollRuns: ['RunID', 'Type', 'PeriodStart', 'PeriodEnd', 'PayDate', 'Status', 'Headcount', 'TotalGross', 'TotalNet', 'CreatedBy', 'CreatedAt', 'FinalizedBy', 'FinalizedAt', 'Notes'],
@@ -277,6 +277,9 @@ var ACTIONS = {
   extraRates: A_(extraRates_, { role: 'Manager' }),
   logExtra: A_(logExtra_, { role: 'Manager', write: true }),
   deleteExtra: A_(deleteExtra_, { role: 'Manager', write: true }),
+  cutoffSheet: A_(cutoffSheet_, { role: 'Manager' }),
+  cutoffApply: A_(cutoffApply_, { role: 'Manager', write: true }),
+  cutoffClear: A_(cutoffClear_, { role: 'Manager', write: true }),
   payRules: A_(payRules_, { role: 'Manager' }),
   savePayRules: A_(savePayRules_, { role: 'Manager', write: true }),
   saveTaxTable: A_(saveTaxTable_, { role: 'Manager', write: true }),
@@ -1293,7 +1296,7 @@ function logExtra_(req, user) {
   var desc = timed ? L[type] + ', ' + hours + ' h on ' + ld_(date) : (note || L[type]);
   if (timed && note) desc += ' · ' + note;
   var row = { EmpID: e.EmpID, Kind: type === 'deduction' ? 'Deduction' : 'Earning', Taxable: type === 'deduction' ? 'N' : (type === 'earning' && req.taxable === 'N' ? 'N' : 'Y'),
-    Amount: amt, Description: desc, From: date, To: date, EnteredBy: user.empId };
+    Amount: amt, Description: desc, From: date, To: date, EnteredBy: user.empId, Type: type, Hours: timed ? hours : '' };
   append_('PayAdjustments', [row]);
   return row;
 }
@@ -1310,6 +1313,98 @@ function deleteExtra_(req, user) {
   rewrite_('PayAdjustments', function (x) { return x._row !== p._row; }, []);
   logDel_(user, p.EmpID, 'PayAdjustment ' + p.From + ' ' + p.Kind + ' ' + p.Amount + ' ' + (p.Description || ''));
   return true;
+}
+/* ---------- The cutoff sheet: everyone on payroll × every day of the cutoff, so HR can fix attendance, leave and
+   overtime in one place before computing. Every mark is saved to the person's own records, same as from their profile. ---------- */
+function cutoffPeople_(start, end) {
+  return people_().filter(function (e) { return !e._agency && e.HireDate && e.HireDate <= end && !(e.SeparationDate && e.SeparationDate < start); });
+}
+function cutoffRange_(req) {
+  var start = String(req.start || ''), end = String(req.end || '');
+  if (!isIso_(start) || !isIso_(end) || start > end) fail_('Pick the cutoff dates.');
+  if (dayList_(start, end).length > 16) fail_('A cutoff is at most 16 days.');
+  return { start: start, end: end };
+}
+function cutoffSheet_(req, user) {
+  var R = cutoffRange_(req), start = R.start, end = R.end, hol = allHolidays_(), wdDefault = workdays_({});
+  var days = dayList_(start, end).map(function (d) { var h = hol[d]; return { d: d, dow: dow_(d), hol: h && h.Observed ? { name: h.Name, type: h.Type } : null, rest: !wdDefault[dow_(d)], paid: !!paidPeriod_(d) }; });
+  var ppl = cutoffPeople_(start, end), M = {}, idx = {};
+  ppl.forEach(function (e) { M[e.EmpID] = {}; idx[e.EmpID] = 1; });
+  var put = function (id, d, x) { if (!idx[id] || d < start || d > end) return; (M[id][d] = M[id][d] || []).push(x); };
+  absRows_().forEach(function (a) { put(a.EmpID, a.Date, { t: a.Kind === 'Late' ? 'late' : a.Kind === 'Undertime' ? 'ut' : 'abs', id: a.AbsID, m: num_(a.Minutes, 0), note: a.Notes || '' }); });
+  var LT = {}; leaveTypes_().forEach(function (t) { LT[t.Code] = t; });
+  rows_('LeaveRequests').forEach(function (r) {
+    if (!idx[r.EmpID] || (r.Status !== 'Approved' && r.Status !== 'Pending')) return;
+    var e2 = r.EndDate || r.StartDate; if (r.StartDate > end || e2 < start) return;
+    var t = LT[r.LeaveCode] || {};
+    dayList_(maxS_(r.StartDate, start), minS_(e2, end)).forEach(function (d) {
+      put(r.EmpID, d, { t: 'lv', id: r.ReqID, code: r.LeaveCode, name: t.Name || r.LeaveCode, unpaid: t.Paid === false, half: yes_(r.HalfDay), part: r.HalfDayPart || '', pending: r.Status === 'Pending', from: r.StartDate, to: e2, reason: r.Reason || '' });
+    });
+  });
+  rows_('PayAdjustments').forEach(function (p) {
+    if (!isIso_(p.From)) return;
+    put(p.EmpID, p.From, { t: p.Type || (p.Kind === 'Deduction' ? 'deduction' : 'earning'), row: p._row, h: num_(p.Hours, 0), amt: num_(p.Amount, 0), desc: p.Description || '', ded: p.Kind === 'Deduction' });
+  });
+  if (useAtt_()) attRows_(start, end).forEach(function (a) { put(a.EmpID, a.Date, { t: 'att', tin: a.TimeIn || '', tout: a.TimeOut || '', ot: num_(a.OTHours, 0) }); });
+  var leaveOpts = {};
+  ppl.forEach(function (e) { leaveOpts[e.EmpID] = balances_(e, today_()).filter(function (b) { return !b.RequiresBalance || b.Eligible; }).map(function (b) { return b.Code; }); });
+  return { start: start, end: end, days: days, rates: { ot: SN_('OTMultiplier'), regular: SN_('RegularHolidayPremium'), special: SN_('SpecialHolidayPremium'), rest: SN_('RestDayPremium') },
+    leaveTypes: leaveTypes_().map(function (t) { return { Code: t.Code, Name: t.Name }; }), leaveOpts: leaveOpts,
+    people: ppl.map(function (e) { var sm = summary_(e, false) || {}; return { EmpID: e.EmpID, Name: name_(e), Department: sm.Department || '', Position: sm.Position || '', marks: M[e.EmpID] }; })
+      .sort(function (a, b) { return a.Department === b.Department ? (a.Name < b.Name ? -1 : 1) : a.Department < b.Department ? -1 : 1; }) };
+}
+/** Marks many days at once. Each day is checked the same way as logging it from the profile; days that can't take the mark are listed, not fatal. */
+function cutoffApply_(req, user) {
+  var cells = (req.cells || []).filter(function (c) { return c && c.empId && isIso_(c.date); }).slice(0, 2000), mark = String(req.mark || ''), done = 0, skipped = [];
+  if (!cells.length) fail_('Pick at least one day.');
+  var why = function (c, x) { var n = c.empId; try { n = name_(emp_(c.empId)); } catch (y) { } skipped.push({ name: n, date: c.date, why: String(x && x.message || x) }); };
+  if (mark === 'leave') {
+    // One request per person per run of days next to each other.
+    var by = {}; cells.forEach(function (c) { (by[c.empId] = by[c.empId] || []).push(c.date); });
+    Object.keys(by).forEach(function (id) {
+      var ds = by[id].filter(function (d, i, a) { return a.indexOf(d) === i; }).sort(), runs = [];
+      ds.forEach(function (d) { var last = runs[runs.length - 1]; if (last && addDays_(last.to, 1) === d) last.to = d; else runs.push({ from: d, to: d }); });
+      runs.forEach(function (r) {
+        try { var x = fileLeave_({ empId: id, code: req.code, start: r.from, end: r.to, halfDay: !!req.halfDay && r.from === r.to, halfDayPart: req.halfDayPart || 'AM', reason: String(req.reason || '').trim() || 'Logged from the payroll cutoff sheet' }, user); done += num_(x.Days, 0); }
+        catch (x) { why({ empId: id, date: r.from }, x); }
+      });
+    });
+    return { done: done, skipped: skipped, unit: 'leave days' };
+  }
+  cells.forEach(function (c) {
+    try {
+      if (mark === 'Absent' || mark === 'Late' || mark === 'Undertime') logAbsence_({ empId: c.empId, date: c.date, kind: mark, minutes: req.minutes, notes: req.notes }, user);
+      else if (mark === 'worked') {
+        // Holiday or rest-day work: the day decides the premium.
+        var h = allHolidays_()[c.date], off = !workdays_({})[dow_(c.date)];
+        var ty = h && h.Observed ? (h.Type === 'Regular' ? 'regular' : 'special') : off ? 'rest' : '';
+        if (!ty) fail_('That’s a regular workday. Use Overtime for extra hours.');
+        logExtra_({ empId: c.empId, date: c.date, type: ty, hours: req.hours, notes: req.notes }, user);
+      }
+      else if (['ot', 'regular', 'special', 'rest'].indexOf(mark) >= 0) logExtra_({ empId: c.empId, date: c.date, type: mark, hours: req.hours, notes: req.notes }, user);
+      else fail_('Pick what to mark.');
+      done++;
+    } catch (x) { why(c, x); }
+  });
+  return { done: done, skipped: skipped, unit: 'days' };
+}
+/** Clears the hub's own marks on the picked days: absences, lates, undertime and overtime or holiday work. Leave is cancelled
+    only when the whole request is inside what was picked. One-off earnings and deductions stay; remove those from the day itself. */
+function cutoffClear_(req, user) {
+  var cells = (req.cells || []).filter(function (c) { return c && c.empId && isIso_(c.date); }).slice(0, 2000), pick = {}, n = 0, kept = [];
+  if (!cells.length) fail_('Pick at least one day.');
+  cells.forEach(function (c) { pick[c.empId + '|' + c.date] = 1; });
+  var hit = function (id, d) { return pick[id + '|' + d] && !paidPeriod_(d); };
+  var absGone = absRows_().filter(function (a) { return hit(a.EmpID, a.Date); });
+  if (absGone.length) { var ids = {}; absGone.forEach(function (a) { ids[a.AbsID] = 1; }); rewrite_('Absences', function (x) { return !ids[x.AbsID]; }, []); n += absGone.length; }
+  var adjGone = rows_('PayAdjustments').filter(function (p) { return ['ot', 'regular', 'special', 'rest'].indexOf(p.Type) >= 0 && hit(p.EmpID, p.From); });
+  if (adjGone.length) { var rws = {}; adjGone.forEach(function (p) { rws[p._row] = 1; logDel_(user, p.EmpID, 'PayAdjustment ' + p.From + ' ' + p.Amount + ' ' + (p.Description || '')); }); rewrite_('PayAdjustments', function (x) { return !rws[x._row]; }, []); n += adjGone.length; }
+  rows_('LeaveRequests').filter(function (r) { return (r.Status === 'Approved' || r.Status === 'Pending') && dayList_(r.StartDate, r.EndDate || r.StartDate).some(function (d) { return pick[r.EmpID + '|' + d]; }); }).forEach(function (r) {
+    var all = dayList_(r.StartDate, r.EndDate || r.StartDate).every(function (d) { return pick[r.EmpID + '|' + d]; });
+    if (!all) { kept.push(name_(emp_(r.EmpID)) + '’s leave ' + ld_(r.StartDate) + '–' + ld_(r.EndDate || r.StartDate)); return; }
+    try { decideLeave_({ reqId: r.ReqID, decision: 'Cancelled' }, user); n++; } catch (x) { kept.push(name_(emp_(r.EmpID)) + ': ' + x.message); }
+  });
+  return { cleared: n, kept: kept };
 }
 function deleteAbsence_(req, user) {
   var a = absRows_().filter(function (x) { return x.AbsID === req.absId; })[0];
@@ -2110,7 +2205,9 @@ function computePayroll_(req, user) {
   var type = req.type === '13th Month' ? '13th Month' : req.type === 'Test' ? 'Test' : 'Regular';
   var only = null;
   if (type === 'Test') { only = {}; (req.empIds || []).forEach(function (x) { only[x] = 1; }); var n = Object.keys(only).length; if (!n) fail_('Pick at least one person for the test run.'); if (n > 10) fail_('A test run takes up to 10 people.'); }
-  var start = req.start, end = req.end, payDate = req.payDate || req.end;
+  var start = req.start, end = req.end, runId0 = (type === 'Regular' ? 'REG-' : type === 'Test' ? 'TEST-' : '13M-') + end;
+  // Recomputing keeps the run's pay date unless a new one is given.
+  var was = rows_('PayrollRuns').filter(function (r) { return r.RunID === runId0; })[0], payDate = req.payDate || (was && was.PayDate) || req.end;
   if (!isIso_(start) || !isIso_(end) || !isIso_(payDate)) fail_('Enter valid period and pay dates.');
   if (start > end) fail_('Period start is after period end.');
   if (type !== '13th Month' && dayList_(start, end).length > 16) fail_('A semi-monthly period can’t be longer than 16 days.');
