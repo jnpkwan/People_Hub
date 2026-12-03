@@ -1282,7 +1282,29 @@ html[data-theme=dark] .cc-date{background:#1e2738;color:#a9c2ee}html[data-theme=
 html[data-theme=dark] .pick-g .chips button:hover{background:#273452;color:#fff}
 html[data-theme=dark] .cc-rel,html[data-theme=dark] .day em,html[data-theme=dark] .pick-h>span,html[data-theme=dark] .ceo-mo,html[data-theme=dark] tbody tr.click:hover td:first-child b{color:#9fdcb3}
 html[data-theme=dark] .co-n em{color:#a9c2ee}
-.td-who{font-style:normal;font-weight:700;color:var(--carbon)}html[data-theme=dark] .td-who{color:#fff}
+.rm-list{display:flex;flex-direction:column;gap:8px;margin-bottom:6px}
+.rm-it{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border:1.5px solid var(--silver);border-radius:14px;cursor:pointer;transition:border-color .2s var(--ease),background .2s var(--ease)}
+.rm-it input{position:absolute;opacity:0;width:0;height:0}
+.rm-ck{flex:none;width:22px;height:22px;border-radius:7px;border:2px solid var(--silver);display:flex;align-items:center;justify-content:center;color:#fff;transition:background .2s var(--ease),border-color .2s var(--ease),transform .2s var(--ease)}
+.rm-ck svg{width:14px;height:14px;opacity:0;transition:opacity .15s}
+.rm-it:has(input:checked){border-color:var(--g300);background:var(--g50)}
+.rm-it input:checked+.rm-ck{background:var(--g700);border-color:var(--g700);transform:scale(1.05)}.rm-it input:checked+.rm-ck svg{opacity:1}
+.rm-it b{display:block;font:700 15px/1.3 var(--mont);color:var(--carbon)}.rm-it small{display:block;font-size:13px;color:var(--muted);margin-top:2px}
+.rm-it.one{cursor:default}.rm-it.one .rm-ck{display:none}
+.rm-it input:focus-visible+.rm-ck{outline:3px solid var(--g300);outline-offset:2px}
+html[data-theme=dark] .rm-it b{color:#fff}html[data-theme=dark] .rm-it:has(input:checked){background:#1d2a22}
+.td-wrap{border-top:1px solid var(--silver)}.td-wrap:first-child{border-top:0}.td-wrap>.td-row{border-top:0}
+.td-ppl{padding:0 18px 10px 70px;margin-top:-4px}
+.td-ppl summary{list-style:none;display:inline-flex;align-items:center;gap:6px;cursor:pointer;font:700 13px var(--mont);color:var(--blue);padding:6px 12px;border-radius:999px;background:var(--b50);transition:background .2s var(--ease)}
+.td-ppl summary::-webkit-details-marker{display:none}.td-ppl summary::after,.td-ppl summary::before{content:none!important;display:none!important}
+.td-ppl summary:hover{background:var(--b100)}.td-ppl summary i{transition:transform .25s var(--ease);font-style:normal}
+.td-ppl[open] summary i{transform:rotate(90deg)}.td-ppl[open] summary span::after{content:''}
+.td-names{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;animation:tdIn .25s var(--ease)}
+.td-names a{font-size:13px;padding:5px 11px;border-radius:999px;border:1px solid var(--silver);color:var(--carbon);text-decoration:none;transition:border-color .2s,background .2s,transform .2s var(--ease)}
+.td-names a:hover{border-color:var(--g300);background:var(--g50);transform:translateY(-1px)}
+@keyframes tdIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+html[data-theme=dark] .td-ppl summary{background:#1e2738;color:#c9d8f2}html[data-theme=dark] .td-names a{color:#ededed;border-color:#3a3a3a}html[data-theme=dark] .td-names a:hover{background:#1d2a22}
+@media (max-width:640px){.td-ppl{padding:0 14px 10px 60px}}
 @media (prefers-reduced-motion:reduce){.btn,.link,.add,.back-btn,.btn::after,.btn svg,.link svg{transition:none!important;animation:none!important}.btn:hover,.link:hover{transform:none}}
 </style>
 </head>
@@ -1663,6 +1685,8 @@ var ACTIONS = {
   evalScore: A_(function (req) { return scoreEval_(criteria_(req.type), req.scores || {}); }),
   saveEval: A_(saveEval_, { write: true }),
   closeFollowUp: A_(closeFollowUp_, { role: 'Manager', write: true }),
+  reminderItems: A_(reminderItems_, { role: 'HR' }),
+  sendReminder: A_(sendReminder_, { role: 'HR', write: true }),
   reopenEval: A_(reopenEval_, { write: true }),
   releaseEval: A_(releaseEval_, { write: true }),
   requestPeers: A_(requestPeers_, { write: true }),
@@ -2368,7 +2392,8 @@ function profile_(req, user) {
   base.CanEditPhoto = self || hr;
   base.Editable = hr ? HR_FIELDS.concat(user.role === 'Admin' ? ['PortalRole'] : []) : (self ? SELF_FIELDS : []);
   if (hr) { base.MiddleName = e.MiddleName; base.SupervisorID = e.SupervisorID; }
-  return { employee: base, history: history, canSeePay: seePay, followUps: isMgr_(user) && !self ? followUps_(e.EmpID) : [] };
+  var lastRem = hr && !self ? rows_('ChangeLog').filter(function (c) { return c.EmpID === e.EmpID && c.Field === 'Reminder sent'; }).map(function (c) { return String(c.ChangedAt); }).sort().pop() || '' : '';
+  return { employee: base, history: history, canSeePay: seePay, followUps: isMgr_(user) && !self ? followUps_(e.EmpID) : [], lastReminder: lastRem };
 }
 
 function employees_(req, user) {
@@ -4530,6 +4555,56 @@ function mailHtml_(html, logoSrc, link, email) {
     '<tr><td colspan="2" style="padding:12px 0 0;' + A + 'font-size:12px;line-height:1.6;color:#A3A3A3">This email and any attachments are confidential and intended solely for the use of the named recipient(s). If you have received this message in error, please notify the sender immediately and permanently delete it from your system.</td></tr>' +
     '</table></div>';
 }
+/* ---------- Manual reminder: HR picks what to mention, nothing goes out on its own ---------- */
+function h_(x) { return String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+/** Everything this person still owes, each with the line that goes in the email and the page that fixes it. */
+function owed_(e) {
+  var t = today_(), out = [], link = String(S_('PortalURL') || '').replace(/#.*$/, '');
+  var f = file201Of_(e, t), miss = f.Items.filter(function (i) { return i.State !== 'On file'; });
+  if (miss.length) out.push({ key: '201', title: 'Submit your 201 requirements', detail: miss.map(function (i) { return i.Item + (i.State === 'Expired' ? ' (expired)' : ''); }).join(', '), how: 'Kindly send copies to HR.' + (miss.some(function (i) { return i.Kind === 'id'; }) ? ' You can also add your ID numbers yourself in People Hub under Profile.' : ''), href: link + '#/profile' });
+  rows_('LeaveRequests').filter(function (r) { return r.EmpID === e.EmpID && certNeeded_(r, t); }).forEach(function (r) {
+    out.push({ key: 'cert:' + r.ReqID, title: 'Upload your medical certificate', detail: 'Sick leave on ' + ld_(r.StartDate) + (r.EndDate && r.EndDate !== r.StartDate ? ' to ' + ld_(r.EndDate) : ''), page: 'Leave', href: link + '#/leave' });
+  });
+  rows_('Evaluations').filter(function (v) { return v.EmpID === e.EmpID && v.Status === 'Final' && v.Released !== 'N' && !v.AcknowledgedAt; }).forEach(function (v) {
+    out.push({ key: 'eval:' + v.EvalID, title: 'Acknowledge your evaluation', detail: v.Type + (v.ReleasedAt ? ', released ' + ld_(String(v.ReleasedAt).slice(0, 10)) : ''), page: 'My evaluations', href: link + '#/reviews' });
+  });
+  var cmap = courseMap_();
+  rows_('TrainingPlan').filter(function (x) { return x.EmpID === e.EmpID && trainingItem_(x, cmap, t).Overdue; }).forEach(function (x) {
+    out.push({ key: 'course:' + x.CourseID, title: 'Finish an overdue course', detail: ((cmap[x.CourseID] || {}).Title || x.CourseID) + ', due ' + ld_(x.DueDate), page: 'Training', href: link + '#/training' });
+  });
+  try {
+    if (!noLogin_(e)) surveys_({ mine: true }, userInfo_(e)).filter(function (v) { return !v.Answered; }).forEach(function (v) {
+      out.push({ key: 'survey:' + v.SurveyID, title: 'Answer the survey', detail: v.Title + (v.Closes ? ', closes ' + ld_(v.Closes) : ''), page: 'Home', href: link + '#/survey/' + v.SurveyID });
+    });
+  } catch (x) { }
+  return out;
+}
+function reminderItems_(req, user) {
+  var e = emp_(req.empId), why = mailBlock_(e), sup = e.SupervisorID ? people_().filter(function (p) { return p.EmpID === e.SupervisorID; })[0] : null;
+  return { name: name_(e), first: e.FirstName || name_(e).split(' ')[0], email: String(e.Email || '').trim(), blocked: why === 'error' ? '' : why, coordinator: sup ? name_(sup) : '', items: owed_(e).map(function (i) { return { key: i.key, title: i.title, detail: i.detail }; }) };
+}
+function sendReminder_(req, user) {
+  var e = emp_(req.empId), keys = req.keys || [], first = e.FirstName || name_(e).split(' ')[0];
+  var items = owed_(e).filter(function (i) { return keys.indexOf(i.key) >= 0; });
+  if (!items.length) fail_('Pick at least one thing to remind them about.');
+  var why = mailBlock_(e);
+  if (why === 'level') fail_('Merchandisers don’t get People Hub emails. Ask their coordinator to follow up.');
+  if (why === 'noemail') fail_('There’s no email address on ' + first + '’s profile.');
+  if (why === 'off') fail_('People Hub emails are turned off (EmailNotifications in Settings).');
+  if (why === 'quota') fail_('Today’s email limit is used up. Try again tomorrow.');
+  var subject = String(req.subject || '').trim() || (items.length === 1 ? items[0].title : items.length + ' things to finish in People Hub');
+  var note = String(req.note || '').trim(), btn = function (href, label) { return '<a href="' + h_(href) + '" style="display:inline-block;background:#1B4DA0;color:#fff;text-decoration:none;font-weight:bold;padding:11px 22px;border-radius:999px">' + label + '</a>'; };
+  var html = '<p>Good day, ' + h_(first) + '!</p>' + (note ? '<p>' + h_(note).replace(/\n/g, '<br>') + '</p>' : '') +
+    (items.length === 1
+      ? '<p>This is a friendly reminder to kindly ' + h_(items[0].title.charAt(0).toLowerCase() + items[0].title.slice(1)) + ': ' + h_(items[0].detail) + '. ' + h_(items[0].how || 'You can do it in People Hub under ' + items[0].page + '.') + '</p><p>' + btn(items[0].href, 'Do it now') + '</p>'
+      : '<p>This is a friendly reminder to kindly accomplish the following in People Hub:</p><ul style="padding-left:20px">' + items.map(function (i) { return '<li style="margin-bottom:6px"><b>' + h_(i.title) + '</b>: ' + h_(i.detail) + '</li>'; }).join('') + '</ul><p>' + btn(String(S_('PortalURL') || ''), 'Open People Hub') + '</p>') +
+    '<p>Thank you!</p>';
+  var r = sendNow_(String(e.Email).trim(), subject, html);
+  if (r !== 'sent') fail_('The email didn’t go out. Try again in a minute.');
+  append_('ChangeLog', [{ ChangedAt: now_(), EmpID: e.EmpID, Field: 'Reminder sent', OldValue: '', NewValue: items.map(function (i) { return i.title; }).join('; '), ChangedBy: user.empId }]);
+  return { sent: items.length, to: String(e.Email).trim() };
+}
+
 function sendNow_(to, subject, html) {
   try {
     var e = { Email: to };
@@ -4974,7 +5049,7 @@ function inbox_(req, user) {
     list = list || [];
     var who = [], ids = [];
     list.forEach(function (x) { var n = String(x).split(' · ')[0].split(' → ')[0]; if (who.indexOf(n) < 0) { who.push(n); ids.push(byName[n] || ''); } });
-    flags.push({ sev: sev, area: area, title: title, detail: detail || '', href: href || '', action: action || 'Open', list: list.slice(0, 8), more: Math.max(0, list.length - 8), who: who.slice(0, 3), whoMore: Math.max(0, who.length - 3), ids: who.length === 1 ? ids : [] });
+    flags.push({ sev: sev, area: area, title: title, detail: detail || '', href: href || '', action: action || 'Open', list: list.slice(0, 8), more: Math.max(0, list.length - 8), who: who.slice(0, 150), ids: ids.slice(0, 150) });
   };
   var C = function (date, kind, title, detail, href) { if (date >= t && date <= horizon) cal.push({ date: date, kind: kind, title: title, detail: detail || '', href: href || '' }); };
   var days = function (a, b) { return Math.round((D_(b) - D_(a)) / 864e5); };
@@ -5825,8 +5900,8 @@ async function api(action, params = {}) {
    change at once (the sheet's rows plus every change still on its way). Google runs the same check; if it says no,
    the change is taken back off the page and a notice says what wasn't saved. Payroll, passwords, photos, imports
    and year-end payouts wait for Google instead. */
-const WAIT_FOR_GOOGLE = new Set(['changePassword', 'resetPassword', 'computePayroll', 'finalizePayroll', 'reopenPayroll', 'importAttendance', 'saveYearEnd', 'uploadPhoto', 'removePhoto', 'uploadMedCert', 'uploadRecordFile', 'saveSurvey', 'submitSurvey']);
-const SAVE_WHAT = { uploadRecordFile: 'the file', fileRequest: 'your request', handleRequest: 'the request update', deleteRequest: 'the deletion', saveSurvey: 'the survey', deleteSurvey: 'the deletion', submitSurvey: 'your answers', fileLeave: 'your leave request', reopenLeave: 'the reopened request', deleteLeave: 'the deletion', deleteEval: 'the deletion', withdrawPeer: 'the withdrawn request', deleteEvalPeriod: 'the deletion', deleteTraining: 'the removal', cancelChecklist: 'the cancelled tasks', deleteTask: 'the deletion', deleteCase: 'the deletion', deleteCandidate: 'the deletion', deleteOpening: 'the deletion', deleteRun: 'the deletion', editLeave: 'the leave change', shortenLeave: 'the shortened leave', setMedCert: 'the certificate status', uploadMedCert: 'the medical certificate', logAbsence: 'the absence', deleteAbsence: 'the removed absence', cancelLeave: 'the leave cancellation', decideLeave: 'the leave decision', updateProfile: 'the profile change', addEmployee: 'the new employee',
+const WAIT_FOR_GOOGLE = new Set(['changePassword', 'resetPassword', 'computePayroll', 'finalizePayroll', 'reopenPayroll', 'importAttendance', 'saveYearEnd', 'uploadPhoto', 'removePhoto', 'uploadMedCert', 'uploadRecordFile', 'sendReminder', 'saveSurvey', 'submitSurvey']);
+const SAVE_WHAT = { sendReminder: 'the reminder', uploadRecordFile: 'the file', fileRequest: 'your request', handleRequest: 'the request update', deleteRequest: 'the deletion', saveSurvey: 'the survey', deleteSurvey: 'the deletion', submitSurvey: 'your answers', fileLeave: 'your leave request', reopenLeave: 'the reopened request', deleteLeave: 'the deletion', deleteEval: 'the deletion', withdrawPeer: 'the withdrawn request', deleteEvalPeriod: 'the deletion', deleteTraining: 'the removal', cancelChecklist: 'the cancelled tasks', deleteTask: 'the deletion', deleteCase: 'the deletion', deleteCandidate: 'the deletion', deleteOpening: 'the deletion', deleteRun: 'the deletion', editLeave: 'the leave change', shortenLeave: 'the shortened leave', setMedCert: 'the certificate status', uploadMedCert: 'the medical certificate', logAbsence: 'the absence', deleteAbsence: 'the removed absence', cancelLeave: 'the leave cancellation', decideLeave: 'the leave decision', updateProfile: 'the profile change', addEmployee: 'the new employee',
   addHistory: 'the role change', fixRole: 'the role correction', saveEval: 'the evaluation', releaseEval: 'releasing the evaluation', requestPeers: 'the feedback request', submitPeer: 'your feedback',
   acknowledgeEval: 'your acknowledgement', saveMerch: 'the merchandiser', saveStore: 'the store', saveRoster: 'the store assignment', endRoster: 'ending the store assignment', recordTraining: 'the training scores',
   deleteTrainingRec: 'removing the training score', saveModule: 'the module', addBrand: 'the brand', assignTraining: 'the training assignment', updateTraining: 'the training update', startChecklist: 'the checklist',
@@ -6900,7 +6975,7 @@ async function profileView(empId) {
       <div class="photo-edit" id="photoBox">${avatar(e.Name, e.Photo, 'xl')}${e.CanEditPhoto ? `<label class="cam" title="Change photo">${CAM}<input type="file" accept="image/*" data-photo="${esc(empId || '')}" aria-label="Upload a headshot"></label>` : ''}</div>
       <div class="pf-who"><div class="eyebrow">${esc(e.Position || 'Employee')}</div>${empId ? '' : `<h2 class="pf-name">${esc(e.Name)}</h2>`}
         <div class="pf-chips">${pill(e.EmploymentStatus)}${e.Level ? `<span class="chip">${esc(e.Level)}</span>` : ''}${e.Department && e.Department !== e.Level ? `<span class="chip">${esc(e.Department)}</span>` : ''}${e.Location ? `<span class="chip">${esc(e.Location)}</span>` : ''}${e.NoLogin ? '<span class="chip">Records only</span>' : ''}</div>
-        <div class="pf-links"><span class="meta">${esc(e.EmpID)}</span>${can('FirstName') ? '<button class="link" data-act="editGroup" data-g="Name">Edit name</button>' : ''}${e.CanEditPhoto && e.Photo ? `<button class="link" data-act="removePhoto" data-emp="${esc(empId || '')}">Remove photo</button>` : ''}</div></div>
+        <div class="pf-links"><span class="meta">${esc(e.EmpID)}</span>${isStaff() && PROFILE && PROFILE.empId && e.EmpID !== S.user.empId ? `<button class="link" data-act="remind">${I('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>')}Send a reminder</button>${p.lastReminder ? `<span class="meta">Last reminded ${ldt(p.lastReminder.slice(0, 10))}</span>` : ''}` : ''}${can('FirstName') ? '<button class="link" data-act="editGroup" data-g="Name">Edit name</button>' : ''}${e.CanEditPhoto && e.Photo ? `<button class="link" data-act="removePhoto" data-emp="${esc(empId || '')}">Remove photo</button>` : ''}</div></div>
     </div>
     <div class="pf-facts">
       ${fact('tenure', 'Tenure', esc(e.Tenure || ''), e.HireDate ? '' : 'No hire date', 'a')}
@@ -7005,6 +7080,28 @@ function followUpCard(x, e) {
     <p>${why}${esc(still)}</p></div>
     <div class="fu-acts">${main}<button class="btn sec" data-act="fuClose" data-eval="${esc(x.EvalID)}" data-case="${esc(x.CaseID || '')}" data-name="${esc(first)}">Close without recording</button></div></div>`;
 }
+/* Manual reminder email: HR ticks what to mention, edits the subject, adds a line. Nothing is sent automatically. */
+ACT.remind = async () => {
+  const { empId } = PROFILE, r = await api('reminderItems', { empId }), first = r.first;
+  const head = `<div class="eyebrow">Reminder</div><h2 class="h2">Remind ${esc(first)}</h2>`;
+  if (r.blocked === 'level') return modal(`${head}<p>Merchandisers don’t get People Hub emails.${r.coordinator ? ` Ask their coordinator, <b>${esc(r.coordinator)}</b>, to follow up.` : ' Ask their coordinator to follow up.'}</p><div class="row"><span class="sp"></span><button class="btn" onclick="closeModal()">Got it</button></div>`);
+  if (r.blocked === 'noemail') return modal(`${head}<p>There’s no email address on ${esc(first)}’s profile. Add one under Contact, then try again.</p><div class="row"><span class="sp"></span><button class="btn" onclick="closeModal()">Got it</button></div>`);
+  if (r.blocked === 'off') return modal(`${head}<p>People Hub emails are turned off. Set EmailNotifications to Y in the Settings tab to send reminders.</p><div class="row"><span class="sp"></span><button class="btn" onclick="closeModal()">Got it</button></div>`);
+  if (!r.items.length) return modal(`${head}<p>${esc(first)} has nothing outstanding right now: 201 file, medical certificates, evaluations, courses and surveys are all done.</p><div class="row"><span class="sp"></span><button class="btn" onclick="closeModal()">Got it</button></div>`);
+  const one = r.items.length === 1, subj = n => n === 1 ? (r.items.find(i => $(`#mForm [name="k_${CSS.escape(i.key)}"]`)?.checked) || r.items[0]).title : `${n} things to finish in People Hub`;
+  formModal(`${head}<p class="meta" style="margin:-4px 0 14px">To ${esc(r.email)}${one ? '' : ' · untick anything you don’t want to mention'}</p><form id="mForm" class="form">
+    <div class="rm-list">${r.items.map(i => `<label class="rm-it${one ? ' one' : ''}"><input type="checkbox" name="k_${esc(i.key)}" checked ${one ? 'hidden' : ''}><span class="rm-ck" aria-hidden="true">${I('<path d="M20 6 9 17l-5-5"/>')}</span><span><b>${esc(i.title)}</b><small>${esc(i.detail)}</small></span></label>`).join('')}</div>
+    ${fld('Subject', inp('subject', one ? r.items[0].title : `${r.items.length} things to finish in People Hub`, 'text', 'required id="rmSubj"'))}
+    <label class="field"><span>Add a note (optional)</span><textarea name="note" rows="2" placeholder="A line in your own words, like a deadline"></textarea></label>
+    ${mFoot('Send reminder')}</form>`, async (d, b) => {
+      const keys = r.items.filter(i => d['k_' + i.key]).map(i => i.key);
+      if (!keys.length) throw new Error('Tick at least one thing to mention.');
+      const x = await api('sendReminder', { empId, keys, subject: d.subject, note: d.note });
+      closeModal(); burst(b); toast(`Reminder sent to ${first}.`); route();
+    });
+  let touched = false; $('#rmSubj').oninput = () => { touched = true; };
+  $$('#mForm .rm-it input').forEach(c => c.onchange = () => { if (!touched) $('#rmSubj').value = subj($$('#mForm .rm-it input:checked').length || 1); });
+};
 ACT.fuRegular = () => {
   const { p, empId } = PROFILE, first = p.employee.Name.split(' ')[0];
   formModal(`<div class="eyebrow">${esc(p.employee.Name)}</div><h2 class="h2">Record regularization</h2><form id="mForm" class="form">
@@ -7123,12 +7220,15 @@ function todoHTML(d, o, mine = '') {
   const split = f => { const m = f.title.match(/^(\d+)\s+(.*)$/); return m ? [m[1], m[2]] : ['', f.title]; };
   // Who it's about: one person opens straight to them (on the right tab); several are named in the line.
   const TAB = { Leave: 'leave', Records: 'records', Cases: 'cases', Training: 'training' };
-  const who = f => (f.who || []).length ? f.who.join(', ') + (f.whoMore ? ` +${f.whoMore} more` : '') : '';
-  const line = f => { const [n, w] = split(f), a = ar(f.area), ids = f.ids || [], one = ids.length === 1 && ids[0];
-    const tab = /onboarding|offboarding/i.test(f.title) ? 'checklist' : /evaluation/i.test(f.title) ? 'reviews' : TAB[f.area] || '';
-    const href = one && !/^#\/team\/person\//.test(f.href || '') ? `#/team/person/${ids[0]}${tab ? '/' + tab : ''}` : f.href || '#/home';
-    const names = who(f);
-    return `<a class="td-row ar-${a}" href="${esc(href)}" title="${esc(f.detail || '')}"><span class="td-n">${n || '•'}</span><span class="td-t"><b>${esc(w.charAt(0).toUpperCase() + w.slice(1))}</b><small>${names ? `<em class="td-who">${esc(names)}</em>${f.detail ? ' · ' : ''}` : esc(f.area) + (f.detail ? ' · ' : '')}${f.detail ? esc(f.detail) : ''}</small></span><span class="td-go">${esc(f.action)}<i aria-hidden="true">›</i></span></a>`; };
+  // Who it's about: one person opens straight to them (on the right tab); several can be expanded into a list of names.
+  const tabOf = f => /onboarding|offboarding/i.test(f.title) ? 'checklist' : /evaluation/i.test(f.title) ? 'reviews' : TAB[f.area] || '';
+  const line = f => { const [n, w] = split(f), a = ar(f.area), who = f.who || [], ids = f.ids || [], tab = tabOf(f);
+    const pref = id => `#/team/person/${id}${tab ? '/' + tab : ''}`;
+    const one = who.length === 1 && ids[0], href = one && !/^#\/team\/person\//.test(f.href || '') ? pref(ids[0]) : f.href || '#/home';
+    const few = who.length > 0 && who.length <= 3, small = few ? esc(who.join(', ')) + (f.detail ? ' · ' + esc(f.detail) : '') : esc(f.area) + (f.detail ? ' · ' + esc(f.detail) : '');
+    const row = `<a class="td-row ar-${a}" href="${esc(href)}" title="${esc(f.detail || '')}"><span class="td-n">${n || '•'}</span><span class="td-t"><b>${esc(w.charAt(0).toUpperCase() + w.slice(1))}</b><small>${small}</small></span><span class="td-go">${esc(f.action)}<i aria-hidden="true">›</i></span></a>`;
+    if (who.length <= 3) return row;
+    return `<div class="td-wrap ar-${a}">${row}<details class="td-ppl"><summary><span>Show all ${who.length}</span><i aria-hidden="true">›</i></summary><div class="td-names">${who.map((nm, i) => ids[i] ? `<a href="${esc(pref(ids[i]))}">${esc(nm)}</a>` : `<a href="${esc(f.href || '#/home')}">${esc(nm)}</a>`).join('')}</div></details></div>`; };
   const group = (key, label, list, open) => list.length ? `<details class="td-g" ${open ? 'open' : ''}><summary><span class="dx-dot ${key}"></span><b>${label}</b><small>${list.length}</small></summary><div class="td-list">${list.map(line).join('')}</div></details>` : '';
   const hi = d.flags.filter(f => f.sev === 'high'), med = d.flags.filter(f => f.sev === 'med'), low = d.flags.filter(f => f.sev === 'low');
   const tile = (a, href, num, label) => `<a class="td-p ar-${a}" href="${href}"><b>${num}</b><span>${label}</span></a>`;

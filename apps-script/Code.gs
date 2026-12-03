@@ -273,6 +273,8 @@ var ACTIONS = {
   evalScore: A_(function (req) { return scoreEval_(criteria_(req.type), req.scores || {}); }),
   saveEval: A_(saveEval_, { write: true }),
   closeFollowUp: A_(closeFollowUp_, { role: 'Manager', write: true }),
+  reminderItems: A_(reminderItems_, { role: 'HR' }),
+  sendReminder: A_(sendReminder_, { role: 'HR', write: true }),
   reopenEval: A_(reopenEval_, { write: true }),
   releaseEval: A_(releaseEval_, { write: true }),
   requestPeers: A_(requestPeers_, { write: true }),
@@ -978,7 +980,8 @@ function profile_(req, user) {
   base.CanEditPhoto = self || hr;
   base.Editable = hr ? HR_FIELDS.concat(user.role === 'Admin' ? ['PortalRole'] : []) : (self ? SELF_FIELDS : []);
   if (hr) { base.MiddleName = e.MiddleName; base.SupervisorID = e.SupervisorID; }
-  return { employee: base, history: history, canSeePay: seePay, followUps: isMgr_(user) && !self ? followUps_(e.EmpID) : [] };
+  var lastRem = hr && !self ? rows_('ChangeLog').filter(function (c) { return c.EmpID === e.EmpID && c.Field === 'Reminder sent'; }).map(function (c) { return String(c.ChangedAt); }).sort().pop() || '' : '';
+  return { employee: base, history: history, canSeePay: seePay, followUps: isMgr_(user) && !self ? followUps_(e.EmpID) : [], lastReminder: lastRem };
 }
 
 function employees_(req, user) {
@@ -3140,6 +3143,56 @@ function mailHtml_(html, logoSrc, link, email) {
     '<tr><td colspan="2" style="padding:12px 0 0;' + A + 'font-size:12px;line-height:1.6;color:#A3A3A3">This email and any attachments are confidential and intended solely for the use of the named recipient(s). If you have received this message in error, please notify the sender immediately and permanently delete it from your system.</td></tr>' +
     '</table></div>';
 }
+/* ---------- Manual reminder: HR picks what to mention, nothing goes out on its own ---------- */
+function h_(x) { return String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+/** Everything this person still owes, each with the line that goes in the email and the page that fixes it. */
+function owed_(e) {
+  var t = today_(), out = [], link = String(S_('PortalURL') || '').replace(/#.*$/, '');
+  var f = file201Of_(e, t), miss = f.Items.filter(function (i) { return i.State !== 'On file'; });
+  if (miss.length) out.push({ key: '201', title: 'Submit your 201 requirements', detail: miss.map(function (i) { return i.Item + (i.State === 'Expired' ? ' (expired)' : ''); }).join(', '), how: 'Kindly send copies to HR.' + (miss.some(function (i) { return i.Kind === 'id'; }) ? ' You can also add your ID numbers yourself in People Hub under Profile.' : ''), href: link + '#/profile' });
+  rows_('LeaveRequests').filter(function (r) { return r.EmpID === e.EmpID && certNeeded_(r, t); }).forEach(function (r) {
+    out.push({ key: 'cert:' + r.ReqID, title: 'Upload your medical certificate', detail: 'Sick leave on ' + ld_(r.StartDate) + (r.EndDate && r.EndDate !== r.StartDate ? ' to ' + ld_(r.EndDate) : ''), page: 'Leave', href: link + '#/leave' });
+  });
+  rows_('Evaluations').filter(function (v) { return v.EmpID === e.EmpID && v.Status === 'Final' && v.Released !== 'N' && !v.AcknowledgedAt; }).forEach(function (v) {
+    out.push({ key: 'eval:' + v.EvalID, title: 'Acknowledge your evaluation', detail: v.Type + (v.ReleasedAt ? ', released ' + ld_(String(v.ReleasedAt).slice(0, 10)) : ''), page: 'My evaluations', href: link + '#/reviews' });
+  });
+  var cmap = courseMap_();
+  rows_('TrainingPlan').filter(function (x) { return x.EmpID === e.EmpID && trainingItem_(x, cmap, t).Overdue; }).forEach(function (x) {
+    out.push({ key: 'course:' + x.CourseID, title: 'Finish an overdue course', detail: ((cmap[x.CourseID] || {}).Title || x.CourseID) + ', due ' + ld_(x.DueDate), page: 'Training', href: link + '#/training' });
+  });
+  try {
+    if (!noLogin_(e)) surveys_({ mine: true }, userInfo_(e)).filter(function (v) { return !v.Answered; }).forEach(function (v) {
+      out.push({ key: 'survey:' + v.SurveyID, title: 'Answer the survey', detail: v.Title + (v.Closes ? ', closes ' + ld_(v.Closes) : ''), page: 'Home', href: link + '#/survey/' + v.SurveyID });
+    });
+  } catch (x) { }
+  return out;
+}
+function reminderItems_(req, user) {
+  var e = emp_(req.empId), why = mailBlock_(e), sup = e.SupervisorID ? people_().filter(function (p) { return p.EmpID === e.SupervisorID; })[0] : null;
+  return { name: name_(e), first: e.FirstName || name_(e).split(' ')[0], email: String(e.Email || '').trim(), blocked: why === 'error' ? '' : why, coordinator: sup ? name_(sup) : '', items: owed_(e).map(function (i) { return { key: i.key, title: i.title, detail: i.detail }; }) };
+}
+function sendReminder_(req, user) {
+  var e = emp_(req.empId), keys = req.keys || [], first = e.FirstName || name_(e).split(' ')[0];
+  var items = owed_(e).filter(function (i) { return keys.indexOf(i.key) >= 0; });
+  if (!items.length) fail_('Pick at least one thing to remind them about.');
+  var why = mailBlock_(e);
+  if (why === 'level') fail_('Merchandisers don’t get People Hub emails. Ask their coordinator to follow up.');
+  if (why === 'noemail') fail_('There’s no email address on ' + first + '’s profile.');
+  if (why === 'off') fail_('People Hub emails are turned off (EmailNotifications in Settings).');
+  if (why === 'quota') fail_('Today’s email limit is used up. Try again tomorrow.');
+  var subject = String(req.subject || '').trim() || (items.length === 1 ? items[0].title : items.length + ' things to finish in People Hub');
+  var note = String(req.note || '').trim(), btn = function (href, label) { return '<a href="' + h_(href) + '" style="display:inline-block;background:#1B4DA0;color:#fff;text-decoration:none;font-weight:bold;padding:11px 22px;border-radius:999px">' + label + '</a>'; };
+  var html = '<p>Good day, ' + h_(first) + '!</p>' + (note ? '<p>' + h_(note).replace(/\n/g, '<br>') + '</p>' : '') +
+    (items.length === 1
+      ? '<p>This is a friendly reminder to kindly ' + h_(items[0].title.charAt(0).toLowerCase() + items[0].title.slice(1)) + ': ' + h_(items[0].detail) + '. ' + h_(items[0].how || 'You can do it in People Hub under ' + items[0].page + '.') + '</p><p>' + btn(items[0].href, 'Do it now') + '</p>'
+      : '<p>This is a friendly reminder to kindly accomplish the following in People Hub:</p><ul style="padding-left:20px">' + items.map(function (i) { return '<li style="margin-bottom:6px"><b>' + h_(i.title) + '</b>: ' + h_(i.detail) + '</li>'; }).join('') + '</ul><p>' + btn(String(S_('PortalURL') || ''), 'Open People Hub') + '</p>') +
+    '<p>Thank you!</p>';
+  var r = sendNow_(String(e.Email).trim(), subject, html);
+  if (r !== 'sent') fail_('The email didn’t go out. Try again in a minute.');
+  append_('ChangeLog', [{ ChangedAt: now_(), EmpID: e.EmpID, Field: 'Reminder sent', OldValue: '', NewValue: items.map(function (i) { return i.title; }).join('; '), ChangedBy: user.empId }]);
+  return { sent: items.length, to: String(e.Email).trim() };
+}
+
 function sendNow_(to, subject, html) {
   try {
     var e = { Email: to };
@@ -3584,7 +3637,7 @@ function inbox_(req, user) {
     list = list || [];
     var who = [], ids = [];
     list.forEach(function (x) { var n = String(x).split(' · ')[0].split(' → ')[0]; if (who.indexOf(n) < 0) { who.push(n); ids.push(byName[n] || ''); } });
-    flags.push({ sev: sev, area: area, title: title, detail: detail || '', href: href || '', action: action || 'Open', list: list.slice(0, 8), more: Math.max(0, list.length - 8), who: who.slice(0, 3), whoMore: Math.max(0, who.length - 3), ids: who.length === 1 ? ids : [] });
+    flags.push({ sev: sev, area: area, title: title, detail: detail || '', href: href || '', action: action || 'Open', list: list.slice(0, 8), more: Math.max(0, list.length - 8), who: who.slice(0, 150), ids: ids.slice(0, 150) });
   };
   var C = function (date, kind, title, detail, href) { if (date >= t && date <= horizon) cal.push({ date: date, kind: kind, title: title, detail: detail || '', href: href || '' }); };
   var days = function (a, b) { return Math.round((D_(b) - D_(a)) / 864e5); };
