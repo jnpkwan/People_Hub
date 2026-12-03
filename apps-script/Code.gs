@@ -3684,7 +3684,7 @@ function inbox_(req, user) {
     if (rows_('Stores').length) {
       var st = stores_({});
       if (!st.hasRoster) F('med', 'Stores', 'No merchandisers assigned to stores yet', st.totals.stores + ' active stores are set up. Assign merchandisers so coverage and gaps can be tracked.', '#/team/stores', 'Assign');
-      else if (st.empty.length) F('high', 'Stores', plural(st.empty.length, 'store') + ' with no merchandiser', '', '#/team/stores', 'Assign', st.empty.map(function (x) { return x.StoreName; }));
+      else if (st.empty.length) F('low', 'Stores', plural(st.empty.length, 'store') + ' with no merchandiser', 'Fill when someone’s hired or moved.', '#/team/stores', 'Assign', st.empty.map(function (x) { return x.StoreName; }));
       var noCo = st.stores.filter(function (x) { return x.Active && !x.Coordinator; });
       if (noCo.length) F('low', 'Stores', plural(noCo.length, 'store') + ' with no coordinator', '', '#/team/stores', 'Assign', noCo.map(function (x) { return x.StoreName; }));
       var short = st.stores.filter(function (x) { return x.Active && x.Assigned && x.Gap > 0; });
