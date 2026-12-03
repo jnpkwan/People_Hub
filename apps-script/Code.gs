@@ -58,6 +58,7 @@ var SCHEMA = {
   Settings: ['Key', 'Value', 'Notes'],
   Photos: ['EmpID', 'Thumb', 'Photo', 'UpdatedAt', 'UpdatedBy'],
   ChangeLog: ['ChangedAt', 'EmpID', 'Field', 'OldValue', 'NewValue', 'ChangedBy'],
+  Activity: ['At', 'By', 'Action', 'Summary', 'EmpID', 'Ref'],
   Stores: ['StoreCode', 'StoreName', 'Island', 'Region', 'CoordinatorID', 'RequiredMerchandisers', 'Active'],
   Roster: ['RosterID', 'EmpID', 'StoreCode', 'Days', 'From', 'To', 'Notes'],
   ProductModules: ['ModuleID', 'Brand', 'Code', 'Title', 'ParentID', 'PassScore', 'Active', 'Notes'],
@@ -199,6 +200,7 @@ function doPost(e) {
       BUMP = {}; TOUCH = {}; ID_Q = Array.isArray(req._ids) ? req._ids.slice(0, 500) : [];
       var before = effVers_(), data = a.fn(req, user);
       flushVers_();
+      try { logActivity_(req.action, req, user, data); } catch (x) { }
       return { ok: true, data: data, patch: patch_(user, before) };
     }));
   } catch (err) {
@@ -280,6 +282,8 @@ var ACTIONS = {
   logExtra: A_(logExtra_, { role: 'Manager', write: true }),
   deleteExtra: A_(deleteExtra_, { role: 'Manager', write: true }),
   cutoffSheet: A_(cutoffSheet_, { role: 'Manager' }),
+  activity: A_(activity_, { role: 'Manager' }),
+  health: A_(health_, { role: 'Admin' }),
   syncClosed: A_(syncClosed_, { role: 'HR', write: true }),
   cutoffApply: A_(cutoffApply_, { role: 'Manager', write: true }),
   cutoffClear: A_(cutoffClear_, { role: 'Manager', write: true }),
@@ -428,7 +432,7 @@ function onEdit(e) { try { var n = e.range.getSheet().getName(); tabDrop_(n); Pr
 // SYNC: the browser keeps its own copy of the rows this person may see and works out every page itself.
 // Each tab has a version. A sync sends only tabs whose version changed; a save sends back the rows it touched.
 // ===========================================================================
-var SYNC_TABS = Object.keys(SCHEMA);
+var SYNC_TABS = Object.keys(SCHEMA).filter(function (n) { return n !== 'Activity'; }); // the activity log stays on Google: Admins read it there
 var BUMP = {}, TOUCH = {};
 // Whose rows someone may see in a tab can depend on other tabs (a payslip shows once its run is final).
 var DEPS = { Payslips: ['PayrollRuns'], Evaluations: ['PeerReviews'], PeerReviews: ['Evaluations'], EvalScores: ['Evaluations', 'PeerReviews'] };
@@ -705,6 +709,164 @@ function syncClosedRun_() {
   if (add.length) append_('Holidays', add.map(function (d) { return { Date: d, Name: want[d], Type: 'Closed', Observed: 'Y' }; }));
   return { added: add.length, removed: gone.length };
 }
+/* ---------- Activity log: every save, who made it, about whom ----------
+   Written straight to the Activity tab (not synced to browsers). The person page, payroll runs and System health read it. */
+function serverOnly_() { } // the browser's copy swaps this for SERVER(), so reads that need Google run there
+var QUIET_ACTS_ = { logout: 1 };
+function actLabel_(action, req, d) {
+  var dt = function (x) { return isIso_(x) ? ld_(x) : ''; }, n = function (k, one, many) { return k + ' ' + (k === 1 ? one : many); };
+  var L = {
+    updateProfile: function () { return 'Edited ' + (req.fields ? Object.keys(req.fields).join(', ') : 'profile details'); },
+    addEmployee: 'Added a new employee', addHistory: 'Added a role or pay change', fixRole: 'Corrected a role record', deleteHistory: 'Deleted a role or pay entry',
+    fileLeave: function () { return (req.empId && req.empId !== (d && d.EmpID) ? 'Logged ' : 'Filed ') + 'leave ' + dt(req.start) + (req.end && req.end !== req.start ? ' to ' + dt(req.end) : ''); },
+    decideLeave: function () { return String(req.decision || 'Decided').replace(/ed$/, 'ed') + ' a leave request'; }, cancelLeave: 'Cancelled a leave request', editLeave: 'Changed a leave request',
+    shortenLeave: function () { return 'Shortened leave to end ' + dt(req.end); }, deleteLeave: 'Deleted a leave request', reopenLeave: 'Reopened a leave request',
+    logAbsence: function () { return 'Logged ' + String(req.kind || 'Absent').toLowerCase().replace('absent', 'an absence') + ' on ' + dt(req.date) + (req.dateTo && req.dateTo !== req.date ? ' to ' + dt(req.dateTo) : ''); },
+    deleteAbsence: 'Removed an absence, late or undertime',
+    logExtra: function () { return 'Logged ' + ({ ot: 'overtime', regular: 'regular holiday work', special: 'special day work', rest: 'day-off work', earning: 'an earning', deduction: 'a deduction' }[req.type] || 'extra pay') + ' on ' + dt(req.date); },
+    deleteExtra: 'Removed a pay entry',
+    cutoffApply: function () { return 'Marked ' + n((d && d.done) || 0, 'day', 'days') + ' as ' + ({ Absent: 'absent', Late: 'late', Undertime: 'undertime', leave: 'leave', ot: 'overtime', worked: 'holiday or day-off work' }[req.mark] || req.mark) + ' on the attendance sheet'; },
+    cutoffClear: function () { return 'Cleared ' + n((d && d.cleared) || 0, 'mark', 'marks') + ' on the attendance sheet'; },
+    computePayroll: function () { return 'Computed ' + (req.type === 'Test' ? 'a test' : req.type === '13th Month' ? 'the 13th month' : 'the') + ' payroll for ' + dt(req.start) + ' to ' + dt(req.end); },
+    finalizePayroll: 'Finalized payroll and released payslips', reopenPayroll: 'Reopened a finalized payroll', deleteRun: 'Deleted a payroll run',
+    savePayRules: 'Changed the pay rules', saveTaxTable: 'Changed the tax table', saveYearEnd: 'Saved year-end leave payouts', importAttendance: 'Uploaded attendance',
+    saveEval: 'Saved an evaluation', releaseEval: 'Released an evaluation', reopenEval: 'Reopened an evaluation', deleteEval: 'Deleted an evaluation', acknowledgeEval: 'Acknowledged their evaluation',
+    saveCase: 'Saved a case', deleteCase: 'Deleted a case', closeFollowUp: 'Closed a follow-up',
+    resetPassword: 'Reset a password', changePassword: 'Changed their password', sendReminder: 'Sent a reminder email',
+    uploadRecordFile: 'Uploaded a file', saveDocRecord: 'Saved a 201 record', uploadPhoto: 'Changed a photo', removePhoto: 'Removed a photo',
+    fileRequest: 'Sent a request to HR', handleRequest: function () { return 'Marked a request ' + String(req.status || '').toLowerCase(); }, deleteRequest: 'Deleted a request',
+    uploadMedCert: 'Uploaded a medical certificate', setMedCert: 'Updated a medical certificate', syncClosed: function () { return 'Updated company-closed days from the calendar'; }
+  }[action];
+  if (typeof L === 'function') return L();
+  if (L) return L;
+  return action.replace(/([A-Z])/g, ' $1').replace(/^./, function (c) { return c.toUpperCase(); }).replace(/ ([A-Z])/g, function (m, c) { return ' ' + c.toLowerCase(); });
+}
+function logActivity_(action, req, user, data) {
+  if (QUIET_ACTS_[action] || (action === 'syncClosed' && !(data && (data.added || data.removed)))) return;
+  var sh = ss_().getSheetByName('Activity'); if (!sh) return;
+  var d = data && typeof data === 'object' ? data : {}, emp = req.empId || d.EmpID || '';
+  var find = function (tab, key, val) { try { var r = rows_(tab).filter(function (x) { return x[key] === val; })[0]; return r ? r.EmpID : ''; } catch (x) { return ''; } };
+  if (!emp && req.reqId) emp = find('LeaveRequests', 'ReqID', req.reqId);
+  if (!emp && req.evalId) emp = find('Evaluations', 'EvalID', req.evalId);
+  if (!emp && req.caseId) emp = find('Incidents', 'CaseID', req.caseId);
+  if (!emp && req.requestId) emp = find('Requests', 'RequestID', req.requestId);
+  if (action === 'changePassword' || action === 'acknowledgeEval' || action === 'fileRequest') emp = emp || user.empId;
+  var ref = req.runId || (d.run && d.run.RunID) || req.reqId || req.evalId || req.caseId || req.requestId || '';
+  sh.appendRow([now_(), user.empId, action, actLabel_(action, req, d).slice(0, 300), emp, ref]);
+}
+/** Recent activity, newest first: about one person (empId), one record (ref), or everything. Admins and HR managers. */
+function activity_(req, user) {
+  serverOnly_();
+  var sh = ss_().getSheetByName('Activity'); if (!sh || sh.getLastRow() < 2) return { rows: [] };
+  var n = Math.min(sh.getLastRow() - 1, 6000), vals = sh.getRange(sh.getLastRow() - n + 1, 1, n, 6).getValues(), names = {};
+  people_().forEach(function (p) { names[p.EmpID] = name_(p); });
+  var want = Math.min(+req.limit || 30, 500), from = isIso_(req.from) ? req.from : '', to = isIso_(req.to) ? req.to : '', out = [];
+  for (var i = vals.length - 1; i >= 0 && out.length < want; i--) {
+    var v = vals[i], at = v[0] instanceof Date ? Utilities.formatDate(v[0], TZ, 'yyyy-MM-dd HH:mm') : String(v[0]);
+    if (req.empId && v[4] !== req.empId && !(req.byToo && v[1] === req.empId)) continue;
+    if (req.ref && String(v[5]) !== String(req.ref)) continue;
+    if (from && at.slice(0, 10) < from) break;
+    if (to && at.slice(0, 10) > to) continue;
+    out.push({ At: at, By: v[1], ByName: names[v[1]] || v[1], Action: v[2], Summary: v[3], EmpID: v[4], Who: names[v[4]] || v[4] || '', Ref: v[5] });
+  }
+  return { rows: out };
+}
+/** Sign-ins: everyone who can use the hub, when they first and last signed in, and when they were last active. */
+function signins_() {
+  serverOnly_();
+  var props = PropertiesService.getScriptProperties().getProperties(), t = today_(), ago = addDays_(t, -30);
+  return people_().filter(function (e) { return !e._agency && isActive_(e, t) && e.PortalRole !== 'Disabled' && !noLogin_(e); }).map(function (e) {
+    var s = summary_(e, false), last = props['LL:' + e.EmpID] || '', seen = props['LS:' + e.EmpID] || last;
+    return { EmpID: e.EmpID, Name: name_(e), Department: s.Department || '', Position: s.Position || '', Role: role_(e), First: props['FL:' + e.EmpID] || '', Last: last, Seen: seen > last ? seen : last,
+      Status: !last ? 'Never signed in' : (seen > last ? seen : last).slice(0, 10) < ago ? 'Not in 30 days' : 'Active', HasPassword: !!e.PasswordHash };
+  }).sort(function (a, b) { var r = { 'Never signed in': 0, 'Not in 30 days': 1, Active: 2 }; return r[a.Status] - r[b.Status] || (a.Name < b.Name ? -1 : 1); });
+}
+/* ---------- System health (Admins): is everything running, and is any data missing or out of place? ----------
+   Each check returns ok / warn / bad, a plain sentence, the people or rows involved, and where to fix it. */
+function health_(req, user) {
+  serverOnly_();
+  var out = [], t = today_(), y = +t.slice(0, 4), mo = +t.slice(5, 7);
+  var add = function (area, level, title, detail, items, href) { out.push({ area: area, level: level, title: title, detail: detail || '', items: (items || []).slice(0, 200), count: (items || []).length, href: href || '' }); };
+  var who = function (e, note) { return { id: e.EmpID, name: name_(e), note: note || '' }; };
+  // --- System
+  var ss = ss_(), missTabs = [], missCols = [];
+  Object.keys(SCHEMA).forEach(function (n) {
+    var sh = ss.getSheetByName(n); if (!sh) { missTabs.push({ name: n }); return; }
+    var have = sh.getLastColumn() ? sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String) : [];
+    var gone = SCHEMA[n].filter(function (h) { return have.indexOf(h) < 0; }); if (gone.length) missCols.push({ name: n, note: gone.join(', ') });
+  });
+  add('System', missTabs.length || missCols.length ? 'bad' : 'ok', missTabs.length || missCols.length ? 'Sheet tabs or columns are missing' : 'Every tab and column is in place',
+    missTabs.length || missCols.length ? 'In the Sheet: HR System → Set up or repair tabs. It adds what’s missing and leaves your data alone.' : '', missTabs.concat(missCols));
+  var trig = []; try { trig = ScriptApp.getProjectTriggers().map(function (x) { return x.getHandlerFunction(); }); } catch (x) { }
+  add('System', trig.indexOf('flushOutbox') >= 0 ? 'ok' : 'bad', trig.indexOf('flushOutbox') >= 0 ? 'Emails and hourly upkeep are running' : 'Emails aren’t being sent',
+    trig.indexOf('flushOutbox') >= 0 ? '' : 'The every-minute job that sends emails and syncs company-closed days isn’t installed. In the Sheet: HR System → Set up or repair tabs.');
+  var lb = String(S_('LastBackup') || ''), lbd = lb.slice(0, 10), bAge = isIso_(lbd) ? dayList_(lbd, t).length - 1 : null;
+  add('System', trig.indexOf('dailyBackup') < 0 ? 'warn' : bAge === null || bAge > 2 ? 'warn' : 'ok', trig.indexOf('dailyBackup') < 0 ? 'Daily backup is off' : bAge === null ? 'No backup yet' : bAge > 2 ? 'Last backup was ' + bAge + ' days ago' : 'Backed up ' + (bAge ? bAge + ' day' + (bAge > 1 ? 's' : '') + ' ago' : 'today'),
+    trig.indexOf('dailyBackup') < 0 ? 'In the Sheet: HR System → Turn on daily backup. It keeps 30 days of copies in Drive.' : lb);
+  var quota = null; try { quota = MailApp.getRemainingDailyQuota(); } catch (x) { }
+  if (quota !== null) add('System', quota < 20 ? 'warn' : 'ok', quota < 20 ? 'Only ' + quota + ' emails left today' : quota + ' emails left today', quota < 20 ? 'Google limits how many emails go out per day. The rest wait in the outbox until tomorrow.' : '');
+  var cids = String(S_('CalendarId') || '').split(/[,\s]+/).filter(Boolean), badCal = [];
+  cids.forEach(function (c) { try { if (!CalendarApp.getCalendarById(c)) badCal.push({ name: c }); } catch (x) { badCal.push({ name: c, note: x.message }); } });
+  if (cids.length) add('System', badCal.length ? 'warn' : 'ok', badCal.length ? 'Can’t open the company calendar' : 'Company calendar connected', badCal.length ? 'Share it with the account that owns the Sheet (See all event details), or fix CalendarId in Settings. Company-closed days won’t update until then.' : '', badCal);
+  var cs = +(PropertiesService.getScriptProperties().getProperty('CLOSED_SYNC') || 0), csAge = cs ? Math.round((Date.now() - cs) / 3600000) : null;
+  if (cids.length) add('System', csAge === null || csAge > 3 ? 'warn' : 'ok', csAge === null ? 'Company-closed days haven’t synced yet' : csAge > 3 ? 'Company-closed days last synced ' + csAge + ' hours ago' : 'Company-closed days are in sync', csAge === null || csAge > 3 ? 'They sync with the email job. Check that emails are running.' : '');
+  var blankSet = ['CompanyName', 'CompanyAddress', 'CompanyPhone', 'CompanyTIN', 'EmailFrom'].filter(function (k) { return !String(S_(k) || '').trim(); }).map(function (k) { return { name: k }; });
+  add('System', blankSet.length ? 'warn' : 'ok', blankSet.length ? 'Settings left blank' : 'Company settings are filled in', blankSet.length ? 'Printed on payslips, certificates and the 2316. Fill them in the Settings tab.' : '', blankSet);
+  var hol = allHolidays_();
+  if (mo >= 10) { var nextY = Object.keys(hol).some(function (k) { return +k.slice(0, 4) === y + 1 && hol[k].Type !== 'Closed'; });
+    add('System', nextY ? 'ok' : 'warn', nextY ? (y + 1) + ' holidays are in' : (y + 1) + ' holidays aren’t in yet', nextY ? '' : 'In the Sheet: HR System → Add next year’s holidays.'); }
+  // --- People
+  var rawE = rows_('Employees'), seen = {}, dup = [], blank = [];
+  rawE.forEach(function (r) { var id = String(r.EmpID || '').trim(); if (!id) { if (r.FirstName || r.LastName) blank.push({ name: [r.FirstName, r.LastName].join(' '), note: 'row ' + r._row }); return; }
+    var k = id.toUpperCase(); if (seen[k]) dup.push({ id: id, name: [r.FirstName, r.LastName].join(' '), note: 'rows ' + seen[k] + ' and ' + r._row }); else seen[k] = r._row; });
+  add('People', dup.length || blank.length ? 'bad' : 'ok', dup.length || blank.length ? 'Employee IDs that are blank or used twice' : 'Every employee has a unique ID', dup.length || blank.length ? 'Fix them in the Employees tab. Records attach to people by Employee ID.' : '', dup.concat(blank));
+  var staff = people_().filter(function (e) { return !e._agency; }), act = staff.filter(function (e) { return isActive_(e, t); }), ids = {};
+  people_().forEach(function (e) { ids[String(e.EmpID).toUpperCase()] = e; });
+  var noHire = staff.filter(function (e) { return !e.HireDate; }).map(function (e) { return who(e); });
+  add('People', noHire.length ? 'bad' : 'ok', noHire.length ? 'No hire date' : 'Everyone has a hire date', noHire.length ? 'Leave, probation and payroll all start from the hire date. Payroll skips them.' : '', noHire, '#/team/people');
+  var noRate = act.filter(function (e) { var c = compAsOf_(e, t); return !c || !(num_(c.BasicRate, 0) > 0); }).map(function (e) { return who(e, compAsOf_(e, t) ? 'no pay rate' : 'no role or pay record'); });
+  add('People', noRate.length ? 'bad' : 'ok', noRate.length ? 'No pay rate' : 'Everyone has a pay rate', noRate.length ? 'Add a role and pay entry on their page. Payroll skips them until then.' : '', noRate);
+  var badSup = act.filter(function (e) { if (!e.SupervisorID) return false; var s = ids[String(e.SupervisorID).toUpperCase()]; return !s || !isActive_(s, t); })
+    .map(function (e) { var s = ids[String(e.SupervisorID).toUpperCase()]; return who(e, s ? 'reports to ' + name_(s) + ', who has left' : 'reports to ' + e.SupervisorID + ', who isn’t in the system'); });
+  add('People', badSup.length ? 'warn' : 'ok', badSup.length ? 'Reporting to someone who isn’t here' : 'Every supervisor is current', badSup.length ? 'Their leave and evaluations have nobody to go to. Change “Reports to” on their page.' : '', badSup);
+  var canLog = act.filter(function (e) { return e.PortalRole !== 'Disabled' && !noLogin_(e); });
+  var noPw = canLog.filter(function (e) { return !e.PasswordHash; }).map(function (e) { return who(e); });
+  add('People', noPw.length ? 'warn' : 'ok', noPw.length ? 'Can’t sign in yet: no password' : 'Everyone who should can sign in', noPw.length ? 'Give them a password from their page (Reset password).' : '', noPw);
+  var noMail = canLog.filter(function (e) { return !String(e.Email || '').trim() && mailBlock_(e) !== 'level' && mailBlock_(e) !== 'off'; }).map(function (e) { return who(e); });
+  add('People', noMail.length ? 'warn' : 'ok', noMail.length ? 'No email address' : 'Everyone who gets emails has an address', noMail.length ? 'They won’t get payslip, leave or reminder emails, and can’t reset a forgotten password.' : '', noMail);
+  // --- Records
+  var orphans = [];
+  Object.keys(SCHEMA).forEach(function (n) {
+    if (n === 'Employees' || n === 'Merchandisers' || n === 'Activity' || SCHEMA[n].indexOf('EmpID') < 0) return;
+    var bad = {}; try { rows_(n).forEach(function (r) { var id = String(r.EmpID || '').trim(); if (id && !ids[id.toUpperCase()]) bad[id] = (bad[id] || 0) + 1; }); } catch (x) { return; }
+    Object.keys(bad).forEach(function (id) { orphans.push({ name: n, note: id + ' · ' + bad[id] + ' row' + (bad[id] > 1 ? 's' : '') }); });
+  });
+  add('Records', orphans.length ? 'warn' : 'ok', orphans.length ? 'Rows for someone who isn’t in Employees' : 'Every record belongs to a real person', orphans.length ? 'Usually a typo in the Employee ID, or a person deleted from the Employees tab. Fix the ID in that tab.' : '', orphans);
+  var DATECOLS = { Employees: ['HireDate', 'Birthdate', 'SeparationDate', 'RegularizationDate'], History: ['EffectiveDate'], LeaveRequests: ['StartDate', 'EndDate'], Absences: ['Date'], PayAdjustments: ['From', 'To'], Holidays: ['Date'], PayrollRuns: ['PeriodStart', 'PeriodEnd', 'PayDate'] };
+  var badDates = [];
+  Object.keys(DATECOLS).forEach(function (n) { try { rows_(n).forEach(function (r) { DATECOLS[n].forEach(function (c) { if (c in r && r[c] !== '' && r[c] !== null && !isIso_(r[c])) badDates.push({ name: n + ' row ' + r._row, note: c + ': “' + String(r[c]).slice(0, 30) + '”' }); }); }); } catch (x) { } });
+  add('Records', badDates.length ? 'bad' : 'ok', badDates.length ? 'Dates the system can’t read' : 'Every date is readable', badDates.length ? 'Type them as dates (e.g. 2026-12-03) in the Sheet. Unreadable dates are ignored, so leave or pay can come out wrong.' : '', badDates);
+  var badDd = [];
+  Object.keys(DROPDOWNS).forEach(function (n) { if (!SCHEMA[n]) return; try { rows_(n).forEach(function (r) { Object.keys(DROPDOWNS[n]).forEach(function (c) { var v = r[c]; if (v === '' || v === null || v === undefined || typeof v === 'boolean') return;
+    if (DROPDOWNS[n][c].map(String).indexOf(String(v)) < 0) badDd.push({ name: n + ' row ' + r._row, note: c + ': “' + String(v).slice(0, 30) + '”' }); }); }); } catch (x) { } });
+  add('Records', badDd.length ? 'warn' : 'ok', badDd.length ? 'Values that aren’t one of the choices' : 'Every choice column holds a valid choice', badDd.length ? 'Pick from the dropdown in the Sheet. The system may not recognise these.' : '', badDd);
+  var lv = rows_('LeaveRequests').filter(function (r) { return r.Status === 'Approved' && isIso_(r.StartDate); }), over = [];
+  var byE = {}; lv.forEach(function (r) { (byE[r.EmpID] = byE[r.EmpID] || []).push(r); });
+  Object.keys(byE).forEach(function (id) { var L = byE[id].sort(function (a, b) { return a.StartDate < b.StartDate ? -1 : 1; });
+    for (var i = 1; i < L.length; i++) if (L[i].StartDate <= (L[i - 1].EndDate || L[i - 1].StartDate) && !(yes_(L[i].HalfDay) && yes_(L[i - 1].HalfDay) && L[i].HalfDayPart !== L[i - 1].HalfDayPart)) { var e = ids[id.toUpperCase()]; over.push({ id: id, name: e ? name_(e) : id, note: ld_(L[i].StartDate) }); } });
+  add('Records', over.length ? 'warn' : 'ok', over.length ? 'Approved leave that overlaps' : 'No overlapping leave', over.length ? 'The same day is counted twice against their balance. Cancel one on their Leave tab.' : '', over);
+  // --- Payroll
+  var runs = rows_('PayrollRuns'), slips = rows_('Payslips'), cnt = {}, runIds = {};
+  slips.forEach(function (p) { cnt[p.RunID] = (cnt[p.RunID] || 0) + 1; });
+  runs.forEach(function (r) { runIds[r.RunID] = 1; });
+  var stale = runs.filter(function (r) { return r.Status === 'Draft' && r.Type !== 'Test' && isIso_(r.PeriodEnd) && dayList_(r.PeriodEnd, t).length > 10; }).map(function (r) { return { name: r.RunID, note: 'period ended ' + ld_(r.PeriodEnd) }; });
+  add('Payroll', stale.length ? 'warn' : 'ok', stale.length ? 'Drafts never finalized' : 'No forgotten drafts', stale.length ? 'Finalize them, or delete them if they were only a try.' : '', stale, '#/team/payroll');
+  var mism = runs.filter(function (r) { return r.Status === 'Final' && +r.Headcount !== (cnt[r.RunID] || 0); }).map(function (r) { return { name: r.RunID, note: (cnt[r.RunID] || 0) + ' payslips, run says ' + r.Headcount }; });
+  var loose = Object.keys(cnt).filter(function (k) { return !runIds[k]; }).map(function (k) { return { name: k, note: cnt[k] + ' payslips without a run' }; });
+  add('Payroll', mism.length || loose.length ? 'bad' : 'ok', mism.length || loose.length ? 'Payslips don’t match their run' : 'Every finalized run has all its payslips', mism.length || loose.length ? 'Rows were edited or deleted in the Payslips tab. Reopen and recompute the run.' : '', mism.concat(loose), '#/team/payroll');
+  var order = { bad: 0, warn: 1, ok: 2 };
+  return { at: now_(), checks: out, bad: out.filter(function (c) { return c.level === 'bad'; }).length, warn: out.filter(function (c) { return c.level === 'warn'; }).length };
+}
 /** What every printed document's letterhead shows. */
 function lh_() { return { company: S_('CompanyName') || 'Acacia Home Builders Corporation', address: S_('CompanyAddress') || '', phone: S_('CompanyPhone') || '' }; }
 function S_(k) {
@@ -922,6 +1084,8 @@ function session_(token) {
   if (e.PortalRole === 'Disabled') fail_('Portal access is disabled. Contact HR.', true);
   if (leftCo_(e)) fail_(LEFT_MSG_(e), true);
   if (noLogin_(e)) fail_(NO_LOGIN_MSG, true);
+  // Last active, at most once an hour per person (for the Admin sign-ins report).
+  try { var lc = CacheService.getScriptCache(); if (!lc.get('LS:' + e.EmpID)) { lc.put('LS:' + e.EmpID, '1', 3600); PropertiesService.getScriptProperties().setProperty('LS:' + e.EmpID, now_()); } } catch (x) { }
   return { empId: e.EmpID, role: role_(e), name: name_(e), token: token };
 }
 
@@ -948,6 +1112,7 @@ function login_(req) {
   if (leftCo_(e)) fail_(LEFT_MSG_(e));
   if (noLogin_(e)) fail_(NO_LOGIN_MSG);
   cache.remove(fk);
+  try { var pr = PropertiesService.getScriptProperties(), at = now_(); pr.setProperty('LL:' + e.EmpID, at); if (!pr.getProperty('FL:' + e.EmpID)) pr.setProperty('FL:' + e.EmpID, at); } catch (x) { }
   var token = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
   var ttl = Math.min(21600, Math.max(900, Math.round(SN_('SessionHours') * 3600)));
   cache.put('S:' + token, JSON.stringify({ empId: e.EmpID }), ttl);
@@ -3171,6 +3336,12 @@ function report_(req, user) {
   var type = req.type, t = today_(), hr = isStaff_(user);
   if (!hr && type !== 'training' && type !== 'product') fail_('You don’t have access to that report.');
   if (['cases', 'history', 'reviews', 'laborCost', 'changes', 'sss', 'philhealth', 'pagibig', 'withholding', 'alphalist'].indexOf(type) >= 0 && !isMgr_(user)) fail_('That report is for HR managers.');
+  if ((type === 'signins' || type === 'activity') && user.role !== 'Admin') fail_('That report is for Admins.');
+  var C0 = function (k, l, ty) { return { k: k, l: l, t: ty || 'text' }; };
+  if (type === 'signins') return { title: 'Sign-ins', columns: [C0('Name', 'Name'), C0('EmpID', 'Employee ID'), C0('Department', 'Department'), C0('Position', 'Position'), C0('Role', 'Portal role'),
+    C0('Status', 'Status'), C0('First', 'First sign-in'), C0('Last', 'Last sign-in'), C0('Seen', 'Last active')], rows: signins_() };
+  if (type === 'activity') { var A = activity_({ from: req.from, to: req.to, limit: 500 }, user);
+    return { title: 'Activity log', columns: [C0('At', 'When'), C0('ByName', 'By'), C0('Summary', 'What'), C0('Who', 'About'), C0('Ref', 'Record')], rows: A.rows }; }
   var C = function (k, l, ty) { return { k: k, l: l, t: ty || 'text' }; };
   var act = people_().filter(function (e) { return !e._agency && (req.includeSeparated || isActive_(e, t)); });
   var from = isIso_(req.from) ? req.from : t.slice(0, 8) + '01', to = isIso_(req.to) ? req.to : t;
@@ -3348,6 +3519,8 @@ function flushOutbox() {
       try { var m = JSON.parse(all[k]); sendNow_(m.to, m.subject, m.html); } catch (x) { }
       props.deleteProperty(k);
     });
+    // Keep the activity log to its newest 20,000 rows.
+    try { var ash = ss_().getSheetByName('Activity'); if (ash && ash.getLastRow() > 25001) ash.deleteRows(2, ash.getLastRow() - 20001); } catch (x) { }
     // Company-closed days from the calendar, about once an hour.
     if (Date.now() - +(props.getProperty('CLOSED_SYNC') || 0) > 60 * 60 * 1000) { try { var cs = syncClosedRun_(); if (cs.added || cs.removed) bumpAll_(); } catch (x) { } props.setProperty('CLOSED_SYNC', String(Date.now())); }
   } finally { lock.releaseLock(); }
