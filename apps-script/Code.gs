@@ -189,14 +189,14 @@ function doGet() {
 
 function doPost(e) {
   MEMO = {};
-  var req;
+  var req, user = null;
   try { req = JSON.parse((e && e.postData && e.postData.contents) || '{}'); }
   catch (err) { return json_({ ok: false, error: 'Bad request.' }); }
   try {
     var a = ACTIONS[req.action];
     if (!a) fail_('Unknown action: ' + req.action);
     FAST = !a.pub; // reads come from the 5-minute tab cache; a write drops the tabs it touches, and update_ checks the row is still where the cache says
-    var user = a.pub ? null : session_(req.token);
+    user = a.pub ? null : session_(req.token);
     if (a.role && ROLE_RANK[user.role] < ROLE_RANK[a.role]) fail_('You don’t have access to that.');
     if (!a.write) return json_({ ok: true, data: a.fn(req, user) });
     // A save answers with the rows it changed (only those this person may see), so the browser updates its copy without reloading.
@@ -208,6 +208,7 @@ function doPost(e) {
       return { ok: true, data: data, patch: patch_(user, before) };
     }));
   } catch (err) {
+    if (!(err && (err.user || err.auth))) try { logError_('Server', req && req.action, user && user.empId, err); } catch (x) { }
     return json_({ ok: false, error: (err && err.message) || String(err), auth: !!(err && err.auth) });
   }
 }
@@ -216,7 +217,9 @@ function json_(o) {
   return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
 }
 
-function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; throw e; }
+// A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
+function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
+var CODE_VERSION = 'ed8d063eb4';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -294,6 +297,7 @@ var ACTIONS = {
   saveRemit: A_(saveRemit_, { role: 'Manager', write: true }),
   deleteRemit: A_(deleteRemit_, { role: 'Manager', write: true }),
   health: A_(health_, { role: 'Admin' }),
+  logError: A_(logClientError_, {}),
   syncClosed: A_(syncClosed_, { role: 'HR', write: true }),
   cutoffApply: A_(cutoffApply_, { role: 'Manager', write: true }),
   cutoffClear: A_(cutoffClear_, { role: 'Manager', write: true }),
@@ -775,6 +779,7 @@ function activity_(req, user) {
   var want = Math.min(+req.limit || 30, 500), from = isIso_(req.from) ? req.from : '', to = isIso_(req.to) ? req.to : '', out = [];
   for (var i = vals.length - 1; i >= 0 && out.length < want; i--) {
     var v = vals[i], at = v[0] instanceof Date ? Utilities.formatDate(v[0], TZ, 'yyyy-MM-dd HH:mm') : String(v[0]);
+    if (String(v[2]).charAt(0) === '!') continue; // errors live in the health check, not the activity feed
     if (req.empId && v[4] !== req.empId && !(req.byToo && v[1] === req.empId)) continue;
     if (req.ref && String(v[5]) !== String(req.ref)) continue;
     if (from && at.slice(0, 10) < from) break;
@@ -793,6 +798,64 @@ function signins_() {
       Status: !last ? 'Never signed in' : (seen > last ? seen : last).slice(0, 10) < ago ? 'Not in 30 days' : 'Active', HasPassword: !!e.PasswordHash };
   }).sort(function (a, b) { var r = { 'Never signed in': 0, 'Not in 30 days': 1, Active: 2 }; return r[a.Status] - r[b.Status] || (a.Name < b.Name ? -1 : 1); });
 }
+/* ---------- Error log: bugs people actually hit, on the server or in their browser ----------
+   Kept in the Activity tab as rows whose Action starts with "!". The same message is logged at most once per 10 minutes. */
+function logError_(kind, where, empId, err) {
+  var msg = String((err && err.message) || err || 'Unknown error').slice(0, 240), key = 'ERR:' + Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, kind + where + msg)).slice(0, 20);
+  var cache = CacheService.getScriptCache(); if (cache.get(key)) return; cache.put(key, '1', 600);
+  var sh = ss_().getSheetByName('Activity'); if (!sh) return;
+  var stack = String((err && err.stack) || '').split('\n').slice(1, 3).map(function (x) { return x.trim(); }).join(' ← ').slice(0, 200);
+  sh.appendRow([now_(), empId || '', '!' + kind.toLowerCase(), (kind + ': ' + msg).slice(0, 300), '', String(where || '').slice(0, 80) + (stack ? ' | ' + stack : '')]);
+}
+function logClientError_(req, user) {
+  serverOnly_();
+  logError_('Browser', String(req.where || '').slice(0, 80), user.empId, { message: String(req.message || ''), stack: '\n' + String(req.stack || '').slice(0, 200) });
+  return true;
+}
+function recentErrors_(days) {
+  var sh = ss_().getSheetByName('Activity'); if (!sh || sh.getLastRow() < 2) return [];
+  var n = Math.min(sh.getLastRow() - 1, 6000), vals = sh.getRange(sh.getLastRow() - n + 1, 1, n, 6).getValues(), since = addDays_(today_(), -days), out = [], names = {};
+  people_().forEach(function (p) { names[p.EmpID] = name_(p); });
+  for (var i = vals.length - 1; i >= 0; i--) {
+    var v = vals[i], at = v[0] instanceof Date ? Utilities.formatDate(v[0], TZ, 'yyyy-MM-dd HH:mm') : String(v[0]);
+    if (at.slice(0, 10) < since) break;
+    if (String(v[2]).charAt(0) === '!') out.push({ at: at, who: names[v[1]] || v[1] || '', msg: String(v[3]), where: String(v[5]) });
+  }
+  return out;
+}
+/* Opens every page's data the way people do, as each kind of user, and lists anything that breaks (a refusal or a "pick a
+   date" message is fine; a crash is not). Stops after about 90 seconds and says how far it got. */
+function selfTest_() {
+  var t0 = Date.now(), t = today_(), ppl = people_().filter(function (e) { return !e._agency && isActive_(e, t) && e.PortalRole !== 'Disabled'; });
+  var pick = {}; ppl.forEach(function (e) { var r = role_(e); if (!pick[r]) pick[r] = e; });
+  var sup = ppl.filter(function (e) { return role_(e) === 'Employee' && ppl.some(function (p) { return p.SupervisorID === e.EmpID; }); })[0];
+  var users = Object.keys(pick).map(function (r) { return pick[r]; }); if (sup && users.indexOf(sup) < 0) users.push(sup);
+  var runs = rows_('PayrollRuns').slice().sort(function (a, b) { return a.PeriodEnd < b.PeriodEnd ? 1 : -1; }), run = runs[0] || {};
+  var lv = rows_('LeaveRequests')[0] || {}, ev = rows_('Evaluations')[0] || {}, rq = (function () { try { return rows_('Requests')[0] || {}; } catch (x) { return {}; } })();
+  var c = +t.slice(8) <= 15 ? [t.slice(0, 8) + '01', t.slice(0, 8) + '15'] : [t.slice(0, 8) + '16', addDays_(isoMonthNext_(t.slice(0, 7)) + '-01', -1)];
+  var skip = { logout: 1, health: 1, logError: 1, bundle: 1, docs: 1, doc: 1, medCert: 1, surveyForm: 1, activity: 1 };
+  var acts = Object.keys(ACTIONS).filter(function (k) { var a = ACTIONS[k]; return !a.write && !a.pub && !skip[k]; });
+  var REPORTS_ = ['directory', 'headcount', 'history', 'roster', 'merchandisers', 'laborCost', 'leaveBalances', 'leaveRequests', 'product', 'reviews', 'expiring', 'cases', 'changes', 'signins'];
+  var broken = [], done = 0, total = 0, stopped = false;
+  users.forEach(function (e) {
+    var u = { empId: e.EmpID, role: role_(e), name: name_(e) }, target = ppl.filter(function (p) { return p.EmpID !== e.EmpID; })[0] || e;
+    var base = { empId: target.EmpID, runId: run.RunID, year: +t.slice(0, 4), month: addDays_(t.slice(0, 8) + '01', -1).slice(0, 7), date: t, start: c[0], end: c[1], from: t.slice(0, 8) + '01', to: t,
+      reqId: lv.ReqID, evalId: ev.EvalID, requestId: rq.RequestID, limit: 5 };
+    var jobs = [];
+    acts.forEach(function (k) { if (!ACTIONS[k].role || ROLE_RANK[u.role] >= ROLE_RANK[ACTIONS[k].role]) jobs.push([k, base]); });
+    jobs.push(['profile', { empId: undefined }], ['leave', { empId: undefined }], ['payslips', { empId: undefined }]);
+    if (ROLE_RANK[u.role] >= ROLE_RANK.HR) REPORTS_.forEach(function (r) { jobs.push(['report', { type: r, from: base.from, to: t }]); });
+    jobs.forEach(function (j) {
+      total++; if (stopped || Date.now() - t0 > 90000) { stopped = true; return; }
+      Object.keys(MEMO).forEach(function (k) { if (k.indexOf('t:') !== 0) delete MEMO[k]; });
+      try { ACTIONS[j[0]].fn(JSON.parse(JSON.stringify(Object.assign({}, base, j[1]))), u); }
+      catch (err) { if (!(err && (err.user || err.auth))) broken.push({ name: j[0] + (j[1].type ? ' · ' + j[1].type : ''), note: 'as ' + u.role + ' (' + u.name + '): ' + String(err && err.message || err).slice(0, 140) }); }
+      done++;
+    });
+  });
+  Object.keys(MEMO).forEach(function (k) { if (k.indexOf('t:') !== 0) delete MEMO[k]; });
+  return { broken: broken, done: done, total: total, stopped: stopped, users: users.length };
+}
 /* ---------- System health (Admins): is everything running, and is any data missing or out of place? ----------
    Each check returns ok / warn / bad, a plain sentence, the people or rows involved, and where to fix it. */
 function health_(req, user) {
@@ -800,18 +863,37 @@ function health_(req, user) {
   var out = [], t = today_(), y = +t.slice(0, 4), mo = +t.slice(5, 7);
   var add = function (area, level, title, detail, items, href) { out.push({ area: area, level: level, title: title, detail: detail || '', items: (items || []).slice(0, 200), count: (items || []).length, href: href || '' }); };
   var who = function (e, note) { return { id: e.EmpID, name: name_(e), note: note || '' }; };
+  // --- Code
+  var pv = String(req.pageVersion || '');
+  add('Code', pv && pv !== CODE_VERSION ? 'bad' : 'ok', pv && pv !== CODE_VERSION ? 'Apps Script and the page are different versions' : 'Apps Script and the page match',
+    pv && pv !== CODE_VERSION ? 'Paste the newest Code.gs into Apps Script and deploy it as a new version. Until then, some pages may fail or save the wrong way.' : '',
+    pv && pv !== CODE_VERSION ? [{ name: 'Page expects ' + pv, note: 'Apps Script is ' + (CODE_VERSION || 'unstamped') }] : []);
+  var ST = selfTest_();
+  add('Code', ST.broken.length ? 'bad' : ST.stopped ? 'warn' : 'ok', ST.broken.length ? 'Pages that break when opened' : ST.stopped ? 'Checked ' + ST.done + ' of ' + ST.total + ' pages before time ran out' : 'All ' + ST.done + ' pages open without errors',
+    ST.broken.length ? 'Opened every page’s data as each kind of user. These crashed. Send this list to whoever maintains the code.' : ST.stopped ? 'The rest weren’t tested this time. Run the check again.' : 'Opened as ' + ST.users + ' kinds of user.', ST.broken);
+  var ERR = recentErrors_(7), srvE = ERR.filter(function (x) { return /^Server/.test(x.msg); }), brE = ERR.filter(function (x) { return !/^Server/.test(x.msg); });
+  var errItem = function (x) { return { name: x.msg.replace(/^(Server|Browser): /, '').slice(0, 90), note: x.at.slice(5).replace(' ', ', ') + (x.who ? ' · ' + x.who : '') + (x.where ? ' · ' + x.where.split(' | ')[0] : '') }; };
+  add('Code', srvE.length ? 'bad' : 'ok', srvE.length ? srvE.length + ' error' + (srvE.length > 1 ? 's' : '') + ' on Google in the last 7 days' : 'No errors on Google in the last 7 days', srvE.length ? 'Someone tried to do something and the system crashed. Newest first.' : '', srvE.map(errItem));
+  add('Code', brE.length ? 'bad' : 'ok', brE.length ? brE.length + ' error' + (brE.length > 1 ? 's' : '') + ' in people’s browsers in the last 7 days' : 'No errors in people’s browsers in the last 7 days', brE.length ? 'A page broke on someone’s screen. Newest first.' : '', brE.map(errItem));
+  var ob = +(PropertiesService.getScriptProperties().getProperty('OUTBOX_LAST') || 0), obAge = ob ? Math.round((Date.now() - ob) / 60000) : null;
   // --- System
-  var ss = ss_(), missTabs = [], missCols = [];
+  var ss = ss_(), missTabs = [], missCols = [], total = 0;
   Object.keys(SCHEMA).forEach(function (n) {
     var sh = ss.getSheetByName(n); if (!sh) { missTabs.push({ name: n }); return; }
     var have = sh.getLastColumn() ? sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String) : [];
-    var gone = SCHEMA[n].filter(function (h) { return have.indexOf(h) < 0; }); if (gone.length) missCols.push({ name: n, note: gone.join(', ') });
+    var gone = SCHEMA[n].filter(function (h) { return have.indexOf(h) < 0; }); if (gone.length) missCols.push({ name: n, note: 'missing ' + gone.join(', ') });
+    var dupH = have.filter(function (h, i) { return h && have.indexOf(h) !== i; }); if (dupH.length) missCols.push({ name: n, note: 'header used twice: ' + dupH.join(', ') });
+    var near = have.filter(function (h) { return h && SCHEMA[n].indexOf(h) < 0 && SCHEMA[n].some(function (x) { return x.toLowerCase() === h.trim().toLowerCase() || x.toLowerCase() === h.replace(/\s+/g, '').toLowerCase(); }); });
+    if (near.length) missCols.push({ name: n, note: 'header typed differently: ' + near.map(function (h) { return '“' + h + '”'; }).join(', ') });
+    total += sh.getMaxRows() * sh.getMaxColumns();
   });
-  add('System', missTabs.length || missCols.length ? 'bad' : 'ok', missTabs.length || missCols.length ? 'Sheet tabs or columns are missing' : 'Every tab and column is in place',
+  add('System', total > 7000000 ? 'warn' : 'ok', total > 7000000 ? 'The Sheet is getting full' : 'The Sheet has room to grow', total > 7000000 ? Math.round(total / 100000) + '% of Google’s 10 million cell limit. Delete empty rows and columns at the bottom and right of big tabs.' : '');
+  add('System', missTabs.length || missCols.length ? 'bad' : 'ok', missTabs.length || missCols.length ? 'Sheet tabs or column headers are broken' : 'Every tab and column header is in place',
     missTabs.length || missCols.length ? 'In the Sheet: HR System → Set up or repair tabs. It adds what’s missing and leaves your data alone.' : '', missTabs.concat(missCols));
   var trig = []; try { trig = ScriptApp.getProjectTriggers().map(function (x) { return x.getHandlerFunction(); }); } catch (x) { }
-  add('System', trig.indexOf('flushOutbox') >= 0 ? 'ok' : 'bad', trig.indexOf('flushOutbox') >= 0 ? 'Emails and hourly upkeep are running' : 'Emails aren’t being sent',
-    trig.indexOf('flushOutbox') >= 0 ? '' : 'The every-minute job that sends emails and syncs company-closed days isn’t installed. In the Sheet: HR System → Set up or repair tabs.');
+  var obOk = trig.indexOf('flushOutbox') >= 0 && (obAge === null || obAge <= 15);
+  add('System', obOk ? 'ok' : 'bad', trig.indexOf('flushOutbox') < 0 ? 'Emails aren’t being sent' : obAge !== null && obAge > 15 ? 'The background job stopped ' + (obAge > 120 ? Math.round(obAge / 60) + ' hours' : obAge + ' minutes') + ' ago' : 'Emails and hourly upkeep are running',
+    trig.indexOf('flushOutbox') < 0 ? 'The every-minute job that sends emails and syncs company-closed days isn’t installed. In the Sheet: HR System → Set up or repair tabs.' : obOk ? '' : 'It normally runs every minute. Open Apps Script → Executions to see why it’s failing, or re-run setup.');
   var lb = String(S_('LastBackup') || ''), lbd = lb.slice(0, 10), bAge = isIso_(lbd) ? dayList_(lbd, t).length - 1 : null;
   add('System', trig.indexOf('dailyBackup') < 0 ? 'warn' : bAge === null || bAge > 2 ? 'warn' : 'ok', trig.indexOf('dailyBackup') < 0 ? 'Daily backup is off' : bAge === null ? 'No backup yet' : bAge > 2 ? 'Last backup was ' + bAge + ' days ago' : 'Backed up ' + (bAge ? bAge + ' day' + (bAge > 1 ? 's' : '') + ' ago' : 'today'),
     trig.indexOf('dailyBackup') < 0 ? 'In the Sheet: HR System → Turn on daily backup. It keeps 30 days of copies in Drive.' : lb);
@@ -3629,6 +3711,7 @@ function notify_(e, subject, html, now) {
   } catch (x) { return 'error'; }
 }
 function flushOutbox() {
+  try { PropertiesService.getScriptProperties().setProperty('OUTBOX_LAST', String(Date.now())); } catch (x) { }
   var lock = LockService.getScriptLock(); if (!lock.tryLock(5000)) return;
   try {
     MEMO = {}; FAST = true;
