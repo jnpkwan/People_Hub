@@ -92,7 +92,7 @@ var DROPDOWNS = {
   ProductModules: { Active: ['Y', 'N'] }, ProductTraining: { Result: ['Passed', 'Not yet', 'Attended'] },
   PayAdjustments: { Kind: ['Earning', 'Deduction'], Taxable: ['Y', 'N'] },
   PayrollRuns: { Status: ['Draft', 'Final'], Type: ['Regular', '13th Month', 'Test'] },
-  Absences: { Kind: ['Absent', 'Undertime'] },
+  Absences: { Kind: ['Absent', 'Late', 'Undertime'] },
   Evaluations: { Status: ['Open', 'Draft', 'Final'], Type: ['New hire probation', 'PIP', 'Quarterly', 'Annual'] }, EvalPeriods: { Type: ['Quarterly', 'Annual'] },
   TrainingPlan: { Status: ['Assigned', 'In Progress', 'Completed', 'Waived'] },
   TaxTable: { Frequency: ['SemiMonthly', 'Monthly', 'Annual'] },
@@ -274,6 +274,9 @@ var ACTIONS = {
   saveEval: A_(saveEval_, { write: true }),
   closeFollowUp: A_(closeFollowUp_, { role: 'Manager', write: true }),
   reminderItems: A_(reminderItems_, { role: 'HR' }),
+  extraRates: A_(extraRates_, { role: 'Manager' }),
+  logExtra: A_(logExtra_, { role: 'Manager', write: true }),
+  deleteExtra: A_(deleteExtra_, { role: 'Manager', write: true }),
   payRules: A_(payRules_, { role: 'Manager' }),
   savePayRules: A_(savePayRules_, { role: 'Manager', write: true }),
   saveTaxTable: A_(saveTaxTable_, { role: 'Manager', write: true }),
@@ -1216,7 +1219,7 @@ function leave_(req, user) {
   var hol = holidays_();
   var upcoming = Object.keys(hol).filter(function (d) { return d >= t; }).sort().slice(0, 6)
     .map(function (d) { return { Date: d, Name: hol[d].Name, Type: hol[d].Type }; });
-  return { balances: balances_(e, t), requests: requests, holidays: upcoming, workDays: e.WorkDays || S_('WorkDays'), absences: absencesOf_(id),
+  return { balances: balances_(e, t), requests: requests, holidays: upcoming, workDays: e.WorkDays || S_('WorkDays'), absences: absencesOf_(id), extras: isMgr_(user) && id !== user.empId ? extrasOf_(id) : [],
     rules: { vlNotice: num_(S_('VLNoticeDays'), 0), borrow: num_(S_('LeaveBorrowDays'), 0), certTypes: certTypes_() } };
 }
 
@@ -1233,19 +1236,80 @@ function logAbsence_(req, user) {
   var e = emp_(req.empId);
   if (e._agency) fail_('Agency merchandisers are paid by their agency.');
   if (!canLogAbsence_(user, e)) fail_('Only HR or ' + name_(e) + '’s supervisor can log this.');
-  var date = String(req.date || ''), kind = req.kind === 'Undertime' ? 'Undertime' : 'Absent';
+  var date = String(req.date || ''), kind = req.kind === 'Undertime' || req.kind === 'Late' ? req.kind : 'Absent';
+  var to = kind === 'Absent' && req.dateTo ? String(req.dateTo) : date;
+  if (!isIso_(date) || !isIso_(to)) fail_('Pick the date.');
+  if (to < date) fail_('The last day is before the first.');
+  if (to > today_()) fail_('The date can’t be in the future.');
+  if (dayList_(date, to).length > 31) fail_('Log at most a month at a time.');
+  var mins = kind === 'Absent' ? '' : Math.round(num_(req.minutes, 0));
+  if (kind !== 'Absent' && !(mins > 0 && mins < 600)) fail_(kind === 'Late' ? 'Enter how many minutes late, e.g. 15.' : 'Enter the minutes short, e.g. 45.');
+  // Over several days, rest days, holidays and days already logged are skipped; one day is checked as entered.
+  var many = to > date, wd = workdays_(e), hol = allHolidays_(), skipped = 0;
+  var days = dayList_(date, to).filter(function (d) {
+    var off = many && (!wd[dow_(d)] || (hol[d] && hol[d].Observed)), dup = kind === 'Absent' && absRows_().some(function (a) { return a.EmpID === e.EmpID && a.Date === d && a.Kind === 'Absent'; });
+    if (off || (dup && many)) { skipped++; return false; }
+    if (dup) fail_(name_(e) + ' is already logged absent on ' + ld_(d) + '.');
+    if (paidPeriod_(d)) fail_('The payroll for ' + ld_(d) + ' is already finalized.');
+    // A day can be leave or an absence, not both.
+    var lv = rows_('LeaveRequests').filter(function (r) { return r.EmpID === e.EmpID && (r.Status === 'Approved' || r.Status === 'Pending') && r.StartDate <= d && (r.EndDate || r.StartDate) >= d; })[0];
+    if (lv && (kind === 'Absent' || !yes_(lv.HalfDay))) fail_(name_(e) + ' has ' + (lv.Status === 'Pending' ? 'pending ' : '') + 'leave on ' + ld_(d) + '. ' + (lv.Status === 'Pending' ? 'Decide the leave first.' : 'Cancel the leave first if they were absent instead.'));
+    return true;
+  });
+  if (!days.length) fail_('Nothing to log: every day in that range is a rest day, a holiday or already logged.');
+  var note = String(req.notes || '').trim().slice(0, 300), at = now_();
+  var rows = days.map(function (d) { return { AbsID: id_('AB'), EmpID: e.EmpID, Date: d, Kind: kind, Minutes: mins, Notes: note, EnteredBy: user.empId, EnteredAt: at }; });
+  append_('Absences', rows);
+  var out = rows[0]; out.count = rows.length; out.skipped = skipped;
+  return out;
+}
+/* Extra pay and deductions for one person, logged by the HR Manager or an Admin. Overtime and holiday or rest-day work are
+   suggested from the pay rules (hours × hourly rate × the rule's percentage) and saved as the amount HR confirms. */
+function extraRates_(req, user) {
+  // Pay entries are payroll's: HR Manager and Admins only, like every other pay record.
+  var e = emp_(req.empId), c = compAsOf_(e, req.date || today_()), rate = c ? num_(c.BasicRate, NaN) : NaN;
+  var hourly = !c || isNaN(rate) || rate <= 0 ? null : r2_(dailyRate_(c) / SN_('HoursPerDay'));
+  return { hourly: hourly, ot: SN_('OTMultiplier'), regular: SN_('RegularHolidayPremium'), special: SN_('SpecialHolidayPremium'), rest: SN_('RestDayPremium') };
+}
+function logExtra_(req, user) {
+  var e = emp_(req.empId);
+  if (e._agency) fail_('Agency merchandisers are paid by their agency.');
+  var date = String(req.date || ''), type = String(req.type || ''), hours = num_(req.hours, 0), amt = r2_(num_(req.amount, NaN));
   if (!isIso_(date)) fail_('Pick the date.');
-  if (date > today_()) fail_('The date can’t be in the future.');
   if (paidPeriod_(date)) fail_('The payroll for ' + ld_(date) + ' is already finalized.');
-  var mins = kind === 'Undertime' ? Math.round(num_(req.minutes, 0)) : '';
-  if (kind === 'Undertime' && !(mins > 0 && mins < 600)) fail_('Enter the minutes short, e.g. 45.');
-  if (kind === 'Absent' && absRows_().some(function (a) { return a.EmpID === e.EmpID && a.Date === date && a.Kind === 'Absent'; })) fail_(name_(e) + ' is already logged absent on ' + ld_(date) + '.');
-  // A day can be leave or an absence, not both.
-  var lv = rows_('LeaveRequests').filter(function (r) { return r.EmpID === e.EmpID && (r.Status === 'Approved' || r.Status === 'Pending') && r.StartDate <= date && (r.EndDate || r.StartDate) >= date; })[0];
-  if (lv && (kind === 'Absent' || !yes_(lv.HalfDay))) fail_(name_(e) + ' has ' + (lv.Status === 'Pending' ? 'pending ' : '') + 'leave on ' + ld_(date) + '. ' + (lv.Status === 'Pending' ? 'Decide the leave first.' : 'Cancel the leave first if they were absent instead.'));
-  var row = { AbsID: id_('AB'), EmpID: e.EmpID, Date: date, Kind: kind, Minutes: mins, Notes: String(req.notes || '').trim().slice(0, 300), EnteredBy: user.empId, EnteredAt: now_() };
-  append_('Absences', [row]);
+  var L = { ot: 'Overtime', regular: 'Regular holiday work', special: 'Special day work', rest: 'Rest-day work', earning: 'Other earning', deduction: 'Deduction' };
+  if (!L[type]) fail_('Pick what to log.');
+  var timed = ['ot', 'regular', 'special', 'rest'].indexOf(type) >= 0;
+  if (timed && !(hours > 0 && hours <= 24)) fail_('Enter the hours, e.g. 2.5.');
+  if (timed && !(amt > 0)) {
+    // No amount given (a supervisor, or HR left it blank): hours × hourly rate × the pay rule for that kind of work.
+    var c = compAsOf_(e, date), rate = c ? num_(c.BasicRate, NaN) : NaN;
+    if (!c || isNaN(rate) || rate <= 0) fail_(name_(e) + ' has no pay rate yet. Enter the amount instead.');
+    var pct = { ot: SN_('OTMultiplier'), regular: SN_('RegularHolidayPremium'), special: SN_('SpecialHolidayPremium'), rest: SN_('RestDayPremium') }[type];
+    amt = r2_(hours * dailyRate_(c) / SN_('HoursPerDay') * pct);
+  }
+  if (!(amt > 0)) fail_('Enter the amount.');
+  var note = String(req.notes || '').trim().slice(0, 200);
+  var desc = timed ? L[type] + ', ' + hours + ' h on ' + ld_(date) : (note || L[type]);
+  if (timed && note) desc += ' · ' + note;
+  var row = { EmpID: e.EmpID, Kind: type === 'deduction' ? 'Deduction' : 'Earning', Taxable: type === 'deduction' ? 'N' : (type === 'earning' && req.taxable === 'N' ? 'N' : 'Y'),
+    Amount: amt, Description: desc, From: date, To: date, EnteredBy: user.empId };
+  append_('PayAdjustments', [row]);
   return row;
+}
+function extrasOf_(id) {
+  var since = addDays_(today_(), -120);
+  return rows_('PayAdjustments').filter(function (p) { return p.EmpID === id && isIso_(p.From) && p.From >= since; })
+    .map(function (p) { return { Row: p._row, Date: p.From, Kind: p.Kind, Taxable: p.Taxable, Amount: num_(p.Amount, 0), Description: p.Description, Paid: paidPeriod_(p.From) }; })
+    .sort(function (a, b) { return a.Date < b.Date ? 1 : -1; });
+}
+function deleteExtra_(req, user) {
+  var p = rows_('PayAdjustments').filter(function (x) { return x._row === +req.row && x.EmpID === req.empId && String(x.From) === String(req.date); })[0];
+  if (!p) fail_('That entry changed. Refresh and try again.');
+  if (paidPeriod_(p.From)) fail_('Already paid in a finalized payroll.');
+  rewrite_('PayAdjustments', function (x) { return x._row !== p._row; }, []);
+  logDel_(user, p.EmpID, 'PayAdjustment ' + p.From + ' ' + p.Kind + ' ' + p.Amount + ' ' + (p.Description || ''));
+  return true;
 }
 function deleteAbsence_(req, user) {
   var a = absRows_().filter(function (x) { return x.AbsID === req.absId; })[0];
@@ -1483,9 +1547,12 @@ function deleteRequest_(req, user) {
 }
 /** What a certificate of employment needs, from the employee's record. */
 function coe_(req, user) {
-  var r = rows_('Requests').filter(function (x) { return x.RequestID === req.requestId; })[0];
-  if (!r) fail_('Request not found.');
-  var e = emp_(r.EmpID), s2 = summary_(e, false), me = {}; try { me = summary_(emp_(user.empId), false); } catch (x) { }
+  // From an employee's request, or straight from their page (anyone, including people who've left).
+  var r = req.requestId ? rows_('Requests').filter(function (x) { return x.RequestID === req.requestId; })[0] : { EmpID: req.empId, Details: String(req.purpose || '').trim().slice(0, 200) };
+  if (!r || !r.EmpID) fail_('Request not found.');
+  var e = emp_(r.EmpID);
+  if (e._agency) fail_('Agency merchandisers get their certificate from their agency.');
+  var s2 = summary_(e, false), me = {}; try { me = summary_(emp_(user.empId), false); } catch (x) { }
   return { company: S_('CompanyName') || 'Acacia Home Builders Corporation', address: S_('CompanyAddress') || '', name: name_(e), sex: e.Sex || '', position: s2.Position || '', department: s2.Department || '',
     hireDate: e.HireDate || '', separationDate: e.SeparationDate || '', status: e.EmploymentStatus || '', purpose: r.Details || '', signatory: user.name, signatoryPosition: me.Position || 'Human Resources', today: today_() };
 }
@@ -1923,7 +1990,8 @@ function slipRegular_(e, start, end, ctx) {
   var useA = useAtt_(), wd = workdays_(e), hol = ctx.hol, att = useA ? (ctx.att[e.EmpID] || {}) : {}, lv = leaveDates_(e, ws, we);
   var hasAtt = useA && Object.keys(att).some(function (d) { return d >= ws && d <= we; });
   var logAbs = 0, logMins = 0; // logged by HR or the supervisor: deducted as entered
-  absRows_().forEach(function (x) { if (x.EmpID === e.EmpID && x.Date >= ws && x.Date <= we) { if (x.Kind === 'Undertime') logMins += num_(x.Minutes, 0); else logAbs++; } });
+  var logLate = 0;
+  absRows_().forEach(function (x) { if (x.EmpID === e.EmpID && x.Date >= ws && x.Date <= we) { if (x.Kind === 'Undertime') logMins += num_(x.Minutes, 0); else if (x.Kind === 'Late') logLate += num_(x.Minutes, 0); else logAbs++; } });
   var k = { sched: 0, schedFull: 0, worked: 0, paidLeave: 0, unpaid: 0, absent: 0, regWorked: 0, regOff: 0, specWorked: 0, restWorked: 0, late: 0, ut: 0, ot: 0 };
   dayList_(start, end).forEach(function (d) { if (wd[dow_(d)]) k.schedFull++; });
   dayList_(ws, we).forEach(function (d) {
@@ -1959,7 +2027,7 @@ function slipRegular_(e, start, end, ctx) {
     if (useA && !hasAtt) W.push('No attendance in period: no absence or tardiness deductions applied');
     if (!full) W.push('Partial period (' + ws + ' to ' + we + '): basic prorated by scheduled days');
   }
-  var tardy = (hasAtt ? (k.late + k.ut) * perMin : 0) + logMins * perMin;
+  var tardy = (hasAtt ? (k.late + k.ut) * perMin : 0) + (logMins + logLate) * perMin;
   var otPay = k.ot * hourly * SN_('OTMultiplier');
   var restPay = k.restWorked * daily * (1 + RDP);
   var alw = num_(c.Allowance, 0);
@@ -1990,7 +2058,7 @@ function slipRegular_(e, start, end, ctx) {
   return {
     EmpID: e.EmpID, Name: name_(e), Position: c.Position, Department: c.Department, PayType: c.PayType || 'Monthly',
     Rate: rate, DailyRate: r2_(daily), DaysWorked: k.worked + k.regWorked + k.specWorked + k.restWorked, PaidLeaveDays: k.paidLeave,
-    AbsentDays: (hasAtt ? k.absent + k.unpaid : k.unpaid) + logAbs, LateMins: k.late, UndertimeMins: k.ut + logMins, OTHours: k.ot,
+    AbsentDays: (hasAtt ? k.absent + k.unpaid : k.unpaid) + logAbs, LateMins: k.late + logLate, UndertimeMins: k.ut + logMins, OTHours: k.ot,
     BasicPay: r2_(basic), AbsenceDeduction: r2_(absence), TardinessDeduction: r2_(tardy), OvertimePay: r2_(otPay),
     HolidayPay: r2_(holidayPay), RestDayPay: r2_(restPay), Allowance: r2_(allowance), OtherEarnings: r2_(earnT + earnN),
     GrossPay: r2_(gross), SSS_EE: st.SSS_EE, PhilHealth_EE: st.PhilHealth_EE, PagIBIG_EE: st.PagIBIG_EE,
