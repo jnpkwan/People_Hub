@@ -91,7 +91,7 @@ var DROPDOWNS = {
   Holidays: { Type: ['Regular', 'Special'], Observed: ['Y', 'N'] },
   ProductModules: { Active: ['Y', 'N'] }, ProductTraining: { Result: ['Passed', 'Not yet', 'Attended'] },
   PayAdjustments: { Kind: ['Earning', 'Deduction'], Taxable: ['Y', 'N'] },
-  PayrollRuns: { Status: ['Draft', 'Final'], Type: ['Regular', '13th Month'] },
+  PayrollRuns: { Status: ['Draft', 'Final'], Type: ['Regular', '13th Month', 'Test'] },
   Absences: { Kind: ['Absent', 'Undertime'] },
   Evaluations: { Status: ['Open', 'Draft', 'Final'], Type: ['New hire probation', 'PIP', 'Quarterly', 'Annual'] }, EvalPeriods: { Type: ['Quarterly', 'Annual'] },
   TrainingPlan: { Status: ['Assigned', 'In Progress', 'Completed', 'Waived'] },
@@ -274,6 +274,7 @@ var ACTIONS = {
   saveEval: A_(saveEval_, { write: true }),
   closeFollowUp: A_(closeFollowUp_, { role: 'Manager', write: true }),
   reminderItems: A_(reminderItems_, { role: 'HR' }),
+  deleteHistory: A_(deleteHistory_, { role: 'Manager', write: true }),
   sendReminder: A_(sendReminder_, { role: 'HR', write: true }),
   reopenEval: A_(reopenEval_, { write: true }),
   releaseEval: A_(releaseEval_, { write: true }),
@@ -970,7 +971,7 @@ function profile_(req, user) {
   delete base.BankName; delete base.BankAccount; // kept outside the system
   var history = e._hist.map(function (h) {
     var o = { EffectiveDate: h.EffectiveDate, Position: h.Position, Level: h.Level, Department: h.Department, Location: h.Location, Reason: h.Reason, Notes: h.Notes };
-    if (seePay) { o.PayType = h.PayType; o.BasicRate = h.BasicRate; o.Allowance = h.Allowance; }
+    if (seePay) { o.PayType = h.PayType; o.BasicRate = h.BasicRate; o.Allowance = h.Allowance; o.Row = h._row; }
     return o;
   }).reverse();
   base.Photo = photo_(e.EmpID);
@@ -1323,6 +1324,16 @@ function editLeave_(req, user) {
 /** Unpaid leave on dates already in a finalized payroll isn't deducted by the system: say so. */
 /* ---------- Closing the loop: reopen, cancel and delete for every kind of open item. Deletes are for mistakes and are written to ChangeLog. ---------- */
 function logDel_(user, empId, what) { try { append_('ChangeLog', [{ ChangedAt: now_(), EmpID: empId || '', Field: 'Deleted', OldValue: String(what).slice(0, 300), NewValue: '', ChangedBy: user.empId }]); } catch (x) { } }
+/** Removes a role or pay entry made by mistake. Their only entry stays: fix that one in the History tab instead. */
+function deleteHistory_(req, user) {
+  var all = rows_('History').filter(function (h) { return h.EmpID === req.empId; });
+  var h = all.filter(function (x) { return x._row === +req.row && String(x.EffectiveDate || '') === String(req.date || ''); })[0];
+  if (!h) fail_('That entry changed since you opened the page. Refresh and try again.');
+  if (all.length < 2) fail_('This is their only role record, so it stays. Fix it in the History tab instead.');
+  rewrite_('History', function (x) { return x._row !== h._row; }, []);
+  logDel_(user, h.EmpID, 'History ' + (h.EffectiveDate || 'no date') + ' ' + (h.Reason || '') + ': ' + (h.Position || '') + (h.BasicRate !== '' && h.BasicRate !== undefined ? ' @ ' + h.BasicRate : ''));
+  return true;
+}
 function reopenLeave_(req, user) {
   var r = rows_('LeaveRequests').filter(function (x) { return x.ReqID === req.reqId; })[0];
   if (!r) fail_('Request not found.');
@@ -2024,20 +2035,24 @@ function slip13th_(e, start, end, ctx) {
 }
 
 function computePayroll_(req, user) {
-  var type = req.type === '13th Month' ? '13th Month' : 'Regular';
+  // Test: a regular cutoff for a few hand-picked people. It can't be finalized and never reaches anyone.
+  var type = req.type === '13th Month' ? '13th Month' : req.type === 'Test' ? 'Test' : 'Regular';
+  var only = null;
+  if (type === 'Test') { only = {}; (req.empIds || []).forEach(function (x) { only[x] = 1; }); var n = Object.keys(only).length; if (!n) fail_('Pick at least one person for the test run.'); if (n > 10) fail_('A test run takes up to 10 people.'); }
   var start = req.start, end = req.end, payDate = req.payDate || req.end;
   if (!isIso_(start) || !isIso_(end) || !isIso_(payDate)) fail_('Enter valid period and pay dates.');
   if (start > end) fail_('Period start is after period end.');
-  if (type === 'Regular' && dayList_(start, end).length > 16) fail_('A semi-monthly period can’t be longer than 16 days.');
-  var runId = (type === 'Regular' ? 'REG-' : '13M-') + end;
+  if (type !== '13th Month' && dayList_(start, end).length > 16) fail_('A semi-monthly period can’t be longer than 16 days.');
+  var runId = (type === 'Regular' ? 'REG-' : type === 'Test' ? 'TEST-' : '13M-') + end;
   var existing = rows_('PayrollRuns').filter(function (r) { return r.RunID === runId; })[0];
   if (existing && existing.Status === 'Final') fail_('Run ' + runId + ' is final. An Admin has to reopen it before recomputing.');
   var ctx = payrollCtx_(start, end), slips = [], skipped = [];
   people_().forEach(function (e) {
     if (e._agency) return; // agency pays them
+    if (only && !only[e.EmpID]) return;
     if (!e.HireDate) { skipped.push(e.EmpID + ' ' + name_(e) + ': no HireDate'); return; }
     if (e.HireDate > end || (e.SeparationDate && e.SeparationDate < start)) return;
-    var s = type === 'Regular' ? slipRegular_(e, start, end, ctx) : slip13th_(e, start, end, ctx);
+    var s = type === '13th Month' ? slip13th_(e, start, end, ctx) : slipRegular_(e, start, end, ctx);
     if (s.skip) skipped.push(e.EmpID + ' ' + name_(e) + ': ' + s.skip);
     else { s.RunID = runId; slips.push(s); }
   });
@@ -2081,6 +2096,7 @@ function finalizePayroll_(req, user) {
   var run = rows_('PayrollRuns').filter(function (r) { return r.RunID === req.runId; })[0];
   if (!run) fail_('Payroll run not found.');
   if (run.Status === 'Final') fail_('Already final.');
+  if (run.Type === 'Test') fail_('A test run can’t be finalized. Delete it when you’re done.');
   update_('PayrollRuns', run, { Status: 'Final', FinalizedBy: user.empId, FinalizedAt: now_() });
   var sent = 0, skipped = 0;
   rows_('Payslips').forEach(function (p) {
