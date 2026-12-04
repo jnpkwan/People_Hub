@@ -1430,7 +1430,13 @@ a.hc-p:hover{background:#DCE7FB;transform:translateY(-1px)}
 .hc-more{flex:none}.hc-more svg{transition:transform .25s var(--ease)}.hc.open .hc-more svg{transform:rotate(180deg)}
 .hc-ok{margin-top:18px}.hc-ok .h3{margin:0 0 12px}.hc-ok ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:8px 20px}
 .hc-ok li{display:flex;align-items:center;gap:10px;font-size:14.5px;color:var(--carbon)}.hc-ok li span{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--g50);color:var(--g700);flex:none}.hc-ok li svg{width:14px;height:14px;stroke-width:2.8}
-.hx-open{margin-top:12px}.hx-l{list-style:none;margin:6px 0 0;padding:0}.hx-l li{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid #EEF0F3}.hx-l li:last-child{border-bottom:0}
+.card.hx{padding:4px;border:1px solid var(--silver);box-shadow:none;background:transparent}
+.hx-bar{display:flex;align-items:center;gap:8px}
+.hx-tg{flex:1;display:flex;align-items:center;gap:10px;min-height:46px;padding:0 14px;border:0;border-radius:12px;background:none;font:600 15px var(--mont);color:var(--muted);text-align:left;cursor:pointer;transition:background .2s,color .2s}
+.hx-tg svg{width:18px;height:18px;flex:none}.hx-tg svg:last-child{margin-left:auto;transition:transform .25s var(--ease)}.hx.open .hx-tg svg:last-child{transform:rotate(180deg)}
+.hx-tg:hover,.hx.open .hx-tg{color:var(--blue);background:var(--b50)}.hx-tg:focus-visible,.hx-all:focus-visible{outline:3px solid var(--b300);outline-offset:2px}
+.hx-all{display:inline-flex;align-items:center;min-height:46px;padding:0 16px;border-radius:12px;font:600 14px var(--mont);color:var(--blue);text-decoration:none;white-space:nowrap;transition:background .2s}.hx-all:hover{background:var(--b50)}
+.hx-l{list-style:none;margin:0;padding:4px 14px 6px}.hx-l li{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid #EEF0F3}.hx-l li:last-child{border-bottom:0}
 .hx-dot{width:8px;height:8px;border-radius:50%;background:var(--b300);margin-top:7px;flex:none}.hx-l b{display:block;font:600 14.5px/1.4 var(--os);color:var(--ink)}.hx-l small{font-size:12.5px;color:var(--muted)}.hx-none{color:var(--muted);font-size:14px}
 .ax-top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}.ax-f{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;background:var(--b50);font:700 14px var(--mont);color:var(--blue)}.ax-f a{font-size:18px;text-decoration:none;color:var(--blue)}
 .ax-l{list-style:none;margin:0;padding:0}.ax-day{font:700 12px var(--mont);letter-spacing:.12em;text-transform:uppercase;color:var(--g700);padding:18px 0 6px}
@@ -9885,15 +9891,18 @@ const whenTxt = at => { const d = String(at).slice(0, 10), tm = String(at).slice
 const SYS_IC = { ok: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', warn: '<path d="M12 7v6M12 17h.01"/>', bad: '<path d="M7 7l10 10M17 7 7 17"/>' };
 /* A small "who did what" list, filled in after the page shows (it's read on Google). */
 function hxCard(params, title = 'Recent changes') {
-  // Loads only when asked: opening a page never waits on the activity log.
+  // A quiet strip, not a card: it's looked at now and then. Loads only when opened; after that it just folds and unfolds.
   const id = 'hx' + Math.random().toString(36).slice(2, 8);
-  ACT.hxLoad = async b => { const box = b.closest('.hx'); b.disabled = true; b.classList.add('spin');
-    const P = JSON.parse(box.dataset.p || '{}'), L = $('.hx-l', box); L.hidden = false; L.innerHTML = '<li class="hx-none">Loading…</li>'; b.closest('.hx-open').remove();
+  ACT.hxLoad = async b => { const box = b.closest('.hx'), L = $('.hx-l', box);
+    if (box.dataset.done) { const open = L.hidden; L.hidden = !open; box.classList.toggle('open', open); b.setAttribute('aria-expanded', open); return; }
+    box.dataset.done = 1; box.classList.add('open'); b.setAttribute('aria-expanded', 'true');
+    const P = JSON.parse(box.dataset.p || '{}'); L.hidden = false; L.innerHTML = '<li class="hx-none">Loading…</li>';
     try { const r = await api('activity', Object.assign({ limit: 8 }, P));
       L.innerHTML = r.rows.length ? r.rows.map(x => `<li><span class="hx-dot" aria-hidden="true"></span><div><b>${esc(x.Summary)}</b><small>${esc(x.ByName)} · ${esc(whenTxt(x.At))}</small></div></li>`).join('')
         : `<li class="hx-none">Nothing recorded yet. Changes show here from now on.</li>`;
-    } catch (e) { L.innerHTML = `<li class="hx-none">${esc(e.message)}</li>`; } };
-  return `<div class="card hx" id="${id}" data-p="${esc(JSON.stringify(params))}">${cardHead('Who did what', title, can('system') ? `<a class="ra" href="#/team/activity${params.empId ? '?emp=' + encodeURIComponent(params.empId) : ''}"><i aria-hidden="true"><span class="fx-tilt">${I('<path d="M5 12h14M13 6l6 6-6 6"/>')}</span></i>All activity</a>` : '')}<div class="hx-open"><button type="button" class="ra" data-act="hxLoad"><i aria-hidden="true"><span class="fx-spin">${I('<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>')}</span></i>Show recent changes</button></div><ul class="hx-l" hidden></ul></div>`;
+    } catch (e) { L.innerHTML = `<li class="hx-none">${esc(e.message)}</li>`; delete box.dataset.done; } };
+  const all = can('system') ? `<a class="hx-all" href="#/team/activity${params.empId ? '?emp=' + encodeURIComponent(params.empId) : ''}">All activity</a>` : '';
+  return `<section class="card hx" id="${id}" data-p="${esc(JSON.stringify(params))}"><div class="hx-bar"><button type="button" class="hx-tg" data-act="hxLoad" aria-expanded="false">${I('<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/>')}<span>${esc(title)}</span>${I('<path d="M6 9l6 6 6-6"/>')}</button>${all}</div><ul class="hx-l" hidden></ul></section>`;
 }
 /* These pages are worked out on Google, which can take a while: show the page at once, fill it in when the answer comes. */
 const sysWait = (title, sub) => `<div class="card lead sw"><svg class="sw-line" viewBox="0 0 120 40" aria-hidden="true"><path d="M2 20h30l8-14 12 28 8-14h58"/></svg><div><h2 class="h2">${title}</h2><p class="meta">${sub}</p></div></div>`;
