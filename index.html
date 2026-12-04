@@ -10171,7 +10171,7 @@ on(/^team\/run\/([^/]+)$/, async runId => {
   </div>
   ${isTest ? '<div class="callout w"><b>Test run.</b> These numbers follow the hub’s current pay rules and Settings. It can’t be finalized and employees never see it. Delete it when you’re done.</div>'
     : run.Status === 'Draft' ? `<div class="callout">This run is a draft.${admin ? '' : ' Someone with the Finalize permission finalizes it.'} The Excel for accounting appears once it’s finalized.</div>`
-    : held ? `<div class="callout w"><b>Finalized, not released yet.</b> Employees can’t see these payslips. Send the Excel to accounting, then release the payslips once the bank transfers are done.<div class="row" style="margin-top:12px"><button type="button" class="btn sec sm" data-act="accountingFile">Download Excel for accounting</button></div></div>` : ''}
+    : held ? `<div class="callout w"><b>Finalized, not released yet.</b> Employees can’t see these payslips. Send the Excel for accounting (under Download), then release the payslips once the bank transfers are done.</div>` : ''}
   ${warned.length || R.skipped.length ? `<div class="callout w"><b>Check before finalizing</b><br>${R.skipped.map(s => 'Skipped · ' + esc(s)).join('<br>')}${R.skipped.length && warned.length ? '<br>' : ''}${warned.map(s => `<b>${esc(s.Name)}</b>: ${s.Warnings.map(esc).join('; ')}`).join('<br>')}</div>` : ''}
   <div class="card dense"><div class="eyebrow">Register · amounts in ₱</div><h2 class="h2">Payslips</h2>
   ${tbl([{ k: 'Name', l: 'Employee', f: (v, r) => `<b>${esc(v)}</b><div class="meta">${esc(r.Department)} · ${num(r.DaysWorked)} d</div>` },
