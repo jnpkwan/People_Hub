@@ -2084,7 +2084,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = 'b70809be73';
+var CODE_VERSION = 'da9d7f79c3';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -2894,7 +2894,7 @@ function health_(req, user) {
   var loose = Object.keys(cnt).filter(function (k) { return !runIds[k]; }).map(function (k) { return { name: k, note: cnt[k] + ' payslips without a run' }; });
   add('Payroll', mism.length || loose.length ? 'bad' : 'ok', mism.length || loose.length ? 'Payslips don’t match their run' : 'Every finalized run has all its payslips', mism.length || loose.length ? 'Rows were edited or deleted in the Payslips tab. Reopen and recompute the run.' : '', mism.concat(loose), '#/team/payroll');
   var pm = addDays_(t.slice(0, 8) + '01', -1).slice(0, 7), rd2 = Math.min(28, Math.max(1, Math.round(SN_('RemittanceDueDay') || 10))), dueDay = t.slice(0, 8) + (rd2 < 10 ? '0' : '') + rd2;
-  if (remitDue_(pm).slips) { var R0 = remittances_({ month: pm }, user), miss = R0.rows.filter(function (r) { return !r.Paid; }).map(function (r) { return { name: r.Agency, note: '₱' + r.Due.toLocaleString('en-US', { minimumFractionDigits: 2 }) + ' due' }; }),
+  if (pm >= LIVE_MONTH && remitDue_(pm).slips) { var R0 = remittances_({ month: pm }, user), miss = R0.rows.filter(function (r) { return !r.Paid; }).map(function (r) { return { name: r.Agency, note: '₱' + r.Due.toLocaleString('en-US', { minimumFractionDigits: 2 }) + ' due' }; }),
       off = R0.rows.filter(function (r) { return r.Paid && Math.abs(r.Diff) >= 1; }).map(function (r) { return { name: r.Agency, note: (r.Diff > 0 ? 'paid ₱' : 'short ₱') + Math.abs(r.Diff).toLocaleString('en-US', { minimumFractionDigits: 2 }) + (r.Diff > 0 ? ' more than payroll' : '') }; });
     var late = t > dueDay;
     add('Payroll', miss.length ? (late ? 'bad' : 'warn') : off.length ? 'warn' : 'ok', miss.length ? 'Remittances for ' + ld_(pm + '-01').replace(/ 1,/, '') + ' not recorded' + (late ? ' (past due)' : '') : off.length ? 'Remittances don’t match payroll' : 'Remittances for ' + ld_(pm + '-01').replace(/ 1,/, '') + ' are recorded',
@@ -6404,8 +6404,8 @@ function yearSummary_(e, year) {
     Taxable: taxable, TaxDue: due, Withheld: withheld, Difference: r2_(due - withheld), Payslips: mine.length };
 }
 /** Yearly tax documents start in 2027: 2026 was the hub's test year, and its year-end tax was done outside the hub. */
-var FIRST_TAX_YEAR = 2027;
-function taxYear_(y) { y = +y; if (y < FIRST_TAX_YEAR) throw new Error('Yearly tax documents start with ' + FIRST_TAX_YEAR + '. ' + y + ' was handled outside the hub.'); return y; }
+var FIRST_TAX_YEAR = 2027, LIVE_MONTH = FIRST_TAX_YEAR + '-01'; // 2026 is the test year: no remittance or year-end reminders before this
+function taxYear_(y) { y = +y; if (y < FIRST_TAX_YEAR) fail_('Yearly tax documents start with ' + FIRST_TAX_YEAR + '. ' + y + ' was handled outside the hub.'); return y; }
 function bir2316_(req) {
   var year = taxYear_(+req.year || +today_().slice(0, 4));
   var list = req.empId ? [emp_(req.empId)] : people_().filter(function (e) { return finalSlips_(year + '-01-01', year + '-12-31').some(function (p) { return p.EmpID === e.EmpID; }); });
@@ -6623,7 +6623,7 @@ function inbox_(req, user) {
     // ---- Calendar: people moves and leave. Pay days, remittances and BIR dates stay off it (fixed dates, clutter); due remittances show as a to-do instead.
     var rd = Math.min(28, Math.max(1, Math.round(SN_('RemittanceDueDay') || 10))), prevMo = MO[(m + 10) % 12];
     var pmIso = addDays_(t.slice(0, 8) + '01', -1).slice(0, 7), notPaid = REMIT_AG_.filter(function (a) { return !remitRows_().some(function (x) { return x.Month === pmIso && x.Agency === a; }); });
-    if (notPaid.length && d <= rd && days(t, t.slice(0, 8) + pad2_(rd)) <= 5) F('med', 'Payroll', (notPaid.length < 4 ? notPaid.join(', ') : 'Remittances and 1601-C') + ' for ' + prevMo + ' due ' + fmt(t.slice(0, 8) + pad2_(rd)), 'Export the data sheets and file, then record each payment on Government & tax so this reminder clears.', '#/team/govt', 'Open');
+    if (pmIso >= LIVE_MONTH && notPaid.length && d <= rd && days(t, t.slice(0, 8) + pad2_(rd)) <= 5) F('med', 'Payroll', (notPaid.length < 4 ? notPaid.join(', ') : 'Remittances and 1601-C') + ' for ' + prevMo + ' due ' + fmt(t.slice(0, 8) + pad2_(rd)), 'Export the data sheets and file, then record each payment on Government & tax so this reminder clears.', '#/team/govt', 'Open');
     all.forEach(function (e) {
       if (e.HireDate && e.HireDate > t) C(e.HireDate, 'Start', nm[e.EmpID] + ' starts', '', '#/team/person/' + e.EmpID + '/checklist');
       if (e.SeparationDate && e.SeparationDate >= t) C(e.SeparationDate, 'Last day', nm[e.EmpID] + '’s last day', 'Offboarding and final pay', '#/team/person/' + e.EmpID + '/checklist');
@@ -7880,7 +7880,7 @@ function sectionTabs(path) {
 }
 
 /* Bugs on someone's screen go to the Admin health check: code errors only (not messages for the person), at most 5 a visit. */
-const PAGE_CODE_VERSION = 'b70809be73';
+const PAGE_CODE_VERSION = 'da9d7f79c3';
 let BUGS = 0; const BUG_SEEN = new Set();
 function reportBug(e, where) {
   if (!e || e.user || e.net || e.auth || e.server || !/^(TypeError|ReferenceError|SyntaxError|RangeError|URIError)$/.test(e.name || '')) return;
