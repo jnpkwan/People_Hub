@@ -273,7 +273,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = 'da63099193';
+var CODE_VERSION = '054acf49e2';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -1173,7 +1173,7 @@ function deleteRemit_(req, user) {
   return true;
 }
 /** What every printed document's letterhead shows. */
-function lh_() { return { company: S_('CompanyName') || 'Acacia Home Builders Corporation', address: S_('CompanyAddress') || '', phone: S_('CompanyPhone') || '' }; }
+function lh_() { return { company: S_('CompanyName') || 'Acacia Home Builders Corporation', address: S_('CompanyAddress') || '', phone: String(S_('CompanyPhone') || '').replace(/^'/, '') }; }
 function S_(k) {
   var v = settings_()[k];
   if (v === undefined) { var d = SETTINGS_DEFAULTS.filter(function (x) { return x[0] === k; })[0]; return d ? d[1] : ''; } // new setting not added to the sheet yet
@@ -2163,7 +2163,8 @@ function coe_(req, user) {
   if (e._agency) fail_('Agency merchandisers get their certificate from their agency.');
   var s2 = summary_(e, false), me = {}; try { me = summary_(emp_(user.empId), false); } catch (x) { }
   return { lh: lh_(), company: S_('CompanyName') || 'Acacia Home Builders Corporation', address: S_('CompanyAddress') || '', name: name_(e), sex: e.Sex || '', position: s2.Position || '', department: s2.Department || '',
-    hireDate: e.HireDate || '', separationDate: e.SeparationDate || '', status: e.EmploymentStatus || '', purpose: r.Details || '', signatory: user.name, signatoryPosition: me.Position || 'Human Resources', today: today_() };
+    hireDate: e.HireDate || '', separationDate: e.SeparationDate || '', status: e.EmploymentStatus || '', purpose: r.Details || '', signatory: user.name, signatoryPosition: me.Position || 'Human Resources', today: today_(),
+    ref: 'COE-' + String(today_()).replace(/-/g, '') + '-' + e.EmpID };
 }
 /* ---------- 201 file: the documents each person should have on file (RequiredDocs tab), against what's in Records. ---------- */
 function reqDocsFor_(e) {

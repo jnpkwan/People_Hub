@@ -1564,7 +1564,26 @@ html[data-theme=dark] .pc-seg{background:#1e2738}html[data-theme=dark] .pc-seg s
 .doc-miss{font-style:normal;color:#A52A24;font-weight:600}
 .doc-sign{display:grid;grid-template-columns:1fr 1fr;gap:48px;margin-top:44px}.doc-sign i{display:block;height:34px;border-bottom:1px solid var(--dn);margin-bottom:8px}
 .doc-sign b{display:block;font:700 13px var(--mont)}.doc-sign span{font-size:11px;color:var(--dm)}
-.coe .lh-body{margin-top:.1in;font-size:11.5pt;line-height:1.75}.coe-to{margin-bottom:.2in!important}
+.doc.coe{padding:.36in;font-family:var(--os)}
+.coe-frame{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;text-align:center;border:2.5px solid var(--dn);outline:1px solid var(--dg);outline-offset:-9px;padding:.28in .55in .2in}
+.coe-top{align-self:stretch;display:flex;justify-content:space-between;gap:.3in;font:600 8.5pt var(--mont);letter-spacing:.06em;color:var(--dm)}.coe-top b{font-weight:800;color:var(--dn);letter-spacing:.04em}
+.coe-co{display:flex;flex-direction:column;align-items:center;margin-top:.12in}.coe-co img{width:1in;margin-bottom:.12in}
+.coe-co b{font:800 13.5pt/1.2 var(--mont);letter-spacing:.16em;text-transform:uppercase;color:var(--dn)}.coe-co small{font:400 9pt/1.5 var(--os);color:var(--dm)}.coe-co b+small{margin-top:.07in}
+.coe-title{margin:.26in 0 0;padding:.22in 0 0;border-top:1px solid var(--dl);align-self:stretch;font:800 22pt/1.1 var(--mont);letter-spacing:.045em;text-transform:uppercase;color:var(--dn);white-space:nowrap}
+.coe-title::after{content:'';display:block;width:.7in;height:3px;margin:.17in auto 0;border-radius:2px;background:linear-gradient(90deg,var(--dg2),var(--db));-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.coe-lead{margin:.26in 0 0;font:italic 400 12pt/1.4 var(--os);color:#3C4756}.coe-name+.coe-lead{margin-top:.14in}
+.coe-name.long{font-size:20pt}.coe-name{margin:.1in 0 0;min-width:4.4in;max-width:100%;padding:0 .3in .08in;border-bottom:1px solid #9AA3B0;font:800 25pt/1.2 var(--mont);letter-spacing:-.005em;color:var(--dn)}
+.coe-facts{align-self:stretch;display:grid;grid-template-columns:repeat(6,1fr);margin:.22in 0 0;border-top:1.5px solid var(--dn);border-bottom:1.5px solid var(--dn)}
+.coe-facts>div{padding:.13in .1in;border-top:1px solid var(--dl);border-left:1px solid var(--dl)}.coe-facts .w2{grid-column:span 2}.coe-facts .w3{grid-column:span 3}
+.coe-facts>.r1{border-top:0}.coe-facts>div:first-child,.coe-facts>.r1+div:not(.r1){border-left:0}
+.coe-facts dt{font:700 7.5pt var(--mont);letter-spacing:.16em;text-transform:uppercase;color:var(--dg)}.coe-facts dd{margin:.05in 0 0;font:700 12.5pt/1.3 var(--mont);color:var(--dn)}
+.coe-purpose{max-width:6.3in;text-wrap:pretty;margin:.24in 0 0;font-size:11pt;line-height:1.7;color:#26313F}
+.coe-sign{margin-top:auto;align-self:stretch;display:flex;justify-content:space-between;align-items:flex-end;gap:.4in;padding-top:.16in}
+.coe-seal{width:1.3in;height:1.3in;flex:none}
+.coe-sig{text-align:left;min-width:2.9in}.coe-sig i{display:block;height:.46in;border-bottom:1px solid var(--dn);margin-bottom:.1in}
+.coe-by{font:italic 400 10pt var(--os)!important;letter-spacing:0!important;text-transform:none!important;color:var(--dm)!important}
+.coe-sig b{display:block;font:800 13pt/1.25 var(--mont);color:var(--dn)}.coe-sig span{display:block;margin-top:3px;font:700 8.5pt/1.3 var(--mont);letter-spacing:.14em;text-transform:uppercase;color:var(--dg)}
+.coe-foot{align-self:stretch;margin-top:.2in;padding-top:.1in;border-top:1px solid var(--dl);font:400 8pt/1.5 var(--os);color:#5F6670}
 @media (max-width:700px){.doc{--px:20px;min-height:0;font-size:15px}.lh{gap:14px;padding:22px 0 18px}.lh img{width:72px}.lh b{font-size:19px;white-space:normal}.lh-band{flex-direction:column;align-items:flex-start}.lh-band i{display:none}.lh span{font-size:10px;letter-spacing:.16em;margin-top:6px}.lh-band{font-size:13px;padding:10px var(--px)}.lh-mark{width:70%;bottom:60px}
   .doc-cols,.doc-sign{grid-template-columns:1fr;gap:20px}.doc-hero{grid-template-columns:1fr 1fr}.doc-hero>div:nth-child(2){border-right:0}.doc-hero>div:nth-child(-n+2){border-bottom:1px solid var(--dl)}
   .doc-who h1{font-size:26px}.doc-net b{font-size:28px}.doc-stamp{display:none}.lh-foot p{flex-direction:column;align-items:flex-start;gap:6px}}
@@ -1968,7 +1987,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = 'da63099193';
+var CODE_VERSION = '054acf49e2';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -2868,7 +2887,7 @@ function deleteRemit_(req, user) {
   return true;
 }
 /** What every printed document's letterhead shows. */
-function lh_() { return { company: S_('CompanyName') || 'Acacia Home Builders Corporation', address: S_('CompanyAddress') || '', phone: S_('CompanyPhone') || '' }; }
+function lh_() { return { company: S_('CompanyName') || 'Acacia Home Builders Corporation', address: S_('CompanyAddress') || '', phone: String(S_('CompanyPhone') || '').replace(/^'/, '') }; }
 function S_(k) {
   var v = settings_()[k];
   if (v === undefined) { var d = SETTINGS_DEFAULTS.filter(function (x) { return x[0] === k; })[0]; return d ? d[1] : ''; } // new setting not added to the sheet yet
@@ -3858,7 +3877,8 @@ function coe_(req, user) {
   if (e._agency) fail_('Agency merchandisers get their certificate from their agency.');
   var s2 = summary_(e, false), me = {}; try { me = summary_(emp_(user.empId), false); } catch (x) { }
   return { lh: lh_(), company: S_('CompanyName') || 'Acacia Home Builders Corporation', address: S_('CompanyAddress') || '', name: name_(e), sex: e.Sex || '', position: s2.Position || '', department: s2.Department || '',
-    hireDate: e.HireDate || '', separationDate: e.SeparationDate || '', status: e.EmploymentStatus || '', purpose: r.Details || '', signatory: user.name, signatoryPosition: me.Position || 'Human Resources', today: today_() };
+    hireDate: e.HireDate || '', separationDate: e.SeparationDate || '', status: e.EmploymentStatus || '', purpose: r.Details || '', signatory: user.name, signatoryPosition: me.Position || 'Human Resources', today: today_(),
+    ref: 'COE-' + String(today_()).replace(/-/g, '') + '-' + e.EmpID };
 }
 /* ---------- 201 file: the documents each person should have on file (RequiredDocs tab), against what's in Records. ---------- */
 function reqDocsFor_(e) {
@@ -7254,7 +7274,7 @@ function zipStore(files) {
 function printHTML(html) { const p = $('#printArea'); p.innerHTML = html; document.body.classList.add('printing');
   // Letterhead documents print edge to edge, like the company's letter paper.
   let pg = $('#pgLH'); if (/class="doc /.test(html)) { if (!pg) { pg = document.createElement('style'); pg.id = 'pgLH'; document.head.appendChild(pg); } pg.textContent = '@page{size:letter;margin:0}';
-    p.insertAdjacentHTML('beforeend', `<img class="lh-fix" alt="" src="${LH_MARK}"><i class="lh-fix lh-bar" aria-hidden="true"></i>`); } else if (pg) pg.textContent = '';
+    if (!/class="doc coe/.test(html)) p.insertAdjacentHTML('beforeend', `<img class="lh-fix" alt="" src="${LH_MARK}"><i class="lh-fix lh-bar" aria-hidden="true"></i>`); } else if (pg) pg.textContent = '';
   setTimeout(() => { window.print(); }, 50); }
 window.addEventListener('afterprint', () => { document.body.classList.remove('printing'); $('#printArea').innerHTML = ''; });
 const formData = f => Object.fromEntries(new FormData(f).entries());
@@ -7387,7 +7407,7 @@ function sectionTabs(path) {
 }
 
 /* Bugs on someone's screen go to the Admin health check: code errors only (not messages for the person), at most 5 a visit. */
-const PAGE_CODE_VERSION = 'da63099193';
+const PAGE_CODE_VERSION = '054acf49e2';
 let BUGS = 0; const BUG_SEEN = new Set();
 function reportBug(e, where) {
   if (!e || e.user || e.net || e.auth || e.server || !/^(TypeError|ReferenceError|SyntaxError|RangeError|URIError)$/.test(e.name || '')) return;
@@ -8587,22 +8607,39 @@ on(/^team\/requests$/, async () => {
   return `<div class="card lead">${cardHead(`${open.length} waiting`, 'Open requests')}${open.length ? `<ul class="list">${open.map(r => row(r, true)).join('')}</ul>` : nothing('Nothing waiting', 'Requests employees send from My profile → Requests land here.')}</div>
     ${done.length ? `<div class="card">${cardHead('Most recent first', 'Handled')}<ul class="list">${done.map(r => row(r, false)).join('')}</ul></div>` : ''}`;
 });
-/* A certificate of employment, ready to print and sign. */
+/* A certificate of employment: a framed company certification with a printed seal, ready to sign. */
+const COE_SEAL = (() => {
+  let ring = '';
+  for (let k = 0; k < 10; k++) { const ph = k * Math.PI / 5; let d = '';
+    for (let i = 0; i <= 360; i++) { const t = i / 360 * 2 * Math.PI, r = 80 + 5 * Math.cos(26 * t + ph); d += (i ? 'L' : 'M') + (100 + r * Math.cos(t)).toFixed(2) + ' ' + (100 + r * Math.sin(t)).toFixed(2); }
+    ring += `<path d="${d}Z"/>`; }
+  return `<svg class="coe-seal" viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="92" fill="none" stroke="#10213B" stroke-width="1.6"/>
+    <g fill="none" stroke="#1A713E" stroke-width=".45" opacity=".8">${ring}</g><circle cx="100" cy="100" r="70" fill="#fff" stroke="#10213B" stroke-width="1"/>
+    <path id="coeArc" d="M100 100m-59 0a59 59 0 1 1 118 0a59 59 0 1 1-118 0" fill="none"/>
+    <text font-family="Montserrat,Arial,sans-serif" font-weight="800" font-size="8.6" fill="#10213B" letter-spacing="1.2"><textPath href="#coeArc" textLength="368" lengthAdjust="spacing">ACACIA HOME BUILDERS CORPORATION ✦ HUMAN RESOURCES ✦</textPath></text>
+    <circle cx="100" cy="100" r="49" fill="none" stroke="#10213B" stroke-width=".6"/><image href="${LH_LOGO}" x="66" y="82" width="68" height="32"/></svg>`;
+})();
 function coeHTML(c) {
-  const him = c.sex === 'F' ? 'her' : c.sex === 'M' ? 'his' : 'their', sep = c.separationDate && c.separationDate <= c.today;
-  const L = c.lh || { company: c.company, address: c.address }, co = L.company || c.company;
-  const city = (String(L.address || c.address).split(',').map(x => x.trim()).find(x => /city/i.test(x))) || 'Davao City';
-  return `<article class="doc coe">
-    ${docHead(L, c.today, 'Certificate of Employment')}
-    <div class="lh-body">
-      <p class="coe-to">To whom it may concern:</p>
-      <p>This is to certify that <b>${esc(c.name)}</b> ${sep ? 'was' : 'is'} employed with ${esc(co)} as <b>${esc(c.position || 'employee')}</b>${c.department ? ' in the ' + esc(c.department) + ' department' : ''}, from <b>${ldt(c.hireDate)}</b> ${sep ? 'to <b>' + ldt(c.separationDate) + '</b>' : 'to the present'}.</p>
-      <p>This certification is issued upon ${him} request${c.purpose ? ' for ' + esc(c.purpose.replace(/\.$/, '')) : ''}, and for whatever legal purpose it may serve.</p>
-      <p>Issued this ${ldt(c.today)} in ${esc(city)}, Philippines.</p>
-    </div>
-    <div class="lh-sign"><p>Certified by:</p><i></i><b>${esc(c.signatory)}</b><span>${esc(c.signatoryPosition)}</span><span>Acacia Home Builders</span></div>
-    ${docFoot('Not valid without an authorized signature. For verification, call or write to Human Resources at the number and address above.')}
-  </article>`;
+  const him = c.sex === 'F' ? 'her' : c.sex === 'M' ? 'his' : 'the employee\'s', sep = c.separationDate && c.separationDate <= c.today;
+  const L = Object.assign({}, LH_DEF, Object.fromEntries(Object.entries(c.lh || {}).filter(([, v]) => v).map(([k, v]) => [k, String(v).replace(/^'/, '')]))), co = L.company || c.company;
+  const city = (String(L.address || '').split(',').map(x => x.trim()).find(x => /city/i.test(x))) || 'Davao City';
+  const status = !sep && /^(probationary|regular|contractual|project)$/i.test(c.status || '') ? c.status : '';
+  const ref = c.ref || 'COE-' + String(c.today).replace(/-/g, '');
+  const f = (k, v, w, r) => `<div class="w${w}${r ? ' r1' : ''}"><dt>${k}</dt><dd>${v}</dd></div>`;
+  const role = [f('Position', esc(c.position || 'Employee'), status ? 2 : 3, 1), f('Department', esc(c.department || '—'), status ? 2 : 3, 1)].concat(status ? [f('Employment status', esc(status), 2, 1)] : []);
+  const dates = [f('Date hired', c.hireDate ? esc(lhDate(c.hireDate)) : '—', 3), f(sep ? 'Last day of work' : 'Employed until', sep ? esc(lhDate(c.separationDate)) : 'Present', 3)];
+  return `<article class="doc coe"><div class="coe-frame">
+    <div class="coe-top"><span>No. <b>${esc(ref)}</b></span><span>Issued <b>${esc(lhDate(c.today))}</b></span></div>
+    <header class="coe-co"><img alt="" src="${LH_LOGO}"><b>${esc(co)}</b><small>${esc(L.address)}</small>${L.phone ? `<small>${esc(L.phone)}</small>` : ''}</header>
+    <h1 class="coe-title">Certificate of Employment</h1>
+    <p class="coe-lead">This is to certify that</p>
+    <p class="coe-name${String(c.name).length > 26 ? ' long' : ''}">${esc(c.name)}</p>
+    <p class="coe-lead">${sep ? 'was employed by' : 'is employed by'} ${esc(co)} as follows:</p>
+    <dl class="coe-facts">${role.join('')}${dates.join('')}</dl>
+    <p class="coe-purpose">This certificate is issued upon ${him} request${c.purpose ? ' for ' + esc(c.purpose.replace(/\.$/, '')) : ''}, and for whatever legal purpose it may serve. Issued on ${esc(lhDate(c.today))} at ${esc(city)}, Philippines.</p>
+    <div class="coe-sign">${COE_SEAL}<div class="coe-sig"><span class="coe-by">Certified by</span><i></i><b>${esc(c.signatory)}</b><span>${esc(c.signatoryPosition)}</span></div></div>
+    <footer class="coe-foot"><span>Not valid without an authorized signature. To verify, call Human Resources${L.phone ? ' at ' + esc(L.phone) : ''} and give the certificate number.</span></footer>
+  </div></article>`;
 }
 /* ===================== Pay rules (HR Manager and Admin) ===================== */
 // kind: pct = stored 0.05, shown 5 % · peso = ₱ amount · num = plain number · ot = stored 1.25, shown 125 %
