@@ -584,7 +584,7 @@ html[data-theme=dark] .hero .sub{color:#c4c4c4}
 html[data-theme=dark] .timeline{border-left-color:#3a3a3a}
 html[data-theme=dark] #login .base{background:#0f0f0f}
 html[data-theme=dark] #login .lead{color:#c4c4c4}
-html[data-theme=dark] .card,html[data-theme=dark] .payslip{border:1px solid #2e2e2e}
+html[data-theme=dark] .card{border:1px solid #2e2e2e}
 html[data-theme=dark] .h2,html[data-theme=dark] .title,html[data-theme=dark] .h3,html[data-theme=dark] .nothing b,html[data-theme=dark] .list .grow b{color:#ededed}
 html[data-theme=dark] main a,html[data-theme=dark] #modal a,html[data-theme=dark] .link,html[data-theme=dark] .flags summary,html[data-theme=dark] .foot .tag{color:#8fb1ea}
 html[data-theme=dark] main a.btn,html[data-theme=dark] main .subtabs a,html[data-theme=dark] main .org-p{color:inherit}
@@ -606,10 +606,10 @@ html[data-theme=dark] .pill.bad,html[data-theme=dark] .stat .num.bad{color:#ff8f
 html[data-theme=dark] .field input,html[data-theme=dark] .field select,html[data-theme=dark] .field textarea,html[data-theme=dark] .input{background:#1e1e1e;color:#ededed;border-color:#3a3a3a}
 html[data-theme=dark] input::placeholder,html[data-theme=dark] textarea::placeholder{color:#7a7a7a}
 html[data-theme=dark] .field input:focus,html[data-theme=dark] .field select:focus,html[data-theme=dark] .field textarea:focus,html[data-theme=dark] .input:focus{border-color:var(--green);box-shadow:0 0 0 3px rgba(34,167,73,.25)}
-html[data-theme=dark] th{background:#2a3a5a;color:#fff}
-html[data-theme=dark] tbody tr:nth-child(even) td{background:#202020}
-html[data-theme=dark] tbody tr.click:hover td{background:#2a2a2a}
-html[data-theme=dark] tfoot td{border-top-color:#4a4a4a}
+html[data-theme=dark] th:not(.doc th,.ceo th){background:#2a3a5a;color:#fff}
+html[data-theme=dark] tbody tr:nth-child(even) td:not(.doc td,.ceo td){background:#202020}
+html[data-theme=dark] tbody tr.click:hover td:not(.doc td){background:#2a2a2a}
+html[data-theme=dark] tfoot td:not(.doc td,.ceo td){border-top-color:#4a4a4a}
 html[data-theme=dark] .timeline li::before{background:#232323;border-color:#8fb1ea}
 html[data-theme=dark] .timeline li:first-child::before{background:var(--green);border-color:var(--green)}
 html[data-theme=dark] .payslip .net{background:#141414}
@@ -1077,7 +1077,7 @@ body:has(#main>.stack>.grid:first-child>.card.stat) .hero .in{padding-bottom:124
   .card{padding:22px;border-radius:20px}
 }
 html[data-theme=dark] .grid:has(> .card.stat){box-shadow:0 22px 56px rgba(0,0,0,.5)}
-html[data-theme=dark] th{color:#a3a3a3;border-color:#3a3a3a}
+html[data-theme=dark] th:not(.doc th,.ceo th){color:#a3a3a3;border-color:#3a3a3a}
 html[data-theme=dark] .subtabs{background:#232323;box-shadow:0 10px 30px rgba(0,0,0,.4)}html[data-theme=dark] .subtabs a{color:#a3a3a3}html[data-theme=dark] .subtabs a:hover{background:#2e2e2e;color:#fff}html[data-theme=dark] .subtabs a.on{background:#1B4DA0;color:#fff}
 @media print{.grid:has(> .card.stat){box-shadow:none}}
 
@@ -1491,6 +1491,17 @@ html[data-theme=dark] .cs-del{color:#ff8f86}html[data-theme=dark] .cs-del i{back
 .unsaved>span svg{width:22px;height:22px}.unsaved>div{flex:1;min-width:160px}.unsaved b{display:block;font:800 14.5px var(--mont);color:#6B4600}.unsaved small{font-size:13px}
 .unsaved.nudge{animation:unsNudge .4s var(--ease)}@keyframes unsNudge{20%{transform:translateX(-6px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
 @media (prefers-reduced-motion:reduce){.unsaved,.unsaved.nudge{animation:none}}
+.mk-k{display:inline-block;margin:0 10px 6px 0;padding:4px 10px;border-radius:999px;background:var(--b50);color:var(--blue-ink,var(--blue));font:800 11px var(--mont);letter-spacing:.06em;text-transform:uppercase;vertical-align:middle}.mk-k.ann{background:var(--g50);color:var(--green-ink,var(--g700))}
+.mk-t{vertical-align:middle}.mk-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}.mk-head .mk-k{margin:0}
+.mk-body{white-space:pre-wrap;font-size:17px;line-height:1.7;max-width:70ch}.mk-file{margin-top:22px}
+.mk-ackbox{margin-top:28px;padding:22px;border-radius:16px;background:var(--b50)}.mk-ackbox p{margin:0 0 14px;max-width:60ch}
+.mk-ackbtn{min-height:56px;padding:0 26px;font-size:16px;gap:10px}.mk-ackbtn svg{width:20px;height:20px}.mk-ack{margin-top:28px;display:flex;align-items:center;gap:10px}.mk-ack svg{width:20px;height:20px;flex:none}
+.mk-who{list-style:none;margin:8px 0 0;padding:0}.mk-who li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--silver)}.mk-who li span{display:flex;flex-direction:column}.mk-who small{color:var(--muted);font-size:13px}.mk-who em{font-style:normal;color:var(--muted);font-size:14px;white-space:nowrap}
+.mk-cols{gap:28px;align-items:start}.aud-c em,.aud-all em{font-style:normal;font-weight:600;color:var(--muted);margin-left:4px}.aud-all b{white-space:nowrap}
+.mk-opts{display:grid;grid-template-columns:1fr 1fr;gap:12px}.mk-opt{position:relative;display:flex;flex-direction:column;gap:4px;padding:16px 18px;border-radius:14px;border:1.5px solid var(--silver);cursor:pointer;transition:border-color .2s,background .2s}
+.mk-opt input{position:absolute;opacity:0;pointer-events:none}.mk-opt b{font:800 16px var(--mont)}.mk-opt small{color:var(--muted);font-size:14px;line-height:1.45}
+.mk-opt:has(input:checked){border-color:var(--blue-ink,var(--blue));background:var(--b50);box-shadow:inset 0 0 0 1px var(--blue-ink,var(--blue))}.mk-opt:has(input:focus-visible){outline:2px solid var(--blue-ink,var(--blue));outline-offset:2px}
+@media (max-width:640px){.mk-opts{grid-template-columns:1fr}}
 .drop-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:6px}.drop-row .drop-cur{margin:0}.drop-rm{position:relative;z-index:1;border:0;background:#FCEBEA;color:#A52A24;font:700 13px var(--mont);border-radius:999px;padding:7px 14px;cursor:pointer}.drop-rm:hover{background:#F8D9D6}
 .cs-foot{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-top:22px;padding-top:18px;border-top:1px solid var(--silver)}
 .cs-acts{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end;margin-left:auto}.cs-acts .btn svg{width:16px;height:16px}
@@ -1689,7 +1700,9 @@ html[data-theme=dark] .pc-seg{background:#1e2738}html[data-theme=dark] .pc-seg s
   .lh-fix{display:block!important;position:fixed;z-index:0}.lh-fix.lh-bar{left:0;right:0;bottom:0;height:.125in;margin:0;background:#10213B;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   img.lh-fix{right:0;bottom:.92in;width:4.75in}.doc:last-of-type{page-break-after:auto;break-after:auto}
   .lh-bar,.lh-band,.doc-net,.doc-hero .hi,.doc-box h2 span,.doc-stamp,.lh-re::after,.lh-band i{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
-html[data-theme=dark] .doc{color:#10213B;--blue-ink:#1B4DA0;--ink-text:#10213B;--green-ink:#1A713E}
+/* Documents are white paper in both themes: they keep the light theme's colours. */
+html[data-theme=dark] .doc{color:#2C2C2C}
+html[data-theme=dark] :is(.doc,.ceo){color-scheme:light;--blue-ink:#1B4DA0;--ink-text:#10213B;--green-ink:#1A713E;--surface:#FFFFFF;--page:#F5F5F5;--carbon:#2C2C2C;--muted:#6E6E6E;--grey500:#8A8A8A;--grey300:#BBBBBB;--silver:#DDDDDD;--mist:#F5F5F5}
 html[data-theme=dark] .pt-c.none{color:#8a8a8a}html[data-theme=dark] .pt-c.part{color:#f0c36a}html[data-theme=dark] .pt-c.bad{color:#ff8f86}html[data-theme=dark] .doc-t tbody tr td{background:none}
 @media (prefers-reduced-motion:reduce){.btn,.link,.add,.back-btn,.btn::after,.btn svg,.link svg{transition:none!important;animation:none!important}.btn:hover,.link:hover{transform:none}}
 </style>
@@ -1770,7 +1783,7 @@ const addDays = (s, n) => { const [y, m, d] = s.split('-').map(Number); const t 
 const isStaff = (min = 'HR') => S.user && RANK[S.user.role] >= RANK[min];
 /* Permissions: what this person may use, area by area (Settings → Permissions). Admins always can.
    Read from this device's copy of the data, so a change reaches everyone with their next sync. */
-const AREA_DEF = { people: 2, records: 3, leave: 3, attendance: 3, stores: 3, pay: 4, finalize: 5, holidays: 4, evalopen: 3, evals: 4, cases: 4, training: 2, reports: 2, surveys: 3, history: 4, setup: 5, system: 5 };
+const AREA_DEF = { people: 2, records: 3, leave: 3, attendance: 3, stores: 3, pay: 4, finalize: 5, holidays: 4, evalopen: 3, evals: 4, cases: 4, training: 2, reports: 2, surveys: 3, memos: 4, history: 4, setup: 5, system: 5 };
 let MYAREAS = null;
 function can(area) {
   if (!S.user) return false;
@@ -1799,7 +1812,7 @@ const CORE = (() => {
     return f.replace(/'([^']*)'/g, '\u0001$1\u0001').replace('yyyy', p.year).replace('yy', p.year.slice(2)).replace('MM', p.month).replace('dd', p.day)
       .replace('HH', p.hour).replace(/\bh\b/, String(h12)).replace('mm', p.minute).replace('ss', p.second).replace(/\ba\b/, ap).replace(/\u0001/g, '');
   };
-  const SERVER_READS = { logError: 1, bundle: 1, sync: 1, logout: 1, docs: 1, doc: 1, medCert: 1, surveyForm: 1 }; // Drive files live on Google
+  const SERVER_READS = { logError: 1, bundle: 1, sync: 1, logout: 1, docs: 1, doc: 1, medCert: 1, surveyForm: 1, memoFile: 1 }; // Drive files live on Google
   const SERVER = () => { const e = new Error('server'); e.server = true; throw e; };
   const Session = { getScriptTimeZone: () => 'Asia/Manila' };
   const Utilities = { formatDate: fmtDate, getUuid: () => String(Math.random()).slice(2), computeDigest: SERVER, base64Encode: SERVER, DigestAlgorithm: {}, Charset: {} };
@@ -1850,12 +1863,13 @@ var AREAS = [
   { key: 'training', label: 'Training', what: 'Courses, product training scores and modules.', roles: ['Training', 'Associate', 'Manager'] },
   { key: 'reports', label: 'Reports', what: 'Download reports. Pay, evaluation and case reports also need those areas.', roles: ['Training', 'Associate', 'Manager'] },
   { key: 'surveys', label: 'Surveys', what: 'Create surveys and see who answered.', roles: ['Associate', 'Manager'] },
+  { key: 'memos', label: 'Memos & announcements', what: 'Post memos and announcements to the office staff (emailed to them), see who acknowledged, and delete posts.', roles: ['Manager'] },
   { key: 'history', label: 'Change history', what: 'Who changed what on each record.', roles: ['Manager'] },
   { key: 'setup', label: 'Setup & corrections', what: 'Evaluation periods, product brands, and correcting or deleting any record.', roles: [] },
   { key: 'system', label: 'System health', what: 'The health check, activity log and sign-ins.', roles: [] }
 ];
 var AREA_KEYS = {}; AREAS.forEach(function (a) { AREA_KEYS[a.key] = a; });
-var ACTION_AREA = { backupStatus: 'system', backupNow: 'system', employees: 'people', dashboard: 'people', resetPassword: 'records', coe: 'records', file201: 'records', cancelChecklist: 'records', deleteTask: 'records', reminderItems: 'records', sendReminder: 'records', addEmployee: 'records', startChecklist: 'records', saveDocRecord: 'records', uploadRecordFile: 'records', closeFollowUp: 'records', importAttendance: 'attendance', deleteExtra: 'attendance', cutoffSheet: 'attendance', cutoffApply: 'attendance', cutoffClear: 'attendance', saveMerch: 'stores', stores: 'stores', saveStore: 'stores', saveRoster: 'stores', endRoster: 'stores', saveSurvey: 'surveys', deleteSurvey: 'surveys', deleteRequest: 'leave', deleteLeave: 'leave', payrollRuns: 'pay', computePayroll: 'pay', payrollRegister: 'pay', earnings: 'pay', separation: 'pay', deleteRun: 'pay', extraRates: 'pay', logExtra: 'pay', logIncentives: 'pay', runIncentives: 'pay', loans: 'pay', saveLoan: 'pay', deleteLoan: 'pay', remittances: 'pay', saveRemit: 'pay', deleteRemit: 'pay', payRules: 'pay', savePayRules: 'pay', saveTaxTable: 'pay', deleteHistory: 'pay', yearEnd: 'pay', saveYearEnd: 'pay', addHistory: 'pay', ceoReport: 'pay', bir2316: 'pay', finalizePayroll: 'finalize', reopenPayroll: 'finalize', releasePayslips: 'finalize', holidayList: 'holidays', saveHoliday: 'holidays', deleteHoliday: 'holidays', openEval: 'evalopen', evalOpenings: 'evalopen', evalReport: 'evals', cases: 'cases', saveCase: 'cases', uploadCaseFile: 'cases', deleteCase: 'cases', courses: 'training', trainingOverview: 'training', assignTraining: 'training', assignRequired: 'training', updateTraining: 'training', deleteTraining: 'training', productModules: 'training', saveModule: 'training', recordTraining: 'training', deleteTrainingRec: 'training', report: 'reports', activity: 'history', deleteEvalPeriod: 'setup', saveEvalPeriod: 'setup', addBrand: 'setup', deletePerson: 'setup', deletePersonCheck: 'setup', deleteStore: 'setup', editHistory: 'setup', saveLeaveAdj: 'setup', deleteLeaveAdj: 'setup', deleteRoster: 'setup', saveCourse: 'setup', deleteCourse: 'setup', deleteModule: 'setup', health: 'system' };
+var ACTION_AREA = { backupStatus: 'system', backupNow: 'system', postMemo: 'memos', deleteMemo: 'memos', employees: 'people', dashboard: 'people', resetPassword: 'records', coe: 'records', file201: 'records', cancelChecklist: 'records', deleteTask: 'records', reminderItems: 'records', sendReminder: 'records', addEmployee: 'records', startChecklist: 'records', saveDocRecord: 'records', uploadRecordFile: 'records', closeFollowUp: 'records', importAttendance: 'attendance', deleteExtra: 'attendance', cutoffSheet: 'attendance', cutoffApply: 'attendance', cutoffClear: 'attendance', saveMerch: 'stores', stores: 'stores', saveStore: 'stores', saveRoster: 'stores', endRoster: 'stores', saveSurvey: 'surveys', deleteSurvey: 'surveys', deleteRequest: 'leave', deleteLeave: 'leave', payrollRuns: 'pay', computePayroll: 'pay', payrollRegister: 'pay', earnings: 'pay', separation: 'pay', deleteRun: 'pay', extraRates: 'pay', logExtra: 'pay', logIncentives: 'pay', runIncentives: 'pay', loans: 'pay', saveLoan: 'pay', deleteLoan: 'pay', remittances: 'pay', saveRemit: 'pay', deleteRemit: 'pay', payRules: 'pay', savePayRules: 'pay', saveTaxTable: 'pay', deleteHistory: 'pay', yearEnd: 'pay', saveYearEnd: 'pay', addHistory: 'pay', ceoReport: 'pay', bir2316: 'pay', finalizePayroll: 'finalize', reopenPayroll: 'finalize', releasePayslips: 'finalize', holidayList: 'holidays', saveHoliday: 'holidays', deleteHoliday: 'holidays', openEval: 'evalopen', evalOpenings: 'evalopen', evalReport: 'evals', cases: 'cases', saveCase: 'cases', uploadCaseFile: 'cases', deleteCase: 'cases', courses: 'training', trainingOverview: 'training', assignTraining: 'training', assignRequired: 'training', updateTraining: 'training', deleteTraining: 'training', productModules: 'training', saveModule: 'training', recordTraining: 'training', deleteTrainingRec: 'training', report: 'reports', activity: 'history', deleteEvalPeriod: 'setup', saveEvalPeriod: 'setup', addBrand: 'setup', deletePerson: 'setup', deletePersonCheck: 'setup', deleteStore: 'setup', editHistory: 'setup', saveLeaveAdj: 'setup', deleteLeaveAdj: 'setup', deleteRoster: 'setup', saveCourse: 'setup', deleteCourse: 'setup', deleteModule: 'setup', health: 'system' };
 function roleKey_(r) { return r === 'HR' ? 'Associate' : r; }
 function perms_() {
   return memo_('perms', function () {
@@ -1942,6 +1956,8 @@ var SCHEMA = {
   RequiredDocs: ['DocType', 'AppliesTo', 'Notes'],
   Surveys: ['SurveyID', 'Title', 'Description', 'FormURL', 'Opens', 'Closes', 'Audience', 'Status', 'CreatedBy', 'CreatedAt'],
   SurveyDone: ['SurveyID', 'EmpID', 'SubmittedAt'],
+  Memos: ['MemoID', 'Kind', 'Title', 'Body', 'Departments', 'FileID', 'FileName', 'PostedBy', 'PostedAt', 'Emailed'],
+  MemoAcks: ['MemoID', 'EmpID', 'AckAt'],
   Incidents: ['CaseID', 'EmpID', 'IncidentDate', 'Category', 'Description', 'Stage', 'NTEDate', 'ExplanationDue', 'ExplanationDate', 'HearingDate',
     'Decision', 'DecisionDate', 'SuspensionDays', 'FileURL', 'Notes', 'CreatedBy', 'UpdatedAt', 'FollowUp', 'FollowUpAt', 'FollowUpBy',
     'NoticeText', 'NoticeFileURL', 'DecisionText', 'Explanation', 'ExplainedAt', 'HearingRequested', 'NoticeSentAt', 'DecisionSentAt']
@@ -1976,6 +1992,7 @@ var DROPDOWNS = {
   DocRecords: { DocType: ['Employment contract', 'NBI clearance', 'Police clearance', 'Barangay clearance', 'Medical certificate', 'Health card', 'Birth certificate (PSA)', 'Resume', 'Diploma or transcript', '2x2 ID photo', 'Store ID / gate pass', 'Driver’s license', 'Training certificate', 'Other'] },
   Requests: { Status: ['Open', 'Done', 'Rejected', 'Cancelled'], Type: ['Certificate of employment', 'Payslip copy', 'BIR 2316', 'Company ID replacement', 'Other'] },
   Surveys: { Status: ['Draft', 'Open', 'Closed'] },
+  Memos: { Kind: ['Memo', 'Announcement'] },
   Incidents: { Stage: ['Reported', 'NTE issued', 'Explanation received', 'Hearing', 'Decided', 'Closed'], Category: ['Attendance', 'Conduct', 'Performance', 'Policy', 'Safety', 'Store complaint', 'Other'],
     Decision: ['No action', 'Verbal warning', 'Written warning', 'Suspension', 'Termination'] }
 };
@@ -2028,6 +2045,7 @@ var SETTINGS_DEFAULTS = [
   ['ProductPassScore', '80', 'Product training: lowest score (out of 100) that counts as passed. A module can set its own PassScore.'],
   ['ExpiryWarningDays', '30', 'Records expiring within this many days are flagged in the To-do drawer and the People Report.'],
   ['LastBackup', '', 'Written by the nightly backup.'],
+  ['MemoFolderId', '', 'Drive folder for files attached to memos and announcements. Made on the first upload.'],
   ['LastFileBackup', '', 'Written by the nightly backup: the Drive files mirror.'],
   ['BackupProblem', '', 'Written by the nightly backup when something didn’t copy. Blank means the last backup was complete.'],
   ['VLNoticeDays', '3', 'Vacation Leave must be filed at least this many days before it starts (when the employee files it).'],
@@ -2087,7 +2105,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = '9972ffd079';
+var CODE_VERSION = '04289e181d';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -2141,6 +2159,11 @@ var ACTIONS = {
   deleteSurvey: A_(deleteSurvey_, { role: 'Manager', write: true }),
   surveyForm: A_(surveyForm_),
   submitSurvey: A_(submitSurvey_, { write: true }),
+  memos: A_(memos_),
+  memoFile: A_(memoFile_),
+  postMemo: A_(postMemo_, { role: 'HR', write: true }),
+  ackMemo: A_(ackMemo_, { write: true }),
+  deleteMemo: A_(deleteMemo_, { role: 'HR', write: true }),
   deleteLeave: A_(deleteLeave_, { role: 'Manager', write: true }),
   deleteEval: A_(deleteEval_, { write: true }),
   withdrawPeer: A_(withdrawPeer_, { write: true }),
@@ -2450,6 +2473,10 @@ function scopeTab_(name, c) {
         if (A.leave || id === c.me) out.push(o); return;
       case 'SurveyDone':
         if (A.surveys || id === c.me) out.push(o); return;
+      case 'Memos':
+        if (A.memos || memoMine_(o, c.me)) out.push(o); return;
+      case 'MemoAcks':
+        if (A.memos || id === c.me) out.push(o); return;
       case 'Surveys':
         if (A.surveys) return out.push(o);
         if (o.Status === 'Open') out.push(blankCols_(o, ['FormURL', 'CreatedBy'])); return;
@@ -4178,6 +4205,103 @@ function submitSurvey_(req, user) {
   append_('SurveyDone', [{ SurveyID: sv.SurveyID, EmpID: user.empId, SubmittedAt: now_() }]);
   return { ok: true };
 }
+
+/* ---------- Memos & announcements: HR Managers and Admins post to the office staff (everyone who signs in to the hub), to all of them
+   or to chosen departments. A memo needs each person to acknowledge it; an announcement is for their information. Posting emails
+   everyone it goes to. MemoAcks is the dated record of who acknowledged. ---------- */
+function memoDepts_(m) { return String(m.Departments || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean); }
+function officeStaff_(t) { return people_().filter(function (e) { return !e._agency && isActive_(e, t) && !noLogin_(e); }); }
+function memoFor_(m, e) { var d = memoDepts_(m); return !d.length || d.indexOf(String(summary_(e, false).Department || '')) >= 0; }
+function memoMine_(m, empId) { try { var e = emp_(empId); return !noLogin_(e) && memoFor_(m, e); } catch (x) { return false; } }
+function memos_(req, user) {
+  var t = today_(), hr = can_(user, 'memos') && !req.mine, acks = {}, nm = function (id) { try { return name_(emp_(id)); } catch (x) { return 'HR'; } };
+  rows_('MemoAcks').forEach(function (a) { (acks[a.MemoID] = acks[a.MemoID] || {})[a.EmpID] = a.AckAt; });
+  var staff = hr ? officeStaff_(t) : [];
+  var list = rows_('Memos').filter(function (m) { return m.MemoID && (hr || memoMine_(m, user.empId)); }).map(function (m) {
+    var mine = acks[m.MemoID] || {}, o = { MemoID: m.MemoID, Kind: m.Kind === 'Announcement' ? 'Announcement' : 'Memo', Title: m.Title, Body: m.Body, Departments: memoDepts_(m),
+      HasFile: !!m.FileID, FileName: m.FileID ? String(m.FileName || '') : '', PostedAt: String(m.PostedAt || ''), PostedBy: nm(m.PostedBy), ForMe: memoMine_(m, user.empId), AckAt: mine[user.empId] || '' };
+    if (hr) {
+      var who = staff.filter(function (e) { return memoFor_(m, e); });
+      o.Reach = who.length; o.Acked = who.filter(function (e) { return mine[e.EmpID]; }).length; o.Emailed = String(m.Emailed || '');
+      if (req.memoId === m.MemoID) o.People = who.map(function (e) { var s = summary_(e, false); return { EmpID: e.EmpID, Name: name_(e), Position: s.Position || '', Department: s.Department || '', AckAt: mine[e.EmpID] || '' }; })
+        .sort(function (a, b) { return a.Name < b.Name ? -1 : 1; });
+    }
+    return o;
+  }).sort(function (a, b) { return a.PostedAt < b.PostedAt ? 1 : -1; });
+  var out = { memos: list };
+  if (hr) { var dc = {}; staff.forEach(function (e) { var d = summary_(e, false).Department || ''; if (d) dc[d] = (dc[d] || 0) + 1; });
+    out.depts = Object.keys(dc).sort().map(function (d) { return { name: d, n: dc[d] }; }); out.staff = staff.length; }
+  return out;
+}
+function memoFolder_() {
+  var id = S_('MemoFolderId');
+  if (id) try { return DriveApp.getFolderById(id); } catch (x) { }
+  var parent = DriveApp.getFileById(ss_().getId()).getParents(), f = (parent.hasNext() ? parent.next() : DriveApp.getRootFolder()).createFolder('People Hub – Memos & announcements');
+  setSetting_('MemoFolderId', f.getId());
+  return f;
+}
+function postMemo_(req, user) {
+  var x = req.memo || {}, kind = x.Kind === 'Announcement' ? 'Announcement' : 'Memo';
+  var title = String(x.Title || '').trim().slice(0, 150), body = String(x.Body || '').replace(/\r/g, '').trim();
+  if (!title) fail_('Give it a title.');
+  if (!body) fail_('Write the message.');
+  if (body.length > 20000) fail_('That message is very long. Attach it as a PDF and write a short note instead.');
+  var t = today_(), staff = officeStaff_(t), known = {};
+  staff.forEach(function (e) { known[summary_(e, false).Department || ''] = 1; });
+  var depts = [].concat(x.Departments || []).map(function (d) { return String(d).trim(); }).filter(Boolean);
+  depts.forEach(function (d) { if (!known[d]) fail_('Nobody in ' + d + ' signs in to the hub.'); });
+  var m = { MemoID: id_('MM'), Kind: kind, Title: title, Body: body, Departments: depts.join(', '), FileID: '', FileName: '', PostedBy: user.empId, PostedAt: now_(), Emailed: '' };
+  var who = staff.filter(function (e) { return memoFor_(m, e); });
+  if (!who.length) fail_('Nobody would get this. Pick a department.');
+  var data = String(req.data || ''), mime = String(req.mime || '');
+  if (data) {
+    if (!/^image\/|^application\/pdf$/.test(mime)) fail_('Attach a PDF or a photo.');
+    if (data.length > 14 * 1024 * 1024) fail_('That file is over 10 MB. Try a smaller PDF.');
+    var f = memoFolder_().createFile(Utilities.newBlob(Utilities.base64Decode(data), mime,
+      t + ' ' + title.replace(/[\\/:*?"<>|]/g, '-').slice(0, 80) + (/pdf/.test(mime) ? '.pdf' : /png/.test(mime) ? '.png' : '.jpg')));
+    m.FileID = f.getId(); m.FileName = f.getName();
+  }
+  append_('Memos', [m]);
+  var link = String(S_('PortalURL') || '').replace(/#.*$/, '') + '#/announcements/' + m.MemoID, sent = 0, memo = kind === 'Memo';
+  var btn = '<a href="' + h_(link) + '" style="display:inline-block;background:#1B4DA0;color:#fff;text-decoration:none;font-weight:bold;padding:11px 22px;border-radius:999px">' + (memo ? 'Read and acknowledge' : 'Open in People Hub') + '</a>';
+  who.forEach(function (e) {
+    var first = e.FirstName || name_(e).split(' ')[0];
+    var html = '<p>Good day, ' + h_(first) + '!</p><p>HR posted ' + (memo ? 'a memo' : 'an announcement') + ' for you in People Hub.</p>' +
+      '<div style="border-left:4px solid #1B4DA0;padding:2px 0 2px 16px;margin:20px 0"><div style="font-size:19px;font-weight:bold;color:#10213B;line-height:1.3">' + h_(title) + '</div>' +
+      '<div style="margin-top:10px">' + h_(body).replace(/\n/g, '<br>') + '</div></div>' +
+      (m.FileID ? '<p>A file is attached to it in People Hub.</p>' : '') +
+      (memo ? '<p>Please read it and press <b>I’ve read and understood this</b> in People Hub.</p>' : '') + '<p>' + btn + '</p><p>Thank you!</p>';
+    if (notify_(e, (memo ? 'Memo: ' : 'Announcement: ') + title, html) === 'sent') sent++;
+  });
+  var row = rows_('Memos').filter(function (r) { return r.MemoID === m.MemoID; })[0];
+  if (row) update_('Memos', row, { Emailed: sent + ' of ' + who.length });
+  return { MemoID: m.MemoID, reach: who.length, emailed: sent };
+}
+function ackMemo_(req, user) {
+  var m = rows_('Memos').filter(function (r) { return r.MemoID === req.memoId; })[0];
+  if (!m || !memoMine_(m, user.empId)) fail_('That memo isn’t for you.');
+  if (m.Kind === 'Announcement') fail_('Announcements don’t need acknowledging.');
+  var had = rows_('MemoAcks').filter(function (a) { return a.MemoID === m.MemoID && a.EmpID === user.empId; })[0];
+  if (had) return { AckAt: had.AckAt };
+  var at = now_(); append_('MemoAcks', [{ MemoID: m.MemoID, EmpID: user.empId, AckAt: at }]);
+  return { AckAt: at };
+}
+function deleteMemo_(req, user) {
+  var m = rows_('Memos').filter(function (r) { return r.MemoID === req.memoId; })[0];
+  if (!m) fail_('Post not found.');
+  rewrite_('MemoAcks', function (a) { return a.MemoID !== m.MemoID; }, []);
+  rewrite_('Memos', function (r) { return r.MemoID !== m.MemoID; }, []);
+  logDel_(user, '', (m.Kind || 'Memo') + ' “' + m.Title + '” posted ' + String(m.PostedAt || '').slice(0, 10) + (m.FileID ? ' (its file stays in Drive)' : ''));
+  return true;
+}
+function memoFile_(req, user) {
+  serverOnly_();
+  var m = rows_('Memos').filter(function (r) { return r.MemoID === req.memoId; })[0];
+  if (!m || !m.FileID || !(can_(user, 'memos') || memoMine_(m, user.empId))) fail_('File not found.');
+  var f; try { f = DriveApp.getFileById(m.FileID); } catch (x) { fail_('The file was removed from Drive.'); }
+  var b = f.getBlob();
+  return { name: f.getName(), mime: b.getContentType(), data: Utilities.base64Encode(b.getBytes()) };
+}
 function finalWarn_(r) {
   var t = leaveTypes_().filter(function (x) { return x.Code === r.LeaveCode; })[0];
   if (!t || t.Paid) return '';
@@ -5818,6 +5942,11 @@ function owed_(e) {
     out.push({ key: 'course:' + x.CourseID, title: 'Finish an overdue course', detail: ((cmap[x.CourseID] || {}).Title || x.CourseID) + ', due ' + ld_(x.DueDate), page: 'Training', href: link + '#/training' });
   });
   try {
+    if (!noLogin_(e)) memos_({ mine: true }, userInfo_(e)).memos.filter(function (m) { return m.Kind === 'Memo' && !m.AckAt; }).forEach(function (m) {
+      out.push({ key: 'memo:' + m.MemoID, title: 'Read and acknowledge the memo', detail: m.Title, page: 'Announcements', href: link + '#/announcements/' + m.MemoID });
+    });
+  } catch (x) { }
+  try {
     if (!noLogin_(e)) surveys_({ mine: true }, userInfo_(e)).filter(function (v) { return !v.Answered; }).forEach(function (v) {
       out.push({ key: 'survey:' + v.SurveyID, title: 'Answer the survey', detail: v.Title + (v.Closes ? ', closes ' + ld_(v.Closes) : ''), page: 'Home', href: link + '#/survey/' + v.SurveyID });
     });
@@ -5899,6 +6028,7 @@ function home_(req, user) {
     toFill: rows_('Evaluations').filter(function (v) { return v.EvalID && (v.Status === 'Open' || v.Status === 'Draft') && (v.EvaluatorID === user.empId || (!v.EvaluatorID && supOf_(v.EmpID) === user.empId)); })
       .map(function (v) { var n = v.EmpID; try { n = name_(emp_(v.EmpID)); } catch (x) { } return { EvalID: v.EvalID, EmpID: v.EmpID, Name: n, Type: v.Type, Status: v.Status, Direct: supOf_(v.EmpID) === user.empId }; }),
     surveys: surveys_({ mine: true }, user).filter(function (s) { return !s.Answered; }).map(function (s) { return { SurveyID: s.SurveyID, Title: s.Title, Closes: s.Closes }; }),
+    memos: memos_({ mine: true }, user).memos.filter(function (m) { return m.Kind === 'Memo' && !m.AckAt; }).map(function (m) { return { MemoID: m.MemoID, Title: m.Title, PostedAt: m.PostedAt }; }),
     toAck: rows_('Evaluations').filter(function (v) { return v.EmpID === user.empId && v.Status === 'Final' && v.Released === 'Y' && !v.AcknowledgedAt; }).map(function (v) { return { EvalID: v.EvalID, Type: v.Type }; }),
     teamPending: userIsSupervisor_(user.empId) ? rows_('LeaveRequests').filter(function (r) { return r.Status === 'Pending' && supOf_(r.EmpID) === user.empId; }).length : null
   };
@@ -7121,6 +7251,7 @@ function backupSources_() {
   var tryFolder = function (id, dirs) { if (!id) return; try { var fo = DriveApp.getFolderById(id); if (!fo.isTrashed()) walk(fo, dirs || [fo.getName()], 0); } catch (x) { } };
   tryFolder(folderId_(S_('DriveRootFolderId')) || S_('DriveRootFolderId'));
   tryFolder(S_('MedCertFolderId'));
+  tryFolder(S_('MemoFolderId'));
   // Anything linked from a cell: employee folders kept elsewhere, uploads, case files, notices.
   var re = /https?:\/\/(?:drive|docs)\.google\.com\/[^\s"'<>]*/g;
   ss_().getSheets().forEach(function (sh) {
@@ -7346,6 +7477,7 @@ function sideEffects(a, d) {
   if (!d) return;
   if (a === 'inbox') setBadge('team/leave', d.counts.leave);
   if (a === 'home' && d.teamPending !== null) setBadge('myteam', d.teamPending);
+  if (a === 'home' && d.memos) setBadge('announcements', d.memos.length);
   if (a === 'myTeam') setBadge('myteam', d.queue.pending.length);
 }
 async function call(action, params, quiet, onPatch) {
@@ -7369,6 +7501,7 @@ async function call(action, params, quiet, onPatch) {
    Anything that waits on Google (or takes a while here) shows a card with the heartbeat line, so it's clear the hub is busy.
    It appears only if the wait passes a moment, stays long enough to read, and blocks clicks so nothing is pressed twice. */
 const WORK_MSG = {
+  postMemo: ['Posting and emailing…', 'Everyone it goes to gets an email.'], memoFile: ['Getting the file…', ''],
   backupNow: ['Backing up everything…', 'A full copy of the Sheet and every file the hub keeps. This can take a few minutes.'],
   computePayroll: ['Computing payroll…', 'Working out pay, deductions and contributions for everyone in this cutoff. This can take a minute.'],
   finalizePayroll: ['Finalizing the run…', 'Locking the numbers.'], reopenPayroll: ['Reopening the run…', 'Turning it back into a draft.'],
@@ -7845,6 +7978,7 @@ const ICON = {
   home: I('<path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>'),
   health: I('<path d="M3 12h4l2.5-6 4 12 2.5-6H21"/>'),
   gear: I('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'),
+  memo: I('<path d="M4 10v4a1 1 0 0 0 1 1h3l6 4V5L8 9H5a1 1 0 0 0-1 1z"/><path d="M17.5 8.5a5 5 0 0 1 0 7"/><path d="M20 6a8.5 8.5 0 0 1 0 12"/>'),
   grow: I('<path d="M12 21v-8"/><path d="M12 13c0-4 3-7 8-7 0 5-3 7-8 7z"/><path d="M12 15c0-3-2.5-5.5-7-5.5 0 4 2.5 5.5 7 5.5z"/>')
 };
 const WORK = [['team/people', 'People', 'people', 'people'], ['team/stores', 'Stores', 'stores', 'store'], ['team/leave', 'Leave Approvals', 'leave', 'leave'],
@@ -7873,7 +8007,7 @@ function navLists() {
   /* Every role gets the same personal pages in the same order; roles only add Work pages below. */
   const work = staffNav() ? WORK.filter(t => { const sec = sectionOf(t[0]); return sec ? sec.some(canSee) : can(t[2]); }).map(t => [t[0], t[0] === 'team/reports' ? (can('surveys') ? (can('reports') ? 'Reports & Surveys' : 'Surveys') : 'Reports') : t[0] === 'team/payroll' && !can('pay') && !can('holidays') ? 'Attendance' : t[1], t[3]]) : [];
   return { work, me: [['home', T('Home'), 'home'], ['profile', T('My profile'), 'me'], ['leave', T(attOn() ? 'My leaves & attendance' : 'My leaves'), 'leave'], ['payslips', T('My payslips'), 'pay'],
-    ['reviews', T('My evaluations'), 'perf'], ['cases', T('My cases'), 'case']].concat(sup ? [['myteam', T('My team'), 'team']] : []) };
+    ['reviews', T('My evaluations'), 'perf'], ['cases', T('My cases'), 'case'], ['announcements', T('Announcements'), 'memo']].concat(sup ? [['myteam', T('My team'), 'team']] : []) };
 }
 function sectionTabs(path) {
   const base = path.split('/').slice(0, 2).join('/'), inner = ['team/cutoff'].includes(base) ? base : path; // a page inside a tab, like one cutoff of Attendance
@@ -7883,7 +8017,7 @@ function sectionTabs(path) {
 }
 
 /* Bugs on someone's screen go to the Admin health check: code errors only (not messages for the person), at most 5 a visit. */
-const PAGE_CODE_VERSION = '9972ffd079';
+const PAGE_CODE_VERSION = '04289e181d';
 let BUGS = 0; const BUG_SEEN = new Set();
 function reportBug(e, where) {
   if (!e || e.user || e.net || e.auth || e.server || !/^(TypeError|ReferenceError|SyntaxError|RangeError|URIError)$/.test(e.name || '')) return;
@@ -8207,6 +8341,7 @@ on(/^home$/, async () => {
 `;
   const asks = `
   ${(h.certs || []).length ? `<div class="callout w row"><span><b>${T('Upload your medical certificate')}</b> ${T('for your sick leave on')} ${h.certs.map(c => fd(c.StartDate)).join(', ')}.</span><span class="sp"></span><a class="btn sm" href="#/leave">${T('Upload')}</a></div>` : ''}
+  ${(h.memos || []).length ? `<div class="callout w row"><span><b>${h.memos.length === 1 ? T('A memo from HR') + ': “' + esc(h.memos[0].Title) + '”' : h.memos.length + ' ' + T('memos from HR')}</b> ${T(h.memos.length === 1 ? 'needs your acknowledgment.' : 'need your acknowledgment.')}</span><span class="sp"></span><a class="btn sm" href="${h.memos.length === 1 ? '#/announcements/' + esc(h.memos[0].MemoID) : '#/announcements'}">${T('Read it')}</a></div>` : ''}
   ${(h.surveys || []).length ? `<div class="callout row"><span><b>${h.surveys.length === 1 ? T('The survey') + ' “' + esc(h.surveys[0].Title) + '”' : h.surveys.length + ' ' + T('surveys')}</b> ${T(h.surveys.length === 1 ? 'is waiting for your answers. Answers go to HR without your name.' : 'are waiting for your answers. Answers go to HR without your name.')}</span><span class="sp"></span><a class="btn sm" href="#/survey/${esc(h.surveys[0].SurveyID)}">${T('Answer')}</a></div>` : ''}
   ${(h.toFill || []).length ? `<div class="callout row"><span><b>${h.toFill.length === 1 ? esc(h.toFill[0].Name) + '’s ' + esc(h.toFill[0].Type) + ' ' + T('evaluation is waiting for you') : h.toFill.length + ' ' + T('evaluations are waiting for you')}</b> ${T('Opened by HR. Fill it in, then HR releases it.')}</span><span class="sp"></span><a class="btn sm" href="${h.toFill.length === 1 ? (h.toFill[0].Direct && !isStaff('Manager') ? `#/myteam/${esc(h.toFill[0].EmpID)}/review/edit/${esc(h.toFill[0].EvalID)}` : `#/team/review/edit/${esc(h.toFill[0].EvalID)}/${esc(h.toFill[0].EmpID)}`) : (isStaff('Manager') ? '#/team/openeval' : '#/myteam')}">${T('Fill in')}</a></div>` : ''}
   ${(h.feedback || []).length ? `<div class="callout row"><span><b>${h.feedback.length === 1 ? esc(h.feedback[0].Name) + ' — ' + T('your feedback was requested') : h.feedback.length + ' ' + T('colleagues need your feedback')}</b> ${T('Takes about 3 minutes. Your name stays hidden from them.')}</span><span class="sp"></span><a class="btn sm" href="${h.feedback.length === 1 ? '#/feedback/' + esc(h.feedback[0].PeerID) : '#/reviews'}">${T('Give feedback')}</a></div>` : ''}
@@ -8921,16 +9056,16 @@ async function coePDF(c) {
     D.text(lbl, x0, y + 7.2, { f: 'M6', size: 8.5, color: C.cm }); D.text(val, x0 + w1, y + 7.2, { f: 'M7', size: 8.5, color: C.ck }); };
   pair('No. ', ref, cx, 'left'); pair('Issued ', lhDate(c.today), cx + cw, 'right'); y += 10.5 + .1 * IN;
   const tw = 1.05 * IN, th = tw * 146 / 312; D.image(LH_LOGO, mid - tw / 2, y, tw, th); y += th + .1 * IN;
-  D.text(co, mid, y + 15, { f: 'M8', size: 17, color: C.blue, align: 'center', cs: -.34 }); y += 19.5 + .08 * IN;
+  D.text(co, mid, y + 11, { f: 'M7', size: 12, color: C.ck, align: 'center' }); y += 14.5 + .08 * IN;
   for (const ln of D.wrap(L.address, 'O4', 9, cw)) { D.text(ln, mid, y + 9.6, { size: 9, color: C.cm, align: 'center' }); y += 13.5; }
   if (L.phone) { D.text(L.phone, mid, y + 9.6, { size: 9, color: C.cm, align: 'center' }); y += 13.5; }
   y += .22 * IN; D.text(c.pay ? 'OFFICIAL CERTIFICATION · WITH COMPENSATION' : 'OFFICIAL CERTIFICATION', mid, y + 7.6, { f: 'M7', size: 8.5, color: C.g700, align: 'center', cs: 1.7 }); y += 10.2 + .08 * IN;
   D.text('Certificate of Employment', mid, y + 27, { f: 'M8', size: 31, color: C.blue, align: 'center', cs: -.62 }); y += 33.5 + .16 * IN;
   D.save().clip(mid - .3 * IN, y, .6 * IN, 2.25, 1.1).grad(mid - .3 * IN, y, .6 * IN, 2.25, [[0, '#22A749'], [.5, '#1E7A74'], [1, '#1B4DA0']]).restore(); y += 2.25;
   y += .2 * IN; D.text('This is to certify that', mid, y + 12, { f: 'O4i', size: 11.5, color: C.cm, align: 'center' }); y += 16.1;
-  const nsz = String(c.name).length > 26 ? 19 : 25, nl = D.wrap(c.name, 'M8', nsz, cw - .6 * IN, -nsz * .02);
-  y += .08 * IN; nl.forEach(ln => { D.text(ln, mid, y + nsz * .95, { f: 'M8', size: nsz, color: C.blue, align: 'center', cs: -nsz * .02 }); y += nsz * 1.2; });
-  y += .08 * IN; const ulw = Math.min(cw, Math.max(4.4 * IN, Math.max(...nl.map(ln => D.width(ln, 'M8', nsz, -nsz * .02))) + .6 * IN)); D.line(mid - ulw / 2, y, mid + ulw / 2, y, C.silver, .75);
+  const nsz = String(c.name).length > 26 ? 17 : 21, nl = D.wrap(c.name, 'M7', nsz, cw - .6 * IN, -nsz * .01);
+  y += .08 * IN; nl.forEach(ln => { D.text(ln, mid, y + nsz * .95, { f: 'M7', size: nsz, color: C.ck, align: 'center', cs: -nsz * .01 }); y += nsz * 1.2; });
+  y += .08 * IN; const ulw = Math.min(cw, Math.max(4.4 * IN, Math.max(...nl.map(ln => D.width(ln, 'M7', nsz, -nsz * .01))) + .6 * IN)); D.line(mid - ulw / 2, y, mid + ulw / 2, y, C.silver, .75);
   y += .11 * IN; for (const ln of D.wrap(`${sep ? 'was employed by' : 'is employed by'} ${co} as follows:`, 'O4i', 11.5, cw)) { D.text(ln, mid, y + 12, { f: 'O4i', size: 11.5, color: C.cm, align: 'center' }); y += 16.1; }
   // facts: role row, then dates row
   const rows = [[['Position', c.position || 'Employee'], ['Department', c.department || '—']].concat(status ? [['Employment status', status]] : []),
@@ -8946,7 +9081,7 @@ async function coePDF(c) {
       cell.lines.forEach((ln, j) => D.text(ln, m, y + padY + 9 + 3.6 + 12 + j * 16.25, { f: 'M7', size: 12.5, color: C.ck, align: 'center' })); });
     y += r.h + gap; });
   D.restore(); y = top + fhT;
-  y += .18 * IN; for (const ln of D.wrap(`${c.pay ? `Pay shown is as on file on ${lhDate(c.pay.AsOf)}. ` : ''}This certificate is issued upon ${him} request${c.purpose ? ' for ' + c.purpose.replace(/\.$/, '') : ''}, and for whatever legal purpose it may serve. Issued on ${lhDate(c.today)} at ${city}, Philippines.`, 'O4', 11, 6.3 * IN)) {
+  y += .18 * IN; for (const ln of D.wrap(`${c.pay ? `Pay shown is as on file on ${lhDate(c.pay.AsOf)}. ` : ''}This certificate is issued upon ${him} request${c.purpose ? ' for ' + c.purpose.trim().replace(/^for\s+/i, '').replace(/\.$/, '') : ''}, and for whatever legal purpose it may serve. Issued on ${lhDate(c.today)} at ${city}, Philippines.`, 'O4', 11, 6.3 * IN)) {
     D.text(ln, mid, y + 12.5, { size: 11, color: C.ck, align: 'center' }); y += 17.6; }
   // bottom up: base bar, footer, signature row
   const note = D.wrap(`Not valid without an authorized signature. To verify, call HR${L.phone ? ' at ' + L.phone : ''} with the certificate number.`, 'O4', 8, cw);
@@ -9464,6 +9599,7 @@ function todoHTML(d, o, mine = '') {
 function myTodos(h) {
   const out = [];
   (h.certs || []).forEach(c => out.push({ t: T('Upload your medical certificate'), d: T('For your sick leave on') + ' ' + fd(c.StartDate) + '.', href: '#/leave', a: T('Upload') }));
+  (h.memos || []).forEach(m => out.push({ t: T('Read and acknowledge the memo') + ': ' + m.Title, d: T('Posted by HR') + ' ' + fd(String(m.PostedAt).slice(0, 10)) + '.', href: '#/announcements/' + m.MemoID, a: T('Read') }));
   (h.surveys || []).forEach(v => out.push({ t: T('Answer the survey') + ': ' + v.Title, d: v.Closes ? T('Closes') + ' ' + fd(v.Closes) + '.' : T('Takes a few minutes.'), href: '#/survey/' + v.SurveyID, a: T('Answer') }));
   (h.toAck || []).forEach(v => out.push({ t: T('Read and acknowledge your evaluation'), d: v.Type, href: '#/reviews', a: T('Read') }));
   (h.toFill || []).forEach(x => out.push({ t: `${x.Name} · ${x.Type}`, d: T('Evaluation opened by HR. Fill it in, then HR releases it.'), href: x.Direct && !can('evals') ? `#/myteam/${x.EmpID}/review/edit/${x.EvalID}` : `#/team/review/edit/${x.EvalID}/${x.EmpID}`, a: T('Fill in') }));
@@ -9706,6 +9842,72 @@ on(/^team\/surveys$/, async () => {
       { k: 'Status', l: 'Status', f: (v, r) => pill(r.IsOpen ? 'Open' : v === 'Open' ? 'Scheduled' : v, r.IsOpen ? 'ok' : '') },
       { k: 'SurveyID', l: '', f: (v, r) => `<span class="nowrap"><a class="link" href="#/survey/${esc(v)}">Preview</a><a class="link" href="${esc(r.FormURL)}" target="_blank" rel="noopener">Form</a><button class="link" data-act="svEdit" data-id="${esc(v)}">Edit</button><button class="link" data-act="svStatus" data-id="${esc(v)}" data-s="${r.Status === 'Closed' ? 'Open' : 'Closed'}">${r.Status === 'Closed' ? 'Reopen' : 'Close'}</button>${isStaff('Manager') ? ' · ' + delBtn('svDel', `data-id="${esc(v)}"`) : ''}</span>` }], list,
       { none: nothing('No surveys yet', 'Make the Form in Google Forms, then add it here with its edit link. Turn off “Collect email addresses” and “Limit to 1 response” in the Form’s settings: the hub keeps track of who answered.') })}</div>`;
+});
+/* ---------- Announcements: memos (each person acknowledges) and announcements (for their information) from HR to the office staff.
+   HR Managers and Admins post them, to everyone or to chosen departments; posting emails everyone it goes to. ---------- */
+const memoTo = m => m.Departments && m.Departments.length ? m.Departments.join(', ') : T('All office staff');
+const memoWhen = v => fd(String(v || '').slice(0, 10));
+const memoTime = v => { const m = String(v || '').match(/[ T](\d{2}):(\d{2})/); if (!m) return ''; const h = +m[1]; return `${h % 12 || 12}:${m[2]} ${h < 12 ? 'AM' : 'PM'}`; };
+const memoKind = m => m.Kind === 'Announcement' ? `<span class="mk-k ann">${T('Announcement')}</span>` : `<span class="mk-k">${T('Memo')}</span>`;
+ACT.mmNew = async () => {
+  const r = await api('memos', {}), depts = r.depts || [];
+  const reach = f => { const all = f.audAll.checked, picked = new Set([...f.querySelectorAll('input[name=aud]:checked')].map(i => i.value)); return all ? r.staff : depts.filter(d => picked.has(d.name)).reduce((a, d) => a + d.n, 0); };
+  formModal(`<div class="eyebrow">New post</div><h2 class="h2">Post to the office staff</h2>
+    <form id="mForm" class="form">
+      <div class="field"><span>What is it?</span><div class="mk-opts">
+        <label class="mk-opt"><input type="radio" name="Kind" value="Memo" checked><b>Memo</b><small>Each person must read it and acknowledge it. You see who has.</small></label>
+        <label class="mk-opt"><input type="radio" name="Kind" value="Announcement"><b>Announcement</b><small>For their information. No acknowledgment.</small></label></div></div>
+      <label class="field"><span>Title</span><input name="Title" required maxlength="150" placeholder="e.g. New leave filing deadline"></label>
+      <label class="field"><span>Message</span><textarea class="tall" name="Body" required></textarea></label>
+      <div class="field"><span>Who gets it</span><div class="aud">
+        <label class="aud-all"><input type="checkbox" name="audAll" checked><b>All office staff <em>${r.staff}</em></b></label>
+        <div class="aud-d" hidden><small>Or only these departments</small><div class="aud-c">${depts.map(d => `<label><input type="checkbox" name="aud" value="${esc(d.name)}"><span>${esc(d.name)} <em>${d.n}</em></span></label>`).join('')}</div></div></div></div>
+      <div class="field"><span>Attach a file (optional)</span>${fileDrop('memoFile', '', 'The signed memo, for example. They can download it from the post.')}</div>
+      ${mFoot('Post and email')}</form>`,
+    async (d, b, f) => {
+      const all = f.audAll.checked, picked = [...f.querySelectorAll('input[name=aud]:checked')].map(i => i.value);
+      if (!all && !picked.length) throw new Error('Tick All office staff, or at least one department.');
+      const file = f.memoFile.files[0], fx = file ? await readFile(file) : {};
+      const res = await api('postMemo', { memo: { Kind: d.Kind, Title: d.Title, Body: d.Body, Departments: all ? [] : picked }, data: fx.data || '', mime: fx.mime || '' });
+      closeModal(); burst(b); toast(`Posted. ${res.emailed} of ${res.reach} ${res.reach === 1 ? 'person was' : 'people were'} emailed.`); location.hash = '#/announcements/' + res.MemoID;
+    });
+  const f = $('#mForm'), sub = $('button.btn:not(.sec)', f), upd = () => { const n = reach(f); sub.textContent = `Post and email ${n} ${n === 1 ? 'person' : 'people'}`; };
+  f.addEventListener('change', e => { SV_AUD(e); upd(); }); upd(); wireDrop(f);
+};
+on(/^announcements$/, async () => {
+  const hr = can('memos');
+  hero(T('My HR'), T('Announcements'), hr ? T('Memos and announcements to the office staff. Posting one emails everyone it goes to.') : T('Memos and announcements from HR.'));
+  const r = await api('memos', hr ? {} : { mine: true }), list = r.memos;
+  ACT.mmOpen = a => { location.hash = '#/announcements/' + a.dataset.id; };
+  return `<div class="card lead">${cardHead(T('From HR'), T('Posts'), hr ? addBtn('New post', 'data-act="mmNew"') : '')}
+    ${tbl([{ k: 'Title', l: T('Post'), f: (v, m) => `${memoKind(m)}<b class="mk-t">${esc(v)}</b><div class="meta">${memoWhen(m.PostedAt)} · ${esc(m.PostedBy)}${hr ? ' · ' + esc(memoTo(m)) : ''}</div>` },
+      { k: 'MemoID', l: hr ? T('Acknowledged') : '', f: (v, m) => hr
+        ? (m.Kind === 'Memo' ? `<div style="min-width:150px"><b>${m.Acked}</b> of ${m.Reach}<div class="prog" style="margin-top:6px"><i style="width:${m.Reach ? Math.round(m.Acked / m.Reach * 100) : 0}%"></i></div></div>` : `<span class="meta">${T('Sent to')} ${m.Reach}</span>`)
+        : (m.Kind === 'Memo' ? (m.AckAt ? pill(T('Acknowledged') + ' ' + memoWhen(m.AckAt).replace(/<[^>]+>/g, ''), 'ok') : pill(T('Needs your acknowledgment'), 'warn')) : '') }],
+      list, { act: 'mmOpen', actId: m => m.MemoID, none: nothing(T('Nothing posted yet'), hr ? 'Post a memo when everyone needs to read and acknowledge something, or an announcement for news.' : T('Memos and announcements from HR show up here.')) })}</div>`;
+});
+on(/^announcements\/([^/]+)$/, async id => {
+  const hr = can('memos'), r = await api('memos', hr ? { memoId: id } : { mine: true }), m = r.memos.find(x => x.MemoID === id);
+  if (!m) { hero(T('My HR'), T('Announcements')); return `${backBtn('#/announcements', T('Announcements'))}<div class="card lead">${nothing(T('This post isn’t here'), T('It may have been removed.'))}</div>`; }
+  hero(m.Kind === 'Memo' ? T('Memo') : T('Announcement'), m.Title, `${T('Posted')} ${memoWhen(m.PostedAt).replace(/<[^>]+>/g, '')} · ${m.PostedBy}`);
+  ACT.mmFile = async b => { b.disabled = true; try { const f = await api('memoFile', { memoId: id }); const bin = atob(f.data), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    const url = URL.createObjectURL(new Blob([u8], { type: f.mime })), x = document.createElement('a'); x.href = url; x.download = f.name; x.click(); setTimeout(() => URL.revokeObjectURL(url), 5000); } finally { b.disabled = false; } };
+  ACT.mmAck = async b => { b.disabled = true; try { await api('ackMemo', { memoId: id }); burst(b); toast(T('Thank you. HR can see that you’ve read it.')); route(); } catch (x) { b.disabled = false; throw x; } };
+  ACT.mmDel = () => delThing('this post', 'deleteMemo', { memoId: id }, () => { location.hash = '#/announcements'; });
+  const ack = m.ForMe && m.Kind === 'Memo' ? (m.AckAt
+    ? `<div class="callout g mk-ack">${I('<path d="M20 6 9 17l-5-5"/>')}<span>${T('You acknowledged this on')} ${memoWhen(m.AckAt)} ${T('at')} ${memoTime(m.AckAt)}.</span></div>`
+    : `<div class="mk-ackbox"><p>${T('Please read the whole memo. Pressing the button records that you’ve read and understood it.')}</p><button type="button" class="btn mk-ackbtn" data-act="mmAck">${I('<path d="M20 6 9 17l-5-5"/>')}${T('I’ve read and understood this')}</button></div>`) : '';
+  const ppl = m.People || [], yes = ppl.filter(p => p.AckAt), no = ppl.filter(p => !p.AckAt);
+  const who = (arr, done) => arr.length ? `<ul class="mk-who">${arr.map(p => `<li><span><b>${esc(p.Name)}</b><small>${esc([p.Position, p.Department].filter(Boolean).join(' · '))}</small></span>${done ? `<em>${memoWhen(p.AckAt)} · ${memoTime(p.AckAt)}</em>` : ''}</li>`).join('')}</ul>` : `<p class="meta">${done ? 'Nobody yet.' : 'Everyone has acknowledged it.'}</p>`;
+  return `${backBtn('#/announcements', T('Announcements'))}
+  <div class="card lead mk-post"><div class="mk-head">${memoKind(m)}<span class="meta">${hr ? esc(T('To') + ': ' + memoTo(m)) : ''}</span></div>
+    <div class="mk-body">${esc(m.Body)}</div>
+    ${m.HasFile ? `<button type="button" class="ra mk-file" data-act="mmFile"><i aria-hidden="true"><span class="fx-drop">${I('<path d="M12 4v11M7 10l5 5 5-5"/><path d="M5 20h14"/>')}</span></i>${T('Download the attached file')}</button>` : ''}
+    ${ack}</div>
+  ${hr ? `<div class="card">${cardHead(m.Kind === 'Memo' ? 'Acknowledgments' : 'Sent to', m.Kind === 'Memo' ? `${m.Acked} of ${m.Reach} have acknowledged` : `${m.Reach} ${m.Reach === 1 ? 'person' : 'people'}`)}
+    ${m.Emailed ? `<p class="meta">Emailed to ${esc(m.Emailed)} when it was posted. People without an email address on their profile see it when they sign in.</p>` : ''}
+    ${m.Kind === 'Memo' ? `<div class="grid g2 mk-cols"><div><h3 class="h3">Not yet (${no.length})</h3>${who(no, false)}</div><div><h3 class="h3">Acknowledged (${yes.length})</h3>${who(yes, true)}</div></div>` : who(ppl, false)}
+    <div class="row" style="margin-top:22px"><span class="sp"></span>${delBtn('mmDel', '', 'Delete post')}</div></div>` : ''}`;
 });
 on(/^survey\/([^/]+)$/, async id => {
   const f = await api('surveyForm', { surveyId: id });

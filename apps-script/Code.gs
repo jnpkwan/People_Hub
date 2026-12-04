@@ -39,12 +39,13 @@ var AREAS = [
   { key: 'training', label: 'Training', what: 'Courses, product training scores and modules.', roles: ['Training', 'Associate', 'Manager'] },
   { key: 'reports', label: 'Reports', what: 'Download reports. Pay, evaluation and case reports also need those areas.', roles: ['Training', 'Associate', 'Manager'] },
   { key: 'surveys', label: 'Surveys', what: 'Create surveys and see who answered.', roles: ['Associate', 'Manager'] },
+  { key: 'memos', label: 'Memos & announcements', what: 'Post memos and announcements to the office staff (emailed to them), see who acknowledged, and delete posts.', roles: ['Manager'] },
   { key: 'history', label: 'Change history', what: 'Who changed what on each record.', roles: ['Manager'] },
   { key: 'setup', label: 'Setup & corrections', what: 'Evaluation periods, product brands, and correcting or deleting any record.', roles: [] },
   { key: 'system', label: 'System health', what: 'The health check, activity log and sign-ins.', roles: [] }
 ];
 var AREA_KEYS = {}; AREAS.forEach(function (a) { AREA_KEYS[a.key] = a; });
-var ACTION_AREA = { backupStatus: 'system', backupNow: 'system', employees: 'people', dashboard: 'people', resetPassword: 'records', coe: 'records', file201: 'records', cancelChecklist: 'records', deleteTask: 'records', reminderItems: 'records', sendReminder: 'records', addEmployee: 'records', startChecklist: 'records', saveDocRecord: 'records', uploadRecordFile: 'records', closeFollowUp: 'records', importAttendance: 'attendance', deleteExtra: 'attendance', cutoffSheet: 'attendance', cutoffApply: 'attendance', cutoffClear: 'attendance', saveMerch: 'stores', stores: 'stores', saveStore: 'stores', saveRoster: 'stores', endRoster: 'stores', saveSurvey: 'surveys', deleteSurvey: 'surveys', deleteRequest: 'leave', deleteLeave: 'leave', payrollRuns: 'pay', computePayroll: 'pay', payrollRegister: 'pay', earnings: 'pay', separation: 'pay', deleteRun: 'pay', extraRates: 'pay', logExtra: 'pay', logIncentives: 'pay', runIncentives: 'pay', loans: 'pay', saveLoan: 'pay', deleteLoan: 'pay', remittances: 'pay', saveRemit: 'pay', deleteRemit: 'pay', payRules: 'pay', savePayRules: 'pay', saveTaxTable: 'pay', deleteHistory: 'pay', yearEnd: 'pay', saveYearEnd: 'pay', addHistory: 'pay', ceoReport: 'pay', bir2316: 'pay', finalizePayroll: 'finalize', reopenPayroll: 'finalize', releasePayslips: 'finalize', holidayList: 'holidays', saveHoliday: 'holidays', deleteHoliday: 'holidays', openEval: 'evalopen', evalOpenings: 'evalopen', evalReport: 'evals', cases: 'cases', saveCase: 'cases', uploadCaseFile: 'cases', deleteCase: 'cases', courses: 'training', trainingOverview: 'training', assignTraining: 'training', assignRequired: 'training', updateTraining: 'training', deleteTraining: 'training', productModules: 'training', saveModule: 'training', recordTraining: 'training', deleteTrainingRec: 'training', report: 'reports', activity: 'history', deleteEvalPeriod: 'setup', saveEvalPeriod: 'setup', addBrand: 'setup', deletePerson: 'setup', deletePersonCheck: 'setup', deleteStore: 'setup', editHistory: 'setup', saveLeaveAdj: 'setup', deleteLeaveAdj: 'setup', deleteRoster: 'setup', saveCourse: 'setup', deleteCourse: 'setup', deleteModule: 'setup', health: 'system' };
+var ACTION_AREA = { backupStatus: 'system', backupNow: 'system', postMemo: 'memos', deleteMemo: 'memos', employees: 'people', dashboard: 'people', resetPassword: 'records', coe: 'records', file201: 'records', cancelChecklist: 'records', deleteTask: 'records', reminderItems: 'records', sendReminder: 'records', addEmployee: 'records', startChecklist: 'records', saveDocRecord: 'records', uploadRecordFile: 'records', closeFollowUp: 'records', importAttendance: 'attendance', deleteExtra: 'attendance', cutoffSheet: 'attendance', cutoffApply: 'attendance', cutoffClear: 'attendance', saveMerch: 'stores', stores: 'stores', saveStore: 'stores', saveRoster: 'stores', endRoster: 'stores', saveSurvey: 'surveys', deleteSurvey: 'surveys', deleteRequest: 'leave', deleteLeave: 'leave', payrollRuns: 'pay', computePayroll: 'pay', payrollRegister: 'pay', earnings: 'pay', separation: 'pay', deleteRun: 'pay', extraRates: 'pay', logExtra: 'pay', logIncentives: 'pay', runIncentives: 'pay', loans: 'pay', saveLoan: 'pay', deleteLoan: 'pay', remittances: 'pay', saveRemit: 'pay', deleteRemit: 'pay', payRules: 'pay', savePayRules: 'pay', saveTaxTable: 'pay', deleteHistory: 'pay', yearEnd: 'pay', saveYearEnd: 'pay', addHistory: 'pay', ceoReport: 'pay', bir2316: 'pay', finalizePayroll: 'finalize', reopenPayroll: 'finalize', releasePayslips: 'finalize', holidayList: 'holidays', saveHoliday: 'holidays', deleteHoliday: 'holidays', openEval: 'evalopen', evalOpenings: 'evalopen', evalReport: 'evals', cases: 'cases', saveCase: 'cases', uploadCaseFile: 'cases', deleteCase: 'cases', courses: 'training', trainingOverview: 'training', assignTraining: 'training', assignRequired: 'training', updateTraining: 'training', deleteTraining: 'training', productModules: 'training', saveModule: 'training', recordTraining: 'training', deleteTrainingRec: 'training', report: 'reports', activity: 'history', deleteEvalPeriod: 'setup', saveEvalPeriod: 'setup', addBrand: 'setup', deletePerson: 'setup', deletePersonCheck: 'setup', deleteStore: 'setup', editHistory: 'setup', saveLeaveAdj: 'setup', deleteLeaveAdj: 'setup', deleteRoster: 'setup', saveCourse: 'setup', deleteCourse: 'setup', deleteModule: 'setup', health: 'system' };
 function roleKey_(r) { return r === 'HR' ? 'Associate' : r; }
 function perms_() {
   return memo_('perms', function () {
@@ -131,6 +132,8 @@ var SCHEMA = {
   RequiredDocs: ['DocType', 'AppliesTo', 'Notes'],
   Surveys: ['SurveyID', 'Title', 'Description', 'FormURL', 'Opens', 'Closes', 'Audience', 'Status', 'CreatedBy', 'CreatedAt'],
   SurveyDone: ['SurveyID', 'EmpID', 'SubmittedAt'],
+  Memos: ['MemoID', 'Kind', 'Title', 'Body', 'Departments', 'FileID', 'FileName', 'PostedBy', 'PostedAt', 'Emailed'],
+  MemoAcks: ['MemoID', 'EmpID', 'AckAt'],
   Incidents: ['CaseID', 'EmpID', 'IncidentDate', 'Category', 'Description', 'Stage', 'NTEDate', 'ExplanationDue', 'ExplanationDate', 'HearingDate',
     'Decision', 'DecisionDate', 'SuspensionDays', 'FileURL', 'Notes', 'CreatedBy', 'UpdatedAt', 'FollowUp', 'FollowUpAt', 'FollowUpBy',
     'NoticeText', 'NoticeFileURL', 'DecisionText', 'Explanation', 'ExplainedAt', 'HearingRequested', 'NoticeSentAt', 'DecisionSentAt']
@@ -165,6 +168,7 @@ var DROPDOWNS = {
   DocRecords: { DocType: ['Employment contract', 'NBI clearance', 'Police clearance', 'Barangay clearance', 'Medical certificate', 'Health card', 'Birth certificate (PSA)', 'Resume', 'Diploma or transcript', '2x2 ID photo', 'Store ID / gate pass', 'Driver’s license', 'Training certificate', 'Other'] },
   Requests: { Status: ['Open', 'Done', 'Rejected', 'Cancelled'], Type: ['Certificate of employment', 'Payslip copy', 'BIR 2316', 'Company ID replacement', 'Other'] },
   Surveys: { Status: ['Draft', 'Open', 'Closed'] },
+  Memos: { Kind: ['Memo', 'Announcement'] },
   Incidents: { Stage: ['Reported', 'NTE issued', 'Explanation received', 'Hearing', 'Decided', 'Closed'], Category: ['Attendance', 'Conduct', 'Performance', 'Policy', 'Safety', 'Store complaint', 'Other'],
     Decision: ['No action', 'Verbal warning', 'Written warning', 'Suspension', 'Termination'] }
 };
@@ -217,6 +221,7 @@ var SETTINGS_DEFAULTS = [
   ['ProductPassScore', '80', 'Product training: lowest score (out of 100) that counts as passed. A module can set its own PassScore.'],
   ['ExpiryWarningDays', '30', 'Records expiring within this many days are flagged in the To-do drawer and the People Report.'],
   ['LastBackup', '', 'Written by the nightly backup.'],
+  ['MemoFolderId', '', 'Drive folder for files attached to memos and announcements. Made on the first upload.'],
   ['LastFileBackup', '', 'Written by the nightly backup: the Drive files mirror.'],
   ['BackupProblem', '', 'Written by the nightly backup when something didn’t copy. Blank means the last backup was complete.'],
   ['VLNoticeDays', '3', 'Vacation Leave must be filed at least this many days before it starts (when the employee files it).'],
@@ -276,7 +281,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = '9972ffd079';
+var CODE_VERSION = '04289e181d';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -330,6 +335,11 @@ var ACTIONS = {
   deleteSurvey: A_(deleteSurvey_, { role: 'Manager', write: true }),
   surveyForm: A_(surveyForm_),
   submitSurvey: A_(submitSurvey_, { write: true }),
+  memos: A_(memos_),
+  memoFile: A_(memoFile_),
+  postMemo: A_(postMemo_, { role: 'HR', write: true }),
+  ackMemo: A_(ackMemo_, { write: true }),
+  deleteMemo: A_(deleteMemo_, { role: 'HR', write: true }),
   deleteLeave: A_(deleteLeave_, { role: 'Manager', write: true }),
   deleteEval: A_(deleteEval_, { write: true }),
   withdrawPeer: A_(withdrawPeer_, { write: true }),
@@ -639,6 +649,10 @@ function scopeTab_(name, c) {
         if (A.leave || id === c.me) out.push(o); return;
       case 'SurveyDone':
         if (A.surveys || id === c.me) out.push(o); return;
+      case 'Memos':
+        if (A.memos || memoMine_(o, c.me)) out.push(o); return;
+      case 'MemoAcks':
+        if (A.memos || id === c.me) out.push(o); return;
       case 'Surveys':
         if (A.surveys) return out.push(o);
         if (o.Status === 'Open') out.push(blankCols_(o, ['FormURL', 'CreatedBy'])); return;
@@ -2367,6 +2381,103 @@ function submitSurvey_(req, user) {
   append_('SurveyDone', [{ SurveyID: sv.SurveyID, EmpID: user.empId, SubmittedAt: now_() }]);
   return { ok: true };
 }
+
+/* ---------- Memos & announcements: HR Managers and Admins post to the office staff (everyone who signs in to the hub), to all of them
+   or to chosen departments. A memo needs each person to acknowledge it; an announcement is for their information. Posting emails
+   everyone it goes to. MemoAcks is the dated record of who acknowledged. ---------- */
+function memoDepts_(m) { return String(m.Departments || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean); }
+function officeStaff_(t) { return people_().filter(function (e) { return !e._agency && isActive_(e, t) && !noLogin_(e); }); }
+function memoFor_(m, e) { var d = memoDepts_(m); return !d.length || d.indexOf(String(summary_(e, false).Department || '')) >= 0; }
+function memoMine_(m, empId) { try { var e = emp_(empId); return !noLogin_(e) && memoFor_(m, e); } catch (x) { return false; } }
+function memos_(req, user) {
+  var t = today_(), hr = can_(user, 'memos') && !req.mine, acks = {}, nm = function (id) { try { return name_(emp_(id)); } catch (x) { return 'HR'; } };
+  rows_('MemoAcks').forEach(function (a) { (acks[a.MemoID] = acks[a.MemoID] || {})[a.EmpID] = a.AckAt; });
+  var staff = hr ? officeStaff_(t) : [];
+  var list = rows_('Memos').filter(function (m) { return m.MemoID && (hr || memoMine_(m, user.empId)); }).map(function (m) {
+    var mine = acks[m.MemoID] || {}, o = { MemoID: m.MemoID, Kind: m.Kind === 'Announcement' ? 'Announcement' : 'Memo', Title: m.Title, Body: m.Body, Departments: memoDepts_(m),
+      HasFile: !!m.FileID, FileName: m.FileID ? String(m.FileName || '') : '', PostedAt: String(m.PostedAt || ''), PostedBy: nm(m.PostedBy), ForMe: memoMine_(m, user.empId), AckAt: mine[user.empId] || '' };
+    if (hr) {
+      var who = staff.filter(function (e) { return memoFor_(m, e); });
+      o.Reach = who.length; o.Acked = who.filter(function (e) { return mine[e.EmpID]; }).length; o.Emailed = String(m.Emailed || '');
+      if (req.memoId === m.MemoID) o.People = who.map(function (e) { var s = summary_(e, false); return { EmpID: e.EmpID, Name: name_(e), Position: s.Position || '', Department: s.Department || '', AckAt: mine[e.EmpID] || '' }; })
+        .sort(function (a, b) { return a.Name < b.Name ? -1 : 1; });
+    }
+    return o;
+  }).sort(function (a, b) { return a.PostedAt < b.PostedAt ? 1 : -1; });
+  var out = { memos: list };
+  if (hr) { var dc = {}; staff.forEach(function (e) { var d = summary_(e, false).Department || ''; if (d) dc[d] = (dc[d] || 0) + 1; });
+    out.depts = Object.keys(dc).sort().map(function (d) { return { name: d, n: dc[d] }; }); out.staff = staff.length; }
+  return out;
+}
+function memoFolder_() {
+  var id = S_('MemoFolderId');
+  if (id) try { return DriveApp.getFolderById(id); } catch (x) { }
+  var parent = DriveApp.getFileById(ss_().getId()).getParents(), f = (parent.hasNext() ? parent.next() : DriveApp.getRootFolder()).createFolder('People Hub – Memos & announcements');
+  setSetting_('MemoFolderId', f.getId());
+  return f;
+}
+function postMemo_(req, user) {
+  var x = req.memo || {}, kind = x.Kind === 'Announcement' ? 'Announcement' : 'Memo';
+  var title = String(x.Title || '').trim().slice(0, 150), body = String(x.Body || '').replace(/\r/g, '').trim();
+  if (!title) fail_('Give it a title.');
+  if (!body) fail_('Write the message.');
+  if (body.length > 20000) fail_('That message is very long. Attach it as a PDF and write a short note instead.');
+  var t = today_(), staff = officeStaff_(t), known = {};
+  staff.forEach(function (e) { known[summary_(e, false).Department || ''] = 1; });
+  var depts = [].concat(x.Departments || []).map(function (d) { return String(d).trim(); }).filter(Boolean);
+  depts.forEach(function (d) { if (!known[d]) fail_('Nobody in ' + d + ' signs in to the hub.'); });
+  var m = { MemoID: id_('MM'), Kind: kind, Title: title, Body: body, Departments: depts.join(', '), FileID: '', FileName: '', PostedBy: user.empId, PostedAt: now_(), Emailed: '' };
+  var who = staff.filter(function (e) { return memoFor_(m, e); });
+  if (!who.length) fail_('Nobody would get this. Pick a department.');
+  var data = String(req.data || ''), mime = String(req.mime || '');
+  if (data) {
+    if (!/^image\/|^application\/pdf$/.test(mime)) fail_('Attach a PDF or a photo.');
+    if (data.length > 14 * 1024 * 1024) fail_('That file is over 10 MB. Try a smaller PDF.');
+    var f = memoFolder_().createFile(Utilities.newBlob(Utilities.base64Decode(data), mime,
+      t + ' ' + title.replace(/[\\/:*?"<>|]/g, '-').slice(0, 80) + (/pdf/.test(mime) ? '.pdf' : /png/.test(mime) ? '.png' : '.jpg')));
+    m.FileID = f.getId(); m.FileName = f.getName();
+  }
+  append_('Memos', [m]);
+  var link = String(S_('PortalURL') || '').replace(/#.*$/, '') + '#/announcements/' + m.MemoID, sent = 0, memo = kind === 'Memo';
+  var btn = '<a href="' + h_(link) + '" style="display:inline-block;background:#1B4DA0;color:#fff;text-decoration:none;font-weight:bold;padding:11px 22px;border-radius:999px">' + (memo ? 'Read and acknowledge' : 'Open in People Hub') + '</a>';
+  who.forEach(function (e) {
+    var first = e.FirstName || name_(e).split(' ')[0];
+    var html = '<p>Good day, ' + h_(first) + '!</p><p>HR posted ' + (memo ? 'a memo' : 'an announcement') + ' for you in People Hub.</p>' +
+      '<div style="border-left:4px solid #1B4DA0;padding:2px 0 2px 16px;margin:20px 0"><div style="font-size:19px;font-weight:bold;color:#10213B;line-height:1.3">' + h_(title) + '</div>' +
+      '<div style="margin-top:10px">' + h_(body).replace(/\n/g, '<br>') + '</div></div>' +
+      (m.FileID ? '<p>A file is attached to it in People Hub.</p>' : '') +
+      (memo ? '<p>Please read it and press <b>I’ve read and understood this</b> in People Hub.</p>' : '') + '<p>' + btn + '</p><p>Thank you!</p>';
+    if (notify_(e, (memo ? 'Memo: ' : 'Announcement: ') + title, html) === 'sent') sent++;
+  });
+  var row = rows_('Memos').filter(function (r) { return r.MemoID === m.MemoID; })[0];
+  if (row) update_('Memos', row, { Emailed: sent + ' of ' + who.length });
+  return { MemoID: m.MemoID, reach: who.length, emailed: sent };
+}
+function ackMemo_(req, user) {
+  var m = rows_('Memos').filter(function (r) { return r.MemoID === req.memoId; })[0];
+  if (!m || !memoMine_(m, user.empId)) fail_('That memo isn’t for you.');
+  if (m.Kind === 'Announcement') fail_('Announcements don’t need acknowledging.');
+  var had = rows_('MemoAcks').filter(function (a) { return a.MemoID === m.MemoID && a.EmpID === user.empId; })[0];
+  if (had) return { AckAt: had.AckAt };
+  var at = now_(); append_('MemoAcks', [{ MemoID: m.MemoID, EmpID: user.empId, AckAt: at }]);
+  return { AckAt: at };
+}
+function deleteMemo_(req, user) {
+  var m = rows_('Memos').filter(function (r) { return r.MemoID === req.memoId; })[0];
+  if (!m) fail_('Post not found.');
+  rewrite_('MemoAcks', function (a) { return a.MemoID !== m.MemoID; }, []);
+  rewrite_('Memos', function (r) { return r.MemoID !== m.MemoID; }, []);
+  logDel_(user, '', (m.Kind || 'Memo') + ' “' + m.Title + '” posted ' + String(m.PostedAt || '').slice(0, 10) + (m.FileID ? ' (its file stays in Drive)' : ''));
+  return true;
+}
+function memoFile_(req, user) {
+  serverOnly_();
+  var m = rows_('Memos').filter(function (r) { return r.MemoID === req.memoId; })[0];
+  if (!m || !m.FileID || !(can_(user, 'memos') || memoMine_(m, user.empId))) fail_('File not found.');
+  var f; try { f = DriveApp.getFileById(m.FileID); } catch (x) { fail_('The file was removed from Drive.'); }
+  var b = f.getBlob();
+  return { name: f.getName(), mime: b.getContentType(), data: Utilities.base64Encode(b.getBytes()) };
+}
 function finalWarn_(r) {
   var t = leaveTypes_().filter(function (x) { return x.Code === r.LeaveCode; })[0];
   if (!t || t.Paid) return '';
@@ -4007,6 +4118,11 @@ function owed_(e) {
     out.push({ key: 'course:' + x.CourseID, title: 'Finish an overdue course', detail: ((cmap[x.CourseID] || {}).Title || x.CourseID) + ', due ' + ld_(x.DueDate), page: 'Training', href: link + '#/training' });
   });
   try {
+    if (!noLogin_(e)) memos_({ mine: true }, userInfo_(e)).memos.filter(function (m) { return m.Kind === 'Memo' && !m.AckAt; }).forEach(function (m) {
+      out.push({ key: 'memo:' + m.MemoID, title: 'Read and acknowledge the memo', detail: m.Title, page: 'Announcements', href: link + '#/announcements/' + m.MemoID });
+    });
+  } catch (x) { }
+  try {
     if (!noLogin_(e)) surveys_({ mine: true }, userInfo_(e)).filter(function (v) { return !v.Answered; }).forEach(function (v) {
       out.push({ key: 'survey:' + v.SurveyID, title: 'Answer the survey', detail: v.Title + (v.Closes ? ', closes ' + ld_(v.Closes) : ''), page: 'Home', href: link + '#/survey/' + v.SurveyID });
     });
@@ -4088,6 +4204,7 @@ function home_(req, user) {
     toFill: rows_('Evaluations').filter(function (v) { return v.EvalID && (v.Status === 'Open' || v.Status === 'Draft') && (v.EvaluatorID === user.empId || (!v.EvaluatorID && supOf_(v.EmpID) === user.empId)); })
       .map(function (v) { var n = v.EmpID; try { n = name_(emp_(v.EmpID)); } catch (x) { } return { EvalID: v.EvalID, EmpID: v.EmpID, Name: n, Type: v.Type, Status: v.Status, Direct: supOf_(v.EmpID) === user.empId }; }),
     surveys: surveys_({ mine: true }, user).filter(function (s) { return !s.Answered; }).map(function (s) { return { SurveyID: s.SurveyID, Title: s.Title, Closes: s.Closes }; }),
+    memos: memos_({ mine: true }, user).memos.filter(function (m) { return m.Kind === 'Memo' && !m.AckAt; }).map(function (m) { return { MemoID: m.MemoID, Title: m.Title, PostedAt: m.PostedAt }; }),
     toAck: rows_('Evaluations').filter(function (v) { return v.EmpID === user.empId && v.Status === 'Final' && v.Released === 'Y' && !v.AcknowledgedAt; }).map(function (v) { return { EvalID: v.EvalID, Type: v.Type }; }),
     teamPending: userIsSupervisor_(user.empId) ? rows_('LeaveRequests').filter(function (r) { return r.Status === 'Pending' && supOf_(r.EmpID) === user.empId; }).length : null
   };
@@ -5310,6 +5427,7 @@ function backupSources_() {
   var tryFolder = function (id, dirs) { if (!id) return; try { var fo = DriveApp.getFolderById(id); if (!fo.isTrashed()) walk(fo, dirs || [fo.getName()], 0); } catch (x) { } };
   tryFolder(folderId_(S_('DriveRootFolderId')) || S_('DriveRootFolderId'));
   tryFolder(S_('MedCertFolderId'));
+  tryFolder(S_('MemoFolderId'));
   // Anything linked from a cell: employee folders kept elsewhere, uploads, case files, notices.
   var re = /https?:\/\/(?:drive|docs)\.google\.com\/[^\s"'<>]*/g;
   ss_().getSheets().forEach(function (sh) {
