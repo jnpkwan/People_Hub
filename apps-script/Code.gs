@@ -143,7 +143,7 @@ var TIME_COLS = { TimeIn: 1, TimeOut: 1, ShiftStart: 1, ShiftEnd: 1 };
 
 var DROPDOWNS = {
   Employees: { Sex: ['F', 'M'], EmploymentStatus: ['Probationary', 'Regular', 'Contractual', 'Project', 'Resigned', 'Terminated', 'End of Contract'],
-    PortalRole: ['Employee', 'Training', 'Associate', 'Manager', 'Admin', 'Disabled'], MustChangePassword: ['Y', 'N'] },
+    PortalRole: ['Employee', 'Training', 'HR Associate', 'HR Manager', 'Admin', 'Disabled'], MustChangePassword: ['Y', 'N'] },
   History: { Level: LEVELS, PayType: ['Monthly', 'Daily'], Reason: ['Hire', 'Regularization', 'Promotion', 'Merit Increase', 'Transfer', 'Adjustment', 'Demotion'] },
   LeaveTypes: { Paid: ['Y', 'N'], RequiresBalance: ['Y', 'N'], ForSex: ['F', 'M'] },
   LeaveRequests: { Status: ['Pending', 'Approved', 'Rejected', 'Cancelled'], HalfDay: ['Y', 'N'] },
@@ -273,7 +273,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = '23604fedf4';
+var CODE_VERSION = '991fc2d791';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -1314,7 +1314,9 @@ function compAsOf_(e, date) {
 }
 function isActive_(e, date) { return (!e.HireDate || e.HireDate <= date) && (!e.SeparationDate || e.SeparationDate >= date); }
 function name_(e) { return [e.FirstName, e.LastName].filter(Boolean).join(' '); }
-function role_(e) { return ROLE_RANK[e.PortalRole] ? e.PortalRole : 'Employee'; }
+// The sheet says HR Associate / HR Manager; inside, the permissions use Associate / Manager. The old short words still work.
+var ROLE_KEY_ = { 'HR Associate': 'Associate', 'HR Manager': 'Manager' }, ROLE_SHEET_ = { Associate: 'HR Associate', Manager: 'HR Manager' };
+function role_(e) { var r = ROLE_KEY_[e.PortalRole] || e.PortalRole; return ROLE_RANK[r] ? r : 'Employee'; }
 function workdays_(e) {
   var set = {};
   String(e.WorkDays || S_('WorkDays')).split(/[,\s]+/).forEach(function (d) {
@@ -3458,7 +3460,7 @@ function cleanField_(k, v) {
   if (k === 'Email' && v && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) fail_('Email doesn’t look right.');
   if (k === 'SupervisorID' && v) v = emp_(v).EmpID;
   if (k === 'EmploymentStatus' && v && DROPDOWNS.Employees.EmploymentStatus.indexOf(v) < 0) fail_('Pick an employment status from the list.');
-  if (k === 'PortalRole' && v && DROPDOWNS.Employees.PortalRole.indexOf(v) < 0) fail_('Unknown portal role.');
+  if (k === 'PortalRole' && v) { v = ROLE_SHEET_[v] || v; if (DROPDOWNS.Employees.PortalRole.indexOf(v) < 0) fail_('Unknown portal role.'); }
   return v;
 }
 
@@ -4999,7 +5001,7 @@ function seedDefaults_() {
     { Code: 'LWOP', Name: 'Leave Without Pay', Paid: 'N', RequiresBalance: 'N', EligibleFrom: 'Hire', Notes: 'Deducted in payroll.' }
   ]);
   else if (!rows_('LeaveTypes').some(function (t) { return t.Code === 'BL'; })) append_('LeaveTypes', [BIRTHDAY_LEAVE]);
-  rows_('Employees').forEach(function (e) { if (e.EmpID && e.PortalRole === 'HR') update_('Employees', e, { PortalRole: 'Associate' }); }); // HR was split into Associate and Manager
+  rows_('Employees').forEach(function (e) { var r = { HR: 'HR Associate', Associate: 'HR Associate', Manager: 'HR Manager' }[e.PortalRole]; if (e.EmpID && r) update_('Employees', e, { PortalRole: r }); }); // the sheet spells out HR Associate and HR Manager
   rows_('LeaveTypes').forEach(function (t) { var f = { MAT: 'F', PAT: 'M' }[t.Code]; if (f && !t.ForSex) update_('LeaveTypes', t, { ForSex: f }); });
   // Reviews finalized before release existed were already visible: mark them released (new reviews always get Y or N).
   rows_('Evaluations').forEach(function (v) { if (v.EvalID && v.Released === '' && v.Status === 'Final') update_('Evaluations', v, { Released: 'Y', ReleasedAt: v.EvalDate || '' }); });
