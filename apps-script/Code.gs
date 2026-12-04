@@ -281,7 +281,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = '7342daddda';
+var CODE_VERSION = '0f7d2282e2';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -3459,8 +3459,8 @@ function trainingOverview_() {
   people_().forEach(function (e) { names[e.EmpID] = summary_(e, false); });
   var items = rows_('TrainingPlan').filter(function (x) { return x.EmpID; }).map(function (x) {
     var o = trainingItem_(x, cm, t), s = names[x.EmpID] || {};
-    o.Name = s.Name || x.EmpID; o.Department = s.Department || ''; o.Active = !!s.Active; return o;
-  }).filter(function (o) { return o.Active; });
+    o.Name = s.Name || x.EmpID; o.Department = s.Department || ''; o.Active = !!s.Active; o._ok = !!s.Active; if (o._ok) try { o._ok = !noLogin_(emp_(x.EmpID)); } catch (err) { o._ok = false; } return o;
+  }).filter(function (o) { var k = o._ok; delete o._ok; return k; }); // office staff only: merchandisers have product training
   var byCourse = groupBy_(items, 'CourseID');
   var courses = Object.keys(cm).map(function (id) {
     var list = byCourse[id] || [];
@@ -3480,6 +3480,7 @@ function assignTraining_(req, user) {
   var open = {}; rows_('TrainingPlan').forEach(function (x) { if (x.CourseID === c.CourseID && x.Status !== 'Waived') open[x.EmpID] = x.Status; });
   var skipped = [], add = [];
   ids.forEach(function (id) {
+    if (noLogin_(emp_(id))) { skipped.push(id + ' (merchandiser: product training instead)'); return; }
     if (open[id]) { skipped.push(id + ' (' + open[id] + ')'); return; }
     add.push({ ItemID: id_('TR'), EmpID: id, CourseID: c.CourseID, AssignedDate: t, DueDate: due, Status: 'Assigned', AssignedBy: user.empId });
   });
@@ -3490,6 +3491,7 @@ function assignTraining_(req, user) {
 
 function assignRequired_(req, user) {
   var e = emp_(req.empId), s = summary_(e, false), t = today_();
+  if (noLogin_(e)) return { assigned: 0 }; // courses are for the office staff; merchandisers have product training
   var have = {}; rows_('TrainingPlan').forEach(function (x) { if (x.EmpID === e.EmpID && x.Status !== 'Waived') have[x.CourseID] = 1; });
   var add = [];
   courses_().forEach(function (c) {
