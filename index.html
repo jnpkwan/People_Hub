@@ -8757,7 +8757,7 @@ function agencyCard(p, list) {
 async function profileView(empId) {
   const [p, recs] = await Promise.all([api('profile', { empId }), empId ? null : api('docRecords').catch(() => [])]), e = p.employee;
   PROFILE = { p, empId };
-  const ed = e.Editable || [], can = k => ed.includes(k), canGrp = g => FIELD_GROUPS.find(x => x[0] === g)[1].some(f => can(f[0]));
+  const ed = e.Editable || [], canEd = k => ed.includes(k), canGrp = g => FIELD_GROUPS.find(x => x[0] === g)[1].some(f => canEd(f[0]));
   const editLink = g => canGrp(g) ? `<button class="pf-edit" data-act="editGroup" data-g="${esc(g)}" aria-label="Edit ${esc(g)}">${I('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>')}<span>${T('Edit')}</span></button>` : '';
   const copyable = { TIN: 1, SSS: 1, PhilHealth: 1, PagIBIG: 1, Email: 1, Mobile: 1, EmergencyPhone: 1 };
   const val = (k, v, g) => !blank(v) ? (copyable[k] ? `<button class="pf-v copy" data-act="copy" data-v="${esc(v)}" title="Copy">${esc(v)}</button>` : `<span class="pf-v">${esc(v)}</span>`)
@@ -8784,7 +8784,7 @@ async function profileView(empId) {
       <div class="photo-edit" id="photoBox">${avatar(e.Name, e.Photo, 'xl')}${e.CanEditPhoto ? `<label class="cam" title="Change photo">${CAM}<input type="file" accept="image/*" data-photo="${esc(empId || '')}" aria-label="Upload a headshot"></label>` : ''}</div>
       <div class="pf-who"><div class="eyebrow">${esc(e.Position || 'Employee')}</div>${empId ? '' : `<h2 class="pf-name">${esc(e.Name)}</h2>`}
         <div class="pf-chips">${pill(e.EmploymentStatus)}${e.Level ? `<span class="chip">${esc(e.Level)}</span>` : ''}${e.Department && e.Department !== e.Level ? `<span class="chip">${esc(e.Department)}</span>` : ''}${e.Location ? `<span class="chip">${esc(e.Location)}</span>` : ''}${e.NoLogin ? '<span class="chip">Records only</span>' : ''}</div>
-        <div class="pf-links"><span class="meta">${esc(e.EmpID)}</span>${can('FirstName') ? '<button class="link" data-act="editGroup" data-g="Name">Edit name</button>' : ''}${e.CanEditPhoto && e.Photo ? `<button class="link" data-act="removePhoto" data-emp="${esc(empId || '')}">Remove photo</button>` : ''}</div></div>
+        <div class="pf-links"><span class="meta">${esc(e.EmpID)}</span>${canEd('FirstName') ? '<button class="link" data-act="editGroup" data-g="Name">Edit name</button>' : ''}${e.CanEditPhoto && e.Photo ? `<button class="link" data-act="removePhoto" data-emp="${esc(empId || '')}">Remove photo</button>` : ''}</div></div>
     </div>
     <div class="pf-facts">
       ${fact('tenure', 'Tenure', esc(e.Tenure || ''), e.HireDate ? '' : 'No hire date', 'a')}
@@ -8799,7 +8799,7 @@ async function profileView(empId) {
         <div class="kv pf-kv">${[['Level', e.Level], ['Department', e.Department], ['Location', e.Location], ['Sex', e.Sex === undefined ? undefined : ({ F: 'Female', M: 'Male' }[e.Sex] || '')],
           ['Separated', e.SeparationDate ? fd(e.SeparationDate).replace(/<[^>]+>/g, '') + (e.SeparationReason ? ' · ' + e.SeparationReason : '') : undefined]]
           .filter(x => x[1] !== undefined).map(x => `<div><span>${x[0]}</span><b>${blank(x[1]) ? '<i class="pf-none">—</i>' : esc(x[1])}</b></div>`).join('')}</div></div>
-      <div class="card">${cardHead('Tenure', `Role${p.canSeePay ? ' &amp; pay' : ''} history`, empId && can('pay') ? addBtn('Record a change', 'data-act="addHistory"') : '')}
+      <div class="card">${cardHead('Tenure', `Role${p.canSeePay ? ' &amp; pay' : ''} history`, can('pay') && (empId || isAdmin()) ? addBtn('Record a change', 'data-act="addHistory"') : '')}
         <ul class="timeline" style="margin-top:20px">${p.history.map(h => `<li><div class="eyebrow">${h.EffectiveDate ? fd(h.EffectiveDate) : 'Date not set'}${h.Reason ? ' · ' + esc(h.Reason) : ''}</div><div class="h3" style="margin-top:4px">${esc(h.Position)}</div>
           <div class="meta">${esc([h.Level, h.Department, h.Location].filter(Boolean).join(' · '))}${p.canSeePay && !blank(h.BasicRate) ? ` · <b style="color:var(--carbon)">${money(h.BasicRate)}</b> / ${h.PayType === 'Daily' ? 'day' : 'month'}${+h.Allowance ? ' + ' + money(h.Allowance) + ' de minimis' : ''}` : ''}</div>${h.Notes ? `<div class="note">${esc(h.Notes)}</div>` : ''}${h.Row && (isAdmin() || (isStaff('Manager') && p.history.length > 1)) ? `<div class="fixes">${isAdmin() ? fixBtn('editHist', `data-row="${h.Row}"`, 'Correct entry') : ''}${p.history.length > 1 ? delBtn('delHist', `data-row="${h.Row}" data-date="${esc(h.EffectiveDate || '')}"`, 'Delete entry') : ''}</div>` : ''}</li>`).join('') || '<li class="meta">No history recorded.</li>'}</ul></div>
       ${recs && recs.length ? `<div class="card"><div class="eyebrow">${T('Clearances, medicals, contracts')}</div><h2 class="h2">${T('My records')}</h2>${tbl([{ k: 'DocType', l: T('Document'), f: v => `<b>${esc(v)}</b>` }, { k: 'ExpiryDate', l: T('Expires'), f: fd }, { k: 'State', l: 'Status', f: v => pill(v) }], recs)}</div>` : ''}
@@ -8876,7 +8876,7 @@ ACT.addHistory = async a => {
   modal(historyForm(ds.title || 'Record a role or pay change', p.employee.Name, cur, true, ds.reason || '', ds.note || ''));
   $('#hForm').onsubmit = async ev => {
     ev.preventDefault(); const d = formData(ev.target), b = ev.submitter || $('#hForm .btn:not(.sec)'); if (b.disabled) return; b.disabled = true;
-    try { await api('addHistory', { empId, history: d }); closeModal(); burst(b); toast('Change recorded.'); PEOPLE = null; route(); }
+    try { await api('addHistory', { empId: empId || S.user.empId, history: d }); closeModal(); burst(b); toast('Change recorded.'); PEOPLE = null; route(); }
     catch (x) { b.disabled = false; const er = $('#hErr'); er.textContent = x.message; er.classList.remove('hidden'); }
   };
 };
