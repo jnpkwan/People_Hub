@@ -1570,7 +1570,7 @@ html[data-theme=dark] .pc-seg{background:#1e2738}html[data-theme=dark] .pc-seg s
 .doc-miss{font-style:normal;color:#A52A24;font-weight:600}
 .doc-sign{display:grid;grid-template-columns:1fr 1fr;gap:48px;margin-top:44px}.doc-sign i{display:block;height:34px;border-bottom:1px solid var(--dn);margin-bottom:8px}
 .doc-sign b{display:block;font:700 13px var(--mont)}.doc-sign span{font-size:11px;color:var(--dm)}
-.doc.coe{--cb:#1B4DA0;--cg:#1A713E;--ck:#2C2C2C;--cm:#6E6E6E;--cs:#DDDDDD;padding:.4in;font-family:var(--os);color:var(--ck)}
+.doc.coe,.doc.ps{--cb:#1B4DA0;--cg:#1A713E;--ck:#2C2C2C;--cm:#6E6E6E;--cs:#DDDDDD;padding:.4in;font-family:var(--os);color:var(--ck)}
 .coe-frame{flex:1;min-height:0;position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;border:2px solid var(--cb);border-radius:16px;outline:1px solid var(--cg);outline-offset:-8px;padding:.32in .62in 0;overflow:hidden}
 .coe-frame>*{position:relative;z-index:1;flex-shrink:0}.coe-frame>.coe-ghost{position:absolute;z-index:0;right:-.7in;bottom:.46in;width:3.9in;opacity:.75;pointer-events:none}
 .coe-top{align-self:stretch;display:flex;justify-content:space-between;gap:.3in;font:600 8.5pt var(--mont);color:var(--cm)}.coe-top b{font-weight:700;color:var(--ck)}
@@ -1593,6 +1593,27 @@ html[data-theme=dark] .pc-seg{background:#1e2738}html[data-theme=dark] .pc-seg s
 .coe-foot{align-self:stretch;margin-top:.16in;padding:.08in 0 .1in;border-top:1px solid var(--cs);font:400 8pt/1.5 var(--os);color:var(--cm)}
 .coe-base{align-self:stretch;display:flex;justify-content:space-between;align-items:center;gap:.3in;margin:0 -.62in;height:.46in;padding:0 .4in;background:linear-gradient(135deg,#22A749 0%,#1E7A74 50%,#1B4DA0 100%);color:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .coe-base span{font:700 7.5pt var(--mont);letter-spacing:.18em;text-transform:uppercase}.coe-base b{font:800 11pt var(--mont);letter-spacing:-.01em}
+/* The payslip wears the certificate's frame, masthead and base bar. */
+.ps .coe-frame{padding-top:.26in}.ps .coe-co img{width:.85in;margin-bottom:.08in}.ps .coe-co b{font-size:14.5pt}.ps .coe-eye{margin-top:.2in}.ps .coe-title{font-size:24pt}.ps .coe-title::after{margin-top:.12in}
+.ps .doc-stamp{margin:.14in 0 0;align-self:stretch}
+.ps-name{margin:.2in 0 0;font:800 20pt/1.2 var(--mont);letter-spacing:-.02em;color:var(--cb)}.ps-role{margin:.03in 0 0;font:600 10pt var(--mont);color:var(--cm)}
+.ps .ps-facts{grid-template-columns:repeat(var(--n),1fr);margin-top:.16in}.ps .ps-facts dd{font-size:11.5pt;white-space:nowrap}.ps-facts small{font:600 9pt var(--os);color:var(--cm)}
+.ps-note{margin:.08in 0 0;font:italic 400 9.5pt var(--os);color:var(--cm)}
+.ps-cols{align-self:stretch;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.24in;margin-top:.2in;align-items:start;text-align:left}
+.ps-t{width:100%;border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums;font-size:10pt}
+.ps-t th{border:0;padding:.07in .12in;background:var(--cb);color:#fff;font:700 7.5pt var(--mont);letter-spacing:.18em;text-transform:uppercase;text-align:left;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.ps-t th:first-child{border-radius:10px 0 0 10px;box-shadow:2px 0 0 var(--cb)}.ps-t th:last-child{border-radius:0 10px 10px 0}
+.ps-t td{padding:.065in .12in;border-bottom:1px solid var(--cs);color:var(--ck)}.ps-t tbody tr:nth-child(even) td{background:#F5F5F5;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.ps-t .r{text-align:right;white-space:nowrap}.ps-t td.meta{color:var(--cm)}
+.ps-t tfoot td{padding-top:.09in;border-bottom:0;border-top:1.5px solid var(--cb);background:none;font:800 11pt var(--mont);color:var(--cb)}
+.ps-net{align-self:stretch;display:flex;justify-content:space-between;align-items:center;gap:.3in;margin-top:auto;padding:.2in .3in;border-radius:14px;background:linear-gradient(160deg,#12294E 0%,#10213B 100%);color:#fff;text-align:left;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.ps-net span{display:block;font:700 8pt var(--mont);letter-spacing:.2em;text-transform:uppercase;color:#ABDEBA}.ps-net small{display:block;margin-top:.04in;font:400 9pt var(--os);color:#D6DFEE}
+.ps-net b{font:800 28pt/1 var(--mont);letter-spacing:-.02em;white-space:nowrap}
+.ps .callout{align-self:stretch;margin-top:.14in;text-align:left}
+.ps .coe-foot{margin-top:.18in}
+@media (max-width:700px){.doc.coe,.doc.ps{padding:8px}.doc.ps .coe-frame,.doc.coe .coe-frame{padding:18px 16px 0}.doc.ps .coe-base,.doc.coe .coe-base{margin:0 -16px;padding:0 16px;height:44px}
+  .ps .coe-title,.coe-title{white-space:normal;font-size:24px}.coe-top{flex-direction:column;align-items:center;gap:2px}.ps .ps-facts{grid-template-columns:1fr 1fr}.ps .ps-facts dd{white-space:normal;font-size:15px}.ps-cols{grid-template-columns:1fr;gap:18px}
+  .ps-net{flex-direction:column;align-items:flex-start;gap:8px;margin-top:20px}.ps-net b{font-size:30px}.coe-base span{display:none}.coe-frame>.coe-ghost{display:none}}
 @media (max-width:700px){.doc{--px:20px;min-height:0;font-size:15px}.lh{gap:14px;padding:22px 0 18px}.lh img{width:72px}.lh b{font-size:19px;white-space:normal}.lh-band{flex-direction:column;align-items:flex-start}.lh-band i{display:none}.lh span{font-size:10px;letter-spacing:.16em;margin-top:6px}.lh-band{font-size:13px;padding:10px var(--px)}.lh-mark{width:70%;bottom:60px}
   .doc-cols,.doc-sign{grid-template-columns:1fr;gap:20px}.doc-hero{grid-template-columns:1fr 1fr}.doc-hero>div:nth-child(2){border-right:0}.doc-hero>div:nth-child(-n+2){border-bottom:1px solid var(--dl)}
   .doc-who h1{font-size:26px}.doc-net b{font-size:28px}.doc-stamp{display:none}.lh-foot p{flex-direction:column;align-items:flex-start;gap:6px}}
@@ -1600,8 +1621,9 @@ html[data-theme=dark] .pc-seg{background:#1e2738}html[data-theme=dark] .pc-seg s
    each is at most 10.3in tall,and the navy bottom bar and the tree are pinned to the bottom of every printed page. */
 @media print{body.printing #printArea{margin:0;padding:0}
   .doc{box-shadow:none;border-radius:0;margin:0;width:100%;max-width:none;min-height:10.3in;overflow:visible;page-break-after:always;break-after:page}
-  .doc.payslip{height:10.3in;min-height:0;overflow:hidden;break-inside:avoid}
-  .doc.coe{height:min(10.98in,100vh);min-height:0;overflow:hidden;break-inside:avoid}
+  /* A full Letter sheet in fixed inches. Not 100vh: Safari's vh is the window, which cut the page short. Both browsers honor margin 0, so there's no header or footer to make room for. */
+  body.printing{margin:0!important;padding:0!important;min-height:0!important}
+  .doc.coe,.doc.ps{height:10.98in;min-height:0;overflow:hidden;break-inside:avoid}
   .doc .lh-bar.end,.doc .lh-mark{display:none}
   .lh-fix{display:block!important;position:fixed;z-index:0}.lh-fix.lh-bar{left:0;right:0;bottom:0;height:.125in;margin:0;background:#10213B;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   img.lh-fix{right:0;bottom:.92in;width:4.75in}.doc:last-of-type{page-break-after:auto;break-after:auto}
@@ -7284,7 +7306,7 @@ function zipStore(files) {
 function printHTML(html) { const p = $('#printArea'); p.innerHTML = html; document.body.classList.add('printing');
   // Letterhead documents print edge to edge, like the company's letter paper.
   let pg = $('#pgLH'); if (/class="doc /.test(html)) { if (!pg) { pg = document.createElement('style'); pg.id = 'pgLH'; document.head.appendChild(pg); } pg.textContent = '@page{size:letter;margin:0}';
-    if (!/class="doc coe/.test(html)) p.insertAdjacentHTML('beforeend', `<img class="lh-fix" alt="" src="${LH_MARK}"><i class="lh-fix lh-bar" aria-hidden="true"></i>`); } else if (pg) pg.textContent = '';
+    if (!/class="doc (coe|payslip ps)/.test(html)) p.insertAdjacentHTML('beforeend', `<img class="lh-fix" alt="" src="${LH_MARK}"><i class="lh-fix lh-bar" aria-hidden="true"></i>`); } else if (pg) pg.textContent = '';
   setTimeout(() => { window.print(); }, 50); }
 window.addEventListener('afterprint', () => { document.body.classList.remove('printing'); $('#printArea').innerHTML = ''; });
 const formData = f => Object.fromEntries(new FormData(f).entries());
@@ -8036,22 +8058,28 @@ function payslipHTML(p) {
   const totalDed = ded.reduce((a, x) => a + +x[1], 0);
   const rows = list => list.map(x => `<tr><td>${esc(x[0])}</td><td class="r">${money(x[1])}</td></tr>`).join('') || '<tr><td colspan="2" class="meta">None</td></tr>';
   const days = s.PayType ? `${num(s.DaysWorked)} day(s) worked${+s.PaidLeaveDays ? ` · ${num(s.PaidLeaveDays)} paid leave` : ''}${+s.AbsentDays ? ` · ${num(s.AbsentDays)} absent` : ''}${+s.OTHours ? ` · ${num(s.OTHours)} OT hr` : ''}` : '';
-  const draft = r.Status !== 'Final', kind = `Payslip${r.Type !== 'Regular' ? ' · ' + esc(r.Type) : ''}`;
-  return `<article class="doc payslip${draft ? ' is-draft' : ''}">
-    ${docHead(p.lh || { company: p.company }, r.PayDate, `${kind} · ${period(r.PeriodStart, r.PeriodEnd)}`)}
+  const draft = r.Status !== 'Final', kind = r.Type !== 'Regular' ? 'Payslip · ' + r.Type : 'Payslip';
+  const L = Object.assign({}, LH_DEF, Object.fromEntries(Object.entries(p.lh || (p.company ? { company: p.company } : {})).filter(([, v]) => v).map(([k, v]) => [k, String(v).replace(/^'/, '')])));
+  const fact = (k, v) => `<div><dt>${k}</dt><dd>${v}</dd></div>`;
+  const facts = [fact('Pay date', esc(lhDate(r.PayDate))), fact('Rate', `${money(s.Rate)}${s.PayType ? `<small> / ${s.PayType === 'Daily' ? 'day' : 'month'}</small>` : ''}`)]
+    .concat(s.PayType ? [fact('Days worked', `${num(s.DaysWorked)}${+s.PaidLeaveDays ? `<small> + ${num(s.PaidLeaveDays)} paid leave</small>` : ''}`)] : [], e.TIN ? [fact('TIN', esc(e.TIN))] : []);
+  const tbl2 = (h, list, tl, tv) => `<table class="ps-t"><thead><tr><th>${h}</th><th class="r">Amount</th></tr></thead><tbody>${rows(list)}</tbody><tfoot><tr><td>${tl}</td><td class="r">${money(tv)}</td></tr></tfoot></table>`;
+  return `<article class="doc payslip ps${draft ? ' is-draft' : ''}"><div class="coe-frame">
+    <img class="coe-ghost" alt="" src="${LH_MARK}">
+    <div class="coe-top"><span>Run <b>${esc(r.RunID)}</b></span><span>Employee ID <b>${esc(s.EmpID)}</b></span></div>
+    <header class="coe-co"><img alt="" src="${LH_LOGO}"><b>${esc(L.company)}</b><small>${esc(L.address)}${L.phone ? `<br>${esc(L.phone)}` : ''}</small></header>
+    <p class="coe-eye">${esc(kind)}</p>
+    <h1 class="coe-title">${esc(period(r.PeriodStart, r.PeriodEnd))}</h1>
     ${draft ? `<div class="doc-stamp">${r.Type === 'Test' ? 'Test run · not for release' : 'Draft · not final'}</div>` : ''}
-    <div class="doc-who"><div><h1>${esc(s.Name)}</h1><p>${esc([s.Position, s.Department].filter(Boolean).join(' · '))}</p></div><span class="doc-id">${esc(s.EmpID)}</span></div>
-    <dl class="doc-facts"><div><dt>Pay date</dt><dd>${ldt(r.PayDate)}</dd></div><div><dt>Rate</dt><dd>${money(s.Rate)}${s.PayType ? `<small> / ${s.PayType === 'Daily' ? 'day' : 'month'}</small>` : ''}</dd></div>
-      ${s.PayType ? `<div><dt>Days worked</dt><dd>${num(s.DaysWorked)}${+s.PaidLeaveDays ? `<small> + ${num(s.PaidLeaveDays)} paid leave</small>` : ''}</dd></div>` : ''}${e.TIN ? `<div><dt>TIN</dt><dd>${esc(e.TIN)}</dd></div>` : ''}</dl>
-    ${+s.AbsentDays || +s.OTHours ? `<p class="doc-note">${[+s.AbsentDays ? num(s.AbsentDays) + ' day(s) absent' : '', +s.OTHours ? num(s.OTHours) + ' overtime hour(s)' : ''].filter(Boolean).join(' · ')}</p>` : ''}
-    <div class="doc-cols">
-      <table class="doc-t"><thead><tr><th>Earnings</th><th class="r">Amount</th></tr></thead><tbody>${rows(earn)}</tbody><tfoot><tr><td>Gross pay</td><td class="r">${money(s.GrossPay)}</td></tr></tfoot></table>
-      <table class="doc-t"><thead><tr><th>Deductions</th><th class="r">Amount</th></tr></thead><tbody>${rows(ded)}</tbody><tfoot><tr><td>Total deductions</td><td class="r">${money(totalDed)}</td></tr></tfoot></table>
-    </div>
-    <div class="doc-net"><div><span>Net pay</span><small>Released ${ldt(r.PayDate)}</small></div><b>${money(s.NetPay)}</b></div>
+    <p class="ps-name">${esc(s.Name)}</p><p class="ps-role">${esc([s.Position, s.Department].filter(Boolean).join(' · '))}</p>
+    <dl class="coe-facts ps-facts" style="--n:${facts.length}">${facts.join('')}</dl>
+    ${+s.AbsentDays || +s.OTHours ? `<p class="ps-note">${[+s.AbsentDays ? num(s.AbsentDays) + ' day(s) absent' : '', +s.OTHours ? num(s.OTHours) + ' overtime hour(s)' : ''].filter(Boolean).join(' · ')}</p>` : ''}
+    <div class="ps-cols">${tbl2('Earnings', earn, 'Gross pay', s.GrossPay)}${tbl2('Deductions', ded, 'Total deductions', totalDed)}</div>
+    <div class="ps-net"><div><span>Net pay</span><small>Released ${esc(lhDate(r.PayDate))}</small></div><b>${money(s.NetPay)}</b></div>
     ${can('pay') && s.Warnings && s.Warnings.length && s.Warnings[0] ? `<div class="callout w warn noprint">${s.Warnings.map(esc).join('<br>')}</div>` : ''}
-    ${docFoot(`This payslip is confidential and meant only for ${esc(s.Name)}. If you have received it in error, please tell Human Resources and destroy all copies.`, esc(r.RunID))}
-  </article>`;
+    <footer class="coe-foot"><span>This payslip is confidential and meant only for ${esc(s.Name)}. If you received it in error, please tell Human Resources and destroy all copies.</span></footer>
+    <div class="coe-base"><span>${esc(L.company)}</span><b>Bold. Rooted. Trusted.</b></div>
+  </div></article>`;
 }
 
 on(/^attendance$/, async () => attendanceView());
@@ -8677,7 +8705,7 @@ on(/^team\/payrules$/, async () => {
   const drawTax = () => { $('#prTax').innerHTML = taxTable(); };
   ACT.taxFreq = a => { freq = PR_FREQ = a.dataset.f; $$('.pr-seg button').forEach(b => b.classList.toggle('on', b.dataset.f === freq)); drawTax(); };
   ACT.taxAdd = () => { const tb = $('#prTax tbody'); tb.insertAdjacentHTML('beforeend', taxRow({ Over: '', BaseTax: '', Rate: '' })); tb.lastElementChild.querySelector('input').focus(); };
-  ACT.taxDel = a => a.closest('tr').remove();
+  ACT.taxDel = async a => { const tr = a.closest('tr'); if (await confirmBox('Remove this tax bracket?', 'It’s gone from the table once you save.', 'Remove', true)) tr.remove(); };
   ACT.taxSave = async a => {
     const rows = $$('#prTax tbody tr').map(tr => { const g = c => tr.querySelector(`[data-c="${c}"]`).value; return { Over: g('Over'), BaseTax: g('BaseTax'), Rate: g('Rate') === '' ? '' : +g('Rate') / 100 }; });
     if (!await confirmBox('Save this tax table?', 'The next payroll you compute or recompute uses it. Finalized runs keep their numbers.', 'Save')) return;
@@ -9319,13 +9347,13 @@ function csOpenDay() {
       ${x.pending ? `<button class="btn sm" type="button" data-cs-lv="Approved" data-id="${esc(x.id)}">Approve</button>` : ''}<button class="btn sec sm" type="button" data-cs-lv="Cancelled" data-id="${esc(x.id)}">Cancel leave</button></li>`;
     const lbl = x.t === 'abs' ? 'Absent, whole day' : x.t === 'late' ? `Late, ${num(x.m)} min` : x.t === 'ut' ? `Undertime, ${num(x.m)} min` : x.amt == null ? x.desc : `${x.desc} · ${x.ded ? '−' : '+'}${money(x.amt)}`;
     const del = x.id ? `data-cs-abs="${esc(x.id)}"` : `data-cs-adj="${esc(x.row)}"`;
-    return `<li>${csTags([x])}<span class="grow">${esc(lbl)}${x.note ? `<small>${esc(x.note)}</small>` : ''}</span>${day.paid ? pill('Paid', 'ok') : delBtn('csDel', del, 'Remove')}</li>`;
+    return `<li>${csTags([x])}<span class="grow">${esc(lbl)}${x.note ? `<small>${esc(x.note)}</small>` : ''}</span>${day.paid ? pill('Paid', 'ok') : delBtn('csDel', del + ` data-lbl="${esc(lbl)}"`, 'Remove')}</li>`;
   };
   modal(`<div class="eyebrow">${esc(p.Name)}</div><h2 class="h2">${esc(ldt(d))}</h2><p class="meta" style="margin:4px 0 16px">${day.hol ? esc(day.hol.name) + ' · ' : ''}${day.rest ? 'Day off · ' : ''}Saved to ${esc(p.Name.split(' ')[0])}’s records.</p>
     <ul class="cs-day">${list.map(row).join('')}</ul><div class="row" style="margin-top:20px"><span class="sp"></span><button class="btn sec" type="button" onclick="closeModal()">Done</button></div>`);
   const box = $('#modal');
-  box.querySelectorAll('[data-cs-lv]').forEach(b => b.onclick = async () => { b.disabled = true; try { await api('decideLeave', { reqId: b.dataset.id, decision: b.dataset.csLv }); closeModal(); CS.sel.clear(); toast(b.dataset.csLv === 'Approved' ? 'Leave approved.' : 'Leave cancelled.'); route(); } catch (x) { b.disabled = false; toast(x.message); } });
-  ACT.csDel = async a => { a.disabled = true; try { if (a.dataset.csAbs) await api('deleteAbsence', { absId: a.dataset.csAbs }); else await api('deleteExtra', { empId: id, row: a.dataset.csAdj, date: d }); closeModal(); CS.sel.clear(); toast('Removed.'); route(); } catch (x) { a.disabled = false; toast(x.message); } };
+  box.querySelectorAll('[data-cs-lv]').forEach(b => b.onclick = async () => { if (b.dataset.csLv === 'Cancelled' && !await confirmBox('Cancel this leave?', `${esc(p.Name.split(' ')[0])}’s leave is cancelled for every day it covers.`, 'Cancel leave', true)) return csOpenDay(); b.disabled = true; try { await api('decideLeave', { reqId: b.dataset.id, decision: b.dataset.csLv }); closeModal(); CS.sel.clear(); toast(b.dataset.csLv === 'Approved' ? 'Leave approved.' : 'Leave cancelled.'); route(); } catch (x) { b.disabled = false; toast(x.message); } });
+  ACT.csDel = async a => { const ok = await confirmBox('Remove this entry?', `<b>${esc(a.dataset.lbl || 'This entry')}</b> on ${esc(ldt(d))} comes off ${esc(p.Name.split(' ')[0])}’s record.`, 'Remove', true); if (!ok) return csOpenDay(); a.disabled = true; try { if (a.dataset.csAbs) await api('deleteAbsence', { absId: a.dataset.csAbs }); else await api('deleteExtra', { empId: id, row: a.dataset.csAdj, date: d }); closeModal(); CS.sel.clear(); toast('Removed.'); route(); } catch (x) { a.disabled = false; toast(x.message); } };
 }
 on(/^team\/cutoff$/, () => { const c = cutoff(); location.replace('#/team/cutoff/' + c.start + '/' + c.end); });
 on(/^team\/cutoff\/(\d{4}-\d{2}-\d{2})\/(\d{4}-\d{2}-\d{2})(?:\/([^/]+))?$/, async (start, end, runId) => {
