@@ -1499,6 +1499,10 @@ html[data-theme=dark] .cs-del{color:#ff8f86}html[data-theme=dark] .cs-del i{back
 .mk-ackbtn{min-height:56px;padding:0 26px;font-size:16px;gap:10px}.mk-ackbtn svg{width:20px;height:20px}.mk-ack{margin-top:28px;display:flex;align-items:center;gap:10px}.mk-ack svg{width:20px;height:20px;flex:none}
 .mk-who{list-style:none;margin:8px 0 0;padding:0}.mk-who li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--silver)}.mk-who li span{display:flex;flex-direction:column}.mk-who small{color:var(--muted);font-size:13px}.mk-who em{font-style:normal;color:var(--muted);font-size:14px;white-space:nowrap}
 .mk-cols{gap:28px;align-items:start}.aud-c em,.aud-all em{font-style:normal;font-weight:600;color:var(--muted);margin-left:4px}.aud-all b{white-space:nowrap}
+.as-form .chips{margin:6px 0 0;gap:8px}.as-form .chips button{font-size:14px;padding:10px 16px;min-height:42px}.as-quick{margin-top:8px}.as-quick>small{color:var(--muted);font-size:13px}
+.as-groups{margin-top:18px;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:18px 24px}.as-g{display:flex;flex-direction:column;gap:6px}.as-g>b{font:800 12px var(--mont);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
+.as-p{display:flex;align-items:center;gap:12px;padding:8px 12px;border-radius:12px;border:1.5px solid var(--silver);cursor:pointer;transition:border-color .15s,background .15s}.as-p input{width:20px;height:20px;flex:none;accent-color:var(--blue)}.as-p span{display:flex;flex-direction:column;min-width:0}.as-p small{color:var(--muted);font-size:13px}
+.as-p:has(input:checked){border-color:var(--blue-ink,var(--blue));background:var(--b50)}#modal .card:has(#mForm.as-form){max-width:1040px}
 .mk-cols2{display:grid;grid-template-columns:1.3fr 1fr;gap:32px;align-items:start}.mk-left,.mk-right{display:grid;gap:18px;align-content:start}.mk-left .mk-opts{grid-template-columns:1fr 1fr}#modal .card:has(#mForm.mk-form){max-width:1040px}
 @media (max-width:860px){.mk-cols2{grid-template-columns:1fr}}
 .mk-opts{display:grid;grid-template-columns:1fr 1fr;gap:12px}.mk-opt{position:relative;display:flex;flex-direction:column;gap:4px;padding:16px 18px;border-radius:14px;border:1.5px solid var(--silver);cursor:pointer;transition:border-color .2s,background .2s}
@@ -11302,6 +11306,7 @@ async function productPerson(id, name) {
 }
 
 /* One course: everyone it's assigned to, with status, due and completion dates. */
+/* One course: everyone it's assigned to, with status, due and completion dates. */
 on(/^team\/training\/([^/]+)$/, async id => {
   id = decodeURIComponent(id);
   const [o, courses] = await Promise.all([api('trainingOverview'), api('courses')]), c = courses.find(x => x.CourseID === id);
@@ -11333,59 +11338,79 @@ on(/^team\/training\/course\/([^/]+)$/, async id => {
   <div class="grid g3"><div class="card lead stat"><div class="num g">${cnt(done, 'int')}<small>of ${its.length}</small></div><div class="eyebrow">Completed</div></div>
     <div class="card stat"><div class="num${late ? ' bad' : ''}">${cnt(late, 'int')}</div><div class="eyebrow">Overdue</div></div>
     <div class="card stat"><div class="num">${cnt(its.length - done - its.filter(i => i.Status === 'Waived').length, 'int')}</div><div class="eyebrow">Still to finish</div></div></div>
-  <div class="card">${cardHead('Assigned to', `${its.length} ${its.length === 1 ? 'person' : 'people'}`, edit ? addBtn('Assign more people', '', '#/team/training') : '')}
+  <div class="card">${cardHead('Assigned to', `${its.length} ${its.length === 1 ? 'person' : 'people'}`, (edit ? addBtn('Assign people', `data-act="assignCourse" data-id="${esc(id)}"`) : '') + (isAdmin() ? `<button type="button" class="ra" data-act="courseEdit" data-id="${esc(id)}"><i aria-hidden="true"><span>${PEN}</span></i>Edit course</button>` : ''))}
     ${tbl([{ k: 'Name', l: 'Employee', f: (v, r) => `<a class="link" href="#/team/person/${esc(r.EmpID)}/training"><b>${esc(v)}</b></a><div class="meta">${esc(r.Department)}</div>` },
       { k: 'DisplayStatus', l: 'Status', f: (v, r) => edit ? statusSelect(r) : pill(v, r.Status === 'Completed' ? 'ok' : r.Overdue ? 'bad' : '') },
       { k: 'AssignedDate', l: 'Assigned', h: 1, f: v => fd(v) }, { k: 'DueDate', l: 'Due', f: v => fd(v) }, { k: 'CompletedDate', l: 'Completed', f: v => v ? fd(v) : '—' },
       { k: 'CertificateURL', l: 'Certificate', h: 1, f: v => v ? `<a href="${esc(v)}" target="_blank" rel="noopener">View</a>` : '—' }]
       .concat(edit ? [{ k: 'ItemID', l: '', f: v => delBtn('delTraining', `data-id="${esc(v)}"`, 'Remove') }] : []), its,
-      { none: nothing('Nobody has this course yet', 'Assign it from the Training page.', edit ? `<a class="btn" href="#/team/training">Assign it</a>` : '') })}</div>`;
+      { none: nothing('Nobody has this course yet', 'Assign it to the people who need it. They get an email.', edit ? `<button type="button" class="btn" data-act="assignCourse" data-id="${esc(id)}">Assign people</button>` : '') })}</div>`;
 });
 /* ----- Training (team) ----- */
-on(/^team\/training$/, async () => {
-  hero('Team', 'Training');
-  const [o, courses, list] = await Promise.all([api('trainingOverview'), api('courses'), people()]);
-  const act = list.filter(p => p.Active), depts = [...new Set(act.map(p => p.Department).filter(Boolean))].sort();
-  const open = o.items.filter(i => !['Completed', 'Waived'].includes(i.Status));
-  const lvls = LEVELS.filter(l => act.some(p => p.Level === l));
-  const pickN = () => { const n = $$('#asgn input[name=emp]:checked').length; $('#asgnN').textContent = n ? n + ' picked' : 'None picked'; };
-  ACT.pickDept = a => { $$('#asgn input[name=emp]').forEach(i => { if (i.dataset.dept === a.dataset.dept) i.checked = true; }); pickN(); };
-  ACT.pickLevel = a => { $$('#asgn input[name=emp]').forEach(i => { if (i.dataset.level === a.dataset.level) i.checked = true; }); pickN(); };
-  after(() => { $$('#asgn input[name=emp]').forEach(i => i.onchange = pickN); });
-  ACT.pickNone = () => { $$('#asgn input[name=emp]').forEach(i => i.checked = false); pickN(); };
-  const crs = c => courses.find(x => x.CourseID === c) || {};
-  ACT.courseEdit = a => { const x = a && a.dataset && a.dataset.id ? crs(a.dataset.id) : {};
-    formModal(`<div class="eyebrow">Course</div><h2 class="h2">${x.CourseID ? 'Edit course' : 'Add a course'}</h2><form id="mForm" class="form"><div class="grid g2" style="gap:16px">
-      ${fld('Title', inp('Title', x.Title, 'text', 'required'))}${fld('Category', inp('Category', x.Category))}${fld('Provider', inp('Provider', x.Provider))}
-      ${fld('Hours', inp('DurationHours', x.DurationHours, 'number', 'min="0" step="0.5"'))}${fld('Days to finish', inp('DefaultDueDays', x.DefaultDueDays, 'number', 'min="0"'))}
-      ${fld('Required for', inp('RequiredFor', x.RequiredFor, 'text', 'placeholder="All, or departments or positions"'))}</div>${fld('Notes', inp('Notes', x.Notes))}
-      ${mFoot(x.CourseID ? 'Save' : 'Add course', x.CourseID ? delBtn('courseDel', `data-id="${esc(x.CourseID)}"`, 'Delete course') : '')}</form>`,
-      async (d, b) => { await api('saveCourse', { course: Object.assign({ CourseID: x.CourseID || '' }, d) }); closeModal(); burst(b); toast(x.CourseID ? 'Course saved.' : 'Course added.'); route(); }); };
-  ACT.courseDel = async a => { const x = crs(a.dataset.id), n = (o.courses.find(c => c.CourseID === x.CourseID) || {}).Assigned || 0;
-    if (!await confirmBox(`Delete ${x.Title}?`, `For a course entered by mistake.${n ? ` Its ${n} ${n === 1 ? 'assignment goes' : 'assignments go'} too, done or not.` : ''} It can’t be undone; it’s noted in the ChangeLog tab.`, 'Delete course', true)) return;
-    const r = await api('deleteCourse', { courseId: x.CourseID }); closeModal(); toast(`${r.name} deleted.`); route(); };
-  return `<div class="grid g2"><div class="card lead">${isAdmin() ? cardHead('Catalog', 'Completion by course', addBtn('Add a course', 'data-act="courseEdit"')) : '<div class="eyebrow">Catalog</div><h2 class="h2">Completion by course</h2>'}
-    ${tbl([{ k: 'Title', l: 'Course', f: (v, r) => `<b>${esc(v)}</b><div class="meta">${esc(r.Category)}</div>${isAdmin() ? `<div class="fixes">${fixBtn('courseEdit', `data-id="${esc(r.CourseID)}"`)}</div>` : ''}` }, { k: 'Completed', l: 'Done', n: 1, f: (v, r) => `${v}/${r.Assigned}` },
-      { k: 'Assigned', l: 'Progress', f: (v, r) => `<div class="prog" title="${v ? Math.round(r.Completed / v * 100) : 0}%"><i style="width:${v ? r.Completed / v * 100 : 0}%"></i></div>` }, { k: 'Overdue', l: 'Overdue', n: 1, f: v => +v ? pill(String(v), 'bad') : '—' }], o.courses, { href: r => '#/team/training/course/' + encodeURIComponent(r.CourseID) })}
-    ${isAdmin() ? '' : '<p class="note" style="margin-top:16px">An Admin adds and edits courses here.</p>'}</div>
-    <form class="card" id="asgn" data-form="assign"><div class="eyebrow">Assign</div><h2 class="h2">Assign a course</h2><div class="form" style="margin-top:16px">
-      <label class="field"><span>Course</span><select name="courseId" required>${courses.map(c => `<option value="${esc(c.CourseID)}">${esc(c.Title)}</option>`).join('')}</select></label>
-      <label class="field"><span>Due date</span><input type="date" name="dueDate"><div class="hint">Blank = course default.</div></label>
-      <div class="field"><div class="pick-h"><span>Employees</span><b id="asgnN">None picked</b><button type="button" class="link" data-act="pickNone">Clear</button></div>
-        <div class="pick-g"><span>Add a department</span><div class="chips">${depts.map(d => `<button type="button" data-act="pickDept" data-dept="${esc(d)}">${esc(d)}</button>`).join('')}</div></div>
-        <div class="pick-g"><span>Add a level</span><div class="chips">${lvls.map(l => `<button type="button" data-act="pickLevel" data-level="${esc(l)}">${esc(l)}</button>`).join('')}</div></div>
-        <div class="pick-list">${act.map(p => `<label class="check"><input type="checkbox" name="emp" value="${esc(p.EmpID)}" data-dept="${esc(p.Department)}" data-level="${esc(p.Level)}"> ${esc(p.Name)} <span class="meta">· ${esc(p.Position)}</span></label>`).join('')}</div></div>
-      <button class="btn">Assign</button></div></form></div>
-  <div class="card"><div class="eyebrow">${open.length} open</div><h2 class="h2">Open assignments</h2>
-    ${tbl([{ k: 'Name', l: 'Employee', f: (v, r) => `<a href="#/team/person/${esc(r.EmpID)}/training"><b>${esc(v)}</b></a><div class="meta">${esc(r.Department)}</div>` }, { k: 'Title', l: 'Course' }, { k: 'DueDate', l: 'Due', f: fd },
-      { k: 'DisplayStatus', l: 'Status', f: (v, r) => statusSelect(r) }], open, { empty: 'No open assignments.' })}</div>`;
-});
-FORM.assign = async f => {
-  const emps = $$('input[name=emp]:checked', f).map(i => i.value);
-  const r = await api('assignTraining', { courseId: f.courseId.value, dueDate: f.dueDate.value, empIds: emps });
-  if (r.assigned) burst($('button.btn:not(.sec)', f));
-  toast(`${r.assigned} assigned${r.assigned ? `, ${r.emailed || 0} emailed` : ''}${r.skipped.length ? ` · ${r.skipped.length} already had it` : ''}.`); route();
+/* Courses: add or edit one (Admins), and assign one to people. Shared by the Training page and each course's page. */
+async function courseEdit(id) {
+  const courses = await api('courses'), x = (id && courses.find(c => c.CourseID === id)) || {};
+  formModal(`<div class="eyebrow">Course</div><h2 class="h2">${x.CourseID ? 'Edit course' : 'Add a course'}</h2><form id="mForm" class="form"><div class="grid g2" style="gap:16px">
+    ${fld('Title', inp('Title', x.Title, 'text', 'required'))}${fld('Category', inp('Category', x.Category, 'text', 'placeholder="e.g. Onboarding, Safety, Product"'))}${fld('Provider', inp('Provider', x.Provider, 'text', 'placeholder="e.g. HR, a supplier, an online school"'))}
+    ${fld('Hours', inp('DurationHours', x.DurationHours, 'number', 'min="0" step="0.5"'))}${fld('Days to finish', inp('DefaultDueDays', x.DefaultDueDays, 'number', 'min="0" placeholder="30"'))}
+    ${fld('Required for', inp('RequiredFor', x.RequiredFor, 'text', 'placeholder="All, or departments or positions"'))}</div>${fld('Notes for the people taking it', `<textarea name="Notes" placeholder="Where to take it, a link, what to send HR when done">${esc(x.Notes || '')}</textarea>`)}
+    ${mFoot(x.CourseID ? 'Save' : 'Add course', x.CourseID ? delBtn('courseDel', `data-id="${esc(x.CourseID)}"`, 'Delete course') : '')}</form>`,
+    async (d, b) => { const r = await api('saveCourse', { course: Object.assign({ CourseID: x.CourseID || '' }, d) }); closeModal(); burst(b); toast(x.CourseID ? 'Course saved.' : 'Course added.'); route(); });
+}
+ACT.courseEdit = a => courseEdit(a && a.dataset && a.dataset.id);
+ACT.courseDel = async a => {
+  const [o, courses] = await Promise.all([api('trainingOverview'), api('courses')]), x = courses.find(c => c.CourseID === a.dataset.id) || {}, n = (o.courses.find(c => c.CourseID === x.CourseID) || {}).Assigned || 0;
+  if (!await confirmBox(`Delete ${x.Title}?`, `For a course entered by mistake.${n ? ` Its ${n} ${n === 1 ? 'assignment goes' : 'assignments go'} too, done or not.` : ''} It can’t be undone; it’s noted in the ChangeLog tab.`, 'Delete course', true)) return;
+  const r = await api('deleteCourse', { courseId: x.CourseID }); closeModal(); toast(`${r.name} deleted.`); location.hash = '#/team/training';
 };
+async function assignDialog(courseId) {
+  const [courses, list] = await Promise.all([api('courses'), people()]);
+  if (!courses.length) return toast('Add a course first.', true);
+  const act = list.filter(p => p.Active).sort((p, q) => (p.Department || '').localeCompare(q.Department || '') || p.Name.localeCompare(q.Name));
+  const depts = [...new Set(act.map(p => p.Department).filter(Boolean))].sort(), lvls = LEVELS.filter(l => act.some(p => p.Level === l));
+  const byDept = depts.map(d => [d, act.filter(p => p.Department === d)]).concat(act.some(p => !p.Department) ? [['No department', act.filter(p => !p.Department)]] : []);
+  formModal(`<div class="eyebrow">Training</div><h2 class="h2">Assign a course</h2>
+    <form id="mForm" class="form as-form"><div class="grid g2" style="gap:16px">
+      ${fld('Course', `<select name="courseId" required>${courses.map(c => `<option value="${esc(c.CourseID)}" data-days="${esc(c.DefaultDueDays || 30)}" ${c.CourseID === courseId ? 'selected' : ''}>${esc(c.Title)}</option>`).join('')}</select>`)}
+      <label class="field"><span>Due date</span><input type="date" name="dueDate"><small class="hint" id="asDue"></small></label></div>
+      <div class="field"><span>Who takes it</span>
+        <div class="as-quick"><small>Add everyone in</small><div class="chips">${depts.map(d => `<button type="button" data-act="asDept" data-v="${esc(d)}">${esc(d)}</button>`).join('')}</div></div>
+        <div class="as-quick"><small>Add everyone at</small><div class="chips">${lvls.map(l => `<button type="button" data-act="asLevel" data-v="${esc(l)}">${esc(l)}</button>`).join('')}</div></div>
+        <div class="as-groups">${byDept.map(([d, ps]) => `<div class="as-g"><b>${esc(d)}</b>${ps.map(p => `<label class="as-p"><input type="checkbox" name="emp" value="${esc(p.EmpID)}" data-dept="${esc(p.Department)}" data-level="${esc(p.Level)}"><span><b>${esc(p.Name)}</b><small>${esc(p.Position || '')}</small></span></label>`).join('')}</div>`).join('')}</div></div>
+      ${mFoot('Assign', '<button type="button" class="btn sec" data-act="asNone">Clear</button>')}</form>`,
+    async (d, b, f) => {
+      const emps = $$('input[name=emp]:checked', f).map(i => i.value);
+      if (!emps.length) throw new Error('Pick at least one person.');
+      const r = await api('assignTraining', { courseId: f.courseId.value, dueDate: f.dueDate.value, empIds: emps });
+      closeModal(); if (r.assigned) burst(b);
+      toast(`${r.assigned} assigned${r.assigned ? `, ${r.emailed || 0} emailed` : ''}${r.skipped.length ? ` · ${r.skipped.length} already had it` : ''}.`); route();
+    });
+  const f = $('#mForm'), sub = $('button.btn:not(.sec)', f);
+  const upd = () => { const n = $$('input[name=emp]:checked', f).length; sub.disabled = !n; sub.textContent = n ? `Assign to ${n} ${n === 1 ? 'person' : 'people'}` : 'Pick who takes it';
+    const o = f.courseId.selectedOptions[0]; $('#asDue', f).textContent = f.dueDate.value ? 'They get an email with this date.' : `Leave blank for ${o ? o.dataset.days : 30} days from today.`; };
+  const tick = (k, v) => { $$('input[name=emp]', f).forEach(i => { if (i.dataset[k] === v) i.checked = true; }); upd(); };
+  ACT.asDept = a => tick('dept', a.dataset.v); ACT.asLevel = a => tick('level', a.dataset.v);
+  ACT.asNone = () => { $$('input[name=emp]', f).forEach(i => i.checked = false); upd(); };
+  f.addEventListener('change', upd); upd();
+}
+ACT.assignCourse = a => assignDialog(a && a.dataset && a.dataset.id);
+
+on(/^team\/training$/, async () => {
+  hero('Team', 'Training', 'Courses for the team, who they’re assigned to, and who has finished.');
+  const o = await api('trainingOverview'), open = o.items.filter(i => !['Completed', 'Waived'].includes(i.Status)).sort((p, q) => q.Overdue - p.Overdue || (p.DueDate < q.DueDate ? -1 : 1));
+  const acts = addBtn('Assign a course', 'data-act="assignCourse"') + (isAdmin() ? addBtn('Add a course', 'data-act="courseEdit"', '', true) : '');
+  return `<div class="card lead">${cardHead('Catalog', `${o.courses.length} ${o.courses.length === 1 ? 'course' : 'courses'}`, acts)}
+    ${tbl([{ k: 'Title', l: 'Course', f: (v, r) => `<b>${esc(v)}</b><div class="meta">${esc(r.Category || '')}</div>` },
+      { k: 'Assigned', l: 'Assigned', n: 1, f: v => +v ? esc(v) : '—' },
+      { k: 'Completed', l: 'Completed', f: (v, r) => r.Assigned ? `<div style="min-width:150px"><b>${v}</b> of ${r.Assigned}<div class="prog" style="margin-top:6px"><i style="width:${Math.round(v / r.Assigned * 100)}%"></i></div></div>` : '<span class="meta">Not assigned yet</span>' },
+      { k: 'Overdue', l: 'Overdue', n: 1, f: v => +v ? pill(String(v), 'bad') : '—' }],
+      o.courses, { href: r => '#/team/training/course/' + encodeURIComponent(r.CourseID), none: nothing('No courses yet', isAdmin() ? 'Add the courses people need to take, then assign them.' : 'An Admin adds courses here.', isAdmin() ? '<button type="button" class="btn" data-act="courseEdit">Add a course</button>' : '') })}
+    ${isAdmin() ? '' : '<p class="note" style="margin-top:16px">An Admin adds and edits courses.</p>'}</div>
+  <div class="card">${cardHead(`${open.length} open`, 'Open assignments')}
+    ${tbl([{ k: 'Name', l: 'Employee', f: (v, r) => `<a class="link" href="#/team/person/${esc(r.EmpID)}/training"><b>${esc(v)}</b></a><div class="meta">${esc(r.Department)}</div>` },
+      { k: 'Title', l: 'Course', f: (v, r) => `<a class="link" href="#/team/training/course/${encodeURIComponent(r.CourseID)}">${esc(v)}</a>` }, { k: 'DueDate', l: 'Due', f: v => fd(v) },
+      { k: 'DisplayStatus', l: 'Status', f: (v, r) => statusSelect(r) }], open, { none: nothing('Nothing open', 'Everyone has finished what they were assigned.') })}</div>`;
+});
 
 
 /* =====================================================================
