@@ -1840,7 +1840,7 @@ var AREAS = [
   { key: 'system', label: 'System health', what: 'The health check, activity log and sign-ins.', roles: [] }
 ];
 var AREA_KEYS = {}; AREAS.forEach(function (a) { AREA_KEYS[a.key] = a; });
-var ACTION_AREA = { employees: 'people', dashboard: 'people', resetPassword: 'records', coe: 'records', file201: 'records', cancelChecklist: 'records', deleteTask: 'records', reminderItems: 'records', sendReminder: 'records', addEmployee: 'records', startChecklist: 'records', saveDocRecord: 'records', uploadRecordFile: 'records', closeFollowUp: 'records', importAttendance: 'attendance', deleteExtra: 'attendance', cutoffSheet: 'attendance', cutoffApply: 'attendance', cutoffClear: 'attendance', saveMerch: 'stores', stores: 'stores', saveStore: 'stores', saveRoster: 'stores', endRoster: 'stores', saveSurvey: 'surveys', deleteSurvey: 'surveys', deleteRequest: 'leave', deleteLeave: 'leave', payrollRuns: 'pay', computePayroll: 'pay', payrollRegister: 'pay', earnings: 'pay', separation: 'pay', deleteRun: 'pay', extraRates: 'pay', logExtra: 'pay', logIncentives: 'pay', runIncentives: 'pay', loans: 'pay', saveLoan: 'pay', deleteLoan: 'pay', remittances: 'pay', saveRemit: 'pay', deleteRemit: 'pay', payRules: 'pay', savePayRules: 'pay', saveTaxTable: 'pay', deleteHistory: 'pay', yearEnd: 'pay', saveYearEnd: 'pay', addHistory: 'pay', ceoReport: 'pay', bir2316: 'pay', finalizePayroll: 'finalize', reopenPayroll: 'finalize', releasePayslips: 'finalize', holidayList: 'holidays', saveHoliday: 'holidays', deleteHoliday: 'holidays', openEval: 'evalopen', evalOpenings: 'evalopen', evalReport: 'evals', cases: 'cases', saveCase: 'cases', deleteCase: 'cases', courses: 'training', trainingOverview: 'training', assignTraining: 'training', assignRequired: 'training', updateTraining: 'training', deleteTraining: 'training', productModules: 'training', saveModule: 'training', recordTraining: 'training', deleteTrainingRec: 'training', report: 'reports', activity: 'history', deleteEvalPeriod: 'setup', saveEvalPeriod: 'setup', addBrand: 'setup', deletePerson: 'setup', deletePersonCheck: 'setup', deleteStore: 'setup', editHistory: 'setup', saveLeaveAdj: 'setup', deleteLeaveAdj: 'setup', deleteRoster: 'setup', saveCourse: 'setup', deleteCourse: 'setup', deleteModule: 'setup', health: 'system' };
+var ACTION_AREA = { employees: 'people', dashboard: 'people', resetPassword: 'records', coe: 'records', file201: 'records', cancelChecklist: 'records', deleteTask: 'records', reminderItems: 'records', sendReminder: 'records', addEmployee: 'records', startChecklist: 'records', saveDocRecord: 'records', uploadRecordFile: 'records', closeFollowUp: 'records', importAttendance: 'attendance', deleteExtra: 'attendance', cutoffSheet: 'attendance', cutoffApply: 'attendance', cutoffClear: 'attendance', saveMerch: 'stores', stores: 'stores', saveStore: 'stores', saveRoster: 'stores', endRoster: 'stores', saveSurvey: 'surveys', deleteSurvey: 'surveys', deleteRequest: 'leave', deleteLeave: 'leave', payrollRuns: 'pay', computePayroll: 'pay', payrollRegister: 'pay', earnings: 'pay', separation: 'pay', deleteRun: 'pay', extraRates: 'pay', logExtra: 'pay', logIncentives: 'pay', runIncentives: 'pay', loans: 'pay', saveLoan: 'pay', deleteLoan: 'pay', remittances: 'pay', saveRemit: 'pay', deleteRemit: 'pay', payRules: 'pay', savePayRules: 'pay', saveTaxTable: 'pay', deleteHistory: 'pay', yearEnd: 'pay', saveYearEnd: 'pay', addHistory: 'pay', ceoReport: 'pay', bir2316: 'pay', finalizePayroll: 'finalize', reopenPayroll: 'finalize', releasePayslips: 'finalize', holidayList: 'holidays', saveHoliday: 'holidays', deleteHoliday: 'holidays', openEval: 'evalopen', evalOpenings: 'evalopen', evalReport: 'evals', cases: 'cases', saveCase: 'cases', uploadCaseFile: 'cases', deleteCase: 'cases', courses: 'training', trainingOverview: 'training', assignTraining: 'training', assignRequired: 'training', updateTraining: 'training', deleteTraining: 'training', productModules: 'training', saveModule: 'training', recordTraining: 'training', deleteTrainingRec: 'training', report: 'reports', activity: 'history', deleteEvalPeriod: 'setup', saveEvalPeriod: 'setup', addBrand: 'setup', deletePerson: 'setup', deletePersonCheck: 'setup', deleteStore: 'setup', editHistory: 'setup', saveLeaveAdj: 'setup', deleteLeaveAdj: 'setup', deleteRoster: 'setup', saveCourse: 'setup', deleteCourse: 'setup', deleteModule: 'setup', health: 'system' };
 function roleKey_(r) { return r === 'HR' ? 'Associate' : r; }
 function perms_() {
   return memo_('perms', function () {
@@ -2070,7 +2070,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = '958f66a831';
+var CODE_VERSION = 'dee0123a5e';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -2238,6 +2238,7 @@ var ACTIONS = {
   cases: A_(cases_, { role: 'Manager' }),
   saveCase: A_(saveCase_, { role: 'Manager', write: true }),
   myCases: A_(myCases_),
+  uploadCaseFile: A_(uploadCaseFile_, { role: 'Manager', write: true }),
   explainCase: A_(explainCase_, { write: true }),
   bir2316: A_(bir2316_, { role: 'Manager' }),
   inbox: A_(inbox_, { role: 'Training' }),
@@ -4865,7 +4866,8 @@ function evalOpenings_(req, user) {
     var d90 = addDays_(e.HireDate, 90), nx = probNext_(e, evs), ev = evs.filter(function (v) { return v.EmpID === e.EmpID && evKind_(v.Type) === 'probation'; })[0], at = nx ? nx.due : d90;
     return { EmpID: e.EmpID, Name: name_(e), HireDate: e.HireDate, Day90: at, FollowUp: !!(nx && nx.follow), State: !nx ? (ev ? ev.Status : 'Final') : at <= t ? 'Due' : at <= addDays_(t, 14) ? 'Soon' : 'Later', Supervisor: e.SupervisorID ? (function () { try { return name_(emp_(e.SupervisorID)); } catch (x) { return ''; } })() : '' };
   }).sort(function (a, b) { return a.Day90 < b.Day90 ? -1 : 1; });
-  var cases = mgr ? uniq_(rows_('Incidents').filter(function (c) { return c.CaseID && c.Stage !== 'Closed'; }).map(function (c) { return c.EmpID; })).map(function (id) {
+  // A PIP answers a performance problem, not a conduct one: only open Performance cases suggest one.
+  var cases = mgr ? uniq_(rows_('Incidents').filter(function (c) { return c.CaseID && c.Stage !== 'Closed' && c.Category === 'Performance'; }).map(function (c) { return c.EmpID; })).map(function (id) {
     var e; try { e = emp_(id); } catch (x) { return null; }
     var ev = evs.filter(function (v) { return v.EmpID === id && evKind_(v.Type) === 'pip'; }).sort(function (a, b) { return String(a.EvalDate || a.PeriodFrom) < String(b.EvalDate || b.PeriodFrom) ? 1 : -1; })[0];
     return { EmpID: id, Name: name_(e), State: ev ? ev.Status : 'None' };
@@ -5279,6 +5281,10 @@ function updateProfile_(req, user) {
   var allowed = can_(user, 'records') ? HR_FIELDS.slice() : SELF_FIELDS.slice();
   if (user.role === 'Admin') allowed.push('PortalRole');
   if (f.SupervisorID && String(f.SupervisorID).toUpperCase() === e.EmpID.toUpperCase()) fail_('Someone can’t report to themselves.');
+  if (f.SupervisorID) { // no loops: walking up from the new supervisor must never reach this person
+    var seen = {}, at = f.SupervisorID;
+    while (at && !seen[at]) { seen[at] = 1; var up; try { up = emp_(at); } catch (x) { break; } if (up.EmpID === e.EmpID) fail_(name_(emp_(f.SupervisorID)) + ' already reports up to ' + name_(e) + ', so ' + name_(e) + ' can’t report to them. Change the other one first.'); at = up.SupervisorID; }
+  }
   var ch = {};
   Object.keys(f).forEach(function (k) {
     if (allowed.indexOf(k) < 0) fail_('You can’t change ' + k + '. Ask HR.');
@@ -6335,7 +6341,7 @@ function saveCase_(req, user) {
   var row = { CaseID: f.CaseID || id_('IR'), EmpID: e.EmpID, IncidentDate: f.IncidentDate, Category: f.Category || 'Other', Description: String(f.Description).slice(0, 2000),
     Stage: f.Stage === 'Closed' ? 'Closed' : decisionSent ? 'Decided' : replied && noticeSent ? 'Explanation received' : noticeSent ? 'NTE issued' : 'Reported',
     NTEDate: f.NTEDate || '', ExplanationDue: due, ExplanationDate: f.ExplanationDate || (ex && ex.ExplanationDate) || '', HearingDate: f.HearingDate || '', Decision: f.Decision || '', DecisionDate: f.DecisionDate || (decisionSent && f.Decision ? today_() : ''),
-    SuspensionDays: f.Decision === 'Suspension' ? Math.max(1, Math.round(num_(f.SuspensionDays, 1))) : '', FileURL: String(f.FileURL || '').trim(), Notes: String(f.Notes || '').slice(0, 1000),
+    SuspensionDays: f.Decision === 'Suspension' && num_(f.SuspensionDays, 0) > 0 ? Math.round(num_(f.SuspensionDays, 0)) : (f.Decision === 'Suspension' && ex ? ex.SuspensionDays || '' : ''), // days are written in the decision itself FileURL: String(f.FileURL || '').trim(), Notes: String(f.Notes || '').slice(0, 1000),
     NoticeText: notice.slice(0, 4000), NoticeFileURL: String(f.NoticeFileURL || '').trim(), DecisionText: reasons.slice(0, 4000), NoticeSentAt: noticeSent, DecisionSentAt: decisionSent,
     CreatedBy: ex ? ex.CreatedBy : user.empId, UpdatedAt: now_() };
   var wasShared = !!(ex && caseShared_(ex)), wasDecided = !!(ex && caseDecided_(ex));
@@ -7076,6 +7082,17 @@ function empFolder_(e) {
   return f;
 }
 /** Saves a scan into the employee's folder (Contracts or Records) and returns its link for the record. */
+/* Case files go into the person's Drive folder: HR's evidence into _HR Only (never shown to them), the signed notice or decision into Memos (they can open it under Documents). */
+function uploadCaseFile_(req, user) {
+  var e = emp_(req.empId), data = String(req.data || ''), mime = String(req.mime || '');
+  if (!data) fail_('Pick a file to upload.');
+  if (!/^image\/|^application\/pdf$/.test(mime)) fail_('Upload a PDF or a photo.');
+  if (data.length > 14 * 1024 * 1024) fail_('That file is over 10 MB. Try a smaller scan.');
+  var shared = req.kind === 'notice', ext = /pdf/.test(mime) ? '.pdf' : /png/.test(mime) ? '.png' : '.jpg';
+  var folder = subFolder_(empFolder_(e), shared ? 'Memos' : '_HR Only');
+  var file = folder.createFile(Utilities.newBlob(Utilities.base64Decode(data), mime, e.EmpID + ' ' + String(req.caseId || 'Case') + ' ' + (shared ? 'signed notice' : 'HR file') + ' ' + today_() + ext));
+  return { url: file.getUrl(), name: file.getName() };
+}
 function uploadRecordFile_(req, user) {
   var e = emp_(req.empId), data = String(req.data || ''), mime = String(req.mime || '');
   if (!data) fail_('Pick a file to upload.');
@@ -7192,7 +7209,7 @@ const WORK_MSG = {
   releasePayslips: ['Releasing payslips…', 'Showing them to employees and sending each person an email.'],
   logIncentives: ['Saving the incentives…', 'Saving each amount to the cutoff.'],
   importAttendance: ['Importing attendance…', 'Reading the file and matching each punch to a person.'], saveYearEnd: ['Saving year-end decisions…', ''],
-  uploadPhoto: ['Uploading the photo…', ''], removePhoto: ['Removing the photo…', ''], uploadMedCert: ['Uploading the file…', ''], uploadRecordFile: ['Uploading the file…', 'Saving it to their Drive folder.'],
+  uploadPhoto: ['Uploading the photo…', ''], uploadCaseFile: ['Uploading the file…', 'Saving it to their Drive folder.'], removePhoto: ['Removing the photo…', ''], uploadMedCert: ['Uploading the file…', ''], uploadRecordFile: ['Uploading the file…', 'Saving it to their Drive folder.'],
   sendReminder: ['Sending the reminder…', ''], saveSurvey: ['Saving the survey…', ''], submitSurvey: ['Sending your answers…', ''],
   deletePerson: ['Deleting the record…', 'Removing everything filed under them.'], deleteStore: ['Deleting the store…', ''], deletePersonCheck: ['Checking what would be removed…', ''],
   changePassword: ['Saving your password…', ''], resetPassword: ['Resetting the password…', ''],
@@ -7228,7 +7245,7 @@ async function api_(action, params = {}) {
    change at once (the sheet's rows plus every change still on its way). Google runs the same check; if it says no,
    the change is taken back off the page and a notice says what wasn't saved. Payroll, passwords, photos, imports
    and year-end payouts wait for Google instead. */
-const WAIT_FOR_GOOGLE = new Set(['syncClosed', 'changePassword', 'resetPassword', 'computePayroll', 'finalizePayroll', 'reopenPayroll', 'releasePayslips', 'importAttendance', 'saveYearEnd', 'uploadPhoto', 'removePhoto', 'uploadMedCert', 'uploadRecordFile', 'sendReminder', 'saveSurvey', 'submitSurvey', 'deletePerson', 'deleteStore']);
+const WAIT_FOR_GOOGLE = new Set(['uploadCaseFile', 'syncClosed', 'changePassword', 'resetPassword', 'computePayroll', 'finalizePayroll', 'reopenPayroll', 'releasePayslips', 'importAttendance', 'saveYearEnd', 'uploadPhoto', 'removePhoto', 'uploadMedCert', 'uploadRecordFile', 'sendReminder', 'saveSurvey', 'submitSurvey', 'deletePerson', 'deleteStore']);
 const SAVE_WHAT = { sendReminder: 'the reminder', uploadRecordFile: 'the file', fileRequest: 'your request', handleRequest: 'the request update', deleteRequest: 'the deletion', saveSurvey: 'the survey', deleteSurvey: 'the deletion', submitSurvey: 'your answers', fileLeave: 'your leave request', reopenLeave: 'the reopened request', deleteLeave: 'the deletion', deleteEval: 'the deletion', withdrawPeer: 'the withdrawn request', deleteEvalPeriod: 'the deletion', deleteTraining: 'the removal', cancelChecklist: 'the cancelled tasks', deleteTask: 'the deletion', deleteCase: 'the deletion', deleteRun: 'the deletion', editLeave: 'the leave change', shortenLeave: 'the shortened leave', setMedCert: 'the certificate status', uploadMedCert: 'the medical certificate', logAbsence: 'the absence', deleteAbsence: 'the removed absence', logExtra: 'the extra pay', deleteExtra: 'the removed pay entry', cancelLeave: 'the leave cancellation', decideLeave: 'the leave decision', updateProfile: 'the profile change', addEmployee: 'the new employee',
   addHistory: 'the role change', saveEval: 'the evaluation', releaseEval: 'releasing the evaluation', requestPeers: 'the feedback request', submitPeer: 'your feedback',
   acknowledgeEval: 'your acknowledgement', saveMerch: 'the merchandiser', saveStore: 'the store', saveRoster: 'the store assignment', endRoster: 'ending the store assignment', recordTraining: 'the training scores',
@@ -7650,8 +7667,8 @@ const ICON = {
   gear: I('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'),
   grow: I('<path d="M12 21v-8"/><path d="M12 13c0-4 3-7 8-7 0 5-3 7-8 7z"/><path d="M12 15c0-3-2.5-5.5-7-5.5 0 4 2.5 5.5 7 5.5z"/>')
 };
-const WORK = [['team/people', 'People', 'people', 'people'], ['team/stores', 'Stores', 'stores', 'store'], ['team/leave', 'Approvals', 'leave', 'leave'],
-  ['team/payroll', 'Attendance & pay', 'pay', 'pay'], ['team/product', 'Training', 'training', 'grow'], ['team/reviews', 'Evaluations', 'evals', 'perf'], ['team/reports', 'Reports', 'reports', 'reports'], ['team/health', 'System health', 'system', 'health'], ['team/permissions', 'Permissions', 'setup', 'gear']];
+const WORK = [['team/people', 'People', 'people', 'people'], ['team/stores', 'Stores', 'stores', 'store'], ['team/leave', 'Leave Approvals', 'leave', 'leave'],
+  ['team/payroll', 'Attendance & pay', 'pay', 'pay'], ['team/product', 'Training', 'training', 'grow'], ['team/reviews', 'Evaluations', 'evals', 'perf'], ['team/reports', 'Reports', 'reports', 'reports'], ['team/health', 'System Health', 'system', 'health'], ['team/permissions', 'Permissions', 'setup', 'gear']];
 const SECTIONS = [
   [['profile', 'Profile'], ['documents', 'Documents'], ['requests', 'Requests']],
   [['leave', 'Leave'], ['attendance', 'Attendance']],
@@ -7674,7 +7691,7 @@ const navHref = k => { const sec = sectionOf(k); if (!sec) return '#/' + k; cons
 function navLists() {
   const sup = S.user && S.user.isSupervisor;
   /* Every role gets the same personal pages in the same order; roles only add Work pages below. */
-  const work = staffNav() ? WORK.filter(t => { const sec = sectionOf(t[0]); return sec ? sec.some(canSee) : can(t[2]); }).map(t => [t[0], t[0] === 'team/reports' ? (can('surveys') ? (can('reports') ? 'Reports & surveys' : 'Surveys') : 'Reports') : t[0] === 'team/payroll' && !can('pay') && !can('holidays') ? 'Attendance' : t[1], t[3]]) : [];
+  const work = staffNav() ? WORK.filter(t => { const sec = sectionOf(t[0]); return sec ? sec.some(canSee) : can(t[2]); }).map(t => [t[0], t[0] === 'team/reports' ? (can('surveys') ? (can('reports') ? 'Reports & Surveys' : 'Surveys') : 'Reports') : t[0] === 'team/payroll' && !can('pay') && !can('holidays') ? 'Attendance' : t[1], t[3]]) : [];
   return { work, me: [['home', T('Home'), 'home'], ['profile', T('My profile'), 'me'], ['leave', T(attOn() ? 'My leaves & attendance' : 'My leaves'), 'leave'], ['payslips', T('My payslips'), 'pay'],
     ['reviews', T('My evaluations'), 'perf'], ['cases', T('My cases'), 'case']].concat(sup ? [['myteam', T('My team'), 'team']] : []) };
 }
@@ -7686,7 +7703,7 @@ function sectionTabs(path) {
 }
 
 /* Bugs on someone's screen go to the Admin health check: code errors only (not messages for the person), at most 5 a visit. */
-const PAGE_CODE_VERSION = '958f66a831';
+const PAGE_CODE_VERSION = 'dee0123a5e';
 let BUGS = 0; const BUG_SEEN = new Set();
 function reportBug(e, where) {
   if (!e || e.user || e.net || e.auth || e.server || !/^(TypeError|ReferenceError|SyntaxError|RangeError|URIError)$/.test(e.name || '')) return;
@@ -9249,7 +9266,7 @@ function todoHTML(d, o, mine = '') {
   const cv = o.coverage, pp = o.product;
   const pulse = pp ? tile('stores', '#/team/product', cnt(pp.trainees, 'int'), 'Trainees') + tile('people', '#/team/product', `${cnt(pp.pct, 'int')}%`, 'Training done') + tile('leave', '#/team/product/record', cnt(pp.notStarted.length, 'int'), 'Not started') + tile('rec', '#/team/product', cnt(pp.retake.length, 'int'), 'Need a retake')
     : tile('people', '#/team/people', cnt(o.headcount, 'int'), 'Staff') + (cv ? tile('stores', '#/team/stores', `${cnt(cv.staffed, 'int')}/${cv.stores}`, 'Stores staffed') : '') + tile('leave', '#/team/leave', cnt(o.pendingLeave || 0, 'int'), 'Leave to approve')
-      + tile('people', '#/team/people', cnt(o.regularization.length, 'int'), 'Regularizations') + tile('rec', '#/team/records', cnt(o.expiring.length, 'int'), mgr && o.openCases ? `Records · ${o.openCases} case${o.openCases === 1 ? '' : 's'}` : 'Records to renew');
+      + tile('people', '#/team/people', cnt(o.regularization.length, 'int'), 'Regularizations') + tile('rec', '#/team/records', cnt(o.expiring.length, 'int'), 'Records to renew') + (o.openCases != null && can('cases') ? tile('rec', '#/team/cases', cnt(o.openCases, 'int'), o.openCases === 1 ? 'Open case' : 'Open cases') : '');
   return `<div class="td-pulse">${pulse}</div>${mine}
   ${!d.flags.length ? `<div class="dx-clear"><span>${I('<path d="M20 6 9 17l-5-5"/>')}</span><div><b>Nothing needs you right now.</b><p>No approvals, coverage gaps or deadlines waiting.</p></div></div>` : ''}
   ${group('bad', 'Do today', hi, true)}${group('warn', 'This week', med, true)}${group('', 'When you can', low, !hi.length && !med.length)}
@@ -10329,10 +10346,10 @@ on(/^team\/openeval$/, async () => {
       { k: 'HireDate', l: 'Hired', f: fd }, { k: 'Day90', l: 'Due', f: (v, r) => fd(v) + (r.FollowUp ? '<div class="meta">Follow-up after an extension</div>' : '') }, { k: 'State', l: 'Status', f: v => STATE[v] || pill(v, '') },
       { k: 'EmpID', l: '', f: (v, r) => btn(r, 'New hire probation') }], toOpen)
       : nothing(d.probation.length ? 'Nothing to open' : 'No one on probation', d.probation.length ? 'Every probation evaluation that’s due is already open. Those still being filled in are under In progress.' : 'New hires show here with their 90-day date. The To-do drawer reminds you two weeks before.')}</div>
-  ${mgr ? `<div class="card"><div class="eyebrow">People with an open case</div><h2 class="h2">Performance improvement (PIP)</h2>
+  ${mgr ? `<div class="card"><div class="eyebrow">People with an open performance case</div><h2 class="h2">Performance improvement (PIP)</h2>
     ${pipToOpen.length ? tbl([{ k: 'Name', l: 'Person', f: v => `<b>${esc(v)}</b>` }, { k: 'State', l: 'PIP evaluation', f: v => STATE[v] || pill(v, '') },
       { k: 'EmpID', l: '', f: (v, r) => btn(r, 'PIP') }], pipToOpen)
-      : nothing(d.cases.length ? 'Nothing to open' : 'No open cases', d.cases.length ? 'Every PIP evaluation for an open case is already open. Those still being filled in are under In progress.' : 'A PIP evaluation starts from a case. Record the case under People → Cases first.')}</div>` : ''}
+      : nothing(d.cases.length ? 'Nothing to open' : 'No open cases', d.cases.length ? 'Every PIP evaluation for an open case is already open. Those still being filled in are under In progress.' : 'A PIP evaluation starts from a Performance case. Record one under People → Cases first.')}</div>` : ''}
   ${d.inProgress.length ? `<div class="card"><div class="eyebrow">Opened, not finished</div><h2 class="h2">In progress</h2>
     ${tbl([{ k: 'Name', l: 'Person', f: v => `<b>${esc(v)}</b>` }, { k: 'Type', l: 'Evaluation' }, { k: 'Evaluator', l: 'Filling it in' }, { k: 'Status', l: 'Status', f: v => STATE[v] || pill(v, '') }],
       d.inProgress, mgr ? { href: r => `#/team/review/edit/${r.EvalID}/${r.EmpID}` } : {})}</div>` : ''}`;
@@ -10669,7 +10686,7 @@ function sysFill(id, load, draw) {
   return `<div id="${id}">`;
 }
 on(/^team\/health$/, async () => {
-  hero('Admin', 'System health', 'Is everything running, and is any data missing or out of place?');
+  hero('Admin', 'System Health', 'Is everything running, and is any data missing or out of place?');
   ACT.hcAgain = b => { b.classList.add('spin'); route(); };
   ACT.hcMore = b => { const c = b.closest('.hc'); c.classList.toggle('open'); b.setAttribute('aria-expanded', c.classList.contains('open')); };
   return sysFill('hcBox', () => api('health', { pageVersion: PAGE_CODE_VERSION }), healthHTML) + sysWait('Running the checks…', 'Opening every page as each kind of user, every attached file and folder, and every tab, person and payroll run. This can take up to two minutes.') + '</div>';
@@ -10986,12 +11003,19 @@ on(/^team\/org$/, async () => {
   Object.values(kids).forEach(a => a.sort((x, y) => lvRank(x.Level) - lvRank(y.Level) || x.Name.localeCompare(y.Name)));
   const below = id => (kids[id] || []).reduce((a, k) => a + 1 + below(k.EmpID), 0);
   const roots = list.filter(p => !p.SupervisorID || !ids.has(p.SupervisorID)).sort((x, y) => lvRank(x.Level) - lvRank(y.Level) || x.Name.localeCompare(y.Name));
+  // People who report to each other (A → B → A) have no one at the top: start the chart at the most senior of them and say so.
+  const reach = new Set(), walk = id => { if (reach.has(id)) return; reach.add(id); (kids[id] || []).forEach(k => walk(k.EmpID)); }, loops = [];
+  roots.forEach(r => walk(r.EmpID));
+  list.filter(p => !reach.has(p.EmpID)).sort((x, y) => lvRank(x.Level) - lvRank(y.Level) || x.Name.localeCompare(y.Name)).forEach(p => {
+    if (reach.has(p.EmpID)) return; const sup = list.find(x => x.EmpID === p.SupervisorID);
+    kids[p.SupervisorID] = (kids[p.SupervisorID] || []).filter(k => k.EmpID !== p.EmpID); roots.unshift(p); loops.push([p, sup]); walk(p.EmpID); });
   const head = p => `<a class="org-p" href="#/team/person/${esc(p.EmpID)}">${avatar(p.Name, p.Thumb, 'sm')}<span><b>${esc(p.Name)}</b><small>${esc([p.Position, p.Location].filter(Boolean).join(' · '))}</small></span></a>`;
   const node = (p, depth) => { const ch = kids[p.EmpID] || []; return ch.length ? `<details class="org-n" ${depth < 2 ? 'open' : ''}><summary>${head(p)}<span class="org-c">${below(p.EmpID)}</span></summary><div class="org-k">${ch.map(c => node(c, depth + 1)).join('')}</div></details>` : `<div class="org-n leaf">${head(p)}</div>`; };
   const tops = roots.filter(p => kids[p.EmpID]), loose = roots.filter(p => !kids[p.EmpID] && !['Executive'].includes(p.Level));
   ACT.orgAll = a => { const open = a.dataset.open !== '1'; $$('.org-n').forEach(d => { if (d.tagName === 'DETAILS') d.open = open; }); a.dataset.open = open ? '1' : '0'; a.textContent = open ? 'Collapse all' : 'Expand all'; };
   return `<div class="card lead"><div class="row"><div><div class="eyebrow">${list.length} active</div><h2 class="h2">Reporting lines</h2></div><span class="sp"></span><button class="btn sec sm" data-act="orgAll">Expand all</button></div>
     <p class="meta">The number beside a name counts everyone below that person. Tap a name to open their profile.</p>
+    ${loops.length ? `<div class="callout w" style="margin-top:14px"><b>Reporting loop.</b> ${loops.map(([p, sup]) => `${esc(p.Name)} is set to report to ${esc(sup ? sup.Name : p.SupervisorID)}, who reports back up to ${esc(p.Name)}`).join('; ')}. Open the person at the top and clear their supervisor (Employment → Edit).</div>` : ''}
     <div class="org">${tops.map(p => node(p, 0)).join('') || nothing('No reporting lines yet', 'Set each person’s supervisor from their profile (Employment → Edit). The chart builds itself from that.')}</div></div>
   ${loose.length ? `<div class="card"><div class="eyebrow">${loose.length} to fix</div><h2 class="h2">No supervisor set</h2><p class="meta">These people don’t report to anyone yet, so leave goes to HR only and they won’t show under a coordinator.</p>
     <ul class="list">${loose.map(p => `<li class="click" data-href="#/team/person/${esc(p.EmpID)}"><div class="whocell">${avatar(p.Name, p.Thumb, 'sm')}<div><b>${esc(p.Name)}</b><div class="meta">${esc([p.Position, p.Location].filter(Boolean).join(' · '))}</div></div></div><span class="sp"></span><span class="meta">Set supervisor →</span></li>`).join('')}</ul></div>` : ''}`;
@@ -11204,16 +11228,17 @@ ACT.caseEdit = async a => {
     ${fld('Incident date', inp('IncidentDate', c.IncidentDate, 'date', 'required'))}${fld('Category', `<select name="Category">${opts(CASE_CATS, c.Category || 'Conduct')}</select>`)}</div>
     <section class="cs-half hr"><div class="cs-hh">${LOCK}<div><b>HR only</b><span>Never shown to the employee, in the hub or by email.</span></div></div>
       ${fld('What happened (HR’s account)', `<textarea name="Description" required placeholder="Witnesses, store reports, your own notes">${esc(c.Description || '')}</textarea>`)}
-      <div class="grid g2" style="gap:16px">${fld('Internal file', inp('FileURL', c.FileURL, 'url', 'placeholder="Statements, evidence"'))}${fld('Notes', inp('Notes', c.Notes))}</div></section>
+      ${fld('Evidence and statements (HR only)', fileDrop('hrFile', c.FileURL, 'Saved in their Drive folder under _HR Only, which they can’t see.'))}<input type="hidden" name="FileURL" value="${esc(c.FileURL || '')}">
+      ${fld('Notes', inp('Notes', c.Notes))}</section>
     <section class="cs-half emp"><div class="cs-hh">${EYE}<div><b>Shared with the employee</b><span>They see this in My cases once the NTE date and notice are filled in.</span></div></div>
       ${fld('Notice to explain, as served', `<textarea name="NoticeText" placeholder="The specific acts and dates, the company rule they break, and the possible penalty if proven.">${esc(c.NoticeText || '')}</textarea>`)}
       <div class="grid g2" style="gap:16px">${fld('NTE served', inp('NTEDate', c.NTEDate, 'date'))}${fld('Explain by (at least 5 days later)', inp('ExplanationDue', c.ExplanationDue, 'date'))}
       ${fld('Explanation received', inp('ExplanationDate', c.ExplanationDate, 'date'))}${fld('Hearing or conference', inp('HearingDate', c.HearingDate, 'date'))}</div>
-      ${fld('Signed notice for the employee (link)', inp('NoticeFileURL', c.NoticeFileURL, 'url', 'placeholder="A copy they can open: share it with them in Drive"'))}
+      ${fld('Signed copy for the employee (optional)', fileDrop('noticeFile', c.NoticeFileURL, 'The signed NTE or decision. Saved under Memos in their Drive folder; they can open it from My cases.'))}<input type="hidden" name="NoticeFileURL" value="${esc(c.NoticeFileURL || '')}">
       ${reply}
       <div class="grid g2" style="gap:16px;margin-top:8px">${fld('Decision', `<select name="Decision">${opts(DECISIONS, c.Decision, 'Not yet')}</select>`)}${fld('Decision date', inp('DecisionDate', c.DecisionDate, 'date'))}
-      ${fld('Suspension days', inp('SuspensionDays', c.SuspensionDays, 'number', 'min="1"'))}</div>
-      ${fld('Decision as served, with its reasons', `<textarea name="DecisionText" placeholder="What was found, why, and the penalty or outcome.">${esc(c.DecisionText || '')}</textarea>`)}
+</div>
+      ${fld('Decision as served, with its reasons', `<textarea name="DecisionText" placeholder="What was found, why, and the penalty or outcome (for a suspension, the number of days and the dates).">${esc(c.DecisionText || '')}</textarea>`)}
       <p class="cs-sent">${c.NoticeSentAt ? `Notice sent to them ${esc(whenTxt(c.NoticeSentAt))}.` : 'Notice not sent yet.'} ${c.DecisionSentAt ? `Decision sent ${esc(whenTxt(c.DecisionSentAt))}.` : c.NoticeSentAt ? 'Decision not sent yet.' : ''} Save draft keeps everything with HR until you send it.</p></section>
     ${edit && c.Stage !== 'Closed' ? '<label class="check"><input type="checkbox" name="close" value="1"> Close this case</label>' : ''}
     <input type="hidden" name="CaseID" value="${esc(c.CaseID || '')}">
@@ -11222,7 +11247,11 @@ ACT.caseEdit = async a => {
     async (d, b) => { const send = b && b.dataset.mode === 'send';
       if (send && !b.dataset.armed) { b.dataset.armed = 1; b.textContent = 'Press again to send'; $('#csConfirm').hidden = false; return; }
       if (d.close) d.Stage = 'Closed'; delete d.close; if (!d.CaseID) delete d.CaseID; if (edit && c.Stage === 'Closed') d.Stage = 'Closed';
+      const fm = $('#mForm'), hf = fm.hrFile.files[0], nf = fm.noticeFile.files[0]; delete d.hrFile; delete d.noticeFile;
+      if (hf) d.FileURL = (await api('uploadCaseFile', Object.assign({ empId: d.EmpID, caseId: d.CaseID || '', kind: 'internal' }, await readFile(hf)))).url;
+      if (nf) d.NoticeFileURL = (await api('uploadCaseFile', Object.assign({ empId: d.EmpID, caseId: d.CaseID || '', kind: 'notice' }, await readFile(nf)))).url;
       const r = await api('saveCase', { case: d, send }); closeModal(); burst(b); toast(r && r.sent === 'notice' ? 'Notice sent to the employee.' : r && r.sent === 'decision' ? 'Decision sent to the employee.' : send ? 'Saved. Nothing new to send.' : 'Draft saved. The employee doesn’t see it.'); route(); });
+  wireDrop($('#mForm'));
 };
 /* ----- My cases (everyone): only what HR served on them, never HR's own notes ----- */
 on(/^cases$/, async () => {

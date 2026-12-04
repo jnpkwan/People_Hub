@@ -44,7 +44,7 @@ var AREAS = [
   { key: 'system', label: 'System health', what: 'The health check, activity log and sign-ins.', roles: [] }
 ];
 var AREA_KEYS = {}; AREAS.forEach(function (a) { AREA_KEYS[a.key] = a; });
-var ACTION_AREA = { employees: 'people', dashboard: 'people', resetPassword: 'records', coe: 'records', file201: 'records', cancelChecklist: 'records', deleteTask: 'records', reminderItems: 'records', sendReminder: 'records', addEmployee: 'records', startChecklist: 'records', saveDocRecord: 'records', uploadRecordFile: 'records', closeFollowUp: 'records', importAttendance: 'attendance', deleteExtra: 'attendance', cutoffSheet: 'attendance', cutoffApply: 'attendance', cutoffClear: 'attendance', saveMerch: 'stores', stores: 'stores', saveStore: 'stores', saveRoster: 'stores', endRoster: 'stores', saveSurvey: 'surveys', deleteSurvey: 'surveys', deleteRequest: 'leave', deleteLeave: 'leave', payrollRuns: 'pay', computePayroll: 'pay', payrollRegister: 'pay', earnings: 'pay', separation: 'pay', deleteRun: 'pay', extraRates: 'pay', logExtra: 'pay', logIncentives: 'pay', runIncentives: 'pay', loans: 'pay', saveLoan: 'pay', deleteLoan: 'pay', remittances: 'pay', saveRemit: 'pay', deleteRemit: 'pay', payRules: 'pay', savePayRules: 'pay', saveTaxTable: 'pay', deleteHistory: 'pay', yearEnd: 'pay', saveYearEnd: 'pay', addHistory: 'pay', ceoReport: 'pay', bir2316: 'pay', finalizePayroll: 'finalize', reopenPayroll: 'finalize', releasePayslips: 'finalize', holidayList: 'holidays', saveHoliday: 'holidays', deleteHoliday: 'holidays', openEval: 'evalopen', evalOpenings: 'evalopen', evalReport: 'evals', cases: 'cases', saveCase: 'cases', deleteCase: 'cases', courses: 'training', trainingOverview: 'training', assignTraining: 'training', assignRequired: 'training', updateTraining: 'training', deleteTraining: 'training', productModules: 'training', saveModule: 'training', recordTraining: 'training', deleteTrainingRec: 'training', report: 'reports', activity: 'history', deleteEvalPeriod: 'setup', saveEvalPeriod: 'setup', addBrand: 'setup', deletePerson: 'setup', deletePersonCheck: 'setup', deleteStore: 'setup', editHistory: 'setup', saveLeaveAdj: 'setup', deleteLeaveAdj: 'setup', deleteRoster: 'setup', saveCourse: 'setup', deleteCourse: 'setup', deleteModule: 'setup', health: 'system' };
+var ACTION_AREA = { employees: 'people', dashboard: 'people', resetPassword: 'records', coe: 'records', file201: 'records', cancelChecklist: 'records', deleteTask: 'records', reminderItems: 'records', sendReminder: 'records', addEmployee: 'records', startChecklist: 'records', saveDocRecord: 'records', uploadRecordFile: 'records', closeFollowUp: 'records', importAttendance: 'attendance', deleteExtra: 'attendance', cutoffSheet: 'attendance', cutoffApply: 'attendance', cutoffClear: 'attendance', saveMerch: 'stores', stores: 'stores', saveStore: 'stores', saveRoster: 'stores', endRoster: 'stores', saveSurvey: 'surveys', deleteSurvey: 'surveys', deleteRequest: 'leave', deleteLeave: 'leave', payrollRuns: 'pay', computePayroll: 'pay', payrollRegister: 'pay', earnings: 'pay', separation: 'pay', deleteRun: 'pay', extraRates: 'pay', logExtra: 'pay', logIncentives: 'pay', runIncentives: 'pay', loans: 'pay', saveLoan: 'pay', deleteLoan: 'pay', remittances: 'pay', saveRemit: 'pay', deleteRemit: 'pay', payRules: 'pay', savePayRules: 'pay', saveTaxTable: 'pay', deleteHistory: 'pay', yearEnd: 'pay', saveYearEnd: 'pay', addHistory: 'pay', ceoReport: 'pay', bir2316: 'pay', finalizePayroll: 'finalize', reopenPayroll: 'finalize', releasePayslips: 'finalize', holidayList: 'holidays', saveHoliday: 'holidays', deleteHoliday: 'holidays', openEval: 'evalopen', evalOpenings: 'evalopen', evalReport: 'evals', cases: 'cases', saveCase: 'cases', uploadCaseFile: 'cases', deleteCase: 'cases', courses: 'training', trainingOverview: 'training', assignTraining: 'training', assignRequired: 'training', updateTraining: 'training', deleteTraining: 'training', productModules: 'training', saveModule: 'training', recordTraining: 'training', deleteTrainingRec: 'training', report: 'reports', activity: 'history', deleteEvalPeriod: 'setup', saveEvalPeriod: 'setup', addBrand: 'setup', deletePerson: 'setup', deletePersonCheck: 'setup', deleteStore: 'setup', editHistory: 'setup', saveLeaveAdj: 'setup', deleteLeaveAdj: 'setup', deleteRoster: 'setup', saveCourse: 'setup', deleteCourse: 'setup', deleteModule: 'setup', health: 'system' };
 function roleKey_(r) { return r === 'HR' ? 'Associate' : r; }
 function perms_() {
   return memo_('perms', function () {
@@ -274,7 +274,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = '958f66a831';
+var CODE_VERSION = 'dee0123a5e';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -442,6 +442,7 @@ var ACTIONS = {
   cases: A_(cases_, { role: 'Manager' }),
   saveCase: A_(saveCase_, { role: 'Manager', write: true }),
   myCases: A_(myCases_),
+  uploadCaseFile: A_(uploadCaseFile_, { role: 'Manager', write: true }),
   explainCase: A_(explainCase_, { write: true }),
   bir2316: A_(bir2316_, { role: 'Manager' }),
   inbox: A_(inbox_, { role: 'Training' }),
@@ -3069,7 +3070,8 @@ function evalOpenings_(req, user) {
     var d90 = addDays_(e.HireDate, 90), nx = probNext_(e, evs), ev = evs.filter(function (v) { return v.EmpID === e.EmpID && evKind_(v.Type) === 'probation'; })[0], at = nx ? nx.due : d90;
     return { EmpID: e.EmpID, Name: name_(e), HireDate: e.HireDate, Day90: at, FollowUp: !!(nx && nx.follow), State: !nx ? (ev ? ev.Status : 'Final') : at <= t ? 'Due' : at <= addDays_(t, 14) ? 'Soon' : 'Later', Supervisor: e.SupervisorID ? (function () { try { return name_(emp_(e.SupervisorID)); } catch (x) { return ''; } })() : '' };
   }).sort(function (a, b) { return a.Day90 < b.Day90 ? -1 : 1; });
-  var cases = mgr ? uniq_(rows_('Incidents').filter(function (c) { return c.CaseID && c.Stage !== 'Closed'; }).map(function (c) { return c.EmpID; })).map(function (id) {
+  // A PIP answers a performance problem, not a conduct one: only open Performance cases suggest one.
+  var cases = mgr ? uniq_(rows_('Incidents').filter(function (c) { return c.CaseID && c.Stage !== 'Closed' && c.Category === 'Performance'; }).map(function (c) { return c.EmpID; })).map(function (id) {
     var e; try { e = emp_(id); } catch (x) { return null; }
     var ev = evs.filter(function (v) { return v.EmpID === id && evKind_(v.Type) === 'pip'; }).sort(function (a, b) { return String(a.EvalDate || a.PeriodFrom) < String(b.EvalDate || b.PeriodFrom) ? 1 : -1; })[0];
     return { EmpID: id, Name: name_(e), State: ev ? ev.Status : 'None' };
@@ -3483,6 +3485,10 @@ function updateProfile_(req, user) {
   var allowed = can_(user, 'records') ? HR_FIELDS.slice() : SELF_FIELDS.slice();
   if (user.role === 'Admin') allowed.push('PortalRole');
   if (f.SupervisorID && String(f.SupervisorID).toUpperCase() === e.EmpID.toUpperCase()) fail_('Someone can’t report to themselves.');
+  if (f.SupervisorID) { // no loops: walking up from the new supervisor must never reach this person
+    var seen = {}, at = f.SupervisorID;
+    while (at && !seen[at]) { seen[at] = 1; var up; try { up = emp_(at); } catch (x) { break; } if (up.EmpID === e.EmpID) fail_(name_(emp_(f.SupervisorID)) + ' already reports up to ' + name_(e) + ', so ' + name_(e) + ' can’t report to them. Change the other one first.'); at = up.SupervisorID; }
+  }
   var ch = {};
   Object.keys(f).forEach(function (k) {
     if (allowed.indexOf(k) < 0) fail_('You can’t change ' + k + '. Ask HR.');
@@ -4539,7 +4545,7 @@ function saveCase_(req, user) {
   var row = { CaseID: f.CaseID || id_('IR'), EmpID: e.EmpID, IncidentDate: f.IncidentDate, Category: f.Category || 'Other', Description: String(f.Description).slice(0, 2000),
     Stage: f.Stage === 'Closed' ? 'Closed' : decisionSent ? 'Decided' : replied && noticeSent ? 'Explanation received' : noticeSent ? 'NTE issued' : 'Reported',
     NTEDate: f.NTEDate || '', ExplanationDue: due, ExplanationDate: f.ExplanationDate || (ex && ex.ExplanationDate) || '', HearingDate: f.HearingDate || '', Decision: f.Decision || '', DecisionDate: f.DecisionDate || (decisionSent && f.Decision ? today_() : ''),
-    SuspensionDays: f.Decision === 'Suspension' ? Math.max(1, Math.round(num_(f.SuspensionDays, 1))) : '', FileURL: String(f.FileURL || '').trim(), Notes: String(f.Notes || '').slice(0, 1000),
+    SuspensionDays: f.Decision === 'Suspension' && num_(f.SuspensionDays, 0) > 0 ? Math.round(num_(f.SuspensionDays, 0)) : (f.Decision === 'Suspension' && ex ? ex.SuspensionDays || '' : ''), // days are written in the decision itself FileURL: String(f.FileURL || '').trim(), Notes: String(f.Notes || '').slice(0, 1000),
     NoticeText: notice.slice(0, 4000), NoticeFileURL: String(f.NoticeFileURL || '').trim(), DecisionText: reasons.slice(0, 4000), NoticeSentAt: noticeSent, DecisionSentAt: decisionSent,
     CreatedBy: ex ? ex.CreatedBy : user.empId, UpdatedAt: now_() };
   var wasShared = !!(ex && caseShared_(ex)), wasDecided = !!(ex && caseDecided_(ex));
@@ -5280,6 +5286,17 @@ function empFolder_(e) {
   return f;
 }
 /** Saves a scan into the employee's folder (Contracts or Records) and returns its link for the record. */
+/* Case files go into the person's Drive folder: HR's evidence into _HR Only (never shown to them), the signed notice or decision into Memos (they can open it under Documents). */
+function uploadCaseFile_(req, user) {
+  var e = emp_(req.empId), data = String(req.data || ''), mime = String(req.mime || '');
+  if (!data) fail_('Pick a file to upload.');
+  if (!/^image\/|^application\/pdf$/.test(mime)) fail_('Upload a PDF or a photo.');
+  if (data.length > 14 * 1024 * 1024) fail_('That file is over 10 MB. Try a smaller scan.');
+  var shared = req.kind === 'notice', ext = /pdf/.test(mime) ? '.pdf' : /png/.test(mime) ? '.png' : '.jpg';
+  var folder = subFolder_(empFolder_(e), shared ? 'Memos' : '_HR Only');
+  var file = folder.createFile(Utilities.newBlob(Utilities.base64Decode(data), mime, e.EmpID + ' ' + String(req.caseId || 'Case') + ' ' + (shared ? 'signed notice' : 'HR file') + ' ' + today_() + ext));
+  return { url: file.getUrl(), name: file.getName() };
+}
 function uploadRecordFile_(req, user) {
   var e = emp_(req.empId), data = String(req.data || ''), mime = String(req.mime || '');
   if (!data) fail_('Pick a file to upload.');
