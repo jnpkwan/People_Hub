@@ -219,7 +219,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = '9b3ffd7fbb';
+var CODE_VERSION = 'a181d07bb9';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -299,6 +299,17 @@ var ACTIONS = {
   deletePerson: A_(deletePerson_, { role: 'Admin', write: true }),
   deletePersonCheck: A_(deletePersonCheck_, { role: 'Admin' }),
   deleteStore: A_(deleteStore_, { role: 'Admin', write: true }),
+  // Admin corrections: fix or remove any entry made by mistake, from the page it shows on.
+  editHistory: A_(editHistory_, { role: 'Admin', write: true }),
+  saveLeaveAdj: A_(saveLeaveAdj_, { role: 'Admin', write: true }),
+  deleteLeaveAdj: A_(deleteLeaveAdj_, { role: 'Admin', write: true }),
+  deleteRoster: A_(deleteRoster_, { role: 'Admin', write: true }),
+  saveCourse: A_(saveCourse_, { role: 'Admin', write: true }),
+  deleteCourse: A_(deleteCourse_, { role: 'Admin', write: true }),
+  holidayList: A_(holidayList_, { role: 'Admin' }),
+  saveHoliday: A_(saveHoliday_, { role: 'Admin', write: true }),
+  deleteHoliday: A_(deleteHoliday_, { role: 'Admin', write: true }),
+  deleteModule: A_(deleteModule_, { role: 'Admin', write: true }),
   health: A_(health_, { role: 'Admin' }),
   logError: A_(logClientError_, {}),
   syncClosed: A_(syncClosed_, { role: 'HR', write: true }),
@@ -754,6 +765,9 @@ function actLabel_(action, req, d) {
     fileRequest: 'Sent a request to HR', handleRequest: function () { return 'Marked a request ' + String(req.status || '').toLowerCase(); }, deleteRequest: 'Deleted a request',
     saveLoan: function () { return req.loanId ? (req.status === 'Stopped' ? 'Stopped a loan deduction' : req.status === 'Active' ? 'Resumed a loan deduction' : 'Changed a loan') : 'Added ' + String(req.kind || 'a loan').toLowerCase().replace(/^(sss|pag-ibig)/i, function (m) { return m.toUpperCase().replace('PAG-IBIG', 'Pag-IBIG'); }); },
     deletePerson: function () { return 'Deleted ' + ((d && d.name) || req.empId) + '’s record'; }, deleteStore: function () { return 'Deleted the store ' + ((d && d.name) || ''); },
+    editHistory: 'Corrected a role or pay entry', saveLeaveAdj: function () { return (req.row ? 'Corrected' : 'Added') + ' a leave balance adjustment'; }, deleteLeaveAdj: 'Deleted a leave balance adjustment',
+    deleteRoster: 'Deleted a store assignment', saveCourse: function () { return (req.course && req.course.CourseID ? 'Changed' : 'Added') + ' a course'; }, deleteCourse: function () { return 'Deleted the course ' + ((d && d.name) || ''); },
+    saveHoliday: function () { return (req.row ? 'Changed' : 'Added') + ' the holiday ' + (req.name || ''); }, deleteHoliday: 'Deleted a holiday', deleteModule: function () { return 'Deleted the product module ' + ((d && d.name) || ''); },
     deleteLoan: 'Deleted a loan', saveRemit: function () { return 'Recorded the ' + req.agency + ' payment for ' + req.month; }, deleteRemit: function () { return 'Removed the ' + req.agency + ' payment for ' + req.month; },
     uploadMedCert: 'Uploaded a medical certificate', setMedCert: 'Updated a medical certificate', syncClosed: function () { return 'Updated company-closed days from the calendar'; }
   }[action];
@@ -1659,7 +1673,7 @@ function leave_(req, user) {
   var hol = holidays_();
   var upcoming = Object.keys(hol).filter(function (d) { return d >= t; }).sort().slice(0, 6)
     .map(function (d) { return { Date: d, Name: hol[d].Name, Type: hol[d].Type }; });
-  return { balances: balances_(e, t), requests: requests, holidays: upcoming, workDays: e.WorkDays || S_('WorkDays'), absences: absencesOf_(id), extras: isMgr_(user) && id !== user.empId ? extrasOf_(id) : [],
+  return { balances: balances_(e, t), requests: requests, holidays: upcoming, workDays: e.WorkDays || S_('WorkDays'), absences: absencesOf_(id), extras: isMgr_(user) && id !== user.empId ? extrasOf_(id) : [], adjustments: user.role === 'Admin' && id !== user.empId ? leaveAdjRows_(id) : [],
     rules: { vlNotice: num_(S_('VLNoticeDays'), 0), borrow: num_(S_('LeaveBorrowDays'), 0), certTypes: certTypes_() } };
 }
 
@@ -1929,10 +1943,19 @@ function fileLeave_(req, user) {
 function editLeave_(req, user) {
   var r = rows_('LeaveRequests').filter(function (x) { return x.ReqID === req.reqId; })[0];
   if (!r) fail_('Request not found.');
-  if (r.EmpID !== user.empId) fail_('You can only change your own requests.');
-  if (r.Status !== 'Pending') fail_('Only a pending request can be changed. It’s already ' + String(r.Status).toLowerCase() + '.');
-  var c = checkLeave_(emp_(r.EmpID), req, user, true, r.ReqID);
-  update_('LeaveRequests', r, { LeaveCode: c.code, StartDate: c.start, EndDate: c.end, HalfDay: c.half ? 'Y' : 'N', HalfDayPart: c.part, Days: c.days, Reason: String(req.reason).trim().slice(0, 500), FiledAt: now_() });
+  var admin = user.role === 'Admin' && r.EmpID !== user.empId;
+  if (!admin) {
+    if (r.EmpID !== user.empId) fail_('You can only change your own requests.');
+    if (r.Status !== 'Pending') fail_('Only a pending request can be changed. It’s already ' + String(r.Status).toLowerCase() + '.');
+  }
+  // An Admin correcting someone's leave: any status, but never days a finalized payroll already paid.
+  if (admin && r.Status === 'Approved' && dayList_(r.StartDate, r.EndDate || r.StartDate).some(paidPeriod_)) fail_('Part of this leave is in a finalized payroll. Reopen that payroll first, then change it.');
+  var c = checkLeave_(emp_(r.EmpID), req, user, !admin, r.ReqID);
+  if (admin && r.Status === 'Approved' && dayList_(c.start, c.end).some(paidPeriod_)) fail_('The new dates fall in a finalized payroll. Reopen that payroll first.');
+  var ch = { LeaveCode: c.code, StartDate: c.start, EndDate: c.end, HalfDay: c.half ? 'Y' : 'N', HalfDayPart: c.part, Days: c.days, Reason: String(req.reason || r.Reason || '').trim().slice(0, 500) };
+  if (!admin) ch.FiledAt = now_();
+  else append_('ChangeLog', [{ ChangedAt: now_(), EmpID: r.EmpID, Field: 'Leave ' + r.ReqID, OldValue: r.LeaveCode + ' ' + r.StartDate + '–' + (r.EndDate || r.StartDate) + ' (' + r.Days + ')', NewValue: c.code + ' ' + c.start + '–' + c.end + ' (' + c.days + ')', ChangedBy: user.empId }]);
+  update_('LeaveRequests', r, ch);
   return { ReqID: r.ReqID, Days: c.days };
 }
 /** Unpaid leave on dates already in a finalized payroll isn't deducted by the system: say so. */
@@ -3986,6 +4009,109 @@ function stores_(req) {
     totals: { empty: stores.filter(function (x) { return x.Active && !x.People.length; }).length, stores: stores.filter(function (x) { return x.Active; }).length, gapsToday: stores.reduce(function (a, x) { return a + x.Gap; }, 0), short: stores.filter(function (x) { return x.Active && x.Assigned && x.Gap > 0; }).length, uncovered: stores.filter(function (x) { return x.Active && x.Gap > 0; }).length } };
 }
 
+/* ---------- Admin corrections. Each one is noted in the ChangeLog tab with the old and new values. ---------- */
+function editHistory_(req, user) {
+  var h = rows_('History').filter(function (x) { return x.EmpID === req.empId && x._row === +req.row && String(x.EffectiveDate || '') === String(req.date || ''); })[0];
+  if (!h) fail_('That entry changed since you opened the page. Refresh and try again.');
+  var n = histRow_(h.EmpID, req.history || {});
+  if (!n.EffectiveDate) fail_('Enter the effective date.');
+  var said = function (x) { return (x.EffectiveDate || 'no date') + ' ' + (x.Reason || '') + ': ' + (x.Position || '') + (x.BasicRate !== '' && x.BasicRate !== undefined ? ' @ ' + x.BasicRate : ''); };
+  append_('ChangeLog', [{ ChangedAt: now_(), EmpID: h.EmpID, Field: 'History', OldValue: said(h), NewValue: said(n), ChangedBy: user.empId }]);
+  update_('History', h, n);
+  return true;
+}
+/** Leave balance corrections and opening balances: + adds days, − takes them away. */
+function leaveAdjRows_(id) { return rows_('LeaveAdjustments').filter(function (a) { return a.EmpID === id; }).map(function (a) { return { Row: a._row, LeaveCode: a.LeaveCode, Date: a.Date, Days: num_(a.Days, 0), Reason: a.Reason || '', EnteredBy: a.EnteredBy || '' }; }).sort(function (a, b) { return a.Date < b.Date ? 1 : -1; }); }
+function saveLeaveAdj_(req, user) {
+  var e = emp_(req.empId), code = String(req.code || ''), date = String(req.date || ''), days = num_(req.days, NaN), why = String(req.reason || '').trim().slice(0, 200);
+  if (!leaveTypes_().some(function (t) { return t.Code === code; })) fail_('Pick a leave type.');
+  if (!isIso_(date)) fail_('Pick the date it counts from.');
+  if (isNaN(days) || !days || Math.abs(days) > 365) fail_('Enter the days to add, or a minus number to take away, e.g. 2 or -1.5.');
+  if (!why) fail_('Say why, e.g. Opening balance or Correction.');
+  var row = { EmpID: e.EmpID, LeaveCode: code, Date: date, Days: Math.round(days * 100) / 100, Reason: why, EnteredBy: user.empId };
+  if (req.row) {
+    var ex = rows_('LeaveAdjustments').filter(function (a) { return a._row === +req.row && a.EmpID === e.EmpID; })[0];
+    if (!ex) fail_('That adjustment changed. Refresh and try again.');
+    append_('ChangeLog', [{ ChangedAt: now_(), EmpID: e.EmpID, Field: 'LeaveAdjustment', OldValue: ex.LeaveCode + ' ' + ex.Date + ' ' + ex.Days + ' ' + (ex.Reason || ''), NewValue: code + ' ' + date + ' ' + row.Days + ' ' + why, ChangedBy: user.empId }]);
+    update_('LeaveAdjustments', ex, row);
+  } else append_('LeaveAdjustments', [row]);
+  return row;
+}
+function deleteLeaveAdj_(req, user) {
+  var ex = rows_('LeaveAdjustments').filter(function (a) { return a._row === +req.row && a.EmpID === req.empId; })[0];
+  if (!ex) fail_('That adjustment is gone already.');
+  rewrite_('LeaveAdjustments', function (a) { return a._row !== ex._row; }, []);
+  logDel_(user, ex.EmpID, 'LeaveAdjustment ' + ex.LeaveCode + ' ' + ex.Date + ' ' + ex.Days + ' ' + (ex.Reason || ''));
+  return true;
+}
+/** A store assignment entered by mistake (ending one keeps it in the history; this removes it). */
+function deleteRoster_(req, user) {
+  var id = String(req.rosterId || '');
+  if (/^AG-/.test(id)) { var m = rows_('Merchandisers').filter(function (x) { return 'AG-' + x.MerchID === id; })[0]; if (!m) fail_('That assignment is gone already.'); update_('Merchandisers', m, { StoreCode: '' }); logDel_(user, m.MerchID, 'Home store ' + m.StoreCode); return true; }
+  var r = rows_('Roster').filter(function (x) { return x.RosterID === id; })[0]; if (!r) fail_('That assignment is gone already.');
+  rewrite_('Roster', function (x) { return x.RosterID !== id; }, []);
+  logDel_(user, r.EmpID, 'Store assignment ' + r.StoreCode + ' from ' + (r.From || '?') + (r.To ? ' to ' + r.To : ''));
+  return true;
+}
+function saveCourse_(req, user) {
+  var f = req.course || {}, title = String(f.Title || '').trim();
+  if (!title) fail_('Give the course a title.');
+  var hrs = f.DurationHours === '' || f.DurationHours === undefined ? '' : num_(f.DurationHours, NaN), due = f.DefaultDueDays === '' || f.DefaultDueDays === undefined ? '' : num_(f.DefaultDueDays, NaN);
+  if (hrs !== '' && !(hrs >= 0)) fail_('Hours must be a number.'); if (due !== '' && !(due >= 0)) fail_('Days to finish must be a number.');
+  var all = rows_('Courses'), row = { Title: title, Category: String(f.Category || '').trim(), Provider: String(f.Provider || '').trim(), DurationHours: hrs, DefaultDueDays: due, RequiredFor: String(f.RequiredFor || '').trim(), Notes: String(f.Notes || '').trim().slice(0, 300) };
+  if (all.some(function (c) { return String(c.Title).trim().toLowerCase() === title.toLowerCase() && c.CourseID !== f.CourseID; })) fail_('There’s already a course called ' + title + '.');
+  var ex = f.CourseID ? all.filter(function (c) { return c.CourseID === f.CourseID; })[0] : null;
+  if (ex) { logChanges_('', ex, row, user.empId); update_('Courses', ex, row); row.CourseID = ex.CourseID; }
+  else { row.CourseID = id_('C'); append_('Courses', [row]); }
+  return row;
+}
+function deleteCourse_(req, user) {
+  var c = rows_('Courses').filter(function (x) { return x.CourseID === req.courseId; })[0]; if (!c) fail_('That course is gone already.');
+  var n = rows_('TrainingPlan').filter(function (t) { return t.CourseID === c.CourseID; }).length;
+  if (n) rewrite_('TrainingPlan', function (t) { return t.CourseID !== c.CourseID; }, []);
+  rewrite_('Courses', function (x) { return x.CourseID !== c.CourseID; }, []);
+  logDel_(user, '', 'Course ' + c.Title + ' with ' + n + ' assignments');
+  return { name: c.Title, removed: n };
+}
+/** Holidays by year. Company-closed days come from the calendar, so they're shown but changed there. */
+function holidayList_(req) {
+  var y = String(req.year || today_().slice(0, 4));
+  return rows_('Holidays').filter(function (h) { return isIso_(h.Date) && h.Date.slice(0, 4) === y; }).map(function (h) {
+    return { Row: h._row, Date: h.Date, Name: h.Name, Type: /regular/i.test(h.Type) ? 'Regular' : /closed/i.test(h.Type) ? 'Closed' : 'Special', Observed: !/^(n|no|false)$/i.test(String(h.Observed).trim()), Paid: !!paidPeriod_(h.Date) };
+  }).sort(function (a, b) { return a.Date < b.Date ? -1 : 1; });
+}
+function holidayRow_(req) {
+  var r = req.row ? rows_('Holidays').filter(function (h) { return h._row === +req.row && String(h.Date) === String(req.was || ''); })[0] : null;
+  if (req.row && !r) fail_('That holiday changed since you opened the page. Refresh and try again.');
+  if (r && /closed/i.test(r.Type)) fail_('Company-closed days come from the calendar. Change it there.');
+  if (r && paidPeriod_(r.Date)) fail_('A finalized payroll already paid ' + ld_(r.Date) + '. Reopen that payroll first.');
+  return r;
+}
+function saveHoliday_(req, user) {
+  var r = holidayRow_(req), date = String(req.date || ''), name = String(req.name || '').trim(), type = req.type === 'Regular' ? 'Regular' : 'Special';
+  if (!isIso_(date)) fail_('Pick the date.'); if (!name) fail_('Name the holiday.');
+  if (paidPeriod_(date)) fail_('A finalized payroll already paid ' + ld_(date) + '. Reopen that payroll first.');
+  if (rows_('Holidays').some(function (h) { return h.Date === date && (!r || h._row !== r._row); })) fail_(ld_(date) + ' already has a holiday.');
+  var row = { Date: date, Name: name, Type: type, Observed: req.observed === false || req.observed === 'N' ? 'N' : 'Y' };
+  if (r) { append_('ChangeLog', [{ ChangedAt: now_(), EmpID: '', Field: 'Holiday', OldValue: r.Date + ' ' + r.Name + ' ' + r.Type + ' ' + r.Observed, NewValue: row.Date + ' ' + row.Name + ' ' + row.Type + ' ' + row.Observed, ChangedBy: user.empId }]); update_('Holidays', r, row); }
+  else append_('Holidays', [row]);
+  return row;
+}
+function deleteHoliday_(req, user) {
+  var r = holidayRow_(req); if (!r) fail_('Pick a holiday.');
+  rewrite_('Holidays', function (h) { return h._row !== r._row; }, []);
+  logDel_(user, '', 'Holiday ' + r.Date + ' ' + r.Name);
+  return true;
+}
+function deleteModule_(req, user) {
+  var m = rows_('ProductModules').filter(function (x) { return x.ModuleID === req.moduleId; })[0]; if (!m) fail_('That module is gone already.');
+  var ids = {}; ids[m.ModuleID] = 1; rows_('ProductModules').forEach(function (x) { if (x.ParentID === m.ModuleID) ids[x.ModuleID] = 1; });
+  var n = rows_('ProductTraining').filter(function (t) { return ids[t.ModuleID]; }).length;
+  if (n) rewrite_('ProductTraining', function (t) { return !ids[t.ModuleID]; }, []);
+  rewrite_('ProductModules', function (x) { return !ids[x.ModuleID]; }, []);
+  logDel_(user, '', 'Product module ' + m.Title + ' (' + (Object.keys(ids).length - 1) + ' sub-modules, ' + n + ' scores)');
+  return { name: m.Title, subs: Object.keys(ids).length - 1, removed: n };
+}
 /* ---------- Admin clean-up: delete a record entered by mistake (a duplicate person, a test entry, a store that doesn't exist).
    Everything filed under it goes too. Anyone in a real payroll stays: payslips are records the company must keep, so for
    someone who really worked here, set a separation date instead. Every deletion is noted in the ChangeLog tab. ---------- */

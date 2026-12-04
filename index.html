@@ -1261,7 +1261,10 @@ html[data-theme=dark] .back-btn{color:#c9d8f2;box-shadow:inset 0 0 0 1.5px #3a3a
 .link.strong:hover{background:transparent;box-shadow:none;color:var(--g700);transform:translateX(2px)}
 .link.danger{background:var(--red50);color:var(--red700)}
 .link.danger:hover{background:var(--red700);color:#fff;box-shadow:0 8px 18px -10px var(--red700)}
-.link.del i{display:inline-flex;width:18px;height:18px}.link.del svg{width:18px;height:18px}
+.link.del i,.link.fix i{display:inline-flex;width:18px;height:18px}.link.del svg,.link.fix svg{width:18px;height:18px}.link.fix{gap:6px}
+.link.fix:hover svg{animation:penNib .5s var(--ease)}@keyframes penNib{40%{transform:translate(2px,-2px) rotate(-8deg)}}
+.fixes{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.fixes .link+.link{margin-left:0}
+@media (prefers-reduced-motion:reduce){.link.fix:hover svg{animation:none}}
 .link.del:hover svg{animation:binShake .4s var(--ease)}
 @keyframes binShake{0%,100%{transform:rotate(0)}30%{transform:rotate(-12deg)}60%{transform:rotate(9deg)}}
 .add .plus,.add>i:first-child{transition:transform .3s var(--ease)}
@@ -1943,7 +1946,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = '9b3ffd7fbb';
+var CODE_VERSION = 'a181d07bb9';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -2023,6 +2026,17 @@ var ACTIONS = {
   deletePerson: A_(deletePerson_, { role: 'Admin', write: true }),
   deletePersonCheck: A_(deletePersonCheck_, { role: 'Admin' }),
   deleteStore: A_(deleteStore_, { role: 'Admin', write: true }),
+  // Admin corrections: fix or remove any entry made by mistake, from the page it shows on.
+  editHistory: A_(editHistory_, { role: 'Admin', write: true }),
+  saveLeaveAdj: A_(saveLeaveAdj_, { role: 'Admin', write: true }),
+  deleteLeaveAdj: A_(deleteLeaveAdj_, { role: 'Admin', write: true }),
+  deleteRoster: A_(deleteRoster_, { role: 'Admin', write: true }),
+  saveCourse: A_(saveCourse_, { role: 'Admin', write: true }),
+  deleteCourse: A_(deleteCourse_, { role: 'Admin', write: true }),
+  holidayList: A_(holidayList_, { role: 'Admin' }),
+  saveHoliday: A_(saveHoliday_, { role: 'Admin', write: true }),
+  deleteHoliday: A_(deleteHoliday_, { role: 'Admin', write: true }),
+  deleteModule: A_(deleteModule_, { role: 'Admin', write: true }),
   health: A_(health_, { role: 'Admin' }),
   logError: A_(logClientError_, {}),
   syncClosed: A_(syncClosed_, { role: 'HR', write: true }),
@@ -2478,6 +2492,9 @@ function actLabel_(action, req, d) {
     fileRequest: 'Sent a request to HR', handleRequest: function () { return 'Marked a request ' + String(req.status || '').toLowerCase(); }, deleteRequest: 'Deleted a request',
     saveLoan: function () { return req.loanId ? (req.status === 'Stopped' ? 'Stopped a loan deduction' : req.status === 'Active' ? 'Resumed a loan deduction' : 'Changed a loan') : 'Added ' + String(req.kind || 'a loan').toLowerCase().replace(/^(sss|pag-ibig)/i, function (m) { return m.toUpperCase().replace('PAG-IBIG', 'Pag-IBIG'); }); },
     deletePerson: function () { return 'Deleted ' + ((d && d.name) || req.empId) + '’s record'; }, deleteStore: function () { return 'Deleted the store ' + ((d && d.name) || ''); },
+    editHistory: 'Corrected a role or pay entry', saveLeaveAdj: function () { return (req.row ? 'Corrected' : 'Added') + ' a leave balance adjustment'; }, deleteLeaveAdj: 'Deleted a leave balance adjustment',
+    deleteRoster: 'Deleted a store assignment', saveCourse: function () { return (req.course && req.course.CourseID ? 'Changed' : 'Added') + ' a course'; }, deleteCourse: function () { return 'Deleted the course ' + ((d && d.name) || ''); },
+    saveHoliday: function () { return (req.row ? 'Changed' : 'Added') + ' the holiday ' + (req.name || ''); }, deleteHoliday: 'Deleted a holiday', deleteModule: function () { return 'Deleted the product module ' + ((d && d.name) || ''); },
     deleteLoan: 'Deleted a loan', saveRemit: function () { return 'Recorded the ' + req.agency + ' payment for ' + req.month; }, deleteRemit: function () { return 'Removed the ' + req.agency + ' payment for ' + req.month; },
     uploadMedCert: 'Uploaded a medical certificate', setMedCert: 'Updated a medical certificate', syncClosed: function () { return 'Updated company-closed days from the calendar'; }
   }[action];
@@ -3383,7 +3400,7 @@ function leave_(req, user) {
   var hol = holidays_();
   var upcoming = Object.keys(hol).filter(function (d) { return d >= t; }).sort().slice(0, 6)
     .map(function (d) { return { Date: d, Name: hol[d].Name, Type: hol[d].Type }; });
-  return { balances: balances_(e, t), requests: requests, holidays: upcoming, workDays: e.WorkDays || S_('WorkDays'), absences: absencesOf_(id), extras: isMgr_(user) && id !== user.empId ? extrasOf_(id) : [],
+  return { balances: balances_(e, t), requests: requests, holidays: upcoming, workDays: e.WorkDays || S_('WorkDays'), absences: absencesOf_(id), extras: isMgr_(user) && id !== user.empId ? extrasOf_(id) : [], adjustments: user.role === 'Admin' && id !== user.empId ? leaveAdjRows_(id) : [],
     rules: { vlNotice: num_(S_('VLNoticeDays'), 0), borrow: num_(S_('LeaveBorrowDays'), 0), certTypes: certTypes_() } };
 }
 
@@ -3653,10 +3670,19 @@ function fileLeave_(req, user) {
 function editLeave_(req, user) {
   var r = rows_('LeaveRequests').filter(function (x) { return x.ReqID === req.reqId; })[0];
   if (!r) fail_('Request not found.');
-  if (r.EmpID !== user.empId) fail_('You can only change your own requests.');
-  if (r.Status !== 'Pending') fail_('Only a pending request can be changed. It’s already ' + String(r.Status).toLowerCase() + '.');
-  var c = checkLeave_(emp_(r.EmpID), req, user, true, r.ReqID);
-  update_('LeaveRequests', r, { LeaveCode: c.code, StartDate: c.start, EndDate: c.end, HalfDay: c.half ? 'Y' : 'N', HalfDayPart: c.part, Days: c.days, Reason: String(req.reason).trim().slice(0, 500), FiledAt: now_() });
+  var admin = user.role === 'Admin' && r.EmpID !== user.empId;
+  if (!admin) {
+    if (r.EmpID !== user.empId) fail_('You can only change your own requests.');
+    if (r.Status !== 'Pending') fail_('Only a pending request can be changed. It’s already ' + String(r.Status).toLowerCase() + '.');
+  }
+  // An Admin correcting someone's leave: any status, but never days a finalized payroll already paid.
+  if (admin && r.Status === 'Approved' && dayList_(r.StartDate, r.EndDate || r.StartDate).some(paidPeriod_)) fail_('Part of this leave is in a finalized payroll. Reopen that payroll first, then change it.');
+  var c = checkLeave_(emp_(r.EmpID), req, user, !admin, r.ReqID);
+  if (admin && r.Status === 'Approved' && dayList_(c.start, c.end).some(paidPeriod_)) fail_('The new dates fall in a finalized payroll. Reopen that payroll first.');
+  var ch = { LeaveCode: c.code, StartDate: c.start, EndDate: c.end, HalfDay: c.half ? 'Y' : 'N', HalfDayPart: c.part, Days: c.days, Reason: String(req.reason || r.Reason || '').trim().slice(0, 500) };
+  if (!admin) ch.FiledAt = now_();
+  else append_('ChangeLog', [{ ChangedAt: now_(), EmpID: r.EmpID, Field: 'Leave ' + r.ReqID, OldValue: r.LeaveCode + ' ' + r.StartDate + '–' + (r.EndDate || r.StartDate) + ' (' + r.Days + ')', NewValue: c.code + ' ' + c.start + '–' + c.end + ' (' + c.days + ')', ChangedBy: user.empId }]);
+  update_('LeaveRequests', r, ch);
   return { ReqID: r.ReqID, Days: c.days };
 }
 /** Unpaid leave on dates already in a finalized payroll isn't deducted by the system: say so. */
@@ -5710,6 +5736,109 @@ function stores_(req) {
     totals: { empty: stores.filter(function (x) { return x.Active && !x.People.length; }).length, stores: stores.filter(function (x) { return x.Active; }).length, gapsToday: stores.reduce(function (a, x) { return a + x.Gap; }, 0), short: stores.filter(function (x) { return x.Active && x.Assigned && x.Gap > 0; }).length, uncovered: stores.filter(function (x) { return x.Active && x.Gap > 0; }).length } };
 }
 
+/* ---------- Admin corrections. Each one is noted in the ChangeLog tab with the old and new values. ---------- */
+function editHistory_(req, user) {
+  var h = rows_('History').filter(function (x) { return x.EmpID === req.empId && x._row === +req.row && String(x.EffectiveDate || '') === String(req.date || ''); })[0];
+  if (!h) fail_('That entry changed since you opened the page. Refresh and try again.');
+  var n = histRow_(h.EmpID, req.history || {});
+  if (!n.EffectiveDate) fail_('Enter the effective date.');
+  var said = function (x) { return (x.EffectiveDate || 'no date') + ' ' + (x.Reason || '') + ': ' + (x.Position || '') + (x.BasicRate !== '' && x.BasicRate !== undefined ? ' @ ' + x.BasicRate : ''); };
+  append_('ChangeLog', [{ ChangedAt: now_(), EmpID: h.EmpID, Field: 'History', OldValue: said(h), NewValue: said(n), ChangedBy: user.empId }]);
+  update_('History', h, n);
+  return true;
+}
+/** Leave balance corrections and opening balances: + adds days, − takes them away. */
+function leaveAdjRows_(id) { return rows_('LeaveAdjustments').filter(function (a) { return a.EmpID === id; }).map(function (a) { return { Row: a._row, LeaveCode: a.LeaveCode, Date: a.Date, Days: num_(a.Days, 0), Reason: a.Reason || '', EnteredBy: a.EnteredBy || '' }; }).sort(function (a, b) { return a.Date < b.Date ? 1 : -1; }); }
+function saveLeaveAdj_(req, user) {
+  var e = emp_(req.empId), code = String(req.code || ''), date = String(req.date || ''), days = num_(req.days, NaN), why = String(req.reason || '').trim().slice(0, 200);
+  if (!leaveTypes_().some(function (t) { return t.Code === code; })) fail_('Pick a leave type.');
+  if (!isIso_(date)) fail_('Pick the date it counts from.');
+  if (isNaN(days) || !days || Math.abs(days) > 365) fail_('Enter the days to add, or a minus number to take away, e.g. 2 or -1.5.');
+  if (!why) fail_('Say why, e.g. Opening balance or Correction.');
+  var row = { EmpID: e.EmpID, LeaveCode: code, Date: date, Days: Math.round(days * 100) / 100, Reason: why, EnteredBy: user.empId };
+  if (req.row) {
+    var ex = rows_('LeaveAdjustments').filter(function (a) { return a._row === +req.row && a.EmpID === e.EmpID; })[0];
+    if (!ex) fail_('That adjustment changed. Refresh and try again.');
+    append_('ChangeLog', [{ ChangedAt: now_(), EmpID: e.EmpID, Field: 'LeaveAdjustment', OldValue: ex.LeaveCode + ' ' + ex.Date + ' ' + ex.Days + ' ' + (ex.Reason || ''), NewValue: code + ' ' + date + ' ' + row.Days + ' ' + why, ChangedBy: user.empId }]);
+    update_('LeaveAdjustments', ex, row);
+  } else append_('LeaveAdjustments', [row]);
+  return row;
+}
+function deleteLeaveAdj_(req, user) {
+  var ex = rows_('LeaveAdjustments').filter(function (a) { return a._row === +req.row && a.EmpID === req.empId; })[0];
+  if (!ex) fail_('That adjustment is gone already.');
+  rewrite_('LeaveAdjustments', function (a) { return a._row !== ex._row; }, []);
+  logDel_(user, ex.EmpID, 'LeaveAdjustment ' + ex.LeaveCode + ' ' + ex.Date + ' ' + ex.Days + ' ' + (ex.Reason || ''));
+  return true;
+}
+/** A store assignment entered by mistake (ending one keeps it in the history; this removes it). */
+function deleteRoster_(req, user) {
+  var id = String(req.rosterId || '');
+  if (/^AG-/.test(id)) { var m = rows_('Merchandisers').filter(function (x) { return 'AG-' + x.MerchID === id; })[0]; if (!m) fail_('That assignment is gone already.'); update_('Merchandisers', m, { StoreCode: '' }); logDel_(user, m.MerchID, 'Home store ' + m.StoreCode); return true; }
+  var r = rows_('Roster').filter(function (x) { return x.RosterID === id; })[0]; if (!r) fail_('That assignment is gone already.');
+  rewrite_('Roster', function (x) { return x.RosterID !== id; }, []);
+  logDel_(user, r.EmpID, 'Store assignment ' + r.StoreCode + ' from ' + (r.From || '?') + (r.To ? ' to ' + r.To : ''));
+  return true;
+}
+function saveCourse_(req, user) {
+  var f = req.course || {}, title = String(f.Title || '').trim();
+  if (!title) fail_('Give the course a title.');
+  var hrs = f.DurationHours === '' || f.DurationHours === undefined ? '' : num_(f.DurationHours, NaN), due = f.DefaultDueDays === '' || f.DefaultDueDays === undefined ? '' : num_(f.DefaultDueDays, NaN);
+  if (hrs !== '' && !(hrs >= 0)) fail_('Hours must be a number.'); if (due !== '' && !(due >= 0)) fail_('Days to finish must be a number.');
+  var all = rows_('Courses'), row = { Title: title, Category: String(f.Category || '').trim(), Provider: String(f.Provider || '').trim(), DurationHours: hrs, DefaultDueDays: due, RequiredFor: String(f.RequiredFor || '').trim(), Notes: String(f.Notes || '').trim().slice(0, 300) };
+  if (all.some(function (c) { return String(c.Title).trim().toLowerCase() === title.toLowerCase() && c.CourseID !== f.CourseID; })) fail_('There’s already a course called ' + title + '.');
+  var ex = f.CourseID ? all.filter(function (c) { return c.CourseID === f.CourseID; })[0] : null;
+  if (ex) { logChanges_('', ex, row, user.empId); update_('Courses', ex, row); row.CourseID = ex.CourseID; }
+  else { row.CourseID = id_('C'); append_('Courses', [row]); }
+  return row;
+}
+function deleteCourse_(req, user) {
+  var c = rows_('Courses').filter(function (x) { return x.CourseID === req.courseId; })[0]; if (!c) fail_('That course is gone already.');
+  var n = rows_('TrainingPlan').filter(function (t) { return t.CourseID === c.CourseID; }).length;
+  if (n) rewrite_('TrainingPlan', function (t) { return t.CourseID !== c.CourseID; }, []);
+  rewrite_('Courses', function (x) { return x.CourseID !== c.CourseID; }, []);
+  logDel_(user, '', 'Course ' + c.Title + ' with ' + n + ' assignments');
+  return { name: c.Title, removed: n };
+}
+/** Holidays by year. Company-closed days come from the calendar, so they're shown but changed there. */
+function holidayList_(req) {
+  var y = String(req.year || today_().slice(0, 4));
+  return rows_('Holidays').filter(function (h) { return isIso_(h.Date) && h.Date.slice(0, 4) === y; }).map(function (h) {
+    return { Row: h._row, Date: h.Date, Name: h.Name, Type: /regular/i.test(h.Type) ? 'Regular' : /closed/i.test(h.Type) ? 'Closed' : 'Special', Observed: !/^(n|no|false)$/i.test(String(h.Observed).trim()), Paid: !!paidPeriod_(h.Date) };
+  }).sort(function (a, b) { return a.Date < b.Date ? -1 : 1; });
+}
+function holidayRow_(req) {
+  var r = req.row ? rows_('Holidays').filter(function (h) { return h._row === +req.row && String(h.Date) === String(req.was || ''); })[0] : null;
+  if (req.row && !r) fail_('That holiday changed since you opened the page. Refresh and try again.');
+  if (r && /closed/i.test(r.Type)) fail_('Company-closed days come from the calendar. Change it there.');
+  if (r && paidPeriod_(r.Date)) fail_('A finalized payroll already paid ' + ld_(r.Date) + '. Reopen that payroll first.');
+  return r;
+}
+function saveHoliday_(req, user) {
+  var r = holidayRow_(req), date = String(req.date || ''), name = String(req.name || '').trim(), type = req.type === 'Regular' ? 'Regular' : 'Special';
+  if (!isIso_(date)) fail_('Pick the date.'); if (!name) fail_('Name the holiday.');
+  if (paidPeriod_(date)) fail_('A finalized payroll already paid ' + ld_(date) + '. Reopen that payroll first.');
+  if (rows_('Holidays').some(function (h) { return h.Date === date && (!r || h._row !== r._row); })) fail_(ld_(date) + ' already has a holiday.');
+  var row = { Date: date, Name: name, Type: type, Observed: req.observed === false || req.observed === 'N' ? 'N' : 'Y' };
+  if (r) { append_('ChangeLog', [{ ChangedAt: now_(), EmpID: '', Field: 'Holiday', OldValue: r.Date + ' ' + r.Name + ' ' + r.Type + ' ' + r.Observed, NewValue: row.Date + ' ' + row.Name + ' ' + row.Type + ' ' + row.Observed, ChangedBy: user.empId }]); update_('Holidays', r, row); }
+  else append_('Holidays', [row]);
+  return row;
+}
+function deleteHoliday_(req, user) {
+  var r = holidayRow_(req); if (!r) fail_('Pick a holiday.');
+  rewrite_('Holidays', function (h) { return h._row !== r._row; }, []);
+  logDel_(user, '', 'Holiday ' + r.Date + ' ' + r.Name);
+  return true;
+}
+function deleteModule_(req, user) {
+  var m = rows_('ProductModules').filter(function (x) { return x.ModuleID === req.moduleId; })[0]; if (!m) fail_('That module is gone already.');
+  var ids = {}; ids[m.ModuleID] = 1; rows_('ProductModules').forEach(function (x) { if (x.ParentID === m.ModuleID) ids[x.ModuleID] = 1; });
+  var n = rows_('ProductTraining').filter(function (t) { return ids[t.ModuleID]; }).length;
+  if (n) rewrite_('ProductTraining', function (t) { return !ids[t.ModuleID]; }, []);
+  rewrite_('ProductModules', function (x) { return !ids[x.ModuleID]; }, []);
+  logDel_(user, '', 'Product module ' + m.Title + ' (' + (Object.keys(ids).length - 1) + ' sub-modules, ' + n + ' scores)');
+  return { name: m.Title, subs: Object.keys(ids).length - 1, removed: n };
+}
 /* ---------- Admin clean-up: delete a record entered by mistake (a duplicate person, a test entry, a store that doesn't exist).
    Everything filed under it goes too. Anyone in a real payroll stays: payslips are records the company must keep, so for
    someone who really worked here, set a separation date instead. Every deletion is noted in the ChangeLog tab. ---------- */
@@ -7402,7 +7531,7 @@ const SECTIONS = [
   [['reviews', 'Evaluations']],
   [['team/people', 'Directory', 'Training'], ['team/org', 'Org chart', 'Training'], ['team/checklists', 'Onboarding', 'HR'], ['team/records', 'Records', 'HR'], ['team/cases', 'Cases', 'Manager']],
   [['team/leave', 'Leave', 'HR'], ['team/requests', 'Requests', 'HR'], ['team/attendance', 'Attendance upload', 'HR'], ['team/yearend', 'Year-end', 'Manager']],
-  [['team/payroll', 'Payroll runs', 'Manager'], ['team/govt', 'Government & tax', 'Manager'], ['team/payrules', 'Pay rules', 'Manager']],
+  [['team/payroll', 'Payroll runs', 'Manager'], ['team/govt', 'Government & tax', 'Manager'], ['team/payrules', 'Pay rules', 'Manager'], ['team/holidays', 'Holidays', 'Admin']],
   [['team/product', 'Product training', 'Training'], ['team/product/modules', 'Modules', 'Training'], ['team/training', 'Courses', 'Training']],
   [['team/reviews', 'Evaluations', 'Manager'], ['team/openeval', 'Open evaluations', 'HR'], ['team/evalreport', 'Report', 'Manager']],
   [['team/reports', 'Reports', 'Training'], ['team/surveys', 'Surveys', 'HR']],
@@ -7431,7 +7560,7 @@ function sectionTabs(path) {
 }
 
 /* Bugs on someone's screen go to the Admin health check: code errors only (not messages for the person), at most 5 a visit. */
-const PAGE_CODE_VERSION = '9b3ffd7fbb';
+const PAGE_CODE_VERSION = 'a181d07bb9';
 let BUGS = 0; const BUG_SEEN = new Set();
 function reportBug(e, where) {
   if (!e || e.user || e.net || e.auth || e.server || !/^(TypeError|ReferenceError|SyntaxError|RangeError|URIError)$/.test(e.name || '')) return;
@@ -7825,6 +7954,7 @@ function leaveActions(r, own, staff) {
   if (staff && r.Status === 'Approved' && end >= t) { if (end > r.StartDate && r.HalfDay !== 'Y') a.push(`<button class="link" data-act="shortenLeave" data-id="${esc(r.ReqID)}" data-s="${esc(r.StartDate)}" data-e="${esc(end)}">Back early</button>`); a.push(`<button class="link" data-act="decide" data-d="Cancelled" data-id="${esc(r.ReqID)}">Cancel</button>`); }
   if (staff && r.Status === 'Pending') a.push(`<button class="link" data-act="decide" data-d="Cancelled" data-id="${esc(r.ReqID)}">Cancel</button>`);
   if (staff && (r.Status === 'Rejected' || r.Status === 'Cancelled')) a.push(`<button class="link" data-act="reopenLeave" data-id="${esc(r.ReqID)}">Reopen</button>`);
+  if (!own && isAdmin() && (r.Status === 'Pending' || r.Status === 'Approved')) a.push(fixBtn('adminEditLeave', `data-id="${esc(r.ReqID)}"`, 'Correct'));
   if (staff && isStaff('Manager')) a.push(delBtn('delLeave', `data-id="${esc(r.ReqID)}"`));
   const c = certCell(r, staff && isStaff());
   return `<div class="lv-acts">${a.join(' · ')}${c ? (a.length ? '<br>' : '') + c : ''}</div>`;
@@ -7843,12 +7973,21 @@ async function delThing(what, action, params, after) {
 }
 /* The one way back: a big, clear button, not a small text link (easy to miss, hard to tap). */
 const backBtn = (href, label) => `<div class="back-row noprint"><a class="back-btn" href="${href}"><i aria-hidden="true">${I('<path d="M19 12H5M11 6l-6 6 6 6"/>')}</i>${T('Back to')} ${esc(String(label).replace(/^(\w)(?=[a-z])/, c => c.toLowerCase()))}</a></div>`;
+const PEN = I('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>');
+const fixBtn = (act, attrs, label = 'Edit') => `<button type="button" class="link fix" data-act="${act}" ${attrs}><i aria-hidden="true">${PEN}</i>${label}</button>`;
+const isAdmin = () => isStaff('Admin');
 const delBtn = (act, attrs, label = 'Delete') => `<button type="button" class="link danger del" data-act="${act}" ${attrs}><i aria-hidden="true">${I('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>')}</i>${label}</button>`;
 let LV_CTX = null; // the leave page's data, for the change and log dialogs
 ACT.editLeave = a => {
   const r = LV_CTX.requests.find(x => x.ReqID === a.dataset.id), types = LV_CTX.balances.filter(b => !b.RequiresBalance || b.Eligible);
   formModal(`<div class="eyebrow">${T('Pending request')}</div><h2 class="h2">${T('Change your leave')}</h2><form id="mForm" class="form">${leaveFields(types, r, LV_CTX.rules)}${mFoot(T('Save changes'))}</form>`,
     async (d, b) => { const x = await api('editLeave', Object.assign({ reqId: r.ReqID }, leavePayload(d))); closeModal(); burst(b); toast(`${T('Changed')}: ${num(x.Days)} ${T(x.Days == 1 ? 'day' : 'days')}.`); route(); });
+};
+ACT.adminEditLeave = a => {
+  const r = LV_CTX.requests.find(x => x.ReqID === a.dataset.id), types = LV_CTX.balances.filter(b => !b.RequiresBalance || b.Eligible || b.Code === r.LeaveCode);
+  formModal(`<div class="eyebrow">Admin correction</div><h2 class="h2">Correct this leave</h2><p class="meta" style="margin:4px 0 16px">Fix the type, dates or reason. It stays ${esc(String(r.Status).toLowerCase())}, and the change is noted in the ChangeLog tab.</p>
+    <form id="mForm" class="form">${leaveFields(types, r, {})}${mFoot('Save correction')}</form>`,
+    async (d, b) => { const x = await api('editLeave', Object.assign({ reqId: r.ReqID }, leavePayload(d))); closeModal(); burst(b); toast(`Corrected: ${num(x.Days)} day${x.Days == 1 ? '' : 's'}.`); route(); });
 };
 ACT.shortenLeave = a => {
   const s = a.dataset.s, e = a.dataset.e, t = todayISO(), def = t > s && t <= e ? addDays(t, -1) : s;
@@ -8217,7 +8356,7 @@ async function profileView(empId) {
           .filter(x => x[1] !== undefined).map(x => `<div><span>${x[0]}</span><b>${blank(x[1]) ? '<i class="pf-none">—</i>' : esc(x[1])}</b></div>`).join('')}</div></div>
       <div class="card">${cardHead('Tenure', `Role${p.canSeePay ? ' &amp; pay' : ''} history`, empId && isStaff('Manager') ? addBtn('Record a change', 'data-act="addHistory"') : '')}
         <ul class="timeline" style="margin-top:20px">${p.history.map(h => `<li><div class="eyebrow">${h.EffectiveDate ? fd(h.EffectiveDate) : 'Date not set'}${h.Reason ? ' · ' + esc(h.Reason) : ''}</div><div class="h3" style="margin-top:4px">${esc(h.Position)}</div>
-          <div class="meta">${esc([h.Level, h.Department, h.Location].filter(Boolean).join(' · '))}${p.canSeePay && !blank(h.BasicRate) ? ` · <b style="color:var(--carbon)">${money(h.BasicRate)}</b> / ${h.PayType === 'Daily' ? 'day' : 'month'}${+h.Allowance ? ' + ' + money(h.Allowance) + ' de minimis' : ''}` : ''}</div>${h.Notes ? `<div class="note">${esc(h.Notes)}</div>` : ''}${h.Row && isStaff('Manager') && p.history.length > 1 ? `<div style="margin-top:8px">${delBtn('delHist', `data-row="${h.Row}" data-date="${esc(h.EffectiveDate || '')}"`, 'Delete entry')}</div>` : ''}</li>`).join('') || '<li class="meta">No history recorded.</li>'}</ul></div>
+          <div class="meta">${esc([h.Level, h.Department, h.Location].filter(Boolean).join(' · '))}${p.canSeePay && !blank(h.BasicRate) ? ` · <b style="color:var(--carbon)">${money(h.BasicRate)}</b> / ${h.PayType === 'Daily' ? 'day' : 'month'}${+h.Allowance ? ' + ' + money(h.Allowance) + ' de minimis' : ''}` : ''}</div>${h.Notes ? `<div class="note">${esc(h.Notes)}</div>` : ''}${h.Row && (isAdmin() || (isStaff('Manager') && p.history.length > 1)) ? `<div class="fixes">${isAdmin() ? fixBtn('editHist', `data-row="${h.Row}"`, 'Correct entry') : ''}${p.history.length > 1 ? delBtn('delHist', `data-row="${h.Row}" data-date="${esc(h.EffectiveDate || '')}"`, 'Delete entry') : ''}</div>` : ''}</li>`).join('') || '<li class="meta">No history recorded.</li>'}</ul></div>
       ${recs && recs.length ? `<div class="card"><div class="eyebrow">${T('Clearances, medicals, contracts')}</div><h2 class="h2">${T('My records')}</h2>${tbl([{ k: 'DocType', l: T('Document'), f: v => `<b>${esc(v)}</b>` }, { k: 'ExpiryDate', l: T('Expires'), f: fd }, { k: 'State', l: 'Status', f: v => pill(v) }], recs)}</div>` : ''}
     </div>
     <aside class="pf-side">
@@ -8277,6 +8416,16 @@ ACT.editGroup = async a => {
   };
 };
 ACT.delHist = a => delThing('this role and pay entry', 'deleteHistory', { empId: PROFILE.empId, row: +a.dataset.row, date: a.dataset.date }, () => { PEOPLE = null; route(); });
+ACT.editHist = a => {
+  const { p, empId } = PROFILE, h = p.history.find(x => String(x.Row) === a.dataset.row); if (!h) return;
+  modal(historyForm('Correct this entry', p.employee.Name, h, true, h.Reason || '', h.Notes || ''));
+  const f = $('#hForm'); f.EffectiveDate.value = h.EffectiveDate || ''; $('button:not([type=button])', f).textContent = 'Save correction';
+  f.onsubmit = async ev => {
+    ev.preventDefault(); const d = formData(ev.target), b = ev.submitter;
+    try { await api('editHistory', { empId, row: h.Row, date: h.EffectiveDate || '', history: d }); closeModal(); burst(b); toast('Entry corrected.'); PEOPLE = null; route(); }
+    catch (x) { const er = $('#hErr'); er.textContent = x.message; er.classList.remove('hidden'); }
+  };
+};
 ACT.addHistory = async a => {
   const { p, empId } = PROFILE, cur = p.history[0] || {}, ds = (a && a.dataset) || {};
   modal(historyForm(ds.title || 'Record a role or pay change', p.employee.Name, cur, true, ds.reason || '', ds.note || ''));
@@ -8376,7 +8525,7 @@ function historyForm(title, who, cur, withReason, reason = '', note = '') {
   return `<div class="eyebrow">${esc(who)}</div><h2 class="h2">${esc(title)}</h2><form id="hForm" class="form">
     <div class="grid g2" style="gap:16px">
       <label class="field"><span>Effective date</span><input type="date" name="EffectiveDate" value="${withReason ? todayISO() : esc(cur.EffectiveDate || '')}" ${withReason ? 'required' : ''}></label>
-      ${withReason ? `<label class="field"><span>Reason</span><select name="Reason" required>${opt(['Promotion', 'Merit Increase', 'Transfer', 'Regularization', 'Adjustment', 'Demotion'], reason)}</select></label>` : ''}
+      ${withReason ? `<label class="field"><span>Reason</span><select name="Reason" required>${opt([...new Set([reason && !['Promotion', 'Merit Increase', 'Transfer', 'Regularization', 'Adjustment', 'Demotion'].includes(reason) ? reason : ''].filter(Boolean).concat(['Promotion', 'Merit Increase', 'Transfer', 'Regularization', 'Adjustment', 'Demotion']))], reason)}</select></label>` : ''}
       <label class="field"><span>Position</span><input name="Position" value="${esc(cur.Position || '')}" required></label>
       <label class="field"><span>Level</span><select name="Level"><option value="">—</option>${opt(LEVELS, cur.Level)}</select></label>
       <label class="field"><span>Department</span><input name="Department" value="${esc(cur.Department || '')}"></label>
@@ -8785,6 +8934,25 @@ on(/^team\/people$/, async () => {
     <div id="pl" style="margin-top:24px"></div></div>`;
 });
 /* Agency merchandisers: their own tab, records only. */
+/* Leave balance corrections and opening balances (Admin): + adds days, − takes them away. */
+function adjCard(lv, empId, name) {
+  const types = lv.balances, tName = c => (types.find(t => t.Code === c) || {}).Name || c;
+  const form = (x = {}) => formModal(`<div class="eyebrow">${esc(name)} · leave balance</div><h2 class="h2">${x.Row ? 'Correct the adjustment' : 'Add an adjustment'}</h2>
+    <p class="meta" style="margin:4px 0 16px">Use a minus number to take days away. It shows in their balance right away and is noted in the ChangeLog tab.</p><form id="mForm" class="form"><div class="grid g2" style="gap:16px">
+      ${fld('Leave type', `<select name="code" required>${types.map(t => `<option value="${esc(t.Code)}" ${t.Code === x.LeaveCode ? 'selected' : ''}>${esc(t.Name)}</option>`).join('')}</select>`)}
+      ${fld('Days', `<input name="days" type="number" step="0.5" min="-365" max="365" required inputmode="decimal" placeholder="e.g. 2 or -1" value="${x.Row ? esc(x.Days) : ''}">`)}
+      ${fld('Counts from', `<input name="date" type="date" required value="${esc(x.Date || todayISO().slice(0, 4) + '-01-01')}">`)}
+      ${fld('Why', `<input name="reason" required maxlength="200" list="adjWhy" value="${esc(x.Reason || '')}" placeholder="e.g. Opening balance"><datalist id="adjWhy"><option value="Opening balance"><option value="Correction"><option value="Carry-over from last year"></datalist>`)}</div>
+      ${mFoot(x.Row ? 'Save correction' : 'Add adjustment', x.Row ? delBtn('adjDel', `data-row="${x.Row}"`) : '')}</form>`,
+    async (d, b) => { await api('saveLeaveAdj', { empId, row: x.Row || '', code: d.code, date: d.date, days: +d.days, reason: d.reason }); closeModal(); burst(b); toast(x.Row ? 'Adjustment corrected.' : 'Adjustment added.'); route(); });
+  ACT.adjAdd = () => form();
+  ACT.adjEdit = a => form(lv.adjustments.find(x => String(x.Row) === a.dataset.row));
+  ACT.adjDel = a => delThing('this leave adjustment', 'deleteLeaveAdj', { empId, row: +a.dataset.row });
+  return `<div class="card">${cardHead('Opening balances and corrections', 'Leave adjustments', addBtn('Add an adjustment', 'data-act="adjAdd"'))}
+    ${lv.adjustments.length ? tbl([{ k: 'Date', l: 'Counts from', f: v => `<b>${fd(v)}</b>` }, { k: 'LeaveCode', l: 'Leave', f: tName }, { k: 'Days', l: 'Days', n: 1, f: v => `<b>${v > 0 ? '+' : '−'}${num(Math.abs(v))}</b>` },
+      { k: 'Reason', l: 'Why', h: 1 }, { k: 'Row', l: '', f: v => `<div class="fixes" style="margin:0;justify-content:flex-end">${fixBtn('adjEdit', `data-row="${v}"`)}${delBtn('adjDel', `data-row="${v}"`)}</div>` }], lv.adjustments)
+      : nothing('No adjustments', 'Opening balances and corrections to their leave go here.')}</div>`;
+}
 /* Admin clean-up, at the foot of a person's Overview: for duplicates and entries made by mistake. */
 const BIN = I('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>');
 function delPersonCard(p) {
@@ -8885,7 +9053,7 @@ on(/^team\/person\/([^/]+)(?:\/([a-z]+))?$/, async (id, tab = '') => {
   } else if (tab === 'product') { body = await productPerson(id, p.Name);
   } else if (tab === 'leave') {
     const lv = await api('leave', { empId: id });
-    body = personLeave(lv, id, p.Name || id, true, true, '<p class="note" style="margin-top:16px">Opening balances and corrections: add a row in the LeaveAdjustments tab.</p>');
+    body = personLeave(lv, id, p.Name || id, true, true, isAdmin() ? '' : '<p class="note" style="margin-top:16px">Opening balances and corrections: an Admin adds them on this page.</p>') + (isAdmin() ? adjCard(lv, id, p.Name || id) : '');
   } else if (tab === 'attendance') body = await attendanceView(id);
   else if (tab === 'pay') {
     const [ps, lns] = await Promise.all([api('payslips', { empId: id }), api('loans', { empId: id })]);
@@ -9096,6 +9264,29 @@ FORM.compute = async (f, d) => {
 let CLOSED_AT = 0;
 function syncClosedBg() { if (!isStaff('HR') || Date.now() - CLOSED_AT < 600000) return; CLOSED_AT = Date.now();
   api('syncClosed').then(r => { if (r && (r.added || r.removed)) { toast(`Company-closed days updated from the calendar.`); route(); } }).catch(() => {}); }
+/* ----- Holidays (Admin): fix a wrong date, name or type. Company-closed days come from the calendar. ----- */
+on(/^team\/holidays$/, async () => {
+  const q = new URLSearchParams(location.hash.split('?')[1] || ''), y = q.get('y') || todayISO().slice(0, 4);
+  hero('Payroll', 'Holidays', 'Regular holidays and special days change pay, so each one here has to be right.');
+  const list = await api('holidayList', { year: y });
+  const form = (h = {}) => formModal(`<div class="eyebrow">Holiday</div><h2 class="h2">${h.Row ? 'Edit holiday' : 'Add a holiday'}</h2><form id="mForm" class="form"><div class="grid g2" style="gap:16px">
+      ${fld('Date', inp('date', h.Date || '', 'date', 'required'))}${fld('Name', inp('name', h.Name, 'text', 'required placeholder="e.g. Kadayawan Festival"'))}
+      ${fld('Type', `<select name="type">${opts([['Regular', 'Regular holiday'], ['Special', 'Special day']], h.Type || 'Special')}</select>`)}
+      ${fld('Observed', `<select name="observed">${opts([['Y', 'Yes, it’s a holiday'], ['N', 'No, work as usual']], h.Observed === false ? 'N' : 'Y')}</select>`)}</div>
+      ${mFoot(h.Row ? 'Save' : 'Add holiday', h.Row ? delBtn('holDel', `data-row="${h.Row}" data-was="${esc(h.Date)}"`, 'Delete holiday') : '')}</form>`,
+    async (d, b) => { await api('saveHoliday', { row: h.Row || '', was: h.Date || '', date: d.date, name: d.name, type: d.type, observed: d.observed }); closeModal(); burst(b); toast(h.Row ? 'Holiday saved.' : 'Holiday added.'); route(); });
+  ACT.holAdd = () => form();
+  ACT.holEdit = a => form(list.find(h => String(h.Row) === a.dataset.row));
+  ACT.holDel = a => delThing('this holiday', 'deleteHoliday', { row: +a.dataset.row, was: a.dataset.was });
+  const yrs = [+y - 1, +y, +y + 1].map(String);
+  return `<div class="card lead">${cardHead(list.length + ' days', 'Holidays in ' + y, addBtn('Add a holiday', 'data-act="holAdd"'))}
+    <div class="subtabs" style="margin:4px 0 12px">${yrs.map(v => `<a href="#/team/holidays?y=${v}" class="${v === y ? 'on' : ''}">${v}</a>`).join('')}</div>
+    ${list.length ? tbl([{ k: 'Date', l: 'Date', f: v => `<b>${fd(v)}</b> <span class="meta">${new Date(v + 'T00:00:00').toLocaleDateString('en-US', { weekday: 'short' })}</span>` }, { k: 'Name', l: 'Holiday', f: v => esc(v) },
+      { k: 'Type', l: 'Type', f: (v, r) => pill(v === 'Regular' ? 'Regular holiday' : v === 'Closed' ? 'Company closed' : 'Special day', v === 'Regular' ? 'ok' : v === 'Closed' ? '' : 'info') + (r.Observed ? '' : ' <span class="meta">not observed</span>') },
+      { k: 'Row', l: '', f: (v, r) => r.Type === 'Closed' ? '<span class="meta">From the calendar</span>' : r.Paid ? pill('Paid', 'ok') : `<div class="fixes" style="margin:0;justify-content:flex-end">${fixBtn('holEdit', `data-row="${v}"`)}${delBtn('holDel', `data-row="${v}" data-was="${esc(r.Date)}"`)}</div>` }], list)
+      : nothing('No holidays for ' + y, 'Add the regular holidays and special days the company observes.')}
+    <p class="note" style="margin-top:16px">Days already paid in a finalized payroll are locked: reopen that payroll to change them. Company-closed days come from the company calendar: change those there.</p></div>`;
+});
 /* ----- Cutoff sheet: everyone × every day of the cutoff. Pick days (click, drag, a day's header, a person's name), then mark them. ----- */
 const CS = { sel: new Set(), data: null, q: '', dept: '', sx: 0 };
 const csKey = (e, d) => e + '|' + d;
@@ -9930,9 +10121,12 @@ on(/^team\/product\/modules$/, async () => {
       <label class="field"><span>Title</span><input name="Title" value="${esc(m.Title || '')}" required placeholder="${par ? 'e.g. Battery care' : 'e.g. Cordless drills'}"></label>
       <label class="field"><span>Notes</span><input name="Notes" value="${esc(m.Notes || '')}" placeholder="What it covers, materials, length"></label>
       ${m.ModuleID ? `<label class="check"><input type="checkbox" name="Active" ${m.Active !== false ? 'checked' : ''}> Active (untick to retire it; scores stay on record)</label>` : ''}
-      ${mFoot(m.ModuleID ? 'Save' : 'Add')}</form>`,
+      ${mFoot(m.ModuleID ? 'Save' : 'Add', m.ModuleID && isAdmin() ? delBtn('modDel', `data-id="${esc(m.ModuleID)}"`, 'Delete module') : '')}</form>`,
       async (d, b) => { const r = await api('saveModule', { module: Object.assign({ ModuleID: m.ModuleID || '' }, d, { Active: m.ModuleID ? !!d.Active : true }) }); closeModal(); burst(b); toast(m.ModuleID ? 'Saved.' : `${r.Title} added.`); PT_BRAND = r.Brand; route(); });
   };
+  ACT.modDel = async a => { const all = c.modules.concat(...c.modules.map(x => x.Subs || [])), m = all.find(x => x.ModuleID === a.dataset.id) || {};
+    if (!await confirmBox(`Delete ${m.Title || 'this module'}?`, `For a module entered by mistake. Its sub-modules and every score recorded for them go too. To keep the scores, untick Active instead. It can’t be undone.`, 'Delete module', true)) return;
+    const r = await api('deleteModule', { moduleId: a.dataset.id }); closeModal(); toast(`${r.name} deleted${r.removed ? ` with ${r.removed} score${r.removed === 1 ? '' : 's'}` : ''}.`); route(); };
   ACT.ptAdd = b => { if (!c.brandList.length) { toast(c.canAddBrand ? 'Add a brand first.' : 'No brands yet. Ask an Admin to add them.', true); return; } modal({ Brand: b.dataset.b || '' }); };
   ACT.ptBrandAdd = () => formModal(`<div class="eyebrow">Admin</div><h2 class="h2">Add a brand</h2><form id="mForm" class="form"><label class="field"><span>Brand name</span><input name="brand" required placeholder="e.g. Makita"></label>
       <p class="meta" style="margin:0">The trainer can then add modules for it.</p>${mFoot('Add brand')}</form>`,
@@ -9978,10 +10172,21 @@ on(/^team\/training$/, async () => {
   ACT.pickLevel = a => { $$('#asgn input[name=emp]').forEach(i => { if (i.dataset.level === a.dataset.level) i.checked = true; }); pickN(); };
   after(() => { $$('#asgn input[name=emp]').forEach(i => i.onchange = pickN); });
   ACT.pickNone = () => { $$('#asgn input[name=emp]').forEach(i => i.checked = false); pickN(); };
-  return `<div class="grid g2"><div class="card lead"><div class="eyebrow">Catalog</div><h2 class="h2">Completion by course</h2>
-    ${tbl([{ k: 'Title', l: 'Course', f: (v, r) => `<b>${esc(v)}</b><div class="meta">${esc(r.Category)}</div>` }, { k: 'Completed', l: 'Done', n: 1, f: (v, r) => `${v}/${r.Assigned}` },
+  const crs = c => courses.find(x => x.CourseID === c) || {};
+  ACT.courseEdit = a => { const x = a && a.dataset && a.dataset.id ? crs(a.dataset.id) : {};
+    formModal(`<div class="eyebrow">Course</div><h2 class="h2">${x.CourseID ? 'Edit course' : 'Add a course'}</h2><form id="mForm" class="form"><div class="grid g2" style="gap:16px">
+      ${fld('Title', inp('Title', x.Title, 'text', 'required'))}${fld('Category', inp('Category', x.Category))}${fld('Provider', inp('Provider', x.Provider))}
+      ${fld('Hours', inp('DurationHours', x.DurationHours, 'number', 'min="0" step="0.5"'))}${fld('Days to finish', inp('DefaultDueDays', x.DefaultDueDays, 'number', 'min="0"'))}
+      ${fld('Required for', inp('RequiredFor', x.RequiredFor, 'text', 'placeholder="All, or departments or positions"'))}</div>${fld('Notes', inp('Notes', x.Notes))}
+      ${mFoot(x.CourseID ? 'Save' : 'Add course', x.CourseID ? delBtn('courseDel', `data-id="${esc(x.CourseID)}"`, 'Delete course') : '')}</form>`,
+      async (d, b) => { await api('saveCourse', { course: Object.assign({ CourseID: x.CourseID || '' }, d) }); closeModal(); burst(b); toast(x.CourseID ? 'Course saved.' : 'Course added.'); route(); }); };
+  ACT.courseDel = async a => { const x = crs(a.dataset.id), n = (o.courses.find(c => c.CourseID === x.CourseID) || {}).Assigned || 0;
+    if (!await confirmBox(`Delete ${x.Title}?`, `For a course entered by mistake.${n ? ` Its ${n} ${n === 1 ? 'assignment goes' : 'assignments go'} too, done or not.` : ''} It can’t be undone; it’s noted in the ChangeLog tab.`, 'Delete course', true)) return;
+    const r = await api('deleteCourse', { courseId: x.CourseID }); closeModal(); toast(`${r.name} deleted.`); route(); };
+  return `<div class="grid g2"><div class="card lead">${isAdmin() ? cardHead('Catalog', 'Completion by course', addBtn('Add a course', 'data-act="courseEdit"')) : '<div class="eyebrow">Catalog</div><h2 class="h2">Completion by course</h2>'}
+    ${tbl([{ k: 'Title', l: 'Course', f: (v, r) => `<b>${esc(v)}</b><div class="meta">${esc(r.Category)}</div>${isAdmin() ? `<div class="fixes">${fixBtn('courseEdit', `data-id="${esc(r.CourseID)}"`)}</div>` : ''}` }, { k: 'Completed', l: 'Done', n: 1, f: (v, r) => `${v}/${r.Assigned}` },
       { k: 'Assigned', l: 'Progress', f: (v, r) => `<div class="prog" title="${v ? Math.round(r.Completed / v * 100) : 0}%"><i style="width:${v ? r.Completed / v * 100 : 0}%"></i></div>` }, { k: 'Overdue', l: 'Overdue', n: 1, f: v => +v ? pill(String(v), 'bad') : '—' }], o.courses)}
-    <p class="note" style="margin-top:16px">Add or edit courses in the Courses tab. RequiredFor takes All, departments or positions.</p></div>
+    ${isAdmin() ? '' : '<p class="note" style="margin-top:16px">An Admin adds and edits courses here.</p>'}</div>
     <form class="card" id="asgn" data-form="assign"><div class="eyebrow">Assign</div><h2 class="h2">Assign a course</h2><div class="form" style="margin-top:16px">
       <label class="field"><span>Course</span><select name="courseId" required>${courses.map(c => `<option value="${esc(c.CourseID)}">${esc(c.Title)}</option>`).join('')}</select></label>
       <label class="field"><span>Due date</span><input type="date" name="dueDate"><div class="hint">Blank = course default.</div></label>
@@ -10138,7 +10343,7 @@ on(/^team\/stores$/, async () => {
   ${d.roster.some(r => !/^AG-/.test(r.RosterID)) ? `<div class="card"><div class="eyebrow">Relievers and second stores</div><h2 class="h2">Extra assignments</h2>
     ${tbl([{ k: 'Name', l: 'Person', f: v => `<b>${esc(v)}</b>` }, { k: 'StoreName', l: 'Store' },
       { k: 'From', l: 'From', h: 1, f: fd }, { k: 'To', l: 'Until', f: v => v ? fd(v) : '<span class="meta">Ongoing</span>' },
-      { k: 'RosterID', l: '', f: (v, r) => `<button class="link" data-act="rosterEdit" data-id="${esc(v)}">Edit</button><button class="link" data-act="rosterEnd" data-id="${esc(v)}" data-name="${esc(r.Name)}">End</button>` }], d.roster.filter(r => !/^AG-/.test(r.RosterID)))}</div>` : ''}`;
+      { k: 'RosterID', l: '', f: (v, r) => `<button class="link" data-act="rosterEdit" data-id="${esc(v)}">Edit</button><button class="link" data-act="rosterEnd" data-id="${esc(v)}" data-name="${esc(r.Name)}">End</button>${isAdmin() ? delBtn('rosterDel', `data-id="${esc(v)}" data-name="${esc(r.Name)}"`) : ''}` }], d.roster.filter(r => !/^AG-/.test(r.RosterID)))}</div>` : ''}`;
 });
 const STF = {};
 function drawStores() {
@@ -10173,6 +10378,7 @@ ACT.storeEdit = async a => {
     <input type="hidden" name="StoreCode" value="${esc(s.StoreCode || '')}">${mFoot(edit ? 'Save' : 'Add store', edit && isStaff('Admin') ? `<button type="button" class="btn danger del-sm" data-act="storeDel" data-code="${esc(s.StoreCode)}"><i aria-hidden="true">${BIN}</i>Delete store</button>` : '')}</form>`,
     async (d, b) => { await api('saveStore', { store: d }); closeModal(); burst(b); toast('Store saved.'); route(); });
 };
+ACT.rosterDel = a => delThing(`${a.dataset.name}’s assignment`, 'deleteRoster', { rosterId: a.dataset.id });
 ACT.rosterEdit = async a => {
   if (!ST) ST = await api('stores', { date: todayISO() });
   const r = (ST && ST.roster.find(x => x.RosterID === a.dataset.id)) || {}, field = ST && ST.field.length ? ST.field : (await people()).filter(p => p.Active);
