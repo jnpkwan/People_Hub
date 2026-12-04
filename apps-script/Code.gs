@@ -44,7 +44,7 @@ var AREAS = [
   { key: 'system', label: 'System health', what: 'The health check, activity log and sign-ins.', roles: [] }
 ];
 var AREA_KEYS = {}; AREAS.forEach(function (a) { AREA_KEYS[a.key] = a; });
-var ACTION_AREA = { employees: 'people', dashboard: 'people', resetPassword: 'records', coe: 'records', file201: 'records', cancelChecklist: 'records', deleteTask: 'records', reminderItems: 'records', sendReminder: 'records', addEmployee: 'records', startChecklist: 'records', saveDocRecord: 'records', uploadRecordFile: 'records', closeFollowUp: 'records', importAttendance: 'attendance', deleteExtra: 'attendance', cutoffSheet: 'attendance', cutoffApply: 'attendance', cutoffClear: 'attendance', saveMerch: 'stores', stores: 'stores', saveStore: 'stores', saveRoster: 'stores', endRoster: 'stores', saveSurvey: 'surveys', deleteSurvey: 'surveys', deleteRequest: 'leave', deleteLeave: 'leave', payrollRuns: 'pay', computePayroll: 'pay', payrollRegister: 'pay', earnings: 'pay', separation: 'pay', deleteRun: 'pay', extraRates: 'pay', logExtra: 'pay', logIncentives: 'pay', runIncentives: 'pay', loans: 'pay', saveLoan: 'pay', deleteLoan: 'pay', remittances: 'pay', saveRemit: 'pay', deleteRemit: 'pay', payRules: 'pay', savePayRules: 'pay', saveTaxTable: 'pay', deleteHistory: 'pay', yearEnd: 'pay', saveYearEnd: 'pay', addHistory: 'pay', ceoReport: 'pay', bir2316: 'pay', finalizePayroll: 'finalize', reopenPayroll: 'finalize', releasePayslips: 'finalize', holidayList: 'holidays', saveHoliday: 'holidays', deleteHoliday: 'holidays', openEval: 'evalopen', evalOpenings: 'evalopen', evalReport: 'evals', cases: 'cases', saveCase: 'cases', uploadCaseFile: 'cases', deleteCase: 'cases', courses: 'training', trainingOverview: 'training', assignTraining: 'training', assignRequired: 'training', updateTraining: 'training', deleteTraining: 'training', productModules: 'training', saveModule: 'training', recordTraining: 'training', deleteTrainingRec: 'training', report: 'reports', activity: 'history', deleteEvalPeriod: 'setup', saveEvalPeriod: 'setup', addBrand: 'setup', deletePerson: 'setup', deletePersonCheck: 'setup', deleteStore: 'setup', editHistory: 'setup', saveLeaveAdj: 'setup', deleteLeaveAdj: 'setup', deleteRoster: 'setup', saveCourse: 'setup', deleteCourse: 'setup', deleteModule: 'setup', health: 'system' };
+var ACTION_AREA = { backupStatus: 'system', backupNow: 'system', employees: 'people', dashboard: 'people', resetPassword: 'records', coe: 'records', file201: 'records', cancelChecklist: 'records', deleteTask: 'records', reminderItems: 'records', sendReminder: 'records', addEmployee: 'records', startChecklist: 'records', saveDocRecord: 'records', uploadRecordFile: 'records', closeFollowUp: 'records', importAttendance: 'attendance', deleteExtra: 'attendance', cutoffSheet: 'attendance', cutoffApply: 'attendance', cutoffClear: 'attendance', saveMerch: 'stores', stores: 'stores', saveStore: 'stores', saveRoster: 'stores', endRoster: 'stores', saveSurvey: 'surveys', deleteSurvey: 'surveys', deleteRequest: 'leave', deleteLeave: 'leave', payrollRuns: 'pay', computePayroll: 'pay', payrollRegister: 'pay', earnings: 'pay', separation: 'pay', deleteRun: 'pay', extraRates: 'pay', logExtra: 'pay', logIncentives: 'pay', runIncentives: 'pay', loans: 'pay', saveLoan: 'pay', deleteLoan: 'pay', remittances: 'pay', saveRemit: 'pay', deleteRemit: 'pay', payRules: 'pay', savePayRules: 'pay', saveTaxTable: 'pay', deleteHistory: 'pay', yearEnd: 'pay', saveYearEnd: 'pay', addHistory: 'pay', ceoReport: 'pay', bir2316: 'pay', finalizePayroll: 'finalize', reopenPayroll: 'finalize', releasePayslips: 'finalize', holidayList: 'holidays', saveHoliday: 'holidays', deleteHoliday: 'holidays', openEval: 'evalopen', evalOpenings: 'evalopen', evalReport: 'evals', cases: 'cases', saveCase: 'cases', uploadCaseFile: 'cases', deleteCase: 'cases', courses: 'training', trainingOverview: 'training', assignTraining: 'training', assignRequired: 'training', updateTraining: 'training', deleteTraining: 'training', productModules: 'training', saveModule: 'training', recordTraining: 'training', deleteTrainingRec: 'training', report: 'reports', activity: 'history', deleteEvalPeriod: 'setup', saveEvalPeriod: 'setup', addBrand: 'setup', deletePerson: 'setup', deletePersonCheck: 'setup', deleteStore: 'setup', editHistory: 'setup', saveLeaveAdj: 'setup', deleteLeaveAdj: 'setup', deleteRoster: 'setup', saveCourse: 'setup', deleteCourse: 'setup', deleteModule: 'setup', health: 'system' };
 function roleKey_(r) { return r === 'HR' ? 'Associate' : r; }
 function perms_() {
   return memo_('perms', function () {
@@ -217,6 +217,8 @@ var SETTINGS_DEFAULTS = [
   ['ProductPassScore', '80', 'Product training: lowest score (out of 100) that counts as passed. A module can set its own PassScore.'],
   ['ExpiryWarningDays', '30', 'Records expiring within this many days are flagged in the To-do drawer and the People Report.'],
   ['LastBackup', '', 'Written by the nightly backup.'],
+  ['LastFileBackup', '', 'Written by the nightly backup: the Drive files mirror.'],
+  ['BackupProblem', '', 'Written by the nightly backup when something didn’t copy. Blank means the last backup was complete.'],
   ['VLNoticeDays', '3', 'Vacation Leave must be filed at least this many days before it starts (when the employee files it).'],
   ['LeaveBorrowDays', '2', 'Vacation and Sick Leave can go this many days below zero; the borrowed days come out of what they earn next.'],
   ['MedCertTypes', 'SL', 'Leave types that need a medical certificate uploaded once the person is back. Comma-separated codes.'],
@@ -274,7 +276,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = '972944adc2';
+var CODE_VERSION = '536fc9512a';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -371,6 +373,8 @@ var ACTIONS = {
   deleteHoliday: A_(deleteHoliday_, { role: 'Manager', write: true }),
   deleteModule: A_(deleteModule_, { role: 'Admin', write: true }),
   health: A_(health_, { role: 'Admin' }),
+  backupStatus: A_(backupStatus_, { role: 'Admin' }),
+  backupNow: A_(backupNow_, { role: 'Admin', write: true }),
   logError: A_(logClientError_, {}),
   syncClosed: A_(syncClosed_, { role: 'HR', write: true }),
   cutoffApply: A_(cutoffApply_, { role: 'HR', write: true }),
@@ -978,9 +982,9 @@ function health_(req, user) {
   var obOk = trig.indexOf('flushOutbox') >= 0 && (obAge === null || obAge <= 15);
   add('System', obOk ? 'ok' : 'bad', trig.indexOf('flushOutbox') < 0 ? 'Emails aren’t being sent' : obAge !== null && obAge > 15 ? 'The background job stopped ' + (obAge > 120 ? Math.round(obAge / 60) + ' hours' : obAge + ' minutes') + ' ago' : 'Emails and hourly upkeep are running',
     trig.indexOf('flushOutbox') < 0 ? 'The every-minute job that sends emails and syncs company-closed days isn’t installed. In the Sheet: HR System → Set up or repair tabs.' : obOk ? '' : 'It normally runs every minute. Open Apps Script → Executions to see why it’s failing, or re-run setup.');
-  var lb = String(S_('LastBackup') || ''), lbd = lb.slice(0, 10), bAge = isIso_(lbd) ? dayList_(lbd, t).length - 1 : null;
-  add('System', trig.indexOf('dailyBackup') < 0 ? 'warn' : bAge === null || bAge > 2 ? 'warn' : 'ok', trig.indexOf('dailyBackup') < 0 ? 'Daily backup is off' : bAge === null ? 'No backup yet' : bAge > 2 ? 'Last backup was ' + bAge + ' days ago' : 'Backed up ' + (bAge ? bAge + ' day' + (bAge > 1 ? 's' : '') + ' ago' : 'today'),
-    trig.indexOf('dailyBackup') < 0 ? 'In the Sheet: HR System → Turn on daily backup. It keeps 30 days of copies in Drive.' : lb);
+  var lb = String(S_('LastBackup') || ''), lbd = lb.slice(0, 10), bAge = isIso_(lbd) ? dayList_(lbd, t).length - 1 : null, bProb = String(S_('BackupProblem') || '');
+  add('System', trig.indexOf('dailyBackup') < 0 ? 'bad' : bAge === null || bAge > 1 || bProb ? 'warn' : 'ok', trig.indexOf('dailyBackup') < 0 ? 'Daily backup is off' : bAge === null ? 'No backup yet' : bAge > 1 ? 'Last backup was ' + bAge + ' days ago' : bProb ? 'The last backup wasn’t complete' : 'Backed up ' + (bAge ? 'yesterday' : 'today') + ', with every file',
+    trig.indexOf('dailyBackup') < 0 ? 'Nothing is being backed up. Turn it on in the Backups card at the top of this page.' : bProb || (bAge > 1 ? 'It should run every night around 2 AM. Open Apps Script → Executions to see why it didn’t.' : lb + (S_('LastFileBackup') ? ' · ' + S_('LastFileBackup') : '')));
   var quota = null; try { quota = MailApp.getRemainingDailyQuota(); } catch (x) { }
   if (quota !== null) add('System', quota < 20 ? 'warn' : 'ok', quota < 20 ? 'Only ' + quota + ' emails left today' : quota + ' emails left today', quota < 20 ? 'Google limits how many emails go out per day. The rest wait in the outbox until tomorrow.' : '');
   var cids = String(S_('CalendarId') || '').split(/[,\s]+/).filter(Boolean), badCal = [];
@@ -5013,6 +5017,7 @@ function onOpen() {
     .addItem('Create missing Drive folders', 'createDriveFolders')
     .addItem('Turn on daily backup (keeps 30 days)', 'turnOnDailyBackup')
     .addItem('Back up now', 'dailyBackup')
+    .addItem('Restore a tab from a backup…', 'restoreTabFromBackup')
     .addItem('Archive old attendance (by year)', 'archiveAttendance')
     .addItem('Add next year’s holidays', 'addNextYearHolidays')
     .addToUi();
@@ -5248,26 +5253,160 @@ function backupFolder_(file) {
   return f;
 }
 
-function dailyBackup() {
-  MEMO = {}; FAST = false; dropAllTabs_();
-  var file = DriveApp.getFileById(ss_().getId()), folder = backupFolder_(file);
+/* ---------- Daily backup: everything the hub keeps, every night, 30 days back ----------
+   1. A full copy of this Sheet: every tab (people, pay, leave, cases, evaluations, photos, attendance archives, settings, activity).
+   2. A "Backup info" tab inside that copy with what lives outside the tabs (sign-in records, emails still waiting to send,
+      sync marks) and each tab's row count, checked against the live Sheet so a bad copy is caught the same night.
+   3. A mirror of every Drive file the hub keeps or links to (employee folders, medical certificates, case files, anything
+      linked from a cell). New and changed files are copied each night. A copy that was replaced, or whose original was
+      deleted, stays 30 more days. Big first runs carry on by themselves a minute later until done. */
+var BK_DAYS = 30, BK_MARK = ' — backup ', BK_BUDGET = 270000;
+
+function dailyBackup() { return backupRun_(BK_BUDGET); }
+function backupRun_(budget, label) {
+  var t0 = Date.now(); MEMO = {}; FAST = false; dropAllTabs_();
+  var ss = ss_(), file = DriveApp.getFileById(ss.getId()), folder = backupFolder_(file), problems = [];
   var stamp = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HHmm');
-  file.makeCopy(file.getName() + ' — backup ' + stamp, folder);
-  var cutoff = new Date(Date.now() - 30 * 24 * 3600 * 1000), it = folder.getFiles(), removed = 0;
-  while (it.hasNext()) {
-    var f = it.next();
-    if (f.getName().indexOf(' — backup ') >= 0 && f.getDateCreated() < cutoff) { f.setTrashed(true); removed++; }
-  }
+  var copy = file.makeCopy(file.getName() + BK_MARK + stamp + (label ? ' (' + label + ')' : ''), folder), tabs = 0;
+  try { tabs = backupInfo_(ss, copy, problems); } catch (x) { problems.push('Couldn’t check the copy: ' + x.message); }
+  var removed = 0, it = folder.getFiles(), cutoff = new Date(Date.now() - BK_DAYS * 864e5);
+  while (it.hasNext()) { var f = it.next(); if (!f.isTrashed() && f.getName().indexOf(BK_MARK) >= 0 && f.getDateCreated() < cutoff) { f.setTrashed(true); removed++; } }
+  var fl = null; try { fl = mirrorFiles_(t0 + budget); } catch (x) { problems.push('Files: ' + x.message); }
   MEMO = {}; FAST = false; dropAllTabs_();
-  setSetting_('LastBackup', stamp + (removed ? ' · removed ' + removed + ' older than 30 days' : ''));
+  setSetting_('LastBackup', stamp + ' · ' + tabs + ' tabs checked' + (removed ? ' · removed ' + removed + ' older than ' + BK_DAYS + ' days' : ''));
+  if (fl) setSetting_('LastFileBackup', stamp + ' · ' + fl.kept + ' files kept, ' + fl.copied + ' copied' + (fl.left ? ', ' + fl.left + ' still to copy (continues automatically)' : ''));
+  if (fl && fl.failed.length) problems.push(fl.failed.length + ' file' + (fl.failed.length > 1 ? 's' : '') + ' couldn’t be copied: ' + fl.failed.slice(0, 5).join(', '));
+  setSetting_('BackupProblem', problems.join(' · '));
+  bumpAll_();
+  return { stamp: stamp, problems: problems, files: fl };
 }
 
-function turnOnDailyBackup() {
+/** Writes the "Backup info" tab into the copy and checks every tab against the live Sheet. Returns how many tabs matched. */
+function backupInfo_(ss, copyFile, problems) {
+  var c = SpreadsheetApp.openById(copyFile.getId()), rows = [['What', 'Value'], ['Backed up', now_()], ['Copied from', ss.getUrl()]], ok = 0;
+  ss.getSheets().forEach(function (sh) {
+    var n = sh.getName(), cs = c.getSheetByName(n), lr = sh.getLastRow(), lc = sh.getLastColumn();
+    var same = !!cs && cs.getLastRow() === lr && cs.getLastColumn() === lc;
+    if (same) ok++; else problems.push('Tab “' + n + '” didn’t copy completely');
+    rows.push(['Tab ' + n, Math.max(0, lr - 1) + ' rows × ' + lc + ' columns' + (same ? '' : ' · DIDN’T MATCH THE LIVE SHEET')]);
+  });
+  var props = PropertiesService.getScriptProperties().getProperties();
+  Object.keys(props).sort().forEach(function (k) { if (k.indexOf('V:') !== 0) rows.push(['Property ' + k, String(props[k]).slice(0, 45000)]); });
+  var info = c.getSheetByName('Backup info') || c.insertSheet('Backup info', 0);
+  info.clear(); info.getRange(1, 1, rows.length, 2).setNumberFormat('@').setValues(rows); info.setFrozenRows(1);
+  return ok;
+}
+
+/** Every Drive file the hub keeps or links to: { id: { file, path } }. Never the backups themselves or this Sheet. */
+function backupSources_() {
+  var out = {}, seen = {}, bk = S_('BackupFolderId'), me = ss_().getId();
+  var addFile = function (f, path) { var id = f.getId(); if (id !== me && !out[id]) out[id] = { file: f, path: path }; };
+  var walk = function (folder, path, depth) {
+    var fid = folder.getId(); if (seen[fid] || fid === bk || depth > 8) return; seen[fid] = 1;
+    var it = folder.getFiles(); while (it.hasNext()) { var f = it.next(); if (!f.isTrashed() && f.getName().indexOf(BK_MARK) < 0) addFile(f, path + ' › ' + f.getName()); }
+    var sub = folder.getFolders(); while (sub.hasNext()) { var s = sub.next(); walk(s, path + ' › ' + s.getName(), depth + 1); }
+  };
+  var tryFolder = function (id, path) { if (!id) return; try { var fo = DriveApp.getFolderById(id); if (!fo.isTrashed()) walk(fo, path, 0); } catch (x) { } };
+  tryFolder(folderId_(S_('DriveRootFolderId')) || S_('DriveRootFolderId'), 'Employee files');
+  tryFolder(S_('MedCertFolderId'), 'Medical certificates');
+  // Anything linked from a cell: employee folders kept elsewhere, uploads, case files, notices.
+  var re = /https?:\/\/(?:drive|docs)\.google\.com\/[^\s"'<>]*/g;
+  ss_().getSheets().forEach(function (sh) {
+    if (sh.getName() === 'Photos' || sh.getLastRow() < 2) return;
+    sh.getDataRange().getValues().forEach(function (r) { r.forEach(function (v) {
+      if (typeof v !== 'string' || v.indexOf('google.com') < 0) return;
+      (v.match(re) || []).forEach(function (u) {
+        var id = folderId_(u); if (!id || id === me) return;
+        if (/\/folders\//.test(u)) return tryFolder(id, sh.getName() + ' folder');
+        if (out[id]) return;
+        try { var f = DriveApp.getFileById(id); if (!f.isTrashed()) addFile(f, sh.getName() + ' › ' + f.getName()); } catch (x) { }
+      });
+    }); });
+  });
+  return out;
+}
+
+/** Brings the Files mirror up to date. Each copy's description holds {o: original id, m: original's last change, r: when it stopped being current}. */
+function mirrorFiles_(deadline) {
+  var mirror = subFolder_(backupFolder_(DriveApp.getFileById(ss_().getId())), 'Files'), src = backupSources_(), have = {}, now = Date.now();
+  var it = mirror.getFiles();
+  while (it.hasNext()) { var f = it.next(), d = {}; if (f.isTrashed()) continue; try { d = JSON.parse(f.getDescription() || '{}'); } catch (x) { } if (!d.o) continue; (have[d.o] = have[d.o] || []).push({ f: f, d: d }); }
+  var copied = 0, failed = [], left = 0;
+  Object.keys(src).forEach(function (id) {
+    var s = src[id], m = 0; try { m = s.file.getLastUpdated().getTime(); } catch (x) { }
+    var list = have[id] || [], cur = list.filter(function (x) { return x.d.m === m; })[0];
+    if (cur) { if (cur.d.r) { delete cur.d.r; cur.f.setDescription(JSON.stringify(cur.d)); } }
+    else if (Date.now() > deadline) { left++; return; }
+    else {
+      try { var c = s.file.makeCopy(s.path.slice(0, 240), mirror), d = { o: id, m: m, p: s.path }; c.setDescription(JSON.stringify(d)); cur = { f: c, d: d }; list.push(cur); have[id] = list; copied++; }
+      catch (x) { failed.push(s.path); return; }
+    }
+    list.forEach(function (x) { if (x !== cur && !x.d.r) { x.d.r = now; x.f.setDescription(JSON.stringify(x.d)); } }); // replaced: keep 30 more days
+  });
+  var kept = 0, cutoff = now - BK_DAYS * 864e5;
+  Object.keys(have).forEach(function (id) { have[id].forEach(function (x) {
+    if (!src[id] && !x.d.r) { x.d.r = now; x.f.setDescription(JSON.stringify(x.d)); } // original deleted: keep 30 more days
+    if (x.d.r && x.d.r < cutoff) x.f.setTrashed(true); else kept++;
+  }); });
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'continueFileBackup') ScriptApp.deleteTrigger(t); });
+  if (left) ScriptApp.newTrigger('continueFileBackup').timeBased().after(60 * 1000).create();
+  return { kept: kept, copied: copied, failed: failed, left: left };
+}
+function continueFileBackup() {
+  var stamp = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HHmm'), fl;
+  try { fl = mirrorFiles_(Date.now() + BK_BUDGET); } catch (x) { setSetting_('BackupProblem', 'Files: ' + x.message); return; }
+  setSetting_('LastFileBackup', stamp + ' · ' + fl.kept + ' files kept, ' + fl.copied + ' copied' + (fl.left ? ', ' + fl.left + ' still to copy (continues automatically)' : ''));
+  if (fl.failed.length) setSetting_('BackupProblem', fl.failed.length + ' file' + (fl.failed.length > 1 ? 's' : '') + ' couldn’t be copied: ' + fl.failed.slice(0, 5).join(', '));
+}
+
+function backupOnTrigger_() {
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'dailyBackup') ScriptApp.deleteTrigger(t); });
   ScriptApp.newTrigger('dailyBackup').timeBased().everyDays(1).atHour(2).inTimezone(TZ).create();
-  dailyBackup();
-  SpreadsheetApp.getUi().alert('Daily backup is on. Every night around 2 AM a full copy of this Sheet goes to the “' +
-    ss_().getName() + ' backups” folder next to it. Copies older than 30 days are deleted. The first copy was just made.');
+}
+function turnOnDailyBackup() {
+  backupOnTrigger_(); dailyBackup();
+  SpreadsheetApp.getUi().alert('Daily backup is on. Every night around 2 AM a full copy of this Sheet, plus every file the hub keeps in Drive, goes to the “' +
+    ss_().getName() + ' backups” folder next to it. ' + BK_DAYS + ' days are kept. The first backup was just made.');
+}
+
+/* System Health → Backups card (Admins). */
+function backupStatus_(req, user) {
+  serverOnly_();
+  var on = false; try { on = ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'dailyBackup'; }); } catch (x) { }
+  var id = S_('BackupFolderId'), copies = 0, url = '';
+  if (id) try { var fo = DriveApp.getFolderById(id); url = fo.getUrl(); var it = fo.getFiles(); while (it.hasNext()) { var bf = it.next(); if (!bf.isTrashed() && bf.getName().indexOf(BK_MARK) >= 0) copies++; } } catch (x) { }
+  return { on: on, last: String(S_('LastBackup') || ''), files: String(S_('LastFileBackup') || ''), problem: String(S_('BackupProblem') || ''), copies: copies, days: BK_DAYS, folderUrl: url };
+}
+function backupNow_(req, user) {
+  serverOnly_();
+  if (req.turnOn) backupOnTrigger_();
+  var r = backupRun_(150000, req.turnOn ? '' : 'by ' + name_(emp_(user.empId)));
+  return backupStatus_(req, user);
+}
+
+/* Sheet menu: put one tab back the way it was on a backup's date. The Sheet as it is now is backed up first. */
+function restoreTabFromBackup() {
+  var ui = SpreadsheetApp.getUi(), folder = backupFolder_(DriveApp.getFileById(ss_().getId())), list = [], it = folder.getFiles();
+  while (it.hasNext()) { var f = it.next(); if (!f.isTrashed() && f.getName().indexOf(BK_MARK) >= 0 && f.getMimeType() === MimeType.GOOGLE_SHEETS) list.push(f); }
+  if (!list.length) return ui.alert('There are no backups yet.');
+  list.sort(function (a, b) { return b.getDateCreated() - a.getDateCreated(); }); list = list.slice(0, 40);
+  var a = ui.prompt('Restore a tab from a backup', 'Which backup? Type its number.\n\n' + list.map(function (f, i) { return (i + 1) + '.  ' + f.getName().split(BK_MARK)[1]; }).join('\n'), ui.ButtonSet.OK_CANCEL);
+  if (a.getSelectedButton() !== ui.Button.OK) return;
+  var pick = list[+a.getResponseText().trim() - 1]; if (!pick) return ui.alert('That number isn’t on the list.');
+  var b = ui.prompt('Which tab?', 'Type the tab’s name exactly as it appears at the bottom of the Sheet (for example LeaveRequests).', ui.ButtonSet.OK_CANCEL);
+  if (b.getSelectedButton() !== ui.Button.OK) return;
+  var name = b.getResponseText().trim(), live = ss_().getSheetByName(name), from = SpreadsheetApp.openById(pick.getId()).getSheetByName(name);
+  if (!live || !from) return ui.alert('“' + name + '” isn’t in ' + (live ? 'that backup' : 'this Sheet') + '.');
+  if (ui.alert('Replace “' + name + '”?', 'Everything in “' + name + '” becomes what it was in the backup from ' + pick.getName().split(BK_MARK)[1] +
+    '. The whole Sheet is backed up first, so this can be undone the same way.', ui.ButtonSet.YES_NO) !== ui.Button.YES) return;
+  backupRun_(60000, 'before restoring ' + name);
+  var rg = from.getDataRange(), vals = rg.getValues(), fmts = rg.getNumberFormats();
+  live.clearContents();
+  if (live.getMaxRows() < vals.length) live.insertRowsAfter(live.getMaxRows(), vals.length - live.getMaxRows());
+  if (live.getMaxColumns() < vals[0].length) live.insertColumnsAfter(live.getMaxColumns(), vals[0].length - live.getMaxColumns());
+  live.getRange(1, 1, vals.length, vals[0].length).setNumberFormats(fmts).setValues(vals);
+  MEMO = {}; FAST = false; dropAllTabs_(); bumpAll_();
+  ui.alert('“' + name + '” is back to ' + pick.getName().split(BK_MARK)[1] + ' (' + Math.max(0, vals.length - 1) + ' rows). Everyone’s portal picks it up on their next refresh.');
 }
 
 /* ---------- One Drive folder per employee, made automatically ----------
