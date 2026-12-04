@@ -276,7 +276,7 @@ tfoot td{font:700 13px var(--mont);border-top:2px solid var(--blue);border-botto
 /* Toast, loader, modal */
 #bar{position:fixed;top:0;left:0;height:3px;width:0;background:var(--grad);z-index:100;transition:width .3s var(--ease),opacity .3s}
 #toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,24px);opacity:0;z-index:90;background:var(--ink);color:var(--white);padding:14px 20px;border-radius:12px;box-shadow:var(--lift);font-size:15px;max-width:min(560px,calc(100vw - 32px));transition:all .25s var(--ease)}
-#toast.on{transform:translate(-50%,0);opacity:1}
+#toast{pointer-events:none}#toast.on{transform:translate(-50%,0);opacity:1}
 #toast.bad{background:var(--red700)}
 #modal{position:fixed;inset:0;background:rgba(16,33,59,.55);z-index:80;display:flex;align-items:center;justify-content:center;padding:24px}
 #modal .card{max-width:520px;width:100%}
@@ -1829,7 +1829,7 @@ var AREAS = [
   { key: 'leave', label: 'Leave & requests', what: 'Approve, log and change anyone’s leave, and handle requests sent to HR.', roles: ['Associate', 'Manager'] },
   { key: 'attendance', label: 'Attendance', what: 'The attendance sheet (absences, lates, overtime hours) and the attendance upload.', roles: ['Associate', 'Manager'] },
   { key: 'stores', label: 'Stores & merchandisers', what: 'Stores, coverage and who is assigned where.', roles: ['Associate', 'Manager'] },
-  { key: 'hiring', label: 'Hiring', what: 'Openings and applicants.', roles: ['Associate', 'Manager'] },
+  { key: 'hiring', label: 'Hiring', what: 'Openings and applicants.', roles: ['Associate', 'Manager'], hidden: true }, // not in use yet
   { key: 'pay', label: 'Payroll & salaries', what: 'Compute payroll, see salaries and payslips, pay rules, loans, government and tax reports, year-end payouts.', roles: ['Manager'] },
   { key: 'finalize', label: 'Finalize payroll', what: 'Release payslips to employees, and reopen a finalized payroll.', roles: [] },
   { key: 'holidays', label: 'Holidays', what: 'Add, change and delete holidays.', roles: ['Manager'] },
@@ -1867,7 +1867,7 @@ function allowed_(a, user) {
 }
 function permsRead_(req, user) {
   var o = { mine: myAreas_(user) };
-  if (user.role === 'Admin') { o.areas = AREAS.map(function (a) { return { key: a.key, label: a.label, what: a.what, defaults: a.roles }; }); o.grid = perms_(); o.roles = PERM_ROLES; }
+  if (user.role === 'Admin') { o.areas = AREAS.filter(function (a) { return !a.hidden; }).map(function (a) { return { key: a.key, label: a.label, what: a.what, defaults: a.roles }; }); o.grid = perms_(); o.roles = PERM_ROLES; }
   return o;
 }
 function savePermissions_(req, user) {
@@ -2077,7 +2077,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = '6f8d99683b';
+var CODE_VERSION = 'f07b625fee';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -6710,9 +6710,6 @@ function onOpen() {
     .addItem('Back up now', 'dailyBackup')
     .addItem('Archive old attendance (by year)', 'archiveAttendance')
     .addItem('Add next year’s holidays', 'addNextYearHolidays')
-    .addSeparator()
-    .addItem('Load demo data', 'seedDemo')
-    .addItem('Remove demo data', 'removeDemo')
     .addToUi();
 }
 
@@ -7682,7 +7679,7 @@ const ICON = {
   grow: I('<path d="M12 21v-8"/><path d="M12 13c0-4 3-7 8-7 0 5-3 7-8 7z"/><path d="M12 15c0-3-2.5-5.5-7-5.5 0 4 2.5 5.5 7 5.5z"/>')
 };
 const WORK = [['team/people', 'People', 'people', 'people'], ['team/stores', 'Stores', 'stores', 'store'], ['team/leave', 'Approvals', 'leave', 'leave'],
-  ['team/payroll', 'Attendance & pay', 'pay', 'pay'], ['team/product', 'Training', 'training', 'grow'], ['team/reviews', 'Evaluations', 'evals', 'perf'], ['team/reports', 'Reports', 'reports', 'reports'], ['team/health', 'System health', 'system', 'health'], ['team/permissions', 'Settings', 'setup', 'gear']];
+  ['team/payroll', 'Attendance & pay', 'pay', 'pay'], ['team/product', 'Training', 'training', 'grow'], ['team/reviews', 'Evaluations', 'evals', 'perf'], ['team/reports', 'Reports', 'reports', 'reports'], ['team/health', 'System health', 'system', 'health'], ['team/permissions', 'Permissions', 'setup', 'gear']];
 const SECTIONS = [
   [['profile', 'Profile'], ['documents', 'Documents'], ['requests', 'Requests']],
   [['leave', 'Leave'], ['attendance', 'Attendance']],
@@ -7718,7 +7715,7 @@ function sectionTabs(path) {
 }
 
 /* Bugs on someone's screen go to the Admin health check: code errors only (not messages for the person), at most 5 a visit. */
-const PAGE_CODE_VERSION = '6f8d99683b';
+const PAGE_CODE_VERSION = 'f07b625fee';
 let BUGS = 0; const BUG_SEEN = new Set();
 function reportBug(e, where) {
   if (!e || e.user || e.net || e.auth || e.server || !/^(TypeError|ReferenceError|SyntaxError|RangeError|URIError)$/.test(e.name || '')) return;
@@ -7930,6 +7927,10 @@ async function route() {
       const args = m.slice(1).map(v => v === undefined ? undefined : decodeURIComponent(v));
       let html;
       const silent = SILENT; SILENT = false;
+      // A background refresh never touches a page you're in the middle of: a dialog open, typing, or unsaved changes.
+      // (Checked before the page is rebuilt, so its buttons keep working with what you see.)
+      if (silent && main.dataset.ready && path === LAST_PATH) { const el = document.activeElement;
+        if (!$('#modal').classList.contains('hidden') || (el && main.contains(el) && /INPUT|SELECT|TEXTAREA/.test(el.tagName) && el.type !== 'checkbox') || dirty(main)) { PEND = null; return; } }
       try { html = await fn(...args); }
       catch (e) { html = `<div class="card"><div class="err">${esc(e.message)}</div></div>`; reportBug(e, 'page ' + path); }
       if (seq !== SEQ || html === undefined) return;
@@ -9448,7 +9449,7 @@ function syncClosedBg() { if (!(can('attendance') || can('holidays')) || Date.no
   api('syncClosed').then(r => { if (r && (r.added || r.removed)) { toast(`Company-closed days updated from the calendar.`); route(); } }).catch(() => {}); }
 /* ----- Settings → Permissions (Admin): which roles can use each area. Admins always can; employees always have their own pages. ----- */
 on(/^team\/permissions$/, async () => {
-  hero('Settings', 'Permissions', 'Who can use each part of People Hub. Admins can always use everything; everyone keeps their own pages.');
+  hero('Admin', 'Permissions', 'Who can use each part of People Hub. Admins can always use everything; everyone keeps their own pages.');
   const d = await api('perms'); if (!d.grid) return `<div class="card">${nothing('Admins only', 'Ask an Admin to change permissions.')}</div>`;
   const G = JSON.parse(JSON.stringify(d.grid)), roles = d.roles, said = { Training: 'Training', Associate: 'HR Associate', Manager: 'Manager' };
   const dirty = () => JSON.stringify(G) !== JSON.stringify(d.grid);
@@ -9466,7 +9467,7 @@ on(/^team\/permissions$/, async () => {
     b.disabled = true; try { const r = await api('savePermissions', { grid: G }); d.grid = r.grid; MYAREAS = null; toast(r.changed ? 'Permissions saved.' : 'No changes.'); buildNav(); route(); } catch (x) { b.disabled = false; toast(x.message, true); } };
   return `<div class="card pm"><div class="pm-scroll"><table class="pm-t" id="pmT"><thead><tr><th scope="col" class="pm-a">Area</th>${roles.map(r => `<th scope="col" class="pm-h">${esc(said[r] || r)}</th>`).join('')}<th scope="col" class="pm-h pm-ad">Admin</th><th class="pm-x"></th></tr></thead>
     <tbody>${d.areas.map(a => `<tr class="pm-row" data-a="${a.key}"><th scope="row" class="pm-a"><b>${esc(a.label)}</b><small>${esc(a.what)}</small></th>
-      ${roles.map(r => `<td class="pm-c" data-l="${esc(said[r] || r)}"><label><input type="checkbox" data-a="${a.key}" data-r="${r}" aria-label="${esc(said[r] || r)}: ${esc(a.label)}"><span aria-hidden="true">${I('<path d="M5 12.5l4.5 4.5L19 7.5"/>')}</span></label></td>`).join('')}
+      ${roles.map(r => `<td class="pm-c" data-l="${esc(said[r] || r)}"><label><input type="checkbox" data-a="${a.key}" data-r="${r}" ${d.grid[a.key].includes(r) ? 'checked' : ''} aria-label="${esc(said[r] || r)}: ${esc(a.label)}"><span aria-hidden="true">${I('<path d="M5 12.5l4.5 4.5L19 7.5"/>')}</span></label></td>`).join('')}
       <td class="pm-c pm-lock" data-l="Admin" title="Admins can always use everything"><span aria-hidden="true">${I('<path d="M5 12.5l4.5 4.5L19 7.5"/>')}</span></td>
       <td class="pm-x"><button type="button" class="link pm-rs" data-act="pmReset" data-a="${a.key}">Back to default</button></td></tr>`).join('')}</tbody></table></div>
     <p class="note" style="margin:16px 24px 0">Employees always see their own profile, leave, payslips and evaluations, and supervisors their own team. Changes are noted in the ChangeLog tab.</p></div>
@@ -10340,7 +10341,7 @@ on(/^team\/product\/modules$/, async () => {
       ${par ? `<input type="hidden" name="ParentID" value="${esc(par.ModuleID)}">` : `<label class="field"><span>Brand</span><select name="Brand" required><option value="">Choose…</option>${c.brandList.map(b => `<option ${b === (m.Brand || PT_BRAND) ? 'selected' : ''}>${esc(b)}</option>`).join('')}</select>${c.canAddBrand ? '' : '<div class="hint">Need a new brand? Ask an Admin to add it.</div>'}</label>`}
       <div class="grid g2" style="gap:16px"><label class="field"><span>Number</span><input name="Code" value="${esc(m.Code || '')}" placeholder="${par ? (par.Code || '1') + '.1' : '1'}"></label>
       <label class="field"><span>Passing score</span><input name="PassScore" type="number" min="0" max="100" value="${m.PassScore ?? ''}" placeholder="${c.passScore} (default)"></label></div>
-      <label class="field"><span>Title</span><input name="Title" value="${esc(m.Title || '')}" required placeholder="${par ? 'e.g. Battery care' : 'e.g. Cordless drills'}"></label>
+      <label class="field"><span>Title</span><input name="Title" value="${esc(m.Title || '')}" required placeholder="${par ? 'e.g. Wireless' : 'e.g. Powertools'}"></label>
       <label class="field"><span>Notes</span><input name="Notes" value="${esc(m.Notes || '')}" placeholder="What it covers, materials, length"></label>
       ${m.ModuleID ? `<label class="check"><input type="checkbox" name="Active" ${m.Active !== false ? 'checked' : ''}> Active (untick to retire it; scores stay on record)</label>` : ''}
       ${mFoot(m.ModuleID ? 'Save' : 'Add', m.ModuleID && isAdmin() ? delBtn('modDel', `data-id="${esc(m.ModuleID)}"`, 'Delete module') : '')}</form>`,
@@ -10350,7 +10351,7 @@ on(/^team\/product\/modules$/, async () => {
     if (!await confirmBox(`Delete ${m.Title || 'this module'}?`, `For a module entered by mistake. Its sub-modules and every score recorded for them go too. To keep the scores, untick Active instead. It can’t be undone.`, 'Delete module', true)) return;
     const r = await api('deleteModule', { moduleId: a.dataset.id }); closeModal(); toast(`${r.name} deleted${r.removed ? ` with ${r.removed} score${r.removed === 1 ? '' : 's'}` : ''}.`); route(); };
   ACT.ptAdd = b => { if (!c.brandList.length) { toast(c.canAddBrand ? 'Add a brand first.' : 'No brands yet. Ask an Admin to add them.', true); return; } modal({ Brand: b.dataset.b || '' }); };
-  ACT.ptBrandAdd = () => formModal(`<div class="eyebrow">Admin</div><h2 class="h2">Add a brand</h2><form id="mForm" class="form"><label class="field"><span>Brand name</span><input name="brand" required placeholder="e.g. Makita"></label>
+  ACT.ptBrandAdd = () => formModal(`<div class="eyebrow">Admin</div><h2 class="h2">Add a brand</h2><form id="mForm" class="form"><label class="field"><span>Brand name</span><input name="brand" required placeholder="e.g. EINHELL"></label>
       <p class="meta" style="margin:0">The trainer can then add modules for it.</p>${mFoot('Add brand')}</form>`,
     async (d, b) => { const r = await api('addBrand', { brand: d.brand }); closeModal(); burst(b); toast(`${r.brand} added.`); PT_BRAND = r.brand; route(); });
   ACT.ptSub = b => modal({}, c.modules.find(x => x.ModuleID === b.dataset.id));

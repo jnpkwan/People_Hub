@@ -31,7 +31,7 @@ var AREAS = [
   { key: 'leave', label: 'Leave & requests', what: 'Approve, log and change anyone’s leave, and handle requests sent to HR.', roles: ['Associate', 'Manager'] },
   { key: 'attendance', label: 'Attendance', what: 'The attendance sheet (absences, lates, overtime hours) and the attendance upload.', roles: ['Associate', 'Manager'] },
   { key: 'stores', label: 'Stores & merchandisers', what: 'Stores, coverage and who is assigned where.', roles: ['Associate', 'Manager'] },
-  { key: 'hiring', label: 'Hiring', what: 'Openings and applicants.', roles: ['Associate', 'Manager'] },
+  { key: 'hiring', label: 'Hiring', what: 'Openings and applicants.', roles: ['Associate', 'Manager'], hidden: true }, // not in use yet
   { key: 'pay', label: 'Payroll & salaries', what: 'Compute payroll, see salaries and payslips, pay rules, loans, government and tax reports, year-end payouts.', roles: ['Manager'] },
   { key: 'finalize', label: 'Finalize payroll', what: 'Release payslips to employees, and reopen a finalized payroll.', roles: [] },
   { key: 'holidays', label: 'Holidays', what: 'Add, change and delete holidays.', roles: ['Manager'] },
@@ -69,7 +69,7 @@ function allowed_(a, user) {
 }
 function permsRead_(req, user) {
   var o = { mine: myAreas_(user) };
-  if (user.role === 'Admin') { o.areas = AREAS.map(function (a) { return { key: a.key, label: a.label, what: a.what, defaults: a.roles }; }); o.grid = perms_(); o.roles = PERM_ROLES; }
+  if (user.role === 'Admin') { o.areas = AREAS.filter(function (a) { return !a.hidden; }).map(function (a) { return { key: a.key, label: a.label, what: a.what, defaults: a.roles }; }); o.grid = perms_(); o.roles = PERM_ROLES; }
   return o;
 }
 function savePermissions_(req, user) {
@@ -279,7 +279,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = '6f8d99683b';
+var CODE_VERSION = 'f07b625fee';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -4912,9 +4912,6 @@ function onOpen() {
     .addItem('Back up now', 'dailyBackup')
     .addItem('Archive old attendance (by year)', 'archiveAttendance')
     .addItem('Add next year’s holidays', 'addNextYearHolidays')
-    .addSeparator()
-    .addItem('Load demo data', 'seedDemo')
-    .addItem('Remove demo data', 'removeDemo')
     .addToUi();
 }
 
