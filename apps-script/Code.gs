@@ -219,7 +219,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = 'a181d07bb9';
+var CODE_VERSION = '4ebd16ad2a';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -3596,10 +3596,18 @@ function addEmployee_(req, user) {
   return { empId: id, tasks: made, noLogin: noLogin_(emp_(id)) };
 }
 
+/** Nobody picks a reason: it's read from what changed. Follow-ups (regularization, a promotion) still pass their own. */
+function histReason_(was, now) {
+  var lv = function (x) { var i = LEVELS.indexOf(x || ''); return i < 0 ? null : i; }, a = lv(was.Level), b = lv(now.Level);
+  if (a !== null && b !== null && b < a) return 'Promotion';
+  if (a !== null && b !== null && b > a) return 'Demotion';
+  if ((was.Department || '') !== (now.Department || '') || (was.Location || '') !== (now.Location || '')) return 'Transfer';
+  return 'Adjustment';
+}
 function addHistory_(req, user) {
   var e = emp_(req.empId), h = histRow_(e.EmpID, req.history || {});
   if (!h.EffectiveDate) fail_('Enter the effective date.');
-  if (!h.Reason) fail_('Pick a reason.');
+  if (!h.Reason) h.Reason = histReason_(compAsOf_(e, h.EffectiveDate) || e._hist[e._hist.length - 1] || {}, h);
   append_('History', [h]);
   append_('ChangeLog', [{ ChangedAt: now_(), EmpID: e.EmpID, Field: 'History', OldValue: '', NewValue: h.EffectiveDate + ' ' + h.Reason + ': ' + h.Position, ChangedBy: user.empId }]);
   return true;
@@ -4015,6 +4023,7 @@ function editHistory_(req, user) {
   if (!h) fail_('That entry changed since you opened the page. Refresh and try again.');
   var n = histRow_(h.EmpID, req.history || {});
   if (!n.EffectiveDate) fail_('Enter the effective date.');
+  if (!n.Reason) n.Reason = h.Reason || '';
   var said = function (x) { return (x.EffectiveDate || 'no date') + ' ' + (x.Reason || '') + ': ' + (x.Position || '') + (x.BasicRate !== '' && x.BasicRate !== undefined ? ' @ ' + x.BasicRate : ''); };
   append_('ChangeLog', [{ ChangedAt: now_(), EmpID: h.EmpID, Field: 'History', OldValue: said(h), NewValue: said(n), ChangedBy: user.empId }]);
   update_('History', h, n);

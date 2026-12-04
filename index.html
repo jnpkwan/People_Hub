@@ -1359,6 +1359,8 @@ html[data-theme=dark] .td-ppl summary{background:#1e2738;color:#c9d8f2}html[data
 .cs-go:hover{transform:translateY(-2px);background:var(--b700);box-shadow:0 22px 40px -18px var(--blue)}.cs-go:hover>i{transform:translateX(4px)}.cs-go:active{transform:scale(.97)}.cs-go:disabled{opacity:.6;cursor:wait}
 .cs-card{padding:22px 0 0;overflow:hidden}
 .cs-tools{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:0 24px}
+.cs-tools .cs-per{margin:0;min-height:50px;padding:2px;box-shadow:none;border:1.5px solid var(--silver);order:0}.cs-tools .cs-per b{font-size:16px}.cs-tools .cs-arw{width:42px;height:42px}
+@media (max-width:760px){.cs-tools .cs-per{width:auto;flex:1 1 100%;justify-content:space-between;order:0}}
 .cs-q{display:flex;align-items:center;gap:10px;min-height:50px;padding:0 16px;border:1.5px solid var(--silver);border-radius:999px;background:var(--surface);flex:0 1 280px;transition:border-color .2s}.cs-q:focus-within{border-color:var(--blue)}
 .cs-q svg{width:18px;height:18px;color:var(--muted);flex:none}.cs-q input{border:0;outline:0;background:transparent;font-size:16px;width:100%;min-width:0;color:inherit}
 .cs-dsel{min-height:50px;border:1.5px solid var(--silver);border-radius:999px;padding:0 44px 0 18px;font:600 15px var(--mont);color:var(--ink);background:var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23264b9b' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 16px center;-webkit-appearance:none;appearance:none;cursor:pointer}
@@ -1367,7 +1369,10 @@ html[data-theme=dark] .td-ppl summary{background:#1e2738;color:#c9d8f2}html[data
 .cs-sw{display:inline-block;width:18px;height:18px;border-radius:5px;border:1px solid var(--silver)}
 .cs-sw.rest,.cs-c.rest{background:repeating-linear-gradient(135deg,transparent 0 6px,rgba(16,33,59,.045) 6px 7px)}
 .cs-sw.hol{background:#EAF6EE;border-color:var(--g300)}
-.cs-grid{overflow:auto;max-height:calc(100vh - 200px);border-top:1px solid var(--silver);overscroll-behavior:contain}
+.cs-grid{overflow-x:auto;border-top:1px solid var(--silver)}
+/* Everyone shows; the page scrolls. The date row rides along at the top of the screen (moved by csHead, since the grid only scrolls sideways). */
+.cs-tb thead th{transform:translateY(var(--hy,0px));z-index:5}.cs-tb thead .cs-nm{z-index:6}.cs-tb thead th::after,.cs-tb tbody tr:not(.cs-dep)>*::after{content:'';position:absolute;left:0;right:0;top:100%;height:12px;background:linear-gradient(rgba(16,33,59,.18),rgba(16,33,59,0));pointer-events:none;opacity:0;transition:opacity .2s}
+.cs-tb.stuck thead th::after{opacity:1}.cs-tb td.cs-s{position:relative}
 .cs-tb{border-collapse:separate;border-spacing:0;min-width:100%;user-select:none;-webkit-user-select:none}
 .cs-tb th,.cs-tb td{border-bottom:1px solid #EEF0F3;border-right:1px solid #F1F2F5;padding:0}
 .cs-tb thead th{position:sticky;top:0;z-index:3;background:var(--surface);border-bottom:1.5px solid var(--silver)}
@@ -1395,10 +1400,11 @@ thead .cs-nm{z-index:4}.cs-corner{padding:0 18px!important;font:700 12px var(--m
 @media (hover:hover){
   /* the cells lift, not the row: Safari won't move or shadow a table row */
   .cs-tb tbody tr:not(.cs-dep):hover>*{transform:translateY(-3px);z-index:2}
-  .cs-tb tbody tr:not(.cs-dep):hover>td:not(.on){background-color:#EEF4FE;box-shadow:inset 0 1.5px 0 rgba(27,77,160,.4),inset 0 -1.5px 0 rgba(27,77,160,.4),0 12px 16px -12px rgba(16,33,59,.5)}
+  .cs-tb tbody tr:not(.cs-dep):hover>td:not(.on){background-color:#EEF4FE;box-shadow:inset 0 1.5px 0 rgba(27,77,160,.4),inset 0 -1.5px 0 rgba(27,77,160,.4)}
+  .cs-tb tbody tr:not(.cs-dep):hover>*::after{opacity:1}
   .cs-tb tbody tr:not(.cs-dep):hover>td.cs-c:not(.on){position:relative}
   .cs-tb tbody tr:not(.cs-dep):hover>td.cs-c:not(.on):hover{background-color:#DCE7FB}
-  .cs-tb tbody tr:not(.cs-dep):hover>.cs-nm{z-index:3;background:#EEF4FE;box-shadow:inset 5px 0 0 var(--blue),inset 0 1.5px 0 rgba(27,77,160,.4),inset 0 -1.5px 0 rgba(27,77,160,.4),1px 0 0 var(--silver),0 12px 16px -12px rgba(16,33,59,.5)}
+  .cs-tb tbody tr:not(.cs-dep):hover>.cs-nm{z-index:3;background:#EEF4FE;box-shadow:inset 5px 0 0 var(--blue),inset 0 1.5px 0 rgba(27,77,160,.4),inset 0 -1.5px 0 rgba(27,77,160,.4),1px 0 0 var(--silver)}
   .cs-tb tbody tr:not(.cs-dep):hover .cs-nm b{color:var(--blue)}
   .cs-tb tbody tr:not(.cs-dep):hover>td.cs-s{background-color:#E4EDFC}
 }
@@ -1431,10 +1437,11 @@ body:has(.cs-card) main,body:has(.cs-card) .hero .in{max-width:none}
 .pc-start>i{margin-left:auto;flex:none;display:grid;place-items:center;width:48px;height:48px;border-radius:50%;background:var(--blue);color:#fff;transition:transform .3s var(--ease)}.pc-start>i svg{width:22px;height:22px}.pc-start:hover>i{transform:translateX(5px)}
 html[data-theme=dark] .cs-tb th,html[data-theme=dark] .cs-tb td{border-color:#2c2c2c}html[data-theme=dark] .cs-dep th{background:#1b1b1b}html[data-theme=dark] .cs-s{background:#202020}
 html[data-theme=dark] .cs-c:hover{background:#1f2a3d}html[data-theme=dark] .cs-h.hov{background:#1f2a3d}html[data-theme=dark] .cs-h.hov b{color:#8fb1ea}
-@media (hover:hover){html[data-theme=dark] .cs-tb tbody tr:not(.cs-dep):hover>td:not(.on){box-shadow:inset 0 1.5px 0 #3b6fd0,inset 0 -1.5px 0 #3b6fd0,0 12px 16px -12px #000}
-  html[data-theme=dark] .cs-tb tbody tr:not(.cs-dep):hover>.cs-nm{box-shadow:inset 5px 0 0 #3b6fd0,inset 0 1.5px 0 #3b6fd0,inset 0 -1.5px 0 #3b6fd0,1px 0 0 #2c2c2c,0 12px 16px -12px #000}
+@media (hover:hover){html[data-theme=dark] .cs-tb tbody tr:not(.cs-dep):hover>td:not(.on){box-shadow:inset 0 1.5px 0 #3b6fd0,inset 0 -1.5px 0 #3b6fd0}
+  html[data-theme=dark] .cs-tb tbody tr:not(.cs-dep):hover>.cs-nm{box-shadow:inset 5px 0 0 #3b6fd0,inset 0 1.5px 0 #3b6fd0,inset 0 -1.5px 0 #3b6fd0,1px 0 0 #2c2c2c}
   html[data-theme=dark] .cs-tb tbody tr:not(.cs-dep):hover>td:not(.on),html[data-theme=dark] .cs-tb tbody tr:not(.cs-dep):hover>.cs-nm{background-color:#1c2636}
   html[data-theme=dark] .cs-tb tbody tr:not(.cs-dep):hover>td.cs-c:not(.on):hover{background-color:#24365a}html[data-theme=dark] .cs-tb tbody tr:not(.cs-dep):hover .cs-nm b{color:#8fb1ea}}html[data-theme=dark] .cs-c.on{background:#20335a}html[data-theme=dark] .cs-c.hol,html[data-theme=dark] .cs-h.hol{background:#18261d}
+html[data-theme=dark] .cs-tb tbody th.cs-nm{background:#232323}html[data-theme=dark] .cs-dsel{color:#eee;background-color:#232323}
 html[data-theme=dark] .cs-nm b,html[data-theme=dark] .cs-h b,html[data-theme=dark] .cs-per b,html[data-theme=dark] .pc-start b,html[data-theme=dark] td.cs-s{color:#eee}html[data-theme=dark] .pc-start{background:linear-gradient(120deg,#1e2738,#18261d)}
 @media (max-width:760px){.cs-per{order:3;margin:0;width:100%;justify-content:space-between}.cs-go{order:2;margin-left:auto}.cs-nm{min-width:150px}.cs-nm button{padding:8px 12px}.cs-tools,.cs-legend{padding-left:16px;padding-right:16px}
   .cs-dock{left:0;right:0;bottom:0;max-width:none;border-radius:20px 20px 0 0;transform:translateY(110%);padding:10px 12px calc(10px + env(safe-area-inset-bottom))}.cs-dock.up{transform:none}.cs-dock{width:auto;flex-wrap:wrap;gap:10px}.cs-dt{flex:1 1 auto;flex-direction:row;align-items:baseline;gap:10px;min-width:0}.cs-x{order:2;width:40px;height:40px}.cs-acts{order:3;flex-basis:100%}.cs-mk{min-height:44px;padding:0 14px}}
@@ -1965,7 +1972,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = 'a181d07bb9';
+var CODE_VERSION = '4ebd16ad2a';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -5342,10 +5349,18 @@ function addEmployee_(req, user) {
   return { empId: id, tasks: made, noLogin: noLogin_(emp_(id)) };
 }
 
+/** Nobody picks a reason: it's read from what changed. Follow-ups (regularization, a promotion) still pass their own. */
+function histReason_(was, now) {
+  var lv = function (x) { var i = LEVELS.indexOf(x || ''); return i < 0 ? null : i; }, a = lv(was.Level), b = lv(now.Level);
+  if (a !== null && b !== null && b < a) return 'Promotion';
+  if (a !== null && b !== null && b > a) return 'Demotion';
+  if ((was.Department || '') !== (now.Department || '') || (was.Location || '') !== (now.Location || '')) return 'Transfer';
+  return 'Adjustment';
+}
 function addHistory_(req, user) {
   var e = emp_(req.empId), h = histRow_(e.EmpID, req.history || {});
   if (!h.EffectiveDate) fail_('Enter the effective date.');
-  if (!h.Reason) fail_('Pick a reason.');
+  if (!h.Reason) h.Reason = histReason_(compAsOf_(e, h.EffectiveDate) || e._hist[e._hist.length - 1] || {}, h);
   append_('History', [h]);
   append_('ChangeLog', [{ ChangedAt: now_(), EmpID: e.EmpID, Field: 'History', OldValue: '', NewValue: h.EffectiveDate + ' ' + h.Reason + ': ' + h.Position, ChangedBy: user.empId }]);
   return true;
@@ -5761,6 +5776,7 @@ function editHistory_(req, user) {
   if (!h) fail_('That entry changed since you opened the page. Refresh and try again.');
   var n = histRow_(h.EmpID, req.history || {});
   if (!n.EffectiveDate) fail_('Enter the effective date.');
+  if (!n.Reason) n.Reason = h.Reason || '';
   var said = function (x) { return (x.EffectiveDate || 'no date') + ' ' + (x.Reason || '') + ': ' + (x.Position || '') + (x.BasicRate !== '' && x.BasicRate !== undefined ? ' @ ' + x.BasicRate : ''); };
   append_('ChangeLog', [{ ChangedAt: now_(), EmpID: h.EmpID, Field: 'History', OldValue: said(h), NewValue: said(n), ChangedBy: user.empId }]);
   update_('History', h, n);
@@ -7573,13 +7589,14 @@ function navLists() {
 }
 const meTabs = () => navLists().me.map(([k, l]) => [k, l]);
 function sectionTabs(path) {
-  const sec = sectionOf(path); if (!sec) return '';
+  const base = path.split('/').slice(0, 2).join('/'), inner = ['team/cutoff'].includes(base) ? base : path; // a page inside a tab, like one cutoff of Attendance
+  const sec = sectionOf(inner); if (!sec) return '';
   const vis = sec.filter(canSee); if (vis.length < 2) return '';
-  return `<div class="subtabs sect noprint">${vis.map(x => `<a href="#/${x[0]}" class="${x[0] === path ? 'on' : ''}">${esc(path.startsWith('team') ? x[1] : T(x[1]))}</a>`).join('')}</div>`;
+  return `<div class="subtabs sect noprint">${vis.map(x => `<a href="#/${x[0]}" class="${x[0] === inner ? 'on' : ''}">${esc(path.startsWith('team') ? x[1] : T(x[1]))}</a>`).join('')}</div>`;
 }
 
 /* Bugs on someone's screen go to the Admin health check: code errors only (not messages for the person), at most 5 a visit. */
-const PAGE_CODE_VERSION = 'a181d07bb9';
+const PAGE_CODE_VERSION = '4ebd16ad2a';
 let BUGS = 0; const BUG_SEEN = new Set();
 function reportBug(e, where) {
   if (!e || e.user || e.net || e.auth || e.server || !/^(TypeError|ReferenceError|SyntaxError|RangeError|URIError)$/.test(e.name || '')) return;
@@ -8557,7 +8574,7 @@ function historyForm(title, who, cur, withReason, reason = '', note = '') {
   return `<div class="eyebrow">${esc(who)}</div><h2 class="h2">${esc(title)}</h2><form id="hForm" class="form">
     <div class="grid g2" style="gap:16px">
       <label class="field"><span>Effective date</span><input type="date" name="EffectiveDate" value="${withReason ? todayISO() : esc(cur.EffectiveDate || '')}" ${withReason ? 'required' : ''}></label>
-      ${withReason ? `<label class="field"><span>Reason</span><select name="Reason" required>${opt([...new Set([reason && !['Promotion', 'Merit Increase', 'Transfer', 'Regularization', 'Adjustment', 'Demotion'].includes(reason) ? reason : ''].filter(Boolean).concat(['Promotion', 'Merit Increase', 'Transfer', 'Regularization', 'Adjustment', 'Demotion']))], reason)}</select></label>` : ''}
+      ${reason ? `<input type="hidden" name="Reason" value="${esc(reason)}">` : ''}
       <label class="field"><span>Position</span><input name="Position" value="${esc(cur.Position || '')}" required></label>
       <label class="field"><span>Level</span><select name="Level"><option value="">—</option>${opt(LEVELS, cur.Level)}</select></label>
       <label class="field"><span>Department</span><input name="Department" value="${esc(cur.Department || '')}"></label>
@@ -9354,9 +9371,16 @@ function csDraw() {
     ${D.days.map(d => `<th class="cs-h${d.rest ? ' rest' : ''}${d.hol ? ' hol' : ''}${d.d === t ? ' now' : ''}" scope="col"><button type="button" data-cs-col="${d.d}" ${d.hol || d.closed ? `data-tip="${esc(d.hol ? d.hol.name : d.closed)}" data-tip2="${d.closed ? 'Company closed' : d.hol.type === 'Regular' ? 'Regular holiday' : 'Special day'}" aria-label="${esc(d.hol ? d.hol.name : d.closed)}, ${esc(ldt(d.d))}"` : `title="Pick everyone on ${esc(ldt(d.d))}"`}><b>${+d.d.slice(8)}</b><small>${d.dow}</small>${d.hol || d.closed ? `<i class="cs-hd${d.closed ? ' cl' : ''}" aria-hidden="true"></i>` : ''}</button></th>`).join('')}
     <th class="cs-s">Absent</th><th class="cs-s">Late + UT min</th><th class="cs-s">OT h</th><th class="cs-s">Leave</th><th class="cs-end"></th></tr></thead><tbody>${body}</tbody></table>`
     : nothing('No one matches', 'Clear the search or pick another department.');
-  const g = $('#csGrid'); g.scrollLeft = CS.sx; g.scrollTop = CS.sy || 0;
-  csDock();
+  const g = $('#csGrid'); g.scrollLeft = CS.sx;
+  csHead(); csDock();
 }
+function csHead() {
+  const t = $('#csGrid .cs-tb'); if (!t || !t.tHead) return;
+  const tb = $('.topbar'), top = tb && tb.offsetParent && getComputedStyle(tb).position === 'sticky' ? tb.getBoundingClientRect().bottom : 0;
+  const r = t.getBoundingClientRect(), off = Math.max(0, Math.min(top - r.top, r.height - t.tHead.offsetHeight - 54));
+  t.style.setProperty('--hy', off + 'px'); t.classList.toggle('stuck', off > 0);
+}
+addEventListener('scroll', csHead, { passive: true }); addEventListener('resize', csHead);
 function csDock() {
   const n = CS.sel.size, dock = $('#csDock'); if (!dock) return;
   if (!n) { dock.classList.remove('up'); return; }
@@ -9429,7 +9453,7 @@ on(/^team\/cutoff\/(\d{4}-\d{2}-\d{2})\/(\d{4}-\d{2}-\d{2})(?:\/([^/]+))?$/, asy
   CS.data = await api('cutoffSheet', { start, end }); if (fresh) { CS.sel.clear(); CS.sx = 0; CS.sy = 0; }
   syncClosedBg();
   const mgr = isStaff('Manager');
-  hero(mgr ? 'Payroll · Step 1 of 3' : 'For payroll', 'Attendance', period(start, end));
+  hero(mgr ? 'Attendance & pay' : 'For payroll', 'Attendance', mgr ? period(start, end) : period(start, end) + ' · The HR Manager runs payroll from what you mark here.');
   const prev = csShift(start, -1), next = csShift(start, 1), deps = [...new Set(CS.data.people.map(p => p.Department).filter(Boolean))];
   ACT.csMark = a => CS_MARKS[a.dataset.m]();
   ACT.csNone = () => { CS.sel.clear(); csDraw(); };
@@ -9440,10 +9464,10 @@ on(/^team\/cutoff\/(\d{4}-\d{2}-\d{2})\/(\d{4}-\d{2}-\d{2})(?:\/([^/]+))?$/, asy
     const r = await api('computePayroll', test ? { type: 'Test', start, end, empIds: ids } : { type: 'Regular', start, end });
     toast(`${runId ? 'Recomputed' : 'Draft computed'} for ${r.slips.length} people.`); location.hash = '#/team/run/' + r.run.RunID; } catch (x) { b.disabled = false; toast(x.message); } };
   after(csWire);
-  return `<div class="cs-top noprint">${mgr ? backBtn(runId ? '#/team/run/' + runId : '#/team/payroll', runId ? 'the payroll run' : 'Payroll') : ''}
-      <div class="cs-per"><a class="cs-arw" href="#/team/cutoff/${prev.start}/${prev.end}" aria-label="Previous cutoff">${I('<path d="M15 6l-6 6 6 6"/>')}</a><b>${period(start, end)}</b><a class="cs-arw" href="#/team/cutoff/${next.start}/${next.end}" aria-label="Next cutoff">${I('<path d="M9 6l6 6-6 6"/>')}</a></div>
-      ${mgr ? `<button class="cs-go" type="button" data-act="csCompute"><span>${runId ? 'Recompute payroll' : 'Next: compute payroll'}</span><i aria-hidden="true">${I('<path d="M5 12h14M13 6l6 6-6 6"/>')}</i></button>` : `<p class="cs-hand">Everything you mark here goes into each person’s records. The HR Manager runs payroll from it.</p>`}</div>
+  // Same tabs as the rest of Attendance & pay. Coming from a payroll run, a way back to it and a recompute.
+  return `${runId && mgr ? `<div class="cs-top noprint">${backBtn('#/team/run/' + runId, 'the payroll run')}<button class="cs-go" type="button" data-act="csCompute"><span>Recompute payroll</span><i aria-hidden="true">${I('<path d="M5 12h14M13 6l6 6-6 6"/>')}</i></button></div>` : ''}
     <div class="card cs-card"><div class="cs-tools">
+      <div class="cs-per" role="group" aria-label="Cutoff"><a class="cs-arw" href="#/team/cutoff/${prev.start}/${prev.end}" aria-label="Previous cutoff">${I('<path d="M15 6l-6 6 6 6"/>')}</a><b>${period(start, end)}</b><a class="cs-arw" href="#/team/cutoff/${next.start}/${next.end}" aria-label="Next cutoff">${I('<path d="M9 6l6 6-6 6"/>')}</a></div>
       <label class="cs-q">${I('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>')}<input id="csQ" type="search" placeholder="Find a person" value="${esc(CS.q)}" aria-label="Find a person"></label>
       <select id="csDep" class="cs-dsel" aria-label="Department"><option value="">All departments</option>${deps.map(d => `<option ${d === CS.dept ? 'selected' : ''}>${esc(d)}</option>`).join('')}</select>
       <p class="cs-how">Click a day, drag across days, or click a date or a name to pick a whole column or row. Hold ⌘ to add to what’s picked.</p></div>
