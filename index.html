@@ -1483,6 +1483,7 @@ html[data-theme=dark] .rm-r{background:#1e2738}html[data-theme=dark] .rm-r.done{
 .inc-list{display:grid;gap:2px;margin-top:14px;border-top:1px solid var(--silver)}.inc-row[hidden]{display:none}.inc-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:10px 4px;border-bottom:1px solid var(--silver)}.inc-row b{display:block;font:700 15px var(--mont);color:var(--ink)}.inc-row .meta{font-size:13px}.inc-row .pr-in{width:150px;flex:none}
 .cs-half{margin-top:16px;padding:16px;border-radius:14px;border:1.5px solid var(--silver)}.cs-half.hr{background:#FAFAFA;border-style:dashed}.cs-half.emp{background:#F4FAF6;border-color:#CFE8D7}
 .cs-hh{display:flex;align-items:flex-start;gap:12px;margin-bottom:12px}.cs-hh svg{width:22px;height:22px;flex:none;color:var(--blue);margin-top:2px}.cs-half.hr .cs-hh svg{color:#A52A24}.cs-hh b{display:block;font:800 15px var(--mont);color:var(--ink)}.cs-hh span{font-size:13px;color:var(--muted)}
+.cs-sent{margin:10px 0 0;font-size:13px;color:var(--muted)}.cs-confirm{margin:12px 0 0;padding:10px 14px;border-radius:12px;background:#FFF6D9;color:#8A5A00;font-weight:600;font-size:14px}
 .cs-reply{margin:6px 0 10px;padding:12px 14px;border-radius:12px;background:#fff;border:1px solid var(--silver)}.cs-reply p{margin:6px 0 0;white-space:pre-line}
 .mc .h2{margin-top:2px}.mc-steps{list-style:none;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:18px 0 6px;padding:0}
 .mc-steps li{position:relative;padding:10px 12px 10px 34px;border-radius:12px;background:var(--b50)}.mc-steps li i{position:absolute;left:12px;top:14px;width:12px;height:12px;border-radius:50%;border:2px solid var(--silver);background:#fff}
@@ -1928,7 +1929,7 @@ var SCHEMA = {
   SurveyDone: ['SurveyID', 'EmpID', 'SubmittedAt'],
   Incidents: ['CaseID', 'EmpID', 'IncidentDate', 'Category', 'Description', 'Stage', 'NTEDate', 'ExplanationDue', 'ExplanationDate', 'HearingDate',
     'Decision', 'DecisionDate', 'SuspensionDays', 'FileURL', 'Notes', 'CreatedBy', 'UpdatedAt', 'FollowUp', 'FollowUpAt', 'FollowUpBy',
-    'NoticeText', 'NoticeFileURL', 'DecisionText', 'Explanation', 'ExplainedAt', 'HearingRequested']
+    'NoticeText', 'NoticeFileURL', 'DecisionText', 'Explanation', 'ExplainedAt', 'HearingRequested', 'NoticeSentAt', 'DecisionSentAt']
 };
 
 // Columns kept as plain text so Sheets never turns "0012" into 12, an SSS number into 1.2E+10, or "08:00" into a time.
@@ -2069,7 +2070,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = '0bc4cb6952';
+var CODE_VERSION = '958f66a831';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -6276,10 +6277,12 @@ function cases_(req) {
      HR only: what happened (HR's account), internal notes, internal files, who recorded it, follow-ups.
    The employee's copy is built from an allow-list, so a column added later stays HR-only unless it's added here on purpose.
    Nothing reaches the employee before a notice is actually served (a reported incident under review stays invisible). */
-var CASE_SHARED_ = ['CaseID', 'EmpID', 'IncidentDate', 'Category', 'Stage', 'NTEDate', 'ExplanationDue', 'ExplanationDate', 'HearingDate', 'NoticeText', 'NoticeFileURL', 'Explanation', 'ExplainedAt', 'HearingRequested'];
-var CASE_DECIDED_ = ['Decision', 'DecisionDate', 'SuspensionDays', 'DecisionText'];
-function caseShared_(c) { return !!(c.CaseID && isIso_(c.NTEDate) && String(c.NoticeText || '').trim()); }
-function caseDecided_(c) { return !!(c.Decision && String(c.DecisionText || '').trim() && (c.Stage === 'Decided' || c.Stage === 'Closed')); }
+var CASE_SHARED_ = ['CaseID', 'EmpID', 'IncidentDate', 'Category', 'Stage', 'NTEDate', 'ExplanationDue', 'ExplanationDate', 'HearingDate', 'NoticeText', 'NoticeFileURL', 'Explanation', 'ExplainedAt', 'HearingRequested', 'NoticeSentAt'];
+var CASE_COLS_ = ['NoticeText', 'NoticeFileURL', 'DecisionText', 'Explanation', 'ExplainedAt', 'HearingRequested', 'NoticeSentAt', 'DecisionSentAt'];
+var CASE_DECIDED_ = ['Decision', 'DecisionDate', 'SuspensionDays', 'DecisionText', 'DecisionSentAt'];
+// HR drafts freely; the employee sees the notice, and later the decision, only once HR presses Save and send.
+function caseShared_(c) { return !!(c.CaseID && isIso_(c.NTEDate) && String(c.NoticeText || '').trim() && c.NoticeSentAt); }
+function caseDecided_(c) { return !!(c.Decision && String(c.DecisionText || '').trim() && c.DecisionSentAt); }
 function caseForEmp_(c) { var o = keepCols_(c, CASE_SHARED_.concat(caseDecided_(c) ? CASE_DECIDED_ : [])); if (!caseDecided_(c) && (o.Stage === 'Decided' || o.Stage === 'Closed')) o.Stage = 'Being decided'; return o; }
 function myCases_(req, user) {
   return rows_('Incidents').filter(function (c) { return c.EmpID === user.empId && caseShared_(c); }).map(function (c) { var o = clean_(caseForEmp_(c)); delete o._row; return o; })
@@ -6293,7 +6296,7 @@ function explainCase_(req, user) {
   if (c.Decision) fail_('This case has been decided. Write to HR if you have something to add.');
   var text = String(req.text || '').trim();
   if (text.length < 20) fail_('Write your explanation in a few sentences.');
-  ensureCols_('Incidents', ['NoticeText', 'NoticeFileURL', 'DecisionText', 'Explanation', 'ExplainedAt', 'HearingRequested']);
+  ensureCols_('Incidents', CASE_COLS_);
   c = rows_('Incidents').filter(function (x) { return x.CaseID === req.caseId; })[0];
   var ch = { Explanation: text.slice(0, 6000), ExplainedAt: now_(), HearingRequested: req.hearing ? 'Y' : '', UpdatedAt: now_() };
   if (!c.ExplanationDate) ch.ExplanationDate = today_();
@@ -6302,34 +6305,47 @@ function explainCase_(req, user) {
   try { var hr = emp_(c.CreatedBy); notify_(hr, name_(emp_(c.EmpID)) + ' sent their written explanation (' + c.CaseID + ')', 'Hi ' + hr.FirstName + ',<br><br>' + name_(emp_(c.EmpID)) + ' replied to the notice for case <b>' + c.CaseID + '</b>' + (req.hearing ? ', and asked for a hearing or conference' : '') + '. Read it in People Hub under Cases.'); } catch (x) { }
   return { ok: true, late: isIso_(c.ExplanationDue) && today_() > c.ExplanationDue };
 }
+// Save draft keeps everything with HR. Save and send shares what's complete: the notice (with its NTE date), then later the decision.
 function saveCase_(req, user) {
-  var f = req.case || {}, e = emp_(f.EmpID), ex = f.CaseID ? rows_('Incidents').filter(function (c) { return c.CaseID === f.CaseID; })[0] : null;
+  var f = req.case || {}, e = emp_(f.EmpID), send = !!req.send;
+  ensureCols_('Incidents', CASE_COLS_);
+  var ex = f.CaseID ? rows_('Incidents').filter(function (c) { return c.CaseID === f.CaseID; })[0] : null;
   ['IncidentDate', 'NTEDate', 'ExplanationDue', 'ExplanationDate', 'HearingDate', 'DecisionDate'].forEach(function (k) { if (f[k] && !isIso_(f[k])) fail_(k + ' must be a valid date.'); });
   if (!isIso_(f.IncidentDate)) fail_('Enter the incident date.');
   if (!String(f.Description || '').trim()) fail_('Describe what happened (HR only).');
   var notice = String(f.NoticeText || '').trim(), reasons = String(f.DecisionText || '').trim();
-  if (f.NTEDate && !notice) fail_('Write the notice as served: the specific acts, the company rule they break, and the possible penalty. The employee sees this, not the HR-only account.');
   var due = f.ExplanationDue || (f.NTEDate ? addDays_(f.NTEDate, 5) : '');
-  if (f.NTEDate && due < addDays_(f.NTEDate, 5)) fail_('Give at least 5 calendar days to explain after the NTE.');
-  if (f.Decision && f.Decision !== 'No action' && !f.ExplanationDate && !(ex && ex.Explanation) && !(f.NTEDate && due < today_())) fail_('Wait for the written explanation, or for the explanation period to end, before deciding.');
-  if (f.Decision && f.Decision !== 'No action' && ex && ex.HearingRequested === 'Y' && !f.HearingDate) fail_('They asked for a hearing or conference. Hold it and enter its date before deciding.');
-  if (f.Decision && !reasons) fail_('Write the decision as served, with its reasons. The employee sees it.');
-  ensureCols_('Incidents', ['NoticeText', 'NoticeFileURL', 'DecisionText', 'Explanation', 'ExplainedAt', 'HearingRequested']);
+  var noticeSent = ex && ex.NoticeSentAt ? ex.NoticeSentAt : '', decisionSent = ex && ex.DecisionSentAt ? ex.DecisionSentAt : '';
+  var noticeReady = !!(f.NTEDate && notice), decisionReady = !!(f.Decision && reasons);
+  // What's shared, or about to be, has to meet due process. Drafts don't.
+  var checkNotice = noticeSent || (send && noticeReady), checkDecision = decisionSent || (send && decisionReady && (noticeSent || noticeReady || f.Decision === 'No action'));
+  if (noticeSent && !noticeReady) fail_('This notice was already sent to the employee. Keep its NTE date and text.');
+  if (checkNotice && due < addDays_(f.NTEDate, 5)) fail_('Give at least 5 calendar days to explain after the NTE.');
+  if (checkDecision && f.Decision !== 'No action' && !f.ExplanationDate && !(ex && ex.Explanation) && !(f.NTEDate && due < today_())) fail_('Wait for the written explanation, or for the explanation period to end, before deciding.');
+  if (checkDecision && f.Decision !== 'No action' && ex && ex.HearingRequested === 'Y' && !f.HearingDate) fail_('They asked for a hearing or conference. Hold it and enter its date before deciding.');
+  if (decisionSent && !decisionReady) fail_('This decision was already sent to the employee. Keep the decision and its reasons.');
+  if (send) {
+    if (!noticeSent && !noticeReady && !decisionReady) fail_('Nothing is ready to send. Fill in the NTE date and the notice as served, or the decision and its reasons.');
+    if (!noticeSent && noticeReady) noticeSent = now_();
+    if (!decisionSent && decisionReady && (noticeSent || f.Decision === 'No action')) decisionSent = now_();
+    if (noticeSent === ((ex && ex.NoticeSentAt) || '') && decisionSent === ((ex && ex.DecisionSentAt) || '')) fail_(decisionSent ? 'The notice and the decision are already with them. Use Save draft for other changes.' : 'The notice is already with them. To send the decision, fill in the decision and its reasons, or use Save draft.');
+  }
   if (ex) ex = rows_('Incidents').filter(function (c) { return c.CaseID === f.CaseID; })[0];
+  var replied = !!(f.ExplanationDate || (ex && ex.Explanation));
   var row = { CaseID: f.CaseID || id_('IR'), EmpID: e.EmpID, IncidentDate: f.IncidentDate, Category: f.Category || 'Other', Description: String(f.Description).slice(0, 2000),
-    Stage: f.Stage || (f.Decision ? 'Decided' : (f.ExplanationDate || (ex && ex.Explanation)) ? 'Explanation received' : f.NTEDate ? 'NTE issued' : 'Reported'),
-    NTEDate: f.NTEDate || '', ExplanationDue: due, ExplanationDate: f.ExplanationDate || (ex && ex.ExplanationDate) || '', HearingDate: f.HearingDate || '', Decision: f.Decision || '', DecisionDate: f.DecisionDate || (f.Decision ? today_() : ''),
+    Stage: f.Stage === 'Closed' ? 'Closed' : decisionSent ? 'Decided' : replied && noticeSent ? 'Explanation received' : noticeSent ? 'NTE issued' : 'Reported',
+    NTEDate: f.NTEDate || '', ExplanationDue: due, ExplanationDate: f.ExplanationDate || (ex && ex.ExplanationDate) || '', HearingDate: f.HearingDate || '', Decision: f.Decision || '', DecisionDate: f.DecisionDate || (decisionSent && f.Decision ? today_() : ''),
     SuspensionDays: f.Decision === 'Suspension' ? Math.max(1, Math.round(num_(f.SuspensionDays, 1))) : '', FileURL: String(f.FileURL || '').trim(), Notes: String(f.Notes || '').slice(0, 1000),
-    NoticeText: notice.slice(0, 4000), NoticeFileURL: String(f.NoticeFileURL || '').trim(), DecisionText: reasons.slice(0, 4000),
+    NoticeText: notice.slice(0, 4000), NoticeFileURL: String(f.NoticeFileURL || '').trim(), DecisionText: reasons.slice(0, 4000), NoticeSentAt: noticeSent, DecisionSentAt: decisionSent,
     CreatedBy: ex ? ex.CreatedBy : user.empId, UpdatedAt: now_() };
   var wasShared = !!(ex && caseShared_(ex)), wasDecided = !!(ex && caseDecided_(ex));
   if (ex) update_('Incidents', ex, row); else append_('Incidents', [row]);
   // Tell the employee there's something to read. The email never carries the contents.
   try {
     if (!wasShared && caseShared_(row)) notify_(e, 'A notice from HR needs your reply', 'Hi ' + e.FirstName + ',<br><br>HR has served you a notice. Please read it and reply in writing by <b>' + ld_(due) + '</b>. Open People Hub and go to <b>My cases</b>.<br><br>This email doesn’t include the notice itself, to keep it private.');
-    else if (!wasDecided && caseDecided_(row)) notify_(e, 'HR’s decision on your case', 'Hi ' + e.FirstName + ',<br><br>HR has decided your case. Read the decision and its reasons in People Hub under <b>My cases</b>.<br><br>This email doesn’t include the decision itself, to keep it private.');
+    if (!wasDecided && caseDecided_(row) && caseShared_(row)) notify_(e, 'HR’s decision on your case', 'Hi ' + e.FirstName + ',<br><br>HR has decided your case. Read the decision and its reasons in People Hub under <b>My cases</b>.<br><br>This email doesn’t include the decision itself, to keep it private.');
   } catch (x) { }
-  return row;
+  var o = clean_(row); o.sent = send ? (row.NoticeSentAt && !wasShared ? 'notice' : row.DecisionSentAt && !wasDecided ? 'decision' : '') : ''; return o;
 }
 
 // ===========================================================================
@@ -7670,7 +7686,7 @@ function sectionTabs(path) {
 }
 
 /* Bugs on someone's screen go to the Admin health check: code errors only (not messages for the person), at most 5 a visit. */
-const PAGE_CODE_VERSION = '0bc4cb6952';
+const PAGE_CODE_VERSION = '958f66a831';
 let BUGS = 0; const BUG_SEEN = new Set();
 function reportBug(e, where) {
   if (!e || e.user || e.net || e.auth || e.server || !/^(TypeError|ReferenceError|SyntaxError|RangeError|URIError)$/.test(e.name || '')) return;
@@ -11155,6 +11171,8 @@ ACT.recEdit = async a => {
    ===================================================================== */
 let CASES = [];
 function caseNext(c) {
+  if (c.Stage === 'Reported' && c.NoticeText) return 'Notice drafted, not sent';
+  if (c.Decision && !c.DecisionSentAt && c.Stage !== 'Closed') return 'Decision drafted, not sent';
   return { Reported: 'Issue a Notice to Explain', 'NTE issued': (c.Overdue ? 'Explanation period ended ' : 'Explanation due ') + fdShort(c.ExplanationDue), 'Explanation received': 'Hold a hearing if needed, then decide',
     Hearing: 'Decide in writing', Decided: 'Serve the decision, then close', Closed: 'Closed' }[c.Stage] || '';
 }
@@ -11195,10 +11213,16 @@ ACT.caseEdit = async a => {
       ${reply}
       <div class="grid g2" style="gap:16px;margin-top:8px">${fld('Decision', `<select name="Decision">${opts(DECISIONS, c.Decision, 'Not yet')}</select>`)}${fld('Decision date', inp('DecisionDate', c.DecisionDate, 'date'))}
       ${fld('Suspension days', inp('SuspensionDays', c.SuspensionDays, 'number', 'min="1"'))}</div>
-      ${fld('Decision as served, with its reasons', `<textarea name="DecisionText" placeholder="What was found, why, and the penalty or outcome.">${esc(c.DecisionText || '')}</textarea>`)}</section>
+      ${fld('Decision as served, with its reasons', `<textarea name="DecisionText" placeholder="What was found, why, and the penalty or outcome.">${esc(c.DecisionText || '')}</textarea>`)}
+      <p class="cs-sent">${c.NoticeSentAt ? `Notice sent to them ${esc(whenTxt(c.NoticeSentAt))}.` : 'Notice not sent yet.'} ${c.DecisionSentAt ? `Decision sent ${esc(whenTxt(c.DecisionSentAt))}.` : c.NoticeSentAt ? 'Decision not sent yet.' : ''} Save draft keeps everything with HR until you send it.</p></section>
     ${edit && c.Stage !== 'Closed' ? '<label class="check"><input type="checkbox" name="close" value="1"> Close this case</label>' : ''}
-    <input type="hidden" name="CaseID" value="${esc(c.CaseID || '')}">${mFoot(edit ? 'Save' : 'Record', edit ? delBtn('delCase', `data-id="${esc(c.CaseID)}"`) : '')}</form>`,
-    async (d, b) => { if (d.close) d.Stage = 'Closed'; delete d.close; if (!d.CaseID) delete d.CaseID; if (edit && c.Stage === 'Closed') d.Stage = 'Closed'; await api('saveCase', { case: d }); closeModal(); burst(b); toast('Case saved.'); route(); });
+    <input type="hidden" name="CaseID" value="${esc(c.CaseID || '')}">
+    <div class="err hidden" id="mErr"></div><p class="cs-confirm" id="csConfirm" hidden>Press again to send. They’ll see it in My cases and get an email that something is waiting (without its contents).</p>
+    <div class="row">${edit ? delBtn('delCase', `data-id="${esc(c.CaseID)}"`) : ''}<span class="sp"></span><button type="button" class="btn sec" onclick="closeModal()">Cancel</button><button class="btn sec" data-mode="draft">Save draft</button><button class="btn" data-mode="send">Save and send to employee</button></div></form>`,
+    async (d, b) => { const send = b && b.dataset.mode === 'send';
+      if (send && !b.dataset.armed) { b.dataset.armed = 1; b.textContent = 'Press again to send'; $('#csConfirm').hidden = false; return; }
+      if (d.close) d.Stage = 'Closed'; delete d.close; if (!d.CaseID) delete d.CaseID; if (edit && c.Stage === 'Closed') d.Stage = 'Closed';
+      const r = await api('saveCase', { case: d, send }); closeModal(); burst(b); toast(r && r.sent === 'notice' ? 'Notice sent to the employee.' : r && r.sent === 'decision' ? 'Decision sent to the employee.' : send ? 'Saved. Nothing new to send.' : 'Draft saved. The employee doesn’t see it.'); route(); });
 };
 /* ----- My cases (everyone): only what HR served on them, never HR's own notes ----- */
 on(/^cases$/, async () => {
