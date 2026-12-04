@@ -1306,8 +1306,8 @@ html[data-theme=dark] .td-ppl summary{background:#1e2738;color:#c9d8f2}html[data
 .cs-sw.hol{background:#EAF6EE;border-color:var(--g300)}
 .cs-grid{overflow-x:auto;border-top:1px solid var(--silver)}
 /* Everyone shows; the page scrolls. The date row rides along at the top of the screen (moved by csHead, since the grid only scrolls sideways). */
-.cs-tb thead th{transform:translateY(var(--hy,0px));z-index:5}.cs-tb thead .cs-nm{z-index:6}.cs-tb thead th::after,.cs-tb tbody tr:not(.cs-dep)>*::after{content:'';position:absolute;left:0;right:0;top:100%;height:12px;background:linear-gradient(rgba(16,33,59,.18),rgba(16,33,59,0));pointer-events:none;opacity:0;transition:opacity .2s}
-.cs-tb.stuck thead th::after{opacity:1}.cs-tb td.cs-s{position:relative}
+.cs-tb thead th{transform:translate3d(0,var(--hy,0px),0);will-change:transform;z-index:5}.cs-tb thead .cs-nm{z-index:6}.cs-tb thead th::after,.cs-tb tbody tr:not(.cs-dep)>*::after{content:'';position:absolute;left:0;right:0;top:100%;height:12px;background:linear-gradient(rgba(16,33,59,.18),rgba(16,33,59,0));pointer-events:none;opacity:0;transition:opacity .2s}
+.cs-tb thead.stuck th::after{opacity:1}.cs-tb td.cs-s{position:relative}
 .cs-tb{border-collapse:separate;border-spacing:0;min-width:100%;user-select:none;-webkit-user-select:none}
 .cs-tb th,.cs-tb td{border-bottom:1px solid #EEF0F3;border-right:1px solid #F1F2F5;padding:0}
 .cs-tb thead th{position:sticky;top:0;z-index:3;background:var(--surface);border-bottom:1.5px solid var(--silver)}
@@ -1331,7 +1331,7 @@ thead .cs-nm{z-index:4}.cs-corner{padding:0 18px!important;font:700 12px var(--m
 /* The row under the pointer lifts and tints end to end,and its name lights up,so you always know whose days you're marking.
    The date above the pointer lights up too. */
 .cs-tb tbody tr:not(.cs-dep)>*{transition:transform .22s var(--ease),box-shadow .22s var(--ease),background-color .15s}
-.cs-h.hov{background:#EEF4FE}.cs-h.hov b{color:var(--blue)}.cs-h.hov small{color:var(--blue)}
+.cs-h.hov{background:#EEF4FE}.cs-h.hov b{color:var(--blue)}.cs-h.hov small{color:var(--blue)}.cs-h.now.hov b{color:#fff}
 @media (hover:hover){
   /* the cells lift,not the row: Safari won't move or shadow a table row */
   .cs-tb tbody tr:not(.cs-dep):hover>*{transform:translateY(-3px);z-index:2}
@@ -9244,13 +9244,17 @@ function csDraw() {
   const g = $('#csGrid'); g.scrollLeft = CS.sx;
   csHead(); csDock();
 }
+// The offset is set on the header row only, once per frame, so a scroll restyles a dozen header cells rather than the whole sheet.
+let csHY = -1, csRAF = 0;
 function csHead() {
-  const t = $('#csGrid .cs-tb'); if (!t || !t.tHead) return;
+  const t = $('#csGrid .cs-tb'), h = t && t.tHead; if (!h) return;
   const tb = $('.topbar'), top = tb && tb.offsetParent && getComputedStyle(tb).position === 'sticky' ? tb.getBoundingClientRect().bottom : 0;
-  const r = t.getBoundingClientRect(), off = Math.max(0, Math.min(top - r.top, r.height - t.tHead.offsetHeight - 54));
-  t.style.setProperty('--hy', off + 'px'); t.classList.toggle('stuck', off > 0);
+  const r = t.getBoundingClientRect(), off = Math.round(Math.max(0, Math.min(top - r.top, r.height - h.offsetHeight - 54)));
+  if (off === csHY && h.style.getPropertyValue('--hy')) return; csHY = off;
+  h.style.setProperty('--hy', off + 'px'); h.classList.toggle('stuck', off > 0);
 }
-addEventListener('scroll', csHead, { passive: true }); addEventListener('resize', csHead);
+const csHeadSoon = () => { if (!csRAF) csRAF = requestAnimationFrame(() => { csRAF = 0; csHead(); }); };
+addEventListener('scroll', csHeadSoon, { passive: true }); addEventListener('resize', csHeadSoon);
 function csDock() {
   const n = CS.sel.size, dock = $('#csDock'); if (!dock) return;
   if (!n) { dock.classList.remove('up'); return; }
