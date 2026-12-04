@@ -7550,7 +7550,7 @@ const SECTIONS = [
   [['reviews', 'Evaluations']],
   [['team/people', 'Directory', 'Training'], ['team/org', 'Org chart', 'Training'], ['team/checklists', 'Onboarding', 'HR'], ['team/records', 'Records', 'HR'], ['team/cases', 'Cases', 'Manager']],
   [['team/leave', 'Leave', 'HR'], ['team/requests', 'Requests', 'HR'], ['team/attendance', 'Attendance upload', 'HR'], ['team/yearend', 'Year-end', 'Manager']],
-  [['team/payroll', 'Payroll runs', 'Manager'], ['team/cutoff', 'Attendance', 'Manager'], ['team/govt', 'Government & tax', 'Manager'], ['team/payrules', 'Pay rules', 'Manager'], ['team/holidays', 'Holidays', 'Admin']],
+  [['team/cutoff', 'Attendance', 'Manager'], ['team/payroll', 'Payroll runs', 'Manager'], ['team/govt', 'Government & tax', 'Manager'], ['team/payrules', 'Pay rules', 'Manager'], ['team/holidays', 'Holidays', 'Admin']],
   [['team/product', 'Product training', 'Training'], ['team/product/modules', 'Modules', 'Training'], ['team/training', 'Courses', 'Training']],
   [['team/reviews', 'Evaluations', 'Manager'], ['team/openeval', 'Open evaluations', 'HR'], ['team/evalreport', 'Report', 'Manager']],
   [['team/reports', 'Reports', 'Training'], ['team/surveys', 'Surveys', 'HR']],
@@ -7719,7 +7719,7 @@ function tabs(path) {
   S.mode = team ? 'team' : 'me';
   const base = path.split('/').slice(0, team ? 2 : 1).join('/');
   const ALIAS_TAB = { 'team/person': 'team/people', 'team/run': 'team/payroll', 'team/cutoff': isStaff('Manager') ? 'team/payroll' : 'team/cutoff', 'team/activity': 'team/health', 'team/signins': 'team/health', 'team/slip': 'team/payroll', 'team/review': 'team/reviews', 'team/2316': 'team/govt', 'team/product': 'team/product', payslip: 'payslips', review: 'reviews', feedback: 'reviews' };
-  const al = ALIAS_TAB[base] || base, sec = sectionOf(al), match = sec ? (sec.find(canSee) || [al])[0] : al;
+  const al = ALIAS_TAB[base] || base, sec = sectionOf(al), match = sec ? (sec.find(x => $(`#nav a[data-k="${x[0]}"]`)) || [al])[0] : al;
   $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.k === match));
   moveInk();
   $('#app').classList.remove('nav-open');
