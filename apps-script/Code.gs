@@ -219,7 +219,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = 'e20cb3275b';
+var CODE_VERSION = '9b3ffd7fbb';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -296,6 +296,9 @@ var ACTIONS = {
   remittances: A_(remittances_, { role: 'Manager' }),
   saveRemit: A_(saveRemit_, { role: 'Manager', write: true }),
   deleteRemit: A_(deleteRemit_, { role: 'Manager', write: true }),
+  deletePerson: A_(deletePerson_, { role: 'Admin', write: true }),
+  deletePersonCheck: A_(deletePersonCheck_, { role: 'Admin' }),
+  deleteStore: A_(deleteStore_, { role: 'Admin', write: true }),
   health: A_(health_, { role: 'Admin' }),
   logError: A_(logClientError_, {}),
   syncClosed: A_(syncClosed_, { role: 'HR', write: true }),
@@ -750,6 +753,7 @@ function actLabel_(action, req, d) {
     uploadRecordFile: 'Uploaded a file', saveDocRecord: 'Saved a 201 record', uploadPhoto: 'Changed a photo', removePhoto: 'Removed a photo',
     fileRequest: 'Sent a request to HR', handleRequest: function () { return 'Marked a request ' + String(req.status || '').toLowerCase(); }, deleteRequest: 'Deleted a request',
     saveLoan: function () { return req.loanId ? (req.status === 'Stopped' ? 'Stopped a loan deduction' : req.status === 'Active' ? 'Resumed a loan deduction' : 'Changed a loan') : 'Added ' + String(req.kind || 'a loan').toLowerCase().replace(/^(sss|pag-ibig)/i, function (m) { return m.toUpperCase().replace('PAG-IBIG', 'Pag-IBIG'); }); },
+    deletePerson: function () { return 'Deleted ' + ((d && d.name) || req.empId) + '’s record'; }, deleteStore: function () { return 'Deleted the store ' + ((d && d.name) || ''); },
     deleteLoan: 'Deleted a loan', saveRemit: function () { return 'Recorded the ' + req.agency + ' payment for ' + req.month; }, deleteRemit: function () { return 'Removed the ' + req.agency + ' payment for ' + req.month; },
     uploadMedCert: 'Uploaded a medical certificate', setMedCert: 'Updated a medical certificate', syncClosed: function () { return 'Updated company-closed days from the calendar'; }
   }[action];
@@ -3982,6 +3986,55 @@ function stores_(req) {
     totals: { empty: stores.filter(function (x) { return x.Active && !x.People.length; }).length, stores: stores.filter(function (x) { return x.Active; }).length, gapsToday: stores.reduce(function (a, x) { return a + x.Gap; }, 0), short: stores.filter(function (x) { return x.Active && x.Assigned && x.Gap > 0; }).length, uncovered: stores.filter(function (x) { return x.Active && x.Gap > 0; }).length } };
 }
 
+/* ---------- Admin clean-up: delete a record entered by mistake (a duplicate person, a test entry, a store that doesn't exist).
+   Everything filed under it goes too. Anyone in a real payroll stays: payslips are records the company must keep, so for
+   someone who really worked here, set a separation date instead. Every deletion is noted in the ChangeLog tab. ---------- */
+var PERSON_TABS_ = { History: ['EmpID'], LeaveRequests: ['EmpID'], LeaveAdjustments: ['EmpID'], Attendance: ['EmpID'], PayAdjustments: ['EmpID'], Absences: ['EmpID'],
+  LeaveYearEnd: ['EmpID'], Payslips: ['EmpID'], Evaluations: ['EmpID'], PeerReviews: ['EmpID', 'ReviewerID'], TrainingPlan: ['EmpID'], Photos: ['EmpID'], Loans: ['EmpID'],
+  Roster: ['EmpID'], ProductTraining: ['PersonID'], Tasks: ['EmpID'], DocRecords: ['EmpID'], Requests: ['EmpID'], SurveyDone: ['EmpID'], Incidents: ['EmpID'] };
+/** What deleting this person would remove, and what has to be fixed first. The page shows it before you confirm. */
+function personRefs_(e) {
+  var id = e.EmpID, block = [], count = 0, runs = {};
+  rows_('PayrollRuns').forEach(function (r) { runs[r.RunID] = r; });
+  var paid = [], draft = [];
+  rows_('Payslips').forEach(function (x) { if (x.EmpID !== id) return; var r = runs[x.RunID]; if (!r || r.Type === 'Test') return; (r.Status === 'Final' ? paid : draft).push(r.Type === '13th Month' ? '13th month ' + String(r.PeriodEnd).slice(0, 4) : ld_(r.PeriodStart) + ' to ' + ld_(r.PeriodEnd)); });
+  if (paid.length) block.push('They were paid in a finalized payroll (' + paid.slice(0, 2).join('; ') + (paid.length > 2 ? ' and ' + (paid.length - 2) + ' more' : '') + '). Payslips have to be kept, so set a separation date instead.');
+  if (draft.length) block.push('They’re in a draft payroll (' + draft[0] + '). Delete that draft first, or recompute it without them.');
+  var reports = people_().filter(function (p) { return p.SupervisorID === id && p.EmpID !== id; });
+  if (reports.length) block.push(reports.length + (reports.length === 1 ? ' person reports' : ' people report') + ' to them (' + reports.slice(0, 3).map(name_).join(', ') + (reports.length > 3 ? '…' : '') + '). Give them a new supervisor first.');
+  var st = rows_('Stores').filter(function (x) { return x.CoordinatorID === id; });
+  if (st.length) block.push('They coordinate ' + st.length + (st.length === 1 ? ' store' : ' stores') + ' (' + st.slice(0, 3).map(function (x) { return x.StoreName; }).join(', ') + (st.length > 3 ? '…' : '') + '). Pick a new coordinator first.');
+  Object.keys(PERSON_TABS_).forEach(function (t) { var cols = PERSON_TABS_[t]; count += rows_(t).filter(function (x) { return cols.some(function (c) { return x[c] === id; }); }).length; });
+  return { block: block, records: count };
+}
+function deletePersonCheck_(req, user) { var e = emp_(req.empId); var r = personRefs_(e); r.name = name_(e); r.agency = !!e._agency; return r; }
+function deletePerson_(req, user) {
+  var e = emp_(req.empId), id = e.EmpID, nm = name_(e);
+  if (id === user.empId) fail_('You can’t delete your own record.');
+  var r = personRefs_(e); if (r.block.length) fail_(r.block.join(' '));
+  var evals = {}; rows_('Evaluations').forEach(function (v) { if (v.EmpID === id) evals[v.EvalID] = 1; });
+  Object.keys(PERSON_TABS_).forEach(function (t) {
+    var cols = PERSON_TABS_[t], hit = function (x) { return cols.some(function (c) { return x[c] === id; }); };
+    if (rows_(t).some(hit)) rewrite_(t, function (x) { return !hit(x); }, []);
+  });
+  if (rows_('EvalScores').some(function (x) { return evals[x.EvalID]; })) rewrite_('EvalScores', function (x) { return !evals[x.EvalID]; }, []);
+  rows_('Candidates').filter(function (c) { return c.EmpID === id; }).forEach(function (c) { update_('Candidates', c, { EmpID: '' }); });
+  if (e._agency) rewrite_('Merchandisers', function (x) { return x.MerchID !== id; }, []);
+  else rewrite_('Employees', function (x) { return x.EmpID !== id; }, []);
+  try { var P = PropertiesService.getScriptProperties(); ['LL:', 'FL:', 'LS:'].forEach(function (k) { P.deleteProperty(k + id); }); } catch (x) { }
+  logDel_(user, id, (e._agency ? 'Agency merchandiser ' : 'Person ') + nm + ' and ' + r.records + ' related records');
+  return { name: nm, removed: r.records };
+}
+function deleteStore_(req, user) {
+  var code = String(req.storeCode || ''), st = rows_('Stores').filter(function (x) { return x.StoreCode === code; })[0];
+  if (!st) fail_('That store is gone already.');
+  var ros = rows_('Roster').filter(function (x) { return x.StoreCode === code; }), home = rows_('Merchandisers').filter(function (m) { return m.StoreCode === code; });
+  if (ros.length) rewrite_('Roster', function (x) { return x.StoreCode !== code; }, []);
+  home.forEach(function (m) { update_('Merchandisers', m, { StoreCode: '' }); });
+  rewrite_('Stores', function (x) { return x.StoreCode !== code; }, []);
+  logDel_(user, '', 'Store ' + st.StoreName + ' (' + code + ') with ' + (ros.length + home.length) + ' assignments');
+  return { name: st.StoreName, unassigned: ros.length + home.length };
+}
 function saveStore_(req, user) {
   var f = req.store || {}, name = String(f.StoreName || '').trim(), code = String(f.StoreCode || '').trim().toUpperCase();
   if (!name) fail_('Enter the store name.');

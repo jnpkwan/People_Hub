@@ -153,6 +153,12 @@ main{max-width:1120px;margin:0 auto;padding:32px 20px 48px}
 .btn.sec:hover{background:var(--b50)}
 .btn.danger{background:var(--surface);color:var(--red700);box-shadow:inset 0 0 0 1.5px var(--red700)}
 .btn.danger:hover{background:var(--red50)}
+.btn.danger>i{display:inline-grid;width:18px;height:18px;margin-right:8px;vertical-align:-3px}.btn.danger>i svg{width:18px;height:18px}
+.btn.danger:hover>i{animation:binTip .5s var(--ease)}@keyframes binTip{40%{transform:rotate(-12deg)}}
+.del-card{display:flex;align-items:center;gap:16px 32px;flex-wrap:wrap;justify-content:space-between;box-shadow:none;border:1px dashed var(--silver,#d4d4d4);background:transparent}
+.del-card .h3{margin:0 0 4px}.del-card .meta{margin:0;max-width:62ch}
+.del-why{margin:12px 0 20px;padding-left:20px;line-height:1.5}.del-why li+li{margin-top:8px}
+@media (prefers-reduced-motion:reduce){.btn.danger:hover>i{animation:none}}
 .btn.sm{padding:8px 12px;font-size:11px}
 .btn[disabled]{opacity:.5;pointer-events:none}
 .btn.block{width:100%}
@@ -1937,7 +1943,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = 'e20cb3275b';
+var CODE_VERSION = '9b3ffd7fbb';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -2014,6 +2020,9 @@ var ACTIONS = {
   remittances: A_(remittances_, { role: 'Manager' }),
   saveRemit: A_(saveRemit_, { role: 'Manager', write: true }),
   deleteRemit: A_(deleteRemit_, { role: 'Manager', write: true }),
+  deletePerson: A_(deletePerson_, { role: 'Admin', write: true }),
+  deletePersonCheck: A_(deletePersonCheck_, { role: 'Admin' }),
+  deleteStore: A_(deleteStore_, { role: 'Admin', write: true }),
   health: A_(health_, { role: 'Admin' }),
   logError: A_(logClientError_, {}),
   syncClosed: A_(syncClosed_, { role: 'HR', write: true }),
@@ -2468,6 +2477,7 @@ function actLabel_(action, req, d) {
     uploadRecordFile: 'Uploaded a file', saveDocRecord: 'Saved a 201 record', uploadPhoto: 'Changed a photo', removePhoto: 'Removed a photo',
     fileRequest: 'Sent a request to HR', handleRequest: function () { return 'Marked a request ' + String(req.status || '').toLowerCase(); }, deleteRequest: 'Deleted a request',
     saveLoan: function () { return req.loanId ? (req.status === 'Stopped' ? 'Stopped a loan deduction' : req.status === 'Active' ? 'Resumed a loan deduction' : 'Changed a loan') : 'Added ' + String(req.kind || 'a loan').toLowerCase().replace(/^(sss|pag-ibig)/i, function (m) { return m.toUpperCase().replace('PAG-IBIG', 'Pag-IBIG'); }); },
+    deletePerson: function () { return 'Deleted ' + ((d && d.name) || req.empId) + '’s record'; }, deleteStore: function () { return 'Deleted the store ' + ((d && d.name) || ''); },
     deleteLoan: 'Deleted a loan', saveRemit: function () { return 'Recorded the ' + req.agency + ' payment for ' + req.month; }, deleteRemit: function () { return 'Removed the ' + req.agency + ' payment for ' + req.month; },
     uploadMedCert: 'Uploaded a medical certificate', setMedCert: 'Updated a medical certificate', syncClosed: function () { return 'Updated company-closed days from the calendar'; }
   }[action];
@@ -5700,6 +5710,55 @@ function stores_(req) {
     totals: { empty: stores.filter(function (x) { return x.Active && !x.People.length; }).length, stores: stores.filter(function (x) { return x.Active; }).length, gapsToday: stores.reduce(function (a, x) { return a + x.Gap; }, 0), short: stores.filter(function (x) { return x.Active && x.Assigned && x.Gap > 0; }).length, uncovered: stores.filter(function (x) { return x.Active && x.Gap > 0; }).length } };
 }
 
+/* ---------- Admin clean-up: delete a record entered by mistake (a duplicate person, a test entry, a store that doesn't exist).
+   Everything filed under it goes too. Anyone in a real payroll stays: payslips are records the company must keep, so for
+   someone who really worked here, set a separation date instead. Every deletion is noted in the ChangeLog tab. ---------- */
+var PERSON_TABS_ = { History: ['EmpID'], LeaveRequests: ['EmpID'], LeaveAdjustments: ['EmpID'], Attendance: ['EmpID'], PayAdjustments: ['EmpID'], Absences: ['EmpID'],
+  LeaveYearEnd: ['EmpID'], Payslips: ['EmpID'], Evaluations: ['EmpID'], PeerReviews: ['EmpID', 'ReviewerID'], TrainingPlan: ['EmpID'], Photos: ['EmpID'], Loans: ['EmpID'],
+  Roster: ['EmpID'], ProductTraining: ['PersonID'], Tasks: ['EmpID'], DocRecords: ['EmpID'], Requests: ['EmpID'], SurveyDone: ['EmpID'], Incidents: ['EmpID'] };
+/** What deleting this person would remove, and what has to be fixed first. The page shows it before you confirm. */
+function personRefs_(e) {
+  var id = e.EmpID, block = [], count = 0, runs = {};
+  rows_('PayrollRuns').forEach(function (r) { runs[r.RunID] = r; });
+  var paid = [], draft = [];
+  rows_('Payslips').forEach(function (x) { if (x.EmpID !== id) return; var r = runs[x.RunID]; if (!r || r.Type === 'Test') return; (r.Status === 'Final' ? paid : draft).push(r.Type === '13th Month' ? '13th month ' + String(r.PeriodEnd).slice(0, 4) : ld_(r.PeriodStart) + ' to ' + ld_(r.PeriodEnd)); });
+  if (paid.length) block.push('They were paid in a finalized payroll (' + paid.slice(0, 2).join('; ') + (paid.length > 2 ? ' and ' + (paid.length - 2) + ' more' : '') + '). Payslips have to be kept, so set a separation date instead.');
+  if (draft.length) block.push('They’re in a draft payroll (' + draft[0] + '). Delete that draft first, or recompute it without them.');
+  var reports = people_().filter(function (p) { return p.SupervisorID === id && p.EmpID !== id; });
+  if (reports.length) block.push(reports.length + (reports.length === 1 ? ' person reports' : ' people report') + ' to them (' + reports.slice(0, 3).map(name_).join(', ') + (reports.length > 3 ? '…' : '') + '). Give them a new supervisor first.');
+  var st = rows_('Stores').filter(function (x) { return x.CoordinatorID === id; });
+  if (st.length) block.push('They coordinate ' + st.length + (st.length === 1 ? ' store' : ' stores') + ' (' + st.slice(0, 3).map(function (x) { return x.StoreName; }).join(', ') + (st.length > 3 ? '…' : '') + '). Pick a new coordinator first.');
+  Object.keys(PERSON_TABS_).forEach(function (t) { var cols = PERSON_TABS_[t]; count += rows_(t).filter(function (x) { return cols.some(function (c) { return x[c] === id; }); }).length; });
+  return { block: block, records: count };
+}
+function deletePersonCheck_(req, user) { var e = emp_(req.empId); var r = personRefs_(e); r.name = name_(e); r.agency = !!e._agency; return r; }
+function deletePerson_(req, user) {
+  var e = emp_(req.empId), id = e.EmpID, nm = name_(e);
+  if (id === user.empId) fail_('You can’t delete your own record.');
+  var r = personRefs_(e); if (r.block.length) fail_(r.block.join(' '));
+  var evals = {}; rows_('Evaluations').forEach(function (v) { if (v.EmpID === id) evals[v.EvalID] = 1; });
+  Object.keys(PERSON_TABS_).forEach(function (t) {
+    var cols = PERSON_TABS_[t], hit = function (x) { return cols.some(function (c) { return x[c] === id; }); };
+    if (rows_(t).some(hit)) rewrite_(t, function (x) { return !hit(x); }, []);
+  });
+  if (rows_('EvalScores').some(function (x) { return evals[x.EvalID]; })) rewrite_('EvalScores', function (x) { return !evals[x.EvalID]; }, []);
+  rows_('Candidates').filter(function (c) { return c.EmpID === id; }).forEach(function (c) { update_('Candidates', c, { EmpID: '' }); });
+  if (e._agency) rewrite_('Merchandisers', function (x) { return x.MerchID !== id; }, []);
+  else rewrite_('Employees', function (x) { return x.EmpID !== id; }, []);
+  try { var P = PropertiesService.getScriptProperties(); ['LL:', 'FL:', 'LS:'].forEach(function (k) { P.deleteProperty(k + id); }); } catch (x) { }
+  logDel_(user, id, (e._agency ? 'Agency merchandiser ' : 'Person ') + nm + ' and ' + r.records + ' related records');
+  return { name: nm, removed: r.records };
+}
+function deleteStore_(req, user) {
+  var code = String(req.storeCode || ''), st = rows_('Stores').filter(function (x) { return x.StoreCode === code; })[0];
+  if (!st) fail_('That store is gone already.');
+  var ros = rows_('Roster').filter(function (x) { return x.StoreCode === code; }), home = rows_('Merchandisers').filter(function (m) { return m.StoreCode === code; });
+  if (ros.length) rewrite_('Roster', function (x) { return x.StoreCode !== code; }, []);
+  home.forEach(function (m) { update_('Merchandisers', m, { StoreCode: '' }); });
+  rewrite_('Stores', function (x) { return x.StoreCode !== code; }, []);
+  logDel_(user, '', 'Store ' + st.StoreName + ' (' + code + ') with ' + (ros.length + home.length) + ' assignments');
+  return { name: st.StoreName, unassigned: ros.length + home.length };
+}
 function saveStore_(req, user) {
   var f = req.store || {}, name = String(f.StoreName || '').trim(), code = String(f.StoreCode || '').trim().toUpperCase();
   if (!name) fail_('Enter the store name.');
@@ -6909,7 +6968,7 @@ async function api(action, params = {}) {
    change at once (the sheet's rows plus every change still on its way). Google runs the same check; if it says no,
    the change is taken back off the page and a notice says what wasn't saved. Payroll, passwords, photos, imports
    and year-end payouts wait for Google instead. */
-const WAIT_FOR_GOOGLE = new Set(['syncClosed', 'changePassword', 'resetPassword', 'computePayroll', 'finalizePayroll', 'reopenPayroll', 'importAttendance', 'saveYearEnd', 'uploadPhoto', 'removePhoto', 'uploadMedCert', 'uploadRecordFile', 'sendReminder', 'saveSurvey', 'submitSurvey']);
+const WAIT_FOR_GOOGLE = new Set(['syncClosed', 'changePassword', 'resetPassword', 'computePayroll', 'finalizePayroll', 'reopenPayroll', 'importAttendance', 'saveYearEnd', 'uploadPhoto', 'removePhoto', 'uploadMedCert', 'uploadRecordFile', 'sendReminder', 'saveSurvey', 'submitSurvey', 'deletePerson', 'deleteStore']);
 const SAVE_WHAT = { sendReminder: 'the reminder', uploadRecordFile: 'the file', fileRequest: 'your request', handleRequest: 'the request update', deleteRequest: 'the deletion', saveSurvey: 'the survey', deleteSurvey: 'the deletion', submitSurvey: 'your answers', fileLeave: 'your leave request', reopenLeave: 'the reopened request', deleteLeave: 'the deletion', deleteEval: 'the deletion', withdrawPeer: 'the withdrawn request', deleteEvalPeriod: 'the deletion', deleteTraining: 'the removal', cancelChecklist: 'the cancelled tasks', deleteTask: 'the deletion', deleteCase: 'the deletion', deleteCandidate: 'the deletion', deleteOpening: 'the deletion', deleteRun: 'the deletion', editLeave: 'the leave change', shortenLeave: 'the shortened leave', setMedCert: 'the certificate status', uploadMedCert: 'the medical certificate', logAbsence: 'the absence', deleteAbsence: 'the removed absence', logExtra: 'the extra pay', deleteExtra: 'the removed pay entry', cancelLeave: 'the leave cancellation', decideLeave: 'the leave decision', updateProfile: 'the profile change', addEmployee: 'the new employee',
   addHistory: 'the role change', fixRole: 'the role correction', saveEval: 'the evaluation', releaseEval: 'releasing the evaluation', requestPeers: 'the feedback request', submitPeer: 'your feedback',
   acknowledgeEval: 'your acknowledgement', saveMerch: 'the merchandiser', saveStore: 'the store', saveRoster: 'the store assignment', endRoster: 'ending the store assignment', recordTraining: 'the training scores',
@@ -7372,7 +7431,7 @@ function sectionTabs(path) {
 }
 
 /* Bugs on someone's screen go to the Admin health check: code errors only (not messages for the person), at most 5 a visit. */
-const PAGE_CODE_VERSION = 'e20cb3275b';
+const PAGE_CODE_VERSION = '9b3ffd7fbb';
 let BUGS = 0; const BUG_SEEN = new Set();
 function reportBug(e, where) {
   if (!e || e.user || e.net || e.auth || e.server || !/^(TypeError|ReferenceError|SyntaxError|RangeError|URIError)$/.test(e.name || '')) return;
@@ -8726,6 +8785,28 @@ on(/^team\/people$/, async () => {
     <div id="pl" style="margin-top:24px"></div></div>`;
 });
 /* Agency merchandisers: their own tab, records only. */
+/* Admin clean-up, at the foot of a person's Overview: for duplicates and entries made by mistake. */
+const BIN = I('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>');
+function delPersonCard(p) {
+  ACT.delPerson = async b => {
+    b.disabled = true;
+    try {
+      const c = await api('deletePersonCheck', { empId: p.EmpID }), first = esc(String(c.name).split(' ')[0]);
+      if (c.block.length) { b.disabled = false; return modal(`<div class="eyebrow">Can’t delete yet</div><h2 class="h2">${esc(c.name)}</h2><ul class="del-why">${c.block.map(x => `<li>${esc(x)}</li>`).join('')}</ul><div class="row"><span class="sp"></span><button class="btn" type="button" onclick="closeModal()">OK</button></div>`); }
+      const ok = await confirmBox(`Delete ${c.name}?`, `This removes ${first}’s record${c.records ? ` and the ${num(c.records)} ${c.records === 1 ? 'entry' : 'entries'} filed under ${c.agency ? 'it' : 'them'}: leave, attendance, documents, training and the rest` : ''}. It can’t be undone. The deletion is noted in the ChangeLog tab.`, 'Delete record', true);
+      if (!ok) { b.disabled = false; return; }
+      const r = await api('deletePerson', { empId: p.EmpID });
+      toast(`${r.name} deleted.`); location.hash = '#/team/people';
+    } catch (x) { b.disabled = false; toast(x.message, true); }
+  };
+  return `<div class="card del-card noprint"><div><h3 class="h3">Delete this record</h3><p class="meta">For a duplicate or an entry made by mistake. Someone who really worked here keeps their record: set a separation date instead.</p></div>
+    <button class="btn danger" type="button" data-act="delPerson"><i aria-hidden="true">${BIN}</i>Delete record</button></div>`;
+}
+ACT.storeDel = async a => {
+  const s = (ST && ST.stores.find(x => x.StoreCode === a.dataset.code)) || {};
+  if (!await confirmBox(`Delete ${s.StoreName || 'this store'}?`, `For a store entered by mistake. ${s.People && s.People.length ? `${s.People.length === 1 ? esc(s.People[0]) + ' comes' : s.People.length + ' merchandisers come'} off it too. ` : ''}To stop covering a real store, set it to Inactive instead. It can’t be undone.`, 'Delete store', true)) return;
+  try { const r = await api('deleteStore', { storeCode: a.dataset.code }); toast(`${r.name} deleted.`); route(); } catch (x) { toast(x.message, true); }
+};
 async function merchModal(list, m = {}) {
   const st = (await api('stores', { date: todayISO() })).stores.filter(s => s.Active), v = k => esc(m[k] || '');
   const coords = list.filter(p => p.Active && !p.Agency && list.some(x => x.SupervisorID === p.EmpID || st.some(s => s.CoordinatorID === p.EmpID)));
@@ -8800,7 +8881,7 @@ on(/^team\/person\/([^/]+)(?:\/([a-z]+))?$/, async (id, tab = '') => {
   const nav = `${top}<div class="subtabs noprint">${PTABS.filter(t => isStaff(t[2]) && (t[0] !== 'attendance' || attOn()) && (!p.Agency || AG_TABS.includes(t[0])) && (t[0] !== 'product' || field)).map(t => `<a href="#/team/person/${esc(id)}${t[0] ? '/' + t[0] : ''}" class="${t[0] === tab ? 'on' : ''}">${t[1]}</a>`).join('')}</div>`;
   let body = '';
   if (tab === '') {
-    body = p.Agency ? agencyCard(p, list) : await profileView(id) + (isStaff('Manager') ? hxCard({ empId: id }) : '');
+    body = (p.Agency ? agencyCard(p, list) : await profileView(id) + (isStaff('Manager') ? hxCard({ empId: id }) : '')) + (isStaff('Admin') && id !== S.user.empId && p.EmpID ? delPersonCard(p) : '');
   } else if (tab === 'product') { body = await productPerson(id, p.Name);
   } else if (tab === 'leave') {
     const lv = await api('leave', { empId: id });
@@ -10089,7 +10170,7 @@ ACT.storeEdit = async a => {
     ${fld('Region', `<input name="Region" list="regL" value="${esc(s.Region || '')}"><datalist id="regL">${reg.map(x => `<option value="${esc(x)}">`).join('')}</datalist>`)}
     ${fld('Merchandisers needed', inp('RequiredMerchandisers', s.Required ?? 1, 'number', 'min="0" max="20" required'))}
     ${fld('Status', `<select name="Active">${opts([['Y', 'Active'], ['N', 'Inactive']], s.Active === false ? 'N' : 'Y')}</select>`)}</div>
-    <input type="hidden" name="StoreCode" value="${esc(s.StoreCode || '')}">${mFoot(edit ? 'Save' : 'Add store')}</form>`,
+    <input type="hidden" name="StoreCode" value="${esc(s.StoreCode || '')}">${mFoot(edit ? 'Save' : 'Add store', edit && isStaff('Admin') ? `<button type="button" class="btn danger del-sm" data-act="storeDel" data-code="${esc(s.StoreCode)}"><i aria-hidden="true">${BIN}</i>Delete store</button>` : '')}</form>`,
     async (d, b) => { await api('saveStore', { store: d }); closeModal(); burst(b); toast('Store saved.'); route(); });
 };
 ACT.rosterEdit = async a => {
