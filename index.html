@@ -1501,9 +1501,9 @@ html[data-theme=dark] .cs-del{color:#ff8f86}html[data-theme=dark] .cs-del i{back
 .mk-cols{gap:28px;align-items:start}.aud-c em,.aud-all em{font-style:normal;font-weight:600;color:var(--muted);margin-left:4px}.aud-all b{white-space:nowrap}
 #ptRec:not(.att) .pt-r input[type=checkbox]{display:none}#ptRec.att .pt-r input[type=number]{display:none}
 .as-form .chips{margin:6px 0 0;gap:8px}.as-form .chips button{font-size:14px;padding:10px 16px;min-height:42px;transition:background .15s,color .15s}.as-form .chips button.on{background:var(--blue);color:#fff}.as-form .chips button.on::before{content:'✓ ';}.as-quick{margin-top:8px}.as-quick>small{color:var(--muted);font-size:13px}
-.as-groups{margin-top:18px;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:18px 24px}.as-g{display:flex;flex-direction:column;gap:6px}.as-g>b{font:800 12px var(--mont);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
-.as-p{display:flex;align-items:center;gap:12px;padding:8px 12px;border-radius:12px;border:1.5px solid var(--silver);cursor:pointer;transition:border-color .15s,background .15s}.as-p input{width:20px;height:20px;flex:none;accent-color:var(--blue)}.as-p span{display:flex;flex-direction:column;min-width:0}.as-p small{color:var(--muted);font-size:13px}
-.as-p:has(input:checked){border-color:var(--blue-ink,var(--blue));background:var(--b50)}#modal .card:has(#mForm.as-form){max-width:1040px}
+.as-list-h{margin-top:16px}.as-list-h small{color:var(--muted);font-size:13px}.as-list{margin-top:6px;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));border-top:1px solid var(--silver)}
+.as-p{display:flex;align-items:center;gap:12px;padding:9px 10px;border-bottom:1px solid var(--silver);cursor:pointer;transition:background .15s}.as-p:hover{background:var(--mist)}.as-p input{width:20px;height:20px;flex:none;accent-color:var(--blue)}.as-p span{display:flex;flex-direction:column;min-width:0}.as-p small{color:var(--muted);font-size:13px}
+.as-p:has(input:checked){background:var(--b50)}.as-p span b{font-size:15px;font-weight:600}#modal .card:has(#mForm.as-form){max-width:1040px}
 .mk-cols2{display:grid;grid-template-columns:1.3fr 1fr;gap:32px;align-items:start}.mk-left,.mk-right{display:grid;gap:18px;align-content:start}.mk-left .mk-opts{grid-template-columns:1fr 1fr}#modal .card:has(#mForm.mk-form){max-width:1040px}
 @media (max-width:860px){.mk-cols2{grid-template-columns:1fr}}
 .mk-opts{display:grid;grid-template-columns:1fr 1fr;gap:12px}.mk-opt{position:relative;display:flex;flex-direction:column;gap:4px;padding:16px 18px;border-radius:14px;border:1.5px solid var(--silver);cursor:pointer;transition:border-color .2s,background .2s}
@@ -11654,7 +11654,6 @@ async function assignDialog(courseId, empId) {
   // Courses are for the office staff; merchandisers have product training.
   const act = list.filter(p => p.Active && !p.NoLogin).sort((p, q) => (p.Department || '').localeCompare(q.Department || '') || p.Name.localeCompare(q.Name));
   const depts = [...new Set(act.map(p => p.Department).filter(Boolean))].sort(), lvls = LEVELS.filter(l => act.some(p => p.Level === l));
-  const byDept = depts.map(d => [d, act.filter(p => p.Department === d)]).concat(act.some(p => !p.Department) ? [['No department', act.filter(p => !p.Department)]] : []);
   formModal(`<div class="eyebrow">Training</div><h2 class="h2">Assign a course</h2>
     <form id="mForm" class="form as-form"><div class="grid g2" style="gap:16px">
       ${fld('Course', `<select name="courseId" required>${courses.map(c => `<option value="${esc(c.CourseID)}" data-days="${esc(c.DefaultDueDays || 30)}" ${c.CourseID === courseId ? 'selected' : ''}>${esc(c.Title)}</option>`).join('')}</select>`)}
@@ -11662,7 +11661,8 @@ async function assignDialog(courseId, empId) {
       <div class="field"><span>Who takes it</span>
         <div class="as-quick"><small>Add everyone in</small><div class="chips">${depts.map(d => `<button type="button" data-act="asDept" data-v="${esc(d)}">${esc(d)}</button>`).join('')}</div></div>
         <div class="as-quick"><small>Add everyone at</small><div class="chips">${lvls.map(l => `<button type="button" data-act="asLevel" data-v="${esc(l)}">${esc(l)}</button>`).join('')}</div></div>
-        <div class="as-groups">${byDept.map(([d, ps]) => `<div class="as-g"><b>${esc(d)}</b>${ps.map(p => `<label class="as-p"><input type="checkbox" name="emp" value="${esc(p.EmpID)}" ${p.EmpID === empId ? 'checked' : ''} data-dept="${esc(p.Department)}" data-level="${esc(p.Level)}"><span><b>${esc(p.Name)}</b><small>${esc(p.Position || '')}</small></span></label>`).join('')}</div>`).join('')}</div></div>
+        <div class="as-list-h"><small>Or pick people</small></div>
+        <div class="as-list">${act.slice().sort((p, q) => p.Name.localeCompare(q.Name)).map(p => `<label class="as-p"><input type="checkbox" name="emp" value="${esc(p.EmpID)}" ${p.EmpID === empId ? 'checked' : ''} data-dept="${esc(p.Department)}" data-level="${esc(p.Level)}"><span><b>${esc(p.Name)}</b><small>${esc([p.Position, p.Department].filter(Boolean).join(' · '))}</small></span></label>`).join('')}</div></div>
       ${mFoot('Assign', '<button type="button" class="btn sec" data-act="asNone">Clear</button>')}</form>`,
     async (d, b, f) => {
       const emps = $$('input[name=emp]:checked', f).map(i => i.value);
