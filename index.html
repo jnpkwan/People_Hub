@@ -1473,6 +1473,7 @@ html[data-theme=dark] .rm-r{background:#1e2738}html[data-theme=dark] .rm-r.done{
 .rd-dd.open .rd-menu{opacity:1;transform:none;pointer-events:auto}
 .rd-mi{display:flex;align-items:center;gap:12px;width:100%;padding:10px 12px;border:0;border-radius:12px;background:transparent;cursor:pointer;text-align:left;color:var(--ink);transition:background .2s}
 .rd-mi:hover,.rd-mi:focus-visible{background:var(--b50);outline:0}.rd-mi>i{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--b50);color:var(--blue);flex:none;transition:background .2s,color .2s}.rd-mi:hover>i{background:var(--blue);color:#fff}
+.pw-list{display:grid;gap:6px}.pw-opt{min-height:64px;padding:12px 14px;border:1.5px solid var(--silver)}.pw-opt>i{width:42px;height:42px}.pw-opt b{font-size:16px}.pw-opt small{font-size:13.5px}
 .rd-mi svg{width:17px;height:17px}.rd-mi b{display:block;font:700 14.5px var(--mont)}.rd-mi small{display:block;font-size:12.5px;color:var(--muted);margin-top:2px}
 html[data-theme=dark] .rd-mi{color:#eee}html[data-theme=dark] .rd-mi>i{background:#1e2738}
 .rd-go.cs-go{min-height:46px;padding:4px 6px 4px 20px;font-size:14.5px;margin-left:6px}.rd-go.cs-go>i{width:36px;height:36px}.rd-go.cs-go svg{width:18px;height:18px}
@@ -1819,7 +1820,7 @@ var AREAS = [
   { key: 'system', label: 'System health', what: 'The health check, activity log and sign-ins.', roles: [] }
 ];
 var AREA_KEYS = {}; AREAS.forEach(function (a) { AREA_KEYS[a.key] = a; });
-var ACTION_AREA = { employees: 'people', dashboard: 'people', resetPassword: 'records', coe: 'records', file201: 'records', cancelChecklist: 'records', deleteTask: 'records', reminderItems: 'records', sendReminder: 'records', addEmployee: 'records', startChecklist: 'records', saveDocRecord: 'records', uploadRecordFile: 'records', closeFollowUp: 'records', importAttendance: 'attendance', deleteExtra: 'attendance', cutoffSheet: 'attendance', cutoffApply: 'attendance', cutoffClear: 'attendance', saveMerch: 'stores', stores: 'stores', saveStore: 'stores', saveRoster: 'stores', endRoster: 'stores', saveSurvey: 'surveys', deleteSurvey: 'surveys', deleteRequest: 'leave', deleteLeave: 'leave', payrollRuns: 'pay', computePayroll: 'pay', payrollRegister: 'pay', deleteRun: 'pay', extraRates: 'pay', logExtra: 'pay', loans: 'pay', saveLoan: 'pay', deleteLoan: 'pay', remittances: 'pay', saveRemit: 'pay', deleteRemit: 'pay', payRules: 'pay', savePayRules: 'pay', saveTaxTable: 'pay', deleteHistory: 'pay', yearEnd: 'pay', saveYearEnd: 'pay', addHistory: 'pay', ceoReport: 'pay', bir2316: 'pay', finalizePayroll: 'finalize', reopenPayroll: 'finalize', holidayList: 'holidays', saveHoliday: 'holidays', deleteHoliday: 'holidays', openEval: 'evalopen', evalOpenings: 'evalopen', evalReport: 'evals', cases: 'cases', saveCase: 'cases', deleteCase: 'cases', courses: 'training', trainingOverview: 'training', assignTraining: 'training', assignRequired: 'training', updateTraining: 'training', deleteTraining: 'training', productModules: 'training', saveModule: 'training', recordTraining: 'training', deleteTrainingRec: 'training', report: 'reports', activity: 'history', deleteEvalPeriod: 'setup', saveEvalPeriod: 'setup', addBrand: 'setup', deletePerson: 'setup', deletePersonCheck: 'setup', deleteStore: 'setup', editHistory: 'setup', saveLeaveAdj: 'setup', deleteLeaveAdj: 'setup', deleteRoster: 'setup', saveCourse: 'setup', deleteCourse: 'setup', deleteModule: 'setup', health: 'system' };
+var ACTION_AREA = { employees: 'people', dashboard: 'people', resetPassword: 'records', coe: 'records', file201: 'records', cancelChecklist: 'records', deleteTask: 'records', reminderItems: 'records', sendReminder: 'records', addEmployee: 'records', startChecklist: 'records', saveDocRecord: 'records', uploadRecordFile: 'records', closeFollowUp: 'records', importAttendance: 'attendance', deleteExtra: 'attendance', cutoffSheet: 'attendance', cutoffApply: 'attendance', cutoffClear: 'attendance', saveMerch: 'stores', stores: 'stores', saveStore: 'stores', saveRoster: 'stores', endRoster: 'stores', saveSurvey: 'surveys', deleteSurvey: 'surveys', deleteRequest: 'leave', deleteLeave: 'leave', payrollRuns: 'pay', computePayroll: 'pay', payrollRegister: 'pay', earnings: 'pay', separation: 'pay', deleteRun: 'pay', extraRates: 'pay', logExtra: 'pay', loans: 'pay', saveLoan: 'pay', deleteLoan: 'pay', remittances: 'pay', saveRemit: 'pay', deleteRemit: 'pay', payRules: 'pay', savePayRules: 'pay', saveTaxTable: 'pay', deleteHistory: 'pay', yearEnd: 'pay', saveYearEnd: 'pay', addHistory: 'pay', ceoReport: 'pay', bir2316: 'pay', finalizePayroll: 'finalize', reopenPayroll: 'finalize', releasePayslips: 'finalize', holidayList: 'holidays', saveHoliday: 'holidays', deleteHoliday: 'holidays', openEval: 'evalopen', evalOpenings: 'evalopen', evalReport: 'evals', cases: 'cases', saveCase: 'cases', deleteCase: 'cases', courses: 'training', trainingOverview: 'training', assignTraining: 'training', assignRequired: 'training', updateTraining: 'training', deleteTraining: 'training', productModules: 'training', saveModule: 'training', recordTraining: 'training', deleteTrainingRec: 'training', report: 'reports', activity: 'history', deleteEvalPeriod: 'setup', saveEvalPeriod: 'setup', addBrand: 'setup', deletePerson: 'setup', deletePersonCheck: 'setup', deleteStore: 'setup', editHistory: 'setup', saveLeaveAdj: 'setup', deleteLeaveAdj: 'setup', deleteRoster: 'setup', saveCourse: 'setup', deleteCourse: 'setup', deleteModule: 'setup', health: 'system' };
 function roleKey_(r) { return r === 'HR' ? 'Associate' : r; }
 function perms_() {
   return memo_('perms', function () {
@@ -1874,7 +1875,7 @@ var SCHEMA = {
   PayAdjustments: ['EmpID', 'Kind', 'Taxable', 'Amount', 'Description', 'From', 'To', 'EnteredBy', 'Type', 'Hours'],
   Absences: ['AbsID', 'EmpID', 'Date', 'Kind', 'Minutes', 'Notes', 'EnteredBy', 'EnteredAt'],
   LeaveYearEnd: ['Year', 'EmpID', 'LeaveCode', 'Balance', 'CarryOver', 'PayOut', 'Forfeit', 'PayDate', 'Amount', 'DecidedBy', 'DecidedAt'],
-  PayrollRuns: ['RunID', 'Type', 'PeriodStart', 'PeriodEnd', 'PayDate', 'Status', 'Headcount', 'TotalGross', 'TotalNet', 'CreatedBy', 'CreatedAt', 'FinalizedBy', 'FinalizedAt', 'Notes'],
+  PayrollRuns: ['RunID', 'Type', 'PeriodStart', 'PeriodEnd', 'PayDate', 'Status', 'Headcount', 'TotalGross', 'TotalNet', 'CreatedBy', 'CreatedAt', 'FinalizedBy', 'FinalizedAt', 'Notes', 'Release', 'ReleasedBy', 'ReleasedAt'],
   Payslips: ['RunID', 'EmpID', 'Name', 'Position', 'Department', 'PayType', 'Rate', 'DailyRate', 'DaysWorked', 'PaidLeaveDays',
     'AbsentDays', 'LateMins', 'UndertimeMins', 'OTHours', 'BasicPay', 'AbsenceDeduction', 'TardinessDeduction', 'OvertimePay',
     'HolidayPay', 'RestDayPay', 'Allowance', 'OtherEarnings', 'GrossPay', 'SSS_EE', 'PhilHealth_EE', 'PagIBIG_EE', 'TaxableIncome',
@@ -2048,7 +2049,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = '054acf49e2';
+var CODE_VERSION = '514c9d1674';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -2084,6 +2085,7 @@ var ACTIONS = {
   payrollRegister: A_(payrollRegister_, { role: 'Manager' }),
   finalizePayroll: A_(finalizePayroll_, { role: 'Admin', write: true }),
   reopenPayroll: A_(reopenPayroll_, { role: 'Admin', write: true }),
+  releasePayslips: A_(releasePayslips_, { role: 'Admin', write: true }),
 
   evals: A_(evals_),
   evalCriteria: A_(evalCriteria_),
@@ -2093,6 +2095,8 @@ var ACTIONS = {
   handleRequest: A_(handleRequest_, { write: true }),
   deleteRequest: A_(deleteRequest_, { role: 'Manager', write: true }),
   coe: A_(coe_, { role: 'HR' }),
+  earnings: A_(earnings_, { role: 'Manager' }),
+  separation: A_(separation_, { role: 'Manager' }),
   file201: A_(file201_, { role: 'HR' }),
   surveys: A_(surveys_),
   saveSurvey: A_(saveSurvey_, { role: 'HR', write: true }),
@@ -2341,7 +2345,7 @@ function keepCols_(o, cols) { var x = { _row: o._row }; cols.forEach(function (k
 function scopeTab_(name, c) {
   var rows = rows_(name), r = c.rank, A = c.a, out = [];
   var copy = function (o) { var x = {}; for (var k in o) if (k !== '_raw') x[k] = o[k]; return x; };
-  var finalRuns = null, runOk = function (id) { if (!finalRuns) { finalRuns = {}; rows_('PayrollRuns').forEach(function (x) { if (x.Status === 'Final') finalRuns[x.RunID] = 1; }); } return !!finalRuns[id]; };
+  var finalRuns = null, runOk = function (id) { if (!finalRuns) { finalRuns = {}; rows_('PayrollRuns').forEach(function (x) { if (shown_(x)) finalRuns[x.RunID] = 1; }); } return !!finalRuns[id]; };
   rows.forEach(function (o0) {
     var o = copy(o0), id = o.EmpID;
     if (EVERYONE_TABS[name]) return out.push(o);
@@ -2375,7 +2379,7 @@ function scopeTab_(name, c) {
         if (c.mine(id)) out.push(blankCols_(o, ['Amount'])); return;
       case 'PayrollRuns':
         if (A.pay) return out.push(o);
-        if (o.Status === 'Final') out.push(blankCols_(o, ['TotalGross', 'TotalNet', 'CreatedBy', 'Notes'])); return;
+        if (shown_(o)) out.push(blankCols_(o, ['TotalGross', 'TotalNet', 'CreatedBy', 'Notes', 'ReleasedBy'])); return;
       case 'Payslips':
         if (A.pay || (id === c.me && runOk(o.RunID))) out.push(o); return;
       case 'Evaluations':
@@ -3938,8 +3942,47 @@ function coe_(req, user) {
   if (e._agency) fail_('Agency merchandisers get their certificate from their agency.');
   var s2 = summary_(e, false), me = {}; try { me = summary_(emp_(user.empId), false); } catch (x) { }
   return { lh: lh_(), company: S_('CompanyName') || 'Acacia Home Builders Corporation', address: S_('CompanyAddress') || '', name: name_(e), sex: e.Sex || '', position: s2.Position || '', department: s2.Department || '',
-    hireDate: e.HireDate || '', separationDate: e.SeparationDate || '', status: e.EmploymentStatus || '', purpose: r.Details || '', signatory: user.name, signatoryPosition: me.Position || 'Human Resources', today: today_(),
+    hireDate: e.HireDate || '', separationDate: e.SeparationDate || '', status: e.EmploymentStatus || '', purpose: r.Details || '', signatory: user.name, signatoryPosition: me.Position || 'Human Resources', today: today_(), pay: req.withPay && can_(user, 'pay') ? coePay_(e) : null,
     ref: 'COE-' + String(today_()).replace(/-/g, '') + '-' + e.EmpID };
+}
+// Pay shown on a certificate with compensation: the rates on file as of today (or their last day), nothing worked out.
+function coePay_(e) {
+  var d = e.SeparationDate && e.SeparationDate <= today_() ? e.SeparationDate : today_(), c = compAsOf_(e, d) || {};
+  return { PayType: c.PayType || '', BasicRate: num_(c.BasicRate, ''), Allowance: num_(c.Allowance, ''), AsOf: d };
+}
+/* Earnings and contributions statement: a year of finalized payslips, with the government shares and what was remitted. */
+function earnings_(req, user) {
+  var e = emp_(req.empId), y = String(+req.year || +today_().slice(0, 4)), runs = {};
+  rows_('PayrollRuns').forEach(function (r) { if (r.Status === 'Final' && r.Type !== 'Test' && String(r.PayDate).slice(0, 4) === y) runs[r.RunID] = r; });
+  var rows = rows_('Payslips').filter(function (p) { return p.EmpID === e.EmpID && runs[p.RunID]; }).map(function (p) { var r = runs[p.RunID];
+    return { RunID: r.RunID, Type: r.Type, PeriodStart: r.PeriodStart, PeriodEnd: r.PeriodEnd, PayDate: r.PayDate, Gross: num_(p.GrossPay, 0), Tax: num_(p.WithholdingTax, 0), Net: num_(p.NetPay, 0),
+      SSS_EE: num_(p.SSS_EE, 0), SSS_ER: r2_(num_(p.SSS_ER, 0) + num_(p.SSS_EC, 0)), PH_EE: num_(p.PhilHealth_EE, 0), PH_ER: num_(p.PhilHealth_ER, 0), HDMF_EE: num_(p.PagIBIG_EE, 0), HDMF_ER: num_(p.PagIBIG_ER, 0) };
+  }).sort(function (a, b) { return a.PayDate < b.PayDate ? -1 : 1; });
+  var months = {}; rows.forEach(function (r) { months[String(r.PeriodEnd).slice(0, 7)] = 1; });
+  var rem = []; try { rem = rows_('Remittances').filter(function (x) { return months[String(x.Month).slice(0, 7)]; }).map(function (x) { return { Month: String(x.Month).slice(0, 7), Agency: x.Agency, PaidOn: x.PaidOn || '', Reference: x.Reference || '' }; }); } catch (x) { }
+  var s2 = summary_(e, false);
+  return { lh: lh_(), year: y, name: name_(e), empId: e.EmpID, position: s2.Position || '', department: s2.Department || '', TIN: e.TIN || '', SSS: e.SSS || '', PhilHealth: e.PhilHealth || '', PagIBIG: e.PagIBIG || '',
+    hireDate: e.HireDate || '', rows: rows, remitted: rem, today: today_(), preparedBy: user.name };
+}
+/* Separation packet: clearance, and a final pay worksheet built only from what the hub already holds:
+   pay not yet released, the 13th month for the year so far (the same calculation as the 13th month run), unused leave at their daily rate, and loans still owed. */
+function separation_(req, user) {
+  var e = emp_(req.empId);
+  if (e._agency) fail_('Agency merchandisers are separated by their agency.');
+  if (!isIso_(e.SeparationDate)) fail_('Set ' + name_(e) + '’s last day (separation date) first.');
+  var last = e.SeparationDate, y = last.slice(0, 4), s2 = summary_(e, false), c = compAsOf_(e, last) || {}, daily = num_(c.BasicRate, 0) > 0 ? r2_(dailyRate_(c)) : 0;
+  var tasks = rows_('Tasks').filter(function (t) { return t.EmpID === e.EmpID && t.Type === 'Offboarding'; }).map(function (t) { return { Item: t.Item, Owner: t.Owner, Status: t.Status, DoneDate: t.DoneDate || '' }; });
+  var runs = {}; rows_('PayrollRuns').forEach(function (r) { runs[r.RunID] = r; });
+  var unreleased = rows_('Payslips').filter(function (p) { var r = runs[p.RunID]; return p.EmpID === e.EmpID && r && r.Type !== 'Test' && !shown_(r); })
+    .map(function (p) { var r = runs[p.RunID]; return { Period: r.PeriodStart + '|' + r.PeriodEnd, Type: r.Type, Status: r.Status === 'Final' ? 'Final, not released' : 'Draft', Net: num_(p.NetPay, 0) }; });
+  var lastRun = rows_('PayrollRuns').filter(function (r) { return r.Type === 'Regular' && r.Status === 'Final'; }).map(function (r) { return r.PeriodEnd; }).sort().pop() || '';
+  var paid13 = rows_('Payslips').filter(function (p) { var r = runs[p.RunID]; return p.EmpID === e.EmpID && r && r.Type === '13th Month' && r.Status === 'Final' && String(r.PeriodEnd).slice(0, 4) === y; })
+    .reduce(function (a, p) { return a + num_(p.GrossPay, 0); }, 0);
+  var t13 = null; try { var x = slip13th_(e, y + '-01-01', last, payrollCtx_(y + '-01-01', last)); t13 = x.skip ? null : { amount: num_(x.GrossPay, 0), warnings: (x.Warnings || []) }; } catch (z) { }
+  var leave = balances_(e, last).filter(function (b) { return b.Paid && b.RequiresBalance && b.Eligible && b.Balance > 0; }).map(function (b) { return { Name: b.Name, Days: b.Balance, Amount: daily ? r2_(b.Balance * daily) : '' }; });
+  var loans = loanRows_().filter(function (l) { return l.EmpID === e.EmpID && l.Status !== 'Stopped'; }).map(loanView_).filter(function (l) { return l.Left > 0; }).map(function (l) { return { Label: l.Label, Left: l.Left }; });
+  return { lh: lh_(), name: name_(e), empId: e.EmpID, position: s2.Position || '', department: s2.Department || '', hireDate: e.HireDate || '', lastDay: last, sex: e.Sex || '',
+    daily: daily, tasks: tasks, unreleased: unreleased, lastFinalRun: lastRun, thirteenth: t13, paid13: r2_(paid13), leave: leave, loans: loans, today: today_(), preparedBy: user.name, preparedByPosition: (function () { try { return summary_(emp_(user.empId), false).Position || ''; } catch (q) { return ''; } })() };
 }
 /* ---------- 201 file: the documents each person should have on file (RequiredDocs tab), against what's in Records. ---------- */
 function reqDocsFor_(e) {
@@ -4559,12 +4602,25 @@ function payrollRegister_(req) {
     skipped: run.Notes && /^Skipped: /.test(run.Notes) ? run.Notes.replace(/^Skipped: /, '').split(' | ') : [] };
 }
 
+/* Finalizing locks the numbers and opens the Excel for accounting. Employees don't see the payslips (or get an email)
+   until someone releases them, once accounting has sent the bank transfers. */
 function finalizePayroll_(req, user) {
   var run = rows_('PayrollRuns').filter(function (r) { return r.RunID === req.runId; })[0];
   if (!run) fail_('Payroll run not found.');
   if (run.Status === 'Final') fail_('Already final.');
   if (run.Type === 'Test') fail_('A test run can’t be finalized. Delete it when you’re done.');
-  update_('PayrollRuns', run, { Status: 'Final', FinalizedBy: user.empId, FinalizedAt: now_() });
+  ensureCols_('PayrollRuns', ['Release', 'ReleasedBy', 'ReleasedAt']); run = rows_('PayrollRuns').filter(function (r) { return r.RunID === req.runId; })[0];
+  update_('PayrollRuns', run, { Status: 'Final', FinalizedBy: user.empId, FinalizedAt: now_(), Release: 'Held', ReleasedBy: '', ReleasedAt: '' });
+  return { held: true };
+}
+// Employees see a run once it's final and released. Runs finalized before releasing existed have no Release value and count as released.
+function shown_(r) { return r.Status === 'Final' && String(r.Release || '') !== 'Held'; }
+function releasePayslips_(req, user) {
+  var run = rows_('PayrollRuns').filter(function (r) { return r.RunID === req.runId; })[0];
+  if (!run) fail_('Payroll run not found.');
+  if (run.Status !== 'Final') fail_('Finalize the run first.');
+  if (shown_(run)) fail_('These payslips are already released.');
+  update_('PayrollRuns', run, { Release: 'Released', ReleasedBy: user.empId, ReleasedAt: now_() });
   var sent = 0, skipped = 0;
   rows_('Payslips').forEach(function (p) {
     if (p.RunID !== run.RunID) return;
@@ -4573,17 +4629,26 @@ function finalizePayroll_(req, user) {
   });
   return { emailed: sent, notEmailed: skipped };
 }
+// Adds header cells a newer version needs, so a deploy works before setup is run again.
+function ensureCols_(name, cols) {
+  var t = tbl_(name), miss = cols.filter(function (c) { return t.headers.indexOf(c) < 0; });
+  if (!miss.length) return;
+  t.sh.getRange(1, t.headers.length + 1, 1, miss.length).setValues([miss]);
+  delete MEMO['t:' + name]; tabDrop_(name);
+}
 
 function reopenPayroll_(req, user) {
   var run = rows_('PayrollRuns').filter(function (r) { return r.RunID === req.runId; })[0];
   if (!run) fail_('Payroll run not found.');
-  update_('PayrollRuns', run, { Status: 'Draft', FinalizedBy: '', FinalizedAt: '' });
+  var ch = { Status: 'Draft', FinalizedBy: '', FinalizedAt: '' };
+  if (tbl_('PayrollRuns').headers.indexOf('Release') >= 0) { ch.Release = ''; ch.ReleasedBy = ''; ch.ReleasedAt = ''; }
+  update_('PayrollRuns', run, ch);
   return true;
 }
 
 function payslips_(req, user) {
   var id = target_(req, user, 'pay'), staff = can_(user, 'pay'); // drafts only for payroll managers
-  var runs = {}; rows_('PayrollRuns').forEach(function (r) { if (r.Status === 'Final' || staff) runs[r.RunID] = r; });
+  var runs = {}; rows_('PayrollRuns').forEach(function (r) { if (shown_(r) || staff) runs[r.RunID] = r; });
   return rows_('Payslips').filter(function (p) { return p.EmpID === id && runs[p.RunID]; }).map(function (p) {
     var r = runs[p.RunID];
     return { RunID: p.RunID, Type: r.Type, PeriodStart: r.PeriodStart, PeriodEnd: r.PeriodEnd, PayDate: r.PayDate, Status: r.Status, GrossPay: p.GrossPay, NetPay: p.NetPay };
@@ -4593,11 +4658,11 @@ function payslips_(req, user) {
 function payslip_(req, user) {
   var id = target_(req, user, 'pay');
   var run = rows_('PayrollRuns').filter(function (r) { return r.RunID === req.runId; })[0];
-  if (!run || (run.Status !== 'Final' && !can_(user, 'pay'))) fail_('Payslip not available.');
+  if (!run || (!shown_(run) && !can_(user, 'pay'))) fail_('Payslip not available.');
   var p = rows_('Payslips').filter(function (x) { return x.RunID === req.runId && x.EmpID === id; })[0];
   if (!p) fail_('Payslip not found.');
   var e = emp_(id);
-  return { run: can_(user, 'pay') ? clean_(run) : blankCols_(clean_(run), ['TotalGross', 'TotalNet', 'CreatedBy', 'Notes']), slip: unpackSlip_(p), company: S_('CompanyName'), lh: lh_(),
+  return { run: can_(user, 'pay') ? clean_(run) : blankCols_(clean_(run), ['TotalGross', 'TotalNet', 'CreatedBy', 'Notes', 'ReleasedBy']), slip: unpackSlip_(p), company: S_('CompanyName'), lh: lh_(),
     employee: { EmpID: e.EmpID, Name: name_(e), TIN: e.TIN, SSS: e.SSS, PhilHealth: e.PhilHealth, PagIBIG: e.PagIBIG } };
 }
 
@@ -7005,7 +7070,7 @@ async function api(action, params = {}) {
    change at once (the sheet's rows plus every change still on its way). Google runs the same check; if it says no,
    the change is taken back off the page and a notice says what wasn't saved. Payroll, passwords, photos, imports
    and year-end payouts wait for Google instead. */
-const WAIT_FOR_GOOGLE = new Set(['syncClosed', 'changePassword', 'resetPassword', 'computePayroll', 'finalizePayroll', 'reopenPayroll', 'importAttendance', 'saveYearEnd', 'uploadPhoto', 'removePhoto', 'uploadMedCert', 'uploadRecordFile', 'sendReminder', 'saveSurvey', 'submitSurvey', 'deletePerson', 'deleteStore']);
+const WAIT_FOR_GOOGLE = new Set(['syncClosed', 'changePassword', 'resetPassword', 'computePayroll', 'finalizePayroll', 'reopenPayroll', 'releasePayslips', 'importAttendance', 'saveYearEnd', 'uploadPhoto', 'removePhoto', 'uploadMedCert', 'uploadRecordFile', 'sendReminder', 'saveSurvey', 'submitSurvey', 'deletePerson', 'deleteStore']);
 const SAVE_WHAT = { sendReminder: 'the reminder', uploadRecordFile: 'the file', fileRequest: 'your request', handleRequest: 'the request update', deleteRequest: 'the deletion', saveSurvey: 'the survey', deleteSurvey: 'the deletion', submitSurvey: 'your answers', fileLeave: 'your leave request', reopenLeave: 'the reopened request', deleteLeave: 'the deletion', deleteEval: 'the deletion', withdrawPeer: 'the withdrawn request', deleteEvalPeriod: 'the deletion', deleteTraining: 'the removal', cancelChecklist: 'the cancelled tasks', deleteTask: 'the deletion', deleteCase: 'the deletion', deleteRun: 'the deletion', editLeave: 'the leave change', shortenLeave: 'the shortened leave', setMedCert: 'the certificate status', uploadMedCert: 'the medical certificate', logAbsence: 'the absence', deleteAbsence: 'the removed absence', logExtra: 'the extra pay', deleteExtra: 'the removed pay entry', cancelLeave: 'the leave cancellation', decideLeave: 'the leave decision', updateProfile: 'the profile change', addEmployee: 'the new employee',
   addHistory: 'the role change', saveEval: 'the evaluation', releaseEval: 'releasing the evaluation', requestPeers: 'the feedback request', submitPeer: 'your feedback',
   acknowledgeEval: 'your acknowledgement', saveMerch: 'the merchandiser', saveStore: 'the store', saveRoster: 'the store assignment', endRoster: 'ending the store assignment', recordTraining: 'the training scores',
@@ -7462,7 +7527,7 @@ function sectionTabs(path) {
 }
 
 /* Bugs on someone's screen go to the Admin health check: code errors only (not messages for the person), at most 5 a visit. */
-const PAGE_CODE_VERSION = '054acf49e2';
+const PAGE_CODE_VERSION = '514c9d1674';
 let BUGS = 0; const BUG_SEEN = new Set();
 function reportBug(e, where) {
   if (!e || e.user || e.net || e.auth || e.server || !/^(TypeError|ReferenceError|SyntaxError|RangeError|URIError)$/.test(e.name || '')) return;
@@ -8345,13 +8410,13 @@ function pdfFlow(o) {
       if (n % 2) D.rect(X, F.y, CW, h, C.mist); let x = X;
       cols.forEach((c, i) => { cells[i].forEach((ln, j) => D.text(ln, c.r ? x + ws[i] - pad : x + pad, F.y + 3.5 + size + j * lh, { f: c.b ? 'M7' : 'O4', size, color: C.ck, align: c.r ? 'right' : 'left' })); x += ws[i]; });
       F.y += h; D.line(X, F.y, X + CW, F.y, C.silver, .5); });
-    if (opt.total) { const t = opt.total; F.need(20); D.line(X, F.y, X + CW, F.y, C.blue, 1.1); let x = X; cols.forEach((c, i) => { if (t[i] != null) D.text(String(t[i]), c.r ? x + ws[i] - pad : x + pad, F.y + 14, { f: 'M8', size: 9, color: C.blue, align: c.r ? 'right' : 'left' }); x += ws[i]; }); F.y += 20; }
+    if (opt.total) { const t = opt.total; F.need(20); D.line(X, F.y, X + CW, F.y, C.blue, 1.1); let x = X; cols.forEach((c, i) => { if (t[i] != null) D.text(String(t[i]), c.r ? x + ws[i] - pad : x + pad, F.y + 14, { f: 'M8', size: Math.min(9, size), color: C.blue, align: c.r ? 'right' : 'left' }); x += ws[i]; }); F.y += 20; }
     F.y += 10; };
   F.callout = (label, text) => { const lines = D.wrap(text, 'O4', 9.5, CW - 30), h = 16 + (label ? 13 : 0) + lines.length * 14; F.need(h); D.rect(X, F.y, CW, h, '#E8F5EC', 8); D.rect(X, F.y, 3, h, C.g700);
     let y = F.y + 9; if (label) { D.text(label.toUpperCase(), X + 16, y + 7, { f: 'M7', size: 7, color: C.g700, cs: 1.4 }); y += 13; } lines.forEach(ln => { D.text(ln, X + 16, y + 10, { size: 9.5, color: C.ck }); y += 14; }); F.y += h + 10; };
   F.kpi = (label, value, note, bad) => { F.need(60); D.text(label.toUpperCase(), X, F.y + 7, { f: 'M7', size: 7.5, color: C.g700, cs: 1.5 });
     D.text(value, X, F.y + 36, { f: 'M8', size: 26, color: bad ? '#A52A24' : C.blue, cs: -.5 }); if (note) D.text(note, X, F.y + 50, { size: 8.5, color: C.cm }); F.y += 62; };
-  F.sign = labels => { F.need(80); F.y += 34; const w = (CW - 40) / labels.length; labels.forEach(([a, b], i) => { const x = X + i * (w + 40); D.line(x, F.y, x + w, F.y, C.ck, .75);
+  F.sign = labels => { F.need(80); F.y += 34; const w = (CW - 40 * (labels.length - 1)) / labels.length; labels.forEach(([a, b], i) => { const x = X + i * (w + 40); D.line(x, F.y, x + w, F.y, C.ck, .75);
     D.text(a, x, F.y + 14, { f: 'M8', size: 10, color: C.blue }); D.text(b, x, F.y + 26, { size: 8, color: C.cm }); }); F.y += 40; };
   F.pageBreak = () => F.newPage();
   // two blocks side by side (each must fit the page)
@@ -8428,6 +8493,50 @@ function f2316PDF(d) {
     F.p(`Built from ${p.Payslips} finalized payslip${p.Payslips === 1 ? '' : 's'}. Transcribe to the official BIR Form 2316.`, { size: 8, color: PDFC.cm }); });
   return F.done();
 }
+/* Earnings and contributions statement: for loans, credit and benefit claims. */
+function earningsPDF(r) {
+  const L = Object.assign({}, LH_DEF, Object.fromEntries(Object.entries(r.lh || {}).filter(([, v]) => v).map(([k, v]) => [k, String(v).replace(/^'/, '')])));
+  const F = pdfFlow({ file: `Earnings and contributions ${r.year} ${r.name}`, company: L.company, eyebrow: `Earnings and contributions · ${r.year}`, title: r.name,
+    sub: [r.position, r.department].filter(Boolean).join(' · '), meta: ['Prepared ' + lhDate(r.today), 'by ' + r.preparedBy], foot: 'Confidential · Human Resources' });
+  F.facts([['Employee ID', r.empId], ['Date hired', r.hireDate ? lhDate(r.hireDate) : '—'], ['TIN', r.TIN || 'Not on file'], ['SSS', r.SSS || 'Not on file'], ['PhilHealth', r.PhilHealth || 'Not on file'], ['Pag-IBIG', r.PagIBIG || 'Not on file']], 3);
+  const sum = k => r.rows.reduce((a, x) => a + (+x[k] || 0), 0);
+  F.h('From finalized payslips', 'Pay and deductions');
+  F.table([{ l: 'Pay date', w: .11, f: x => fdShort(x.PayDate) }, { l: 'Period', w: .19, f: x => x.Type === 'Regular' ? period(x.PeriodStart, x.PeriodEnd) : x.Type }, { l: 'Gross', w: .14, r: 1, f: x => money(x.Gross) },
+    { l: 'SSS', w: .1, r: 1, f: x => money(x.SSS_EE) }, { l: 'PhilHealth', w: .13, r: 1, f: x => money(x.PH_EE) }, { l: 'Pag-IBIG', w: .11, r: 1, f: x => money(x.HDMF_EE) }, { l: 'Tax', w: .09, r: 1, f: x => money(x.Tax) }, { l: 'Net', w: .13, r: 1, f: x => money(x.Net) }],
+    r.rows, { size: 7.5, empty: `No finalized payslips in ${r.year}.`, total: ['Total', '', money(sum('Gross')), money(sum('SSS_EE')), money(sum('PH_EE')), money(sum('HDMF_EE')), money(sum('Tax')), money(sum('Net'))] });
+  if (r.rows.length) { F.h('Employee and employer shares', 'Government contributions');
+    F.table([{ l: 'Agency', w: .4, b: 1, f: x => x[0] }, { l: 'Employee share', w: .2, r: 1, f: x => money(x[1]) }, { l: 'Employer share', w: .2, r: 1, f: x => money(x[2]) }, { l: 'Total', w: .2, r: 1, f: x => money(x[1] + x[2]) }],
+      [['SSS (employer share includes EC)', sum('SSS_EE'), sum('SSS_ER')], ['PhilHealth', sum('PH_EE'), sum('PH_ER')], ['Pag-IBIG', sum('HDMF_EE'), sum('HDMF_ER')]]); }
+  if ((r.remitted || []).length) { F.h('Paid to the agencies', 'Remittances on record');
+    F.table([{ l: 'Month', w: .2, f: x => new Date(x.Month + '-01T00:00:00').toLocaleDateString('en-PH', { month: 'long', year: 'numeric' }) }, { l: 'Agency', w: .25, k: 'Agency', b: 1 }, { l: 'Paid on', w: .2, f: x => x.PaidOn ? lhDate(String(x.PaidOn).slice(0, 10)) : '—' }, { l: 'Reference', w: .35, k: 'Reference' }], r.remitted, { size: 8 }); }
+  F.p(`This is to certify that the amounts above were paid to and withheld from ${r.name} in ${r.year}, as recorded in the company’s finalized payroll.`, { size: 9.5 });
+  F.sign([[r.preparedBy, 'Human Resources · signature and date']]);
+  return F.done();
+}
+/* Separation packet: clearance sign-offs, then the final pay worksheet. */
+function separationPDF(r) {
+  const L = Object.assign({}, LH_DEF, Object.fromEntries(Object.entries(r.lh || {}).filter(([, v]) => v).map(([k, v]) => [k, String(v).replace(/^'/, '')])));
+  const F = pdfFlow({ file: `Separation packet ${r.name}`, company: L.company, eyebrow: 'Separation packet', title: r.name, sub: [r.position, r.department].filter(Boolean).join(' · '),
+    meta: ['Prepared ' + lhDate(r.today), 'by ' + r.preparedBy], foot: 'Confidential · Human Resources' });
+  F.facts([['Employee ID', r.empId], ['Date hired', r.hireDate ? lhDate(r.hireDate) : '—'], ['Last day', lhDate(r.lastDay)]], 3);
+  F.h('Part 1', 'Clearance');
+  F.table([{ l: 'Item', w: .4, f: x => x.Item, b: 1 }, { l: 'Cleared by', w: .16, k: 'Owner' }, { l: 'Status', w: .14, f: x => x.Status === 'Done' ? 'Cleared' : x.Status === 'N/A' ? 'Not needed' : 'Open' },
+    { l: 'Date', w: .13, f: x => x.DoneDate ? fdShort(x.DoneDate) : '' }, { l: 'Signature', w: .17, f: () => '' }], r.tasks, { empty: 'No offboarding checklist yet. Setting a last day starts one.' });
+  F.h('Part 2', 'Final pay worksheet');
+  const items = [], add = (l, v, note) => items.push({ l, v, note });
+  r.unreleased.forEach(x => { const [a, b] = x.Period.split('|'); add(`${x.Type === 'Regular' ? 'Salary' : x.Type}, ${period(a, b)} (${x.Status.toLowerCase()})`, x.Net, 'Net pay on the payslip'); });
+  if (r.lastFinalRun && r.lastFinalRun < r.lastDay) add(`Salary after ${lhDate(r.lastFinalRun)} up to ${lhDate(r.lastDay)}`, null, 'Compute in the next payroll run');
+  if (r.thirteenth) { const due = Math.max(0, r.thirteenth.amount - r.paid13); add(`13th month, January to ${lhDate(r.lastDay)}${r.paid13 ? ` (less ${money(r.paid13)} already paid)` : ''}`, due, 'Same calculation as the 13th month run'); }
+  r.leave.forEach(x => add(`Unused ${x.Name}: ${num(x.Days)} day${+x.Days === 1 ? '' : 's'}`, x.Amount === '' ? null : x.Amount, r.daily ? `At ${money(r.daily)} a day` : 'No daily rate on file'));
+  r.loans.forEach(x => add(`Less: ${x.Label} still owed`, -x.Left, 'Loan balance'));
+  const total = items.reduce((a, x) => a + (x.v == null ? 0 : +x.v), 0);
+  F.table([{ l: 'Item', w: .52, f: x => x.l }, { l: 'Basis', w: .28, f: x => x.note || '' }, { l: 'Amount', w: .2, r: 1, f: x => x.v == null ? 'To compute' : money(x.v) }], items,
+    { empty: 'Nothing found to pay or deduct.', total: ['Final pay so far', null, money(total)] });
+  if (r.thirteenth && r.thirteenth.warnings.length) F.p(r.thirteenth.warnings.join('. ') + '.', { size: 8, color: PDFC.cm });
+  F.p('Withholding tax on the final pay is settled in the last payroll (annualization). Amounts marked “to compute” aren’t in the total yet.', { size: 8.5, color: PDFC.cm });
+  F.sign([[r.preparedBy, 'Prepared by · HR'], ['', 'Checked by · Accounting'], [r.name, 'Received by the employee']]);
+  return F.done();
+}
 /* Saves a made PDF under a readable name. */
 async function pdfSave(make, name, btn, done) {
   if (btn) btn.disabled = true;
@@ -8458,7 +8567,7 @@ async function coePDF(c) {
   D.text(co, mid, y + 15, { f: 'M8', size: 17, color: C.blue, align: 'center', cs: -.34 }); y += 19.5 + .08 * IN;
   for (const ln of D.wrap(L.address, 'O4', 9, cw)) { D.text(ln, mid, y + 9.6, { size: 9, color: C.cm, align: 'center' }); y += 13.5; }
   if (L.phone) { D.text(L.phone, mid, y + 9.6, { size: 9, color: C.cm, align: 'center' }); y += 13.5; }
-  y += .22 * IN; D.text('OFFICIAL CERTIFICATION', mid, y + 7.6, { f: 'M7', size: 8.5, color: C.g700, align: 'center', cs: 1.7 }); y += 10.2 + .08 * IN;
+  y += .22 * IN; D.text(c.pay ? 'OFFICIAL CERTIFICATION · WITH COMPENSATION' : 'OFFICIAL CERTIFICATION', mid, y + 7.6, { f: 'M7', size: 8.5, color: C.g700, align: 'center', cs: 1.7 }); y += 10.2 + .08 * IN;
   D.text('Certificate of Employment', mid, y + 27, { f: 'M8', size: 31, color: C.blue, align: 'center', cs: -.62 }); y += 33.5 + .16 * IN;
   D.save().clip(mid - .3 * IN, y, .6 * IN, 2.25, 1.1).grad(mid - .3 * IN, y, .6 * IN, 2.25, [[0, '#22A749'], [.5, '#1E7A74'], [1, '#1B4DA0']]).restore(); y += 2.25;
   y += .2 * IN; D.text('This is to certify that', mid, y + 12, { f: 'O4i', size: 11.5, color: C.cm, align: 'center' }); y += 16.1;
@@ -8468,7 +8577,8 @@ async function coePDF(c) {
   y += .11 * IN; for (const ln of D.wrap(`${sep ? 'was employed by' : 'is employed by'} ${co} as follows:`, 'O4i', 11.5, cw)) { D.text(ln, mid, y + 12, { f: 'O4i', size: 11.5, color: C.cm, align: 'center' }); y += 16.1; }
   // facts: role row, then dates row
   const rows = [[['Position', c.position || 'Employee'], ['Department', c.department || '—']].concat(status ? [['Employment status', status]] : []),
-    [['Date hired', c.hireDate ? lhDate(c.hireDate) : '—'], [sep ? 'Last day of work' : 'Employed until', sep ? lhDate(c.separationDate) : 'Present']]];
+    [['Date hired', c.hireDate ? lhDate(c.hireDate) : '—'], [sep ? 'Last day of work' : 'Employed until', sep ? lhDate(c.separationDate) : 'Present']]]
+    .concat(c.pay && c.pay.BasicRate !== '' ? [[[c.pay.PayType === 'Daily' ? 'Basic pay, per day' : 'Basic pay, per month', money(c.pay.BasicRate)]].concat(+c.pay.Allowance ? [[c.pay.PayType === 'Daily' ? 'De minimis, per day worked' : 'De minimis, per month', money(c.pay.Allowance)]] : [])] : []);
   y += .2 * IN; const gap = 1.5, padY = .12 * IN, padC = .1 * IN, top = y;
   const laid = rows.map(row => { const w = (cw - gap * (row.length - 1)) / row.length; const cells = row.map(([k, v]) => ({ k, v, lines: D.wrap(v, 'M7', 12.5, w - 2 * padC) }));
     const h = padY * 2 + 9 + 3.6 + Math.max(...cells.map(x => x.lines.length)) * 16.25; return { w, cells, h }; });
@@ -8479,7 +8589,7 @@ async function coePDF(c) {
       cell.lines.forEach((ln, j) => D.text(ln, m, y + padY + 9 + 3.6 + 12 + j * 16.25, { f: 'M7', size: 12.5, color: C.ck, align: 'center' })); });
     y += r.h + gap; });
   D.restore(); y = top + fhT;
-  y += .18 * IN; for (const ln of D.wrap(`This certificate is issued upon ${him} request${c.purpose ? ' for ' + c.purpose.replace(/\.$/, '') : ''}, and for whatever legal purpose it may serve. Issued on ${lhDate(c.today)} at ${city}, Philippines.`, 'O4', 11, 6.3 * IN)) {
+  y += .18 * IN; for (const ln of D.wrap(`${c.pay ? `Pay shown is as on file on ${lhDate(c.pay.AsOf)}. ` : ''}This certificate is issued upon ${him} request${c.purpose ? ' for ' + c.purpose.replace(/\.$/, '') : ''}, and for whatever legal purpose it may serve. Issued on ${lhDate(c.today)} at ${city}, Philippines.`, 'O4', 11, 6.3 * IN)) {
     D.text(ln, mid, y + 12.5, { size: 11, color: C.ck, align: 'center' }); y += 17.6; }
   // bottom up: base bar, footer, signature row
   const note = D.wrap(`Not valid without an authorized signature. To verify, call HR${L.phone ? ' at ' + L.phone : ''} with the certificate number.`, 'O4', 8, cw);
@@ -8799,12 +8909,32 @@ function followUpCard(x, e) {
     <div class="fu-acts">${main}<button class="btn sec" data-act="fuClose" data-eval="${esc(x.EvalID)}" data-case="${esc(x.CaseID || '')}" data-name="${esc(first)}">Close without recording</button></div></div>`;
 }
 /* Manual reminder email: HR ticks what to mention, edits the subject, adds a line. Nothing is sent automatically. */
+/* Paperwork HR hands out: each one only for people allowed to see what's in it. */
+ACT.paperwork = a => {
+  const id = a.dataset.id, p = (PEOPLE || []).find(x => x.EmpID === id) || {}, left = p.Active === false || !!p.SeparationDate;
+  const opt = (act, icon, title, sub) => `<button type="button" class="rd-mi pw-opt" data-act="${act}" data-id="${esc(id)}"><i aria-hidden="true">${I(icon)}</i><span><b>${title}</b><small>${sub}</small></span></button>`;
+  const DOC = '<path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4M9 12h6M9 16h4"/>', CHART = '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', OUT = '<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/>';
+  const list = [can('records') ? opt('coeNow', DOC, 'Certificate of employment', can('pay') ? 'With or without their pay' : 'Position, department and dates') : '',
+    can('pay') ? opt('earnNow', CHART, 'Earnings and contributions', 'A year of pay, tax, SSS, PhilHealth and Pag-IBIG') : '',
+    can('pay') && left ? opt('sepNow', OUT, 'Separation packet', 'Clearance and final pay worksheet') : ''].join('');
+  modal(`<div class="eyebrow">${esc(p.Name || id)}</div><h2 class="h2">Paperwork</h2><p class="meta" style="margin:4px 0 14px">Each one downloads as a PDF.</p><div class="pw-list">${list}</div>
+    <div class="row" style="margin-top:16px"><span class="sp"></span><button class="btn sec" type="button" onclick="closeModal()">Close</button></div>`);
+};
 ACT.coeNow = a => {
   const p = (PEOPLE || []).find(x => x.EmpID === a.dataset.id) || {};
   formModal(`<div class="eyebrow">${esc(p.Name || a.dataset.id)}</div><h2 class="h2">Certificate of employment</h2><p class="meta" style="margin:4px 0 16px">${p.Active === false ? 'They’ve left, so it says they worked here, from their hire date to their last day.' : 'It says they work here, from their hire date to the present.'}</p>
-    <form id="mForm" class="form"><label class="field"><span>What it’s for</span><input name="purpose" maxlength="200" placeholder="Optional, e.g. a bank loan or a new employer"></label>${mFoot('Download certificate')}</form>`,
-    async d => { const c = await api('coe', { empId: a.dataset.id, purpose: d.purpose }); closeModal(); await pdfSave(() => coePDF(c), `Certificate of Employment ${c.name}`, null, 'Certificate downloaded.'); });
+    <form id="mForm" class="form"><label class="field"><span>What it’s for</span><input name="purpose" maxlength="200" placeholder="Optional, e.g. a bank loan or a new employer"></label>
+    ${can('pay') ? '<label class="check"><input type="checkbox" name="withPay" value="1"> Show their pay (basic pay and de minimis on file)</label>' : ''}${mFoot('Download certificate')}</form>`,
+    async d => { const c = await api('coe', { empId: a.dataset.id, purpose: d.purpose, withPay: d.withPay === '1' }); closeModal(); await pdfSave(() => coePDF(c), `Certificate of Employment${c.pay ? ' and Compensation' : ''} ${c.name}`, null, 'Certificate downloaded.'); });
 };
+ACT.earnNow = a => {
+  const p = (PEOPLE || []).find(x => x.EmpID === a.dataset.id) || {}, y = +todayISO().slice(0, 4), first = Math.max(2022, p.HireDate ? +String(p.HireDate).slice(0, 4) : y);
+  const years = []; for (let v = y; v >= first; v--) years.push(v);
+  formModal(`<div class="eyebrow">${esc(p.Name || a.dataset.id)}</div><h2 class="h2">Earnings and contributions</h2><p class="meta" style="margin:4px 0 16px">Every finalized payslip in the year: gross pay, tax, and the employee and employer shares of SSS, PhilHealth and Pag-IBIG.</p>
+    <form id="mForm" class="form"><label class="field"><span>Year</span><select class="input" name="year">${years.map(v => `<option>${v}</option>`).join('')}</select></label>${mFoot('Download statement')}</form>`,
+    async d => { const r = await api('earnings', { empId: a.dataset.id, year: d.year }); closeModal(); await pdfSave(() => earningsPDF(r), `Earnings and contributions ${r.year} ${r.name}`, null, 'Statement downloaded.'); });
+};
+ACT.sepNow = async a => { a.disabled = true; try { const r = await api('separation', { empId: a.dataset.id }); closeModal(); await pdfSave(() => separationPDF(r), `Separation packet ${r.name}`, null, 'Separation packet downloaded.'); } catch (x) { toast(x.message, true); } finally { a.disabled = false; } };
 ACT.remind = async a => {
   const empId = (a && a.dataset.id) || PROFILE.empId, r = await api('reminderItems', { empId }), first = r.first;
   const head = `<div class="eyebrow">Reminder${r.lastReminder ? ` · last sent ${ldt(r.lastReminder.slice(0, 10))}` : ''}</div><h2 class="h2">Remind ${esc(first)}</h2>`;
@@ -9370,7 +9500,7 @@ on(/^team\/person\/([^/]+)(?:\/([a-z]+))?$/, async (id, tab = '') => {
   hero([p.Position, p.Department].filter(Boolean).join(' · ') || 'Employee', p.Name || id, [id, p.Location, p.Tenure].filter(Boolean).join(' · '));
   const AG_TABS = ['', 'leave', 'product', 'records', 'cases'], field = p.Agency || isField(p);
   const remindable = can('records') && id !== S.user.empId && !p.Agency;
-  const coeB = can('records') && !p.Agency ? `<button class="coe-btn" type="button" data-act="coeNow" data-id="${esc(id)}"><i aria-hidden="true"><span class="coe-pg">${I('<path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4M9 12h6M9 16h4"/>')}</span></i>Certificate of employment</button>` : '';
+  const coeB = (can('records') || can('pay')) && !p.Agency ? `<button class="coe-btn" type="button" data-act="paperwork" data-id="${esc(id)}"><i aria-hidden="true"><span class="coe-pg">${I('<path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4M9 12h6M9 16h4"/>')}</span></i>Paperwork</button>` : '';
   const top = remindable || coeB ? backBtn('#/team/people', 'People').replace(/<\/div>$/, `<span class="sp"></span>${coeB}${remindable ? `<button class="rm-btn" type="button" data-act="remind" data-id="${esc(id)}"><i aria-hidden="true"><span class="rm-plane">${I('<path d="M21 3 10 14"/><path d="M21 3l-7 18-4-7-7-4z"/>')}</span></i>Send a reminder</button>` : ''}</div>`) : backBtn('#/team/people', 'People');
   const nav = `${top}<div class="subtabs noprint">${PTABS.filter(t => can(t[2]) && (t[0] !== 'attendance' || attOn()) && (!p.Agency || AG_TABS.includes(t[0])) && (t[0] !== 'product' || field)).map(t => `<a href="#/team/person/${esc(id)}${t[0] ? '/' + t[0] : ''}" class="${t[0] === tab ? 'on' : ''}">${t[1]}</a>`).join('')}</div>`;
   let body = '';
@@ -9577,7 +9707,7 @@ on(/^team\/payroll$/, async () => {
         <button class="btn pc-go" id="computeBtn">Compute draft</button></div>
       <p class="meta pc-note">Uses ${attOn() ? 'attendance, ' : ''}approved leave, holidays, each person’s rate and PayAdjustments.${attOn() ? '' : ' Attendance is off, so everyone is paid for every workday except unpaid leave.'} Recomputing a draft replaces it.</p></form></div>
   <div class="card"><div class="eyebrow">History</div><h2 class="h2">Runs</h2>${tbl([{ k: 'PeriodStart', l: 'Period', f: (v, r) => `<b>${period(v, r.PeriodEnd)}</b> ${r.Type !== 'Regular' ? pill(r.Type, 'info') : ''}` },
-    { k: 'PayDate', l: 'Pay date', f: fd }, { k: 'Status', l: 'Status', f: v => pill(v) }, { k: 'Headcount', l: 'People', n: 1 }, { k: 'TotalGross', l: 'Gross', n: 1, f: money }, { k: 'TotalNet', l: 'Net', n: 1, f: v => `<b>${money(v)}</b>` }],
+    { k: 'PayDate', l: 'Pay date', f: fd }, { k: 'Status', l: 'Status', f: (v, r) => v === 'Final' && r.Release === 'Held' ? pill('Final · not released', 'warn') : pill(v) }, { k: 'Headcount', l: 'People', n: 1 }, { k: 'TotalGross', l: 'Gross', n: 1, f: money }, { k: 'TotalNet', l: 'Net', n: 1, f: v => `<b>${money(v)}</b>` }],
     runs, { href: r => '#/team/run/' + r.RunID, none: nothing('No payroll runs yet', `${attOn() ? 'Upload attendance for the cutoff, then compute' : 'Compute'} your first draft above. Nothing reaches employees until an Admin finalizes it.`) })}</div>
   <div class="card">${cardHead('Deducted every cutoff', 'Loans and cash advances')}${lnAct.length ? `<p class="meta" style="margin:-4px 0 6px">${lnAct.length} running · ${money(lnLeft)} still to collect. Add or stop them on each person’s Payslips tab.</p>${loanList(lnAct, true)}` : nothing('None running', 'Add SSS and Pag-IBIG loans or cash advances on a person’s Payslips tab.')}</div>`;
 });
@@ -9830,7 +9960,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && CS.sel.siz
 
 on(/^team\/run\/([^/]+)$/, async runId => {
   const R = await api('payrollRegister', { runId }), run = R.run, t = R.totals;
-  hero('Payroll · ' + run.Status + (run.Type !== 'Regular' ? ' · ' + run.Type : ''), period(run.PeriodStart, run.PeriodEnd), 'Pay date ' + fd(run.PayDate).replace(/<[^>]+>/g, ''));
+  hero('Payroll · ' + run.Status + (run.Status === 'Final' && run.Release === 'Held' ? ' · Not released' : '') + (run.Type !== 'Regular' ? ' · ' + run.Type : ''), period(run.PeriodStart, run.PeriodEnd), 'Pay date ' + fd(run.PayDate).replace(/<[^>]+>/g, ''));
   const warned = R.slips.filter(s => s.Warnings.length && s.Warnings[0]);
   const er = t.SSS_ER + t.SSS_EC + t.PhilHealth_ER + t.PagIBIG_ER;
   const COLS = [['EmpID', 'EmpID'], ['Name', 'Name'], ['Department', 'Department'], ['Position', 'Position'], ['PayType', 'Pay type'], ['Rate', 'Rate'], ['DaysWorked', 'Days worked'], ['PaidLeaveDays', 'Paid leave days'], ['AbsentDays', 'Absent days'],
@@ -9855,8 +9985,10 @@ on(/^team\/run\/([^/]+)$/, async runId => {
   };
   ACT.pdfAll = b => pdfSave(() => payslipsPDF(R.slips.map(s => ({ run, slip: s, company: R.company, lh: R.lh, employee: {} })), `Payslips ${period(run.PeriodStart, run.PeriodEnd)}`), `Payslips ${run.PeriodStart} to ${run.PeriodEnd}`, b, `${R.slips.length} payslips downloaded.`);
   ACT.finalize = async () => { const pend = R.slips.filter(s => s.Warnings.some(w => /^Pending leave/.test(w)));
-    if (!await confirmBox('Finalize this run?', (pend.length ? `${pend.length} ${pend.length === 1 ? 'person has' : 'people have'} leave still waiting for a decision in this cutoff (${pend.map(s => s.Name).join(', ')}). It’s paid as worked days. ` : '') + 'Employees will see these payslips. Only an Admin can reopen it.', pend.length ? 'Finalize anyway' : 'Finalize')) return; const r = await api('finalizePayroll', { runId }); burst($('[data-act=finalize]')); toast(`Run finalized. Payslips released${r && r.emailed !== undefined ? ` · ${r.emailed} emailed${r.notEmailed ? `, ${r.notEmailed} without email` : ''}` : ''}.`); route(); };
-  ACT.reopen = async () => { if (!await confirmBox('Reopen this run?', 'Employees will stop seeing these payslips until it’s finalized again.', 'Reopen', true)) return; await api('reopenPayroll', { runId }); toast('Run reopened as draft.'); route(); };
+    if (!await confirmBox('Finalize this run?', (pend.length ? `${pend.length} ${pend.length === 1 ? 'person has' : 'people have'} leave still waiting for a decision in this cutoff (${pend.map(s => s.Name).join(', ')}). It’s paid as worked days. ` : '') + 'It locks the numbers and opens the Excel for accounting. Employees don’t see these payslips, and get no email, until you release them.', pend.length ? 'Finalize anyway' : 'Finalize')) return; await api('finalizePayroll', { runId }); burst($('[data-act=finalize]')); toast('Run finalized. Send the Excel to accounting; release the payslips once the bank transfers are done.'); route(); };
+  ACT.release = async b => { if (!await confirmBox('Release these payslips?', `Each of the ${R.slips.length} ${R.slips.length === 1 ? 'person' : 'people'} can see their payslip and gets an email that it’s ready. Do this once accounting has sent the bank transfers.`, 'Release payslips')) return;
+    const r = await api('releasePayslips', { runId }); burst(b); toast(`Payslips released${r && r.emailed !== undefined ? ` · ${r.emailed} emailed${r.notEmailed ? `, ${r.notEmailed} without email` : ''}` : ''}.`); route(); };
+  ACT.reopen = async () => { if (!await confirmBox('Reopen this run?', 'Employees stop seeing these payslips. Once it’s finalized again, release them again.', 'Reopen', true)) return; await api('reopenPayroll', { runId }); toast('Run reopened as draft.'); route(); };
   ACT.delRun = () => delThing('this draft payroll run', 'deleteRun', { runId }, () => { location.hash = '#/team/payroll'; });
   ACT.recompute = async () => { const r = await api('computePayroll', { type: run.Type, start: run.PeriodStart, end: run.PeriodEnd, payDate: run.PayDate, empIds: R.slips.map(s => s.EmpID) }); toast('Recomputed.'); route(); };
   /* The payroll journal entry for accounting: salaries by department and the employer's share on the debit side; what's owed to
@@ -9878,7 +10010,7 @@ on(/^team\/run\/([^/]+)$/, async runId => {
     return { title: 'Journal entry', columns: [{ k: 'Account', l: 'Account', t: 'text' }, { k: 'Debit', l: 'Debit', t: 'money' }, { k: 'Credit', l: 'Credit', t: 'money' }, { k: 'Memo', l: 'Memo', t: 'text' }], rows: out, opts: { plain: true } };
   };
   // For accounting: one row per person, header in row 1, numbers as numbers, nothing else on the sheet, so their system can read it as is.
-  const isTest = run.Type === 'Test', canRelease = run.Status === 'Final' || isTest;
+  const isTest = run.Type === 'Test', canRelease = run.Status === 'Final' || isTest, held = run.Status === 'Final' && run.Release === 'Held';
   ACT.accountingFile = () => {
     const status = isTest ? 'TEST - DO NOT RELEASE' : run.Status;
     const rows = R.slips.map(s => ({ PayDate: run.PayDate, PeriodStart: run.PeriodStart, PeriodEnd: run.PeriodEnd, RunID: run.RunID, Status: status, EmpID: s.EmpID, Name: s.Name, Department: s.Department, Position: s.Position,
@@ -9891,7 +10023,7 @@ on(/^team\/run\/([^/]+)$/, async runId => {
     xlsx(`${isTest ? 'TEST-' : ''}payroll-release-${run.PayDate}.xlsx`, 'Payroll release', cols, rows, { plain: true, highlight: ['NetPay'], more: [journal()] });
     toast(`Accounting file downloaded: ${money(t.NetPay)} to release, with the journal entry on the second sheet.`);
   };
-  const admin = S.user.role === 'Admin';
+  const admin = can('finalize'); // finalize, release and reopen follow the Finalize permission
   // One action bar: what you can change, what you can take away, and the one next step.
   const draft = run.Status === 'Draft', IC = {
     fix: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M9 15.5l2 2 4-4"/>', redo: '<path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v5h-5"/>',
@@ -9904,13 +10036,13 @@ on(/^team\/run\/([^/]+)$/, async runId => {
   // Downloads and printing sit behind one button; each item says what it's for.
   const mi = (act, icon, label, sub) => `<button type="button" role="menuitem" class="rd-mi" data-act="${act}"><i aria-hidden="true">${I(IC[icon])}</i><span><b>${label}</b><small>${sub}</small></span></button>`;
   const files = `<div class="rd-dd"><button type="button" class="ra" data-act="rdMenu" aria-haspopup="menu" aria-expanded="false"><i aria-hidden="true"><span class="fx-drop">${I(IC.dl)}</span></i>Download<svg class="rd-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
-    <div class="rd-menu" role="menu">${canRelease && run.Status !== 'Final' ? mi('accountingFile', 'dl', 'Excel for accounting', 'One row per person, plus the journal entry') : ''}${mi('exportRun', 'grid', 'Detailed register', 'Every pay line, grouped, with totals')}${mi('pdfAll', 'dl', 'All payslips', 'One PDF, a half-Letter page each')}</div></div>`;
+    <div class="rd-menu" role="menu">${canRelease ? mi('accountingFile', 'dl', 'Excel for accounting', 'One row per person, plus the journal entry') : ''}${mi('exportRun', 'grid', 'Detailed register', 'Every pay line, grouped, with totals')}${mi('pdfAll', 'dl', 'All payslips', 'One PDF, a half-Letter page each')}</div></div>`;
   ACT.rdMenu = b => { const dd = b.closest('.rd-dd'), open = !dd.classList.contains('open'); dd.classList.toggle('open', open); b.setAttribute('aria-expanded', open);
     if (open) setTimeout(() => document.addEventListener('click', function off(e) { if (!dd.contains(e.target) || e.target.closest('.rd-mi')) { dd.classList.remove('open'); b.setAttribute('aria-expanded', 'false'); document.removeEventListener('click', off); } }), 0); };
-  const next = draft && admin && !isTest ? ['finalize', 'Finalize', 'Releases the payslips to employees'] : run.Status === 'Final' ? ['accountingFile', 'Excel for accounting', `${money(t.NetPay)} to release`] : null;
+  const next = draft && admin && !isTest ? ['finalize', 'Finalize', 'Locks the numbers and opens the Excel for accounting'] : held && admin ? ['release', 'Release payslips', 'Employees see their payslips and get an email'] : run.Status === 'Final' ? ['accountingFile', 'Excel for accounting', `${money(t.NetPay)} to release`] : null;
   return `<div class="rd noprint">${backBtn(`#/team/payroll`, 'All runs')}
     <div class="rd-acts">${change.filter(Boolean).join('')}${files}${draft ? `<button type="button" class="ra danger only" data-act="delRun" aria-label="${delLbl}" title="${delLbl}"><i aria-hidden="true"><span class="fx-shake">${I(IC.bin)}</span></i></button>` : ''}
-    ${next ? `<button class="cs-go rd-go" type="button" data-act="${next[0]}" title="${esc(next[2])}"><span>${next[1]}</span><i aria-hidden="true">${I(next[0] === 'finalize' ? IC.go : IC.dl)}</i></button>` : ''}</div>
+    ${next ? `<button class="cs-go rd-go" type="button" data-act="${next[0]}" title="${esc(next[2])}"><span>${next[1]}</span><i aria-hidden="true">${I(next[0] === 'accountingFile' ? IC.dl : IC.go)}</i></button>` : ''}</div>
   </div>
   <div class="grid g4">
     <div class="card lead stat"><div class="num m">${cnt(t.NetPay, 'money')}</div><div class="eyebrow">Net pay · ${R.slips.length} people</div></div>
@@ -9919,7 +10051,8 @@ on(/^team\/run\/([^/]+)$/, async runId => {
     <div class="card stat"><div class="num m">${cnt(er, 'money')}</div><div class="eyebrow">Employer contributions</div></div>
   </div>
   ${isTest ? '<div class="callout w"><b>Test run.</b> These numbers follow the hub’s current pay rules and Settings. It can’t be finalized and employees never see it. Delete it when you’re done.</div>'
-    : run.Status === 'Draft' ? `<div class="callout">This run is a draft.${admin ? '' : ' An Admin finalizes it to release payslips.'} The Excel for accounting appears once it’s finalized.</div>` : ''}
+    : run.Status === 'Draft' ? `<div class="callout">This run is a draft.${admin ? '' : ' Someone with the Finalize permission finalizes it.'} The Excel for accounting appears once it’s finalized.</div>`
+    : held ? `<div class="callout w"><b>Finalized, not released yet.</b> Employees can’t see these payslips. Send the Excel to accounting, then release the payslips once the bank transfers are done.<div class="row" style="margin-top:12px"><button type="button" class="btn sec sm" data-act="accountingFile">Download Excel for accounting</button></div></div>` : ''}
   ${warned.length || R.skipped.length ? `<div class="callout w"><b>Check before finalizing</b><br>${R.skipped.map(s => 'Skipped · ' + esc(s)).join('<br>')}${R.skipped.length && warned.length ? '<br>' : ''}${warned.map(s => `<b>${esc(s.Name)}</b>: ${s.Warnings.map(esc).join('; ')}`).join('<br>')}</div>` : ''}
   <div class="card dense"><div class="eyebrow">Register · amounts in ₱</div><h2 class="h2">Payslips</h2>
   ${tbl([{ k: 'Name', l: 'Employee', f: (v, r) => `<b>${esc(v)}</b><div class="meta">${esc(r.Department)} · ${num(r.DaysWorked)} d</div>` },
