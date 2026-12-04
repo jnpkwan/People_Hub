@@ -2082,7 +2082,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = '6d587e0b9c';
+var CODE_VERSION = 'b67f6e09a6';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -6533,7 +6533,7 @@ function inbox_(req, user) {
       drafts.map(function (r) { return fmt(r.PeriodStart) + '–' + fmt(r.PeriodEnd) + ' · pay ' + fmt(r.PayDate); }));
     var lastAtt = rows_('Attendance').reduce(function (a, r) { return r.Date > a ? r.Date : a; }, '');
     if (useAtt_() && act.length && (!lastAtt || days(lastAtt, t) > 4)) F(days(t, cut.e) <= 3 ? 'high' : 'med', 'Payroll', 'Attendance not uploaded recently', lastAtt ? 'Latest day on file: ' + fmt(lastAtt) + '. Payroll counts missing days as absent.' : 'No attendance on file yet.', '#/team/attendance', 'Upload');
-    if (m === 12 && !runs.some(function (r) { return r.Type === '13th Month' && r.Status === 'Final' && r.PeriodStart.slice(0, 4) === String(y); }))
+    if (m === 12 && y >= FIRST_TAX_YEAR && !runs.some(function (r) { return r.Type === '13th Month' && r.Status === 'Final' && r.PeriodStart.slice(0, 4) === String(y); }))
       F(d >= 15 ? 'high' : 'med', 'Payroll', '13th month pay due by Dec 24', 'No finalized 13th-month run for ' + y + ' yet. Compute it under Payroll → type 13th Month.', '#/team/payroll', 'Compute');
     var ew = evalWindow_();
     if (ew.open && days(t, ew.open.Closes) <= 7) {
@@ -7697,7 +7697,7 @@ const ICON = {
   grow: I('<path d="M12 21v-8"/><path d="M12 13c0-4 3-7 8-7 0 5-3 7-8 7z"/><path d="M12 15c0-3-2.5-5.5-7-5.5 0 4 2.5 5.5 7 5.5z"/>')
 };
 const WORK = [['team/people', 'People', 'people', 'people'], ['team/stores', 'Stores', 'stores', 'store'], ['team/leave', 'Leave Approvals', 'leave', 'leave'],
-  ['team/payroll', 'Attendance & pay', 'pay', 'pay'], ['team/product', 'Training', 'training', 'grow'], ['team/reviews', 'Evaluations', 'evals', 'perf'], ['team/reports', 'Reports', 'reports', 'reports'], ['team/health', 'System Health', 'system', 'health'], ['team/permissions', 'Permissions', 'setup', 'gear']];
+  ['team/payroll', 'Attendance & pay', 'pay', 'pay'], ['team/product', 'Training', 'training', 'grow'], ['team/reviews', 'Evaluations', 'evals', 'perf'], ['team/reports', 'Reports', 'reports', 'reports'], ['team/health', 'System Health', 'system', 'health']];
 const SECTIONS = [
   [['profile', 'Profile'], ['documents', 'Documents'], ['requests', 'Requests']],
   [['leave', 'Leave'], ['attendance', 'Attendance']],
@@ -7732,7 +7732,7 @@ function sectionTabs(path) {
 }
 
 /* Bugs on someone's screen go to the Admin health check: code errors only (not messages for the person), at most 5 a visit. */
-const PAGE_CODE_VERSION = '6d587e0b9c';
+const PAGE_CODE_VERSION = 'b67f6e09a6';
 let BUGS = 0; const BUG_SEEN = new Set();
 function reportBug(e, where) {
   if (!e || e.user || e.net || e.auth || e.server || !/^(TypeError|ReferenceError|SyntaxError|RangeError|URIError)$/.test(e.name || '')) return;
@@ -9029,7 +9029,9 @@ ACT.assignReq = async a => { const r = await api('assignRequired', { empId: a.da
 ACT.acct = () => modal(`<div class="eyebrow">${esc(S.user.name)}</div><h2 class="h2">${T('Account')}</h2>
   <div class="pf-set"><div><b>${T('Password')}</b><span>${T('Forgot it later? Use “Forgot your password?” on the log-in page.')}</span></div><button class="btn sec sm" data-act="changePassword">${T('Change password')}</button></div>
   <div class="pf-set"><div><b>${T('Language')}</b><span>${T('Choose how People Hub talks to you.')}</span></div><div class="seg" role="group"><button class="${LANG === 'en' ? 'on' : ''}" data-act="lang" data-l="en">English</button><button class="${LANG === 'tl' ? 'on' : ''}" data-act="lang" data-l="tl">Taglish</button></div></div>
+  ${can('setup') ? `<div class="pf-set"><div><b>Permissions</b><span>Who can use each part of People Hub.</span></div><button class="btn sec sm" data-act="openPerms">Open permissions</button></div>` : ''}
   <div class="row"><span class="sp"></span><button class="btn sec" onclick="closeModal()">${T('Close')}</button></div>`);
+ACT.openPerms = () => { closeModal(); location.hash = '#/team/permissions'; };
 ACT.lang = a => { closeModal(); try { localStorage.setItem('acaciaLang', a.dataset.l); } catch (e) { } setLang(); buildNav(); route(); toast(LANG === 'tl' ? 'Taglish na tayo.' : 'Switched to English.'); };
 ACT.editGroup = async a => {
   const { p, empId } = PROFILE, e = p.employee, ed = e.Editable || [];
@@ -11346,6 +11348,11 @@ function loanActs(empId) {
     await api('saveLoan', { loanId: a.dataset.id, status: a.dataset.s }); toast(stop ? 'Deduction stopped.' : 'Deduction resumed.'); route(); };
   ACT.loanDel = a => delThing('this loan', 'deleteLoan', { loanId: a.dataset.id });
 }
+// Month pickers are dropdowns ("November 2026"): Safari has no month picker and shows a bare "2026-11" text box.
+function monthSel(attrs, val) { const t = todayISO(); let y = +t.slice(0, 4), m = +t.slice(5, 7); const out = [];
+    for (let i = 0; i < 18; i++) { const v = `${y}-${String(m).padStart(2, '0')}`; out.push(`<option value="${v}"${v === val ? ' selected' : ''}>${new Date(y, m - 1, 1).toLocaleDateString('en-PH', { month: 'long', year: 'numeric' })}</option>`); if (--m === 0) { m = 12; y--; } }
+    if (val && !out.some(o => o.includes(`"${val}"`))) out.push(`<option value="${esc(val)}" selected>${esc(val)}</option>`);
+    return `<select class="input" ${attrs}>${out.join('')}</select>`; }
 function loanList(list, withName) {
   return list.length ? `<ul class="ln-l">${list.map(l => `<li><div class="grow">${withName ? `<a class="ln-n" href="#/team/person/${esc(l.EmpID)}/pay">${esc(l.Name)}</a>` : ''}<b>${esc(l.Label)}</b>
       <span class="meta">${money(l.PerCutoff)} each cutoff · from ${fd(l.StartDate)}${l.Notes ? ' · ' + esc(l.Notes) : ''}</span>${loanBar(l)}</div>
@@ -11372,7 +11379,7 @@ async function remitCard(month) {
       ${off ? `<span class="rm-off">${r.Diff > 0 ? money(r.Diff) + ' more than' : money(-r.Diff) + ' less than'} payroll deducted (${money(r.Due)})</span>` : ''}</div>
       <button type="button" class="ra" data-act="remitPay" data-ag="${esc(r.Agency)}"><i aria-hidden="true"><span class="fx-tilt">${I(p ? '<path d="M4 20h4L19 9l-4-4L4 16z"/>' : '<path d="M12 5v14M5 12h14"/>')}</span></i>${p ? 'Edit' : 'Record payment'}</button></li>`; };
   return `<div class="card lead rm-card"><div class="rm-head"><div><div class="eyebrow">Paid to the agencies</div><h2 class="h2">Remittance log</h2></div>
-      <label class="field rm-m"><span>Month</span><input type="month" value="${R.month}" onchange="ACT.remitMonth(this)"></label></div>
+      <label class="field rm-m"><span>Month</span>${monthSel('onchange="ACT.remitMonth(this)"', R.month)}</label></div>
     ${R.slips ? `<ul class="rm-l">${R.rows.map(row).join('')}</ul>` : nothing('No finalized payroll that month', 'Pick another month. Amounts due come from finalized payslips.')}
     <div class="rm-hist" aria-label="Last six months">${R.history.slice().reverse().map(h => `<div><span>${new Date(h.Month + '-01T00:00:00').toLocaleDateString('en-PH', { month: 'short' })}</span><i class="${h.Done.every(Boolean) ? 'all' : h.Done.some(Boolean) ? 'some' : ''}" title="${R.agencies.filter((a, i) => h.Done[i]).join(', ') || 'Nothing recorded'}"></i></div>`).join('')}</div></div>`;
 }
@@ -11383,7 +11390,7 @@ on(/^team\/govt$/, async () => {
   const log = await remitCard(REMIT_M || undefined);
   return `${log}<div class="grid g2"><form class="card" data-form="govMonth"><div class="eyebrow">Monthly</div><h2 class="h2">Remittance data sheets</h2>
     <p class="meta" style="margin:8px 0 16px">Per-employee contributions for the month, laid out like each agency’s form, for encoding into the SSS, PhilHealth and Pag-IBIG portals and your 1601-C.</p>
-    ${fld('Month', `<input type="month" name="month" value="${prev}" required>`)}
+    ${fld('Month', monthSel('name="month" required', prev))}
     <div class="row" style="margin-top:16px"><button class="btn sm" name="type" value="sss">SSS (R3)</button><button class="btn sm" name="type" value="philhealth">PhilHealth (RF1)</button><button class="btn sm" name="type" value="pagibig">Pag-IBIG (MCRF)</button><button class="btn sec sm" name="type" value="withholding">Tax withheld</button></div></form>
   <div class="card"><div class="eyebrow">Yearly</div><h2 class="h2">BIR alphalist &amp; 2316</h2>
     <p class="meta" style="margin:8px 0 16px">Annual compensation, exemptions, tax due and tax withheld per employee. 2316 sheets to download and hand out or transcribe.</p>

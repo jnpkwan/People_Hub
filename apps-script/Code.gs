@@ -274,7 +274,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = '6d587e0b9c';
+var CODE_VERSION = 'b67f6e09a6';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -4725,7 +4725,7 @@ function inbox_(req, user) {
       drafts.map(function (r) { return fmt(r.PeriodStart) + '–' + fmt(r.PeriodEnd) + ' · pay ' + fmt(r.PayDate); }));
     var lastAtt = rows_('Attendance').reduce(function (a, r) { return r.Date > a ? r.Date : a; }, '');
     if (useAtt_() && act.length && (!lastAtt || days(lastAtt, t) > 4)) F(days(t, cut.e) <= 3 ? 'high' : 'med', 'Payroll', 'Attendance not uploaded recently', lastAtt ? 'Latest day on file: ' + fmt(lastAtt) + '. Payroll counts missing days as absent.' : 'No attendance on file yet.', '#/team/attendance', 'Upload');
-    if (m === 12 && !runs.some(function (r) { return r.Type === '13th Month' && r.Status === 'Final' && r.PeriodStart.slice(0, 4) === String(y); }))
+    if (m === 12 && y >= FIRST_TAX_YEAR && !runs.some(function (r) { return r.Type === '13th Month' && r.Status === 'Final' && r.PeriodStart.slice(0, 4) === String(y); }))
       F(d >= 15 ? 'high' : 'med', 'Payroll', '13th month pay due by Dec 24', 'No finalized 13th-month run for ' + y + ' yet. Compute it under Payroll → type 13th Month.', '#/team/payroll', 'Compute');
     var ew = evalWindow_();
     if (ew.open && days(t, ew.open.Closes) <= 7) {
