@@ -1972,7 +1972,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = '6a2908a736';
+var CODE_VERSION = 'c08dce2966';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -2059,9 +2059,9 @@ var ACTIONS = {
   deleteRoster: A_(deleteRoster_, { role: 'Admin', write: true }),
   saveCourse: A_(saveCourse_, { role: 'Admin', write: true }),
   deleteCourse: A_(deleteCourse_, { role: 'Admin', write: true }),
-  holidayList: A_(holidayList_, { role: 'Admin' }),
-  saveHoliday: A_(saveHoliday_, { role: 'Admin', write: true }),
-  deleteHoliday: A_(deleteHoliday_, { role: 'Admin', write: true }),
+  holidayList: A_(holidayList_, { role: 'Manager' }),
+  saveHoliday: A_(saveHoliday_, { role: 'Manager', write: true }),
+  deleteHoliday: A_(deleteHoliday_, { role: 'Manager', write: true }),
   deleteModule: A_(deleteModule_, { role: 'Admin', write: true }),
   health: A_(health_, { role: 'Admin' }),
   logError: A_(logClientError_, {}),
@@ -7570,7 +7570,7 @@ const SECTIONS = [
   [['reviews', 'Evaluations']],
   [['team/people', 'Directory', 'Training'], ['team/org', 'Org chart', 'Training'], ['team/checklists', 'Onboarding', 'HR'], ['team/records', 'Records', 'HR'], ['team/cases', 'Cases', 'Manager']],
   [['team/leave', 'Leave', 'HR'], ['team/requests', 'Requests', 'HR'], ['team/attendance', 'Attendance upload', 'HR'], ['team/yearend', 'Year-end', 'Manager']],
-  [['team/cutoff', 'Attendance', 'Manager'], ['team/payroll', 'Payroll runs', 'Manager'], ['team/govt', 'Government & tax', 'Manager'], ['team/payrules', 'Pay rules', 'Manager'], ['team/holidays', 'Holidays', 'Admin']],
+  [['team/cutoff', 'Attendance', 'Manager'], ['team/payroll', 'Payroll runs', 'Manager'], ['team/govt', 'Government & tax', 'Manager'], ['team/payrules', 'Pay rules', 'Manager'], ['team/holidays', 'Holidays', 'Manager']],
   [['team/product', 'Product training', 'Training'], ['team/product/modules', 'Modules', 'Training'], ['team/training', 'Courses', 'Training']],
   [['team/reviews', 'Evaluations', 'Manager'], ['team/openeval', 'Open evaluations', 'HR'], ['team/evalreport', 'Report', 'Manager']],
   [['team/reports', 'Reports', 'Training'], ['team/surveys', 'Surveys', 'HR']],
@@ -7600,7 +7600,7 @@ function sectionTabs(path) {
 }
 
 /* Bugs on someone's screen go to the Admin health check: code errors only (not messages for the person), at most 5 a visit. */
-const PAGE_CODE_VERSION = '6a2908a736';
+const PAGE_CODE_VERSION = 'c08dce2966';
 let BUGS = 0; const BUG_SEEN = new Set();
 function reportBug(e, where) {
   if (!e || e.user || e.net || e.auth || e.server || !/^(TypeError|ReferenceError|SyntaxError|RangeError|URIError)$/.test(e.name || '')) return;

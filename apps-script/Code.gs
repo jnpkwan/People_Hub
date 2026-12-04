@@ -219,7 +219,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = '6a2908a736';
+var CODE_VERSION = 'c08dce2966';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -306,9 +306,9 @@ var ACTIONS = {
   deleteRoster: A_(deleteRoster_, { role: 'Admin', write: true }),
   saveCourse: A_(saveCourse_, { role: 'Admin', write: true }),
   deleteCourse: A_(deleteCourse_, { role: 'Admin', write: true }),
-  holidayList: A_(holidayList_, { role: 'Admin' }),
-  saveHoliday: A_(saveHoliday_, { role: 'Admin', write: true }),
-  deleteHoliday: A_(deleteHoliday_, { role: 'Admin', write: true }),
+  holidayList: A_(holidayList_, { role: 'Manager' }),
+  saveHoliday: A_(saveHoliday_, { role: 'Manager', write: true }),
+  deleteHoliday: A_(deleteHoliday_, { role: 'Manager', write: true }),
   deleteModule: A_(deleteModule_, { role: 'Admin', write: true }),
   health: A_(health_, { role: 'Admin' }),
   logError: A_(logClientError_, {}),
