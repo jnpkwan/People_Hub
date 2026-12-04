@@ -203,6 +203,7 @@ main{max-width:1120px;margin:0 auto;padding:32px 20px 48px}
 .xp-h{margin:28px 0 10px}.xp-pos{color:var(--g700)}.xp-neg{color:var(--red,#b3261e)}
 .xp-calc{min-height:24px;margin:14px 0 2px;display:flex;flex-wrap:wrap;align-items:center;gap:12px;font:600 15px var(--mont);color:var(--blue)}.xp-calc b{font-weight:800}
 .field textarea{min-height:96px;resize:vertical}
+.field textarea.tall{line-height:1.6;min-height:calc(7 * 1.6em + 27px)}
 .field .hint{font-size:13px;color:var(--grey500);margin-top:4px}
 .check{display:flex;gap:8px;align-items:center;font-size:15px;cursor:pointer}
 .check input{width:18px;height:18px;accent-color:var(--g700)}
@@ -959,6 +960,7 @@ body[data-page="team"] .hero .sub{font-size:17px;color:#c9d6ec}
 .td-pulse{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));background:var(--surface);border-radius:16px;box-shadow:var(--shadow);overflow:hidden}
 .td-p{display:grid;gap:2px;padding:12px 14px;border-left:1px solid var(--silver);color:var(--carbon);position:relative}.td-p:first-child{border-left:0}
 .td-p::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:var(--ac)}
+.td-pulse.g3{grid-template-columns:repeat(3,1fr)}.td-pulse.g3 .td-p:nth-child(3n+1){border-left:0}.td-pulse.g3 .td-p:nth-child(n+4){border-top:1px solid var(--silver)}
 .td-p>b{font:800 22px/1.1 var(--mont);color:var(--num)}.td-p>span{font-size:12px;color:var(--muted);line-height:1.3}
 .dx-dot.ok{background:var(--green);box-shadow:0 0 0 6px rgba(34,167,73,.16)}
 .td-p:hover{background:var(--mist);text-decoration:none}
@@ -1483,6 +1485,16 @@ html[data-theme=dark] .rm-r{background:#1e2738}html[data-theme=dark] .rm-r.done{
 .inc-list{display:grid;gap:2px;margin-top:14px;border-top:1px solid var(--silver)}.inc-row[hidden]{display:none}.inc-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:10px 4px;border-bottom:1px solid var(--silver)}.inc-row b{display:block;font:700 15px var(--mont);color:var(--ink)}.inc-row .meta{font-size:13px}.inc-row .pr-in{width:150px;flex:none}
 .cs-half{margin-top:16px;padding:16px;border-radius:14px;border:1.5px solid var(--silver)}.cs-half.hr{background:#FAFAFA;border-style:dashed}.cs-half.emp{background:#F4FAF6;border-color:#CFE8D7}
 .cs-hh{display:flex;align-items:flex-start;gap:12px;margin-bottom:12px}.cs-hh svg{width:22px;height:22px;flex:none;color:var(--blue);margin-top:2px}.cs-half.hr .cs-hh svg{color:#A52A24}.cs-hh b{display:block;font:800 15px var(--mont);color:var(--ink)}.cs-hh span{font-size:13px;color:var(--muted)}
+.unsaved{position:sticky;top:-24px;z-index:3;display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:-4px 0 18px;padding:12px 14px;border-radius:14px;background:#FFF6D9;color:#8A5A00;box-shadow:0 10px 24px -14px rgba(16,33,59,.35);animation:fadeUp .25s var(--ease) both}
+.unsaved>span svg{width:22px;height:22px}.unsaved>div{flex:1;min-width:160px}.unsaved b{display:block;font:800 14.5px var(--mont);color:#6B4600}.unsaved small{font-size:13px}
+.unsaved.nudge{animation:unsNudge .4s var(--ease)}@keyframes unsNudge{20%{transform:translateX(-6px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
+@media (prefers-reduced-motion:reduce){.unsaved,.unsaved.nudge{animation:none}}
+.drop-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:6px}.drop-row .drop-cur{margin:0}.drop-rm{position:relative;z-index:1;border:0;background:#FCEBEA;color:#A52A24;font:700 13px var(--mont);border-radius:999px;padding:7px 14px;cursor:pointer}.drop-rm:hover{background:#F8D9D6}
+.cs-foot{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-top:22px;padding-top:18px;border-top:1px solid var(--silver)}
+.cs-acts{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end;margin-left:auto}.cs-acts .btn svg{width:16px;height:16px}
+.cs-del{display:inline-flex;align-items:center;gap:10px;min-height:46px;padding:0 16px 0 8px;border:0;border-radius:999px;background:transparent;color:#A52A24;font:700 14px var(--mont);cursor:pointer;transition:background .2s}
+.cs-del i{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:#FCEBEA}.cs-del svg{width:16px;height:16px}.cs-del:hover{background:#FCEBEA}
+@media (max-width:640px){.cs-foot{flex-direction:column-reverse;align-items:stretch}.cs-acts{display:grid;grid-template-columns:1fr 1fr;margin-left:0}.cs-acts .btn[data-mode=send]{grid-column:1/-1;grid-row:1}.cs-del{justify-content:center}}
 .cs-sent{margin:10px 0 0;font-size:13px;color:var(--muted)}.cs-confirm{margin:12px 0 0;padding:10px 14px;border-radius:12px;background:#FFF6D9;color:#8A5A00;font-weight:600;font-size:14px}
 .cs-reply{margin:6px 0 10px;padding:12px 14px;border-radius:12px;background:#fff;border:1px solid var(--silver)}.cs-reply p{margin:6px 0 0;white-space:pre-line}
 .mc .h2{margin-top:2px}.mc-steps{list-style:none;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:18px 0 6px;padding:0}
@@ -7402,8 +7414,22 @@ let toastT;
 function toast(msg, bad) { const t = $('#toast'); t.textContent = msg; t.className = 'on' + (bad ? ' bad' : ''); clearTimeout(toastT); toastT = setTimeout(() => t.className = '', bad ? 6000 : 3500); }
 function modal(html) { const m = $('#modal'); m.innerHTML = `<div class="card lead stack">${html}</div>`; m.classList.remove('hidden'); const f = $('input,textarea,select,button', m); if (f) f.focus(); }
 function closeModal() { $('#modal').classList.add('hidden'); $('#modal').classList.remove('gs-open'); $('#modal').innerHTML = ''; }
-$('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+/* Clicking outside a dialog, or pressing Esc, closes it only when nothing has been typed. With unsaved changes it asks first, inside the dialog, so the work stays. */
+function softClose() {
+  const m = $('#modal'); if (m.classList.contains('hidden')) return;
+  const card = $('.card', m), f = $('form', m);
+  if (!f || !dirty(f)) return closeModal();
+  if ($('.unsaved', m)) { const u = $('.unsaved', m); u.classList.remove('nudge'); void u.offsetWidth; u.classList.add('nudge'); return; }
+  card.insertAdjacentHTML('afterbegin', `<div class="unsaved" role="alert"><span>${I('<circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/>')}</span><div><b>You have unsaved changes.</b><small>Close without saving, and they’re lost.</small></div>
+    <button type="button" class="btn sec sm" data-unsaved="keep">Keep editing</button><button type="button" class="btn sm danger" data-unsaved="drop">Discard</button></div>`);
+  card.scrollTo({ top: 0, behavior: 'smooth' });
+}
+$('#modal').addEventListener('click', e => {
+  const u = e.target.closest('[data-unsaved]'); if (u) { if (u.dataset.unsaved === 'drop') closeModal(); else u.closest('.unsaved').remove(); return; }
+  if (e.target.id === 'modal') softClose(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') softClose(); });
+// A clickable row opens with Enter too.
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches && e.target.matches('tr[data-act]')) e.target.click(); });
 function confirmBox(title, body, okLabel = 'Confirm', danger) {
   return new Promise(res => {
     modal(`<div class="eyebrow">Confirm</div><h2 class="h2">${esc(title)}</h2><p>${body}</p><div class="row"><span class="sp"></span><button class="btn sec" id="mNo">Cancel</button><button class="btn ${danger ? 'danger' : ''}" id="mYes">${esc(okLabel)}</button></div>`);
@@ -7425,7 +7451,7 @@ function tbl(cols, rows, opt = {}) {
   const cls = c => [c.n ? 'r' : '', c.h ? 'hm' : ''].join(' ').trim();
   const cell = (c, r) => { const v = c.f ? c.f(r[c.k], r) : esc(blank(r[c.k]) ? '—' : r[c.k]); return `<td class="${cls(c)}">${v}</td>`; };
   return `<div class="tw"><table><thead><tr>${cols.map(c => `<th class="${cls(c)}">${esc(c.l)}</th>`).join('')}</tr></thead><tbody>${rows.map((r, ri) =>
-    `<tr style="--r:${ri}"${opt.href ? ` class="click" data-href="${esc(opt.href(r))}"` : ''}>${cols.map(c => cell(c, r)).join('')}</tr>`).join('')}</tbody>${opt.foot ? `<tfoot><tr>${opt.foot}</tr></tfoot>` : ''}</table></div>`;
+    `<tr style="--r:${ri}"${opt.href ? ` class="click" data-href="${esc(opt.href(r))}"` : opt.act ? ` class="click" data-act="${opt.act}" data-id="${esc(opt.actId(r))}" tabindex="0"` : ''}>${cols.map(c => cell(c, r)).join('')}</tr>`).join('')}</tbody>${opt.foot ? `<tfoot><tr>${opt.foot}</tr></tfoot>` : ''}</table></div>`;
 }
 let PEND = null, SEQ = 0, AFTER = [];
 function hero(eyebrow, title, sub = '') { PEND = { eyebrow, title, sub }; }
@@ -7948,7 +7974,7 @@ async function route() {
 }
 let LAST_HTML = '', LAST_PATH = '';
 /* Any field changed but not saved yet? Then a background refresh waits. */
-const dirty = root => $$('input,select,textarea', root).some(i => i.type === 'checkbox' || i.type === 'radio' ? i.checked !== i.defaultChecked : i.tagName === 'SELECT' ? [...i.options].some(o => o.selected !== o.defaultSelected) : i.type !== 'hidden' && i.type !== 'file' && i.value !== i.defaultValue);
+const dirty = root => $$('input,select,textarea', root).some(i => i.type === 'checkbox' || i.type === 'radio' ? i.checked !== i.defaultChecked : i.tagName === 'SELECT' ? (i.multiple ? [...i.options].some(o => o.selected !== o.defaultSelected) : i.value !== (([...i.options].find(o => o.defaultSelected) || i.options[0] || {}).value || '')) : i.type !== 'hidden' && i.type !== 'file' && i.value !== i.defaultValue);
 /* Swap the page without losing your place: scroll position, open sections and selected tabs come back. */
 function keepPlace(main, draw) {
   const y = window.scrollY, h = main.offsetHeight;
@@ -9267,7 +9293,8 @@ function todoHTML(d, o, mine = '') {
   const pulse = pp ? tile('stores', '#/team/product', cnt(pp.trainees, 'int'), 'Trainees') + tile('people', '#/team/product', `${cnt(pp.pct, 'int')}%`, 'Training done') + tile('leave', '#/team/product/record', cnt(pp.notStarted.length, 'int'), 'Not started') + tile('rec', '#/team/product', cnt(pp.retake.length, 'int'), 'Need a retake')
     : tile('people', '#/team/people', cnt(o.headcount, 'int'), 'Staff') + (cv ? tile('stores', '#/team/stores', `${cnt(cv.staffed, 'int')}/${cv.stores}`, 'Stores staffed') : '') + tile('leave', '#/team/leave', cnt(o.pendingLeave || 0, 'int'), 'Leave to approve')
       + tile('people', '#/team/people', cnt(o.regularization.length, 'int'), 'Regularizations') + tile('rec', '#/team/records', cnt(o.expiring.length, 'int'), 'Records to renew') + (o.openCases != null && can('cases') ? tile('rec', '#/team/cases', cnt(o.openCases, 'int'), o.openCases === 1 ? 'Open case' : 'Open cases') : '');
-  return `<div class="td-pulse">${pulse}</div>${mine}
+  const nTiles = (pulse.match(/class="td-p /g) || []).length;
+  return `<div class="td-pulse${nTiles === 6 ? ' g3' : ''}">${pulse}</div>${mine}
   ${!d.flags.length ? `<div class="dx-clear"><span>${I('<path d="M20 6 9 17l-5-5"/>')}</span><div><b>Nothing needs you right now.</b><p>No approvals, coverage gaps or deadlines waiting.</p></div></div>` : ''}
   ${group('bad', 'Do today', hi, true)}${group('warn', 'This week', med, true)}${group('', 'When you can', low, !hi.length && !med.length)}
   ${can('records') && o.lastBackup !== null && !o.lastBackup ? `<div class="callout w"><b>No backup yet.</b> In the Sheet, run HR System → Turn on daily backup.</div>` : ''}`;
@@ -11159,11 +11186,14 @@ on(/^team\/records$/, async () => {
   <div class="card">${cardHead('Needs attention', 'Renew or file', addBtn('Add a record', 'data-act="recEdit"'))}<p class="meta" style="margin:4px 0 16px">Expired and expiring records for active staff, plus Contractual and Project staff with no valid contract on file.</p>${recTable(RECORDS, true)}</div>`;
 });
 /* Upload: a big drop zone (tap to pick, or drag a file in). Shows the chosen file, and the current one when editing. */
-const fileDrop = (name, current = '', hint = '') => `<label class="drop"><input type="file" name="${name}" accept="image/*,application/pdf">
+const fileDrop = (name, current = '', hint = '', clear = '') => `<label class="drop"><input type="file" name="${name}" accept="image/*,application/pdf">
   <span class="drop-i" aria-hidden="true">${I('<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/>')}</span>
   <span class="drop-t"><b data-def="${current ? 'Replace the file' : 'Upload a scan or photo'}">${current ? 'Replace the file' : 'Upload a scan or photo'}</b><small>PDF or photo, up to 10 MB. ${esc(hint)}</small>
-  ${current ? `<a class="drop-cur" href="${esc(current)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">Open the current file</a>` : ''}</span></label>`;
+  ${current ? `<span class="drop-row"><a class="drop-cur" href="${esc(current)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">Open the current file</a>${clear ? `<button type="button" class="drop-rm" data-clear="${clear}">Remove it</button>` : ''}</span>` : ''}</span></label>`;
 function wireDrop(root) {
+  // "Remove it": forget the saved link (the file itself stays in Drive).
+  $$('[data-clear]', root).forEach(b => b.onclick = e => { e.preventDefault(); e.stopPropagation(); const h = root.querySelector(`input[type=hidden][name="${b.dataset.clear}"]`); if (h) h.value = '';
+    const row = b.closest('.drop-row'); row.innerHTML = '<span class="meta">Removed when you save.</span>'; root.dataset.touched = 1; });
   $$('.drop', root).forEach(z => { const i = z.querySelector('input'), b = z.querySelector('.drop-t b');
     const show = () => { const f = i.files[0]; z.classList.toggle('has', !!f); b.textContent = f ? f.name : b.dataset.def; };
     i.onchange = show;
@@ -11203,9 +11233,8 @@ function caseNext(c) {
 const caseTable = (rows, withName) => tbl([].concat(withName ? [{ k: 'Name', l: 'Employee', f: (v, r) => `<b>${esc(v)}</b><div class="meta">${esc(r.Position)}</div>` }] : []).concat([
   { k: 'Category', l: 'Incident', f: (v, r) => `<b>${esc(v)}</b><div class="meta">${fd(r.IncidentDate)} · ${esc(r.CaseID)}</div>` },
   { k: 'Stage', l: 'Stage', f: (v, r) => pill(v) + (r.Decision ? `<div class="meta">${esc(r.Decision)}${r.SuspensionDays ? ' · ' + r.SuspensionDays + ' d' : ''}</div>` : '') },
-  { k: 'ExplanationDue', l: 'Next step', f: (v, r) => (r.Overdue ? pill('Overdue') + ' ' : '') + `<span class="meta">${caseNext(r)}</span>` },
-  { k: 'CaseID', l: '', f: v => `<button class="link" data-act="caseEdit" data-id="${esc(v)}">Open</button>` }]), rows,
-  { none: nothing('No cases', 'Record incidents here. The system walks you through the twin-notice steps and blocks a decision before the employee has had at least 5 days to explain.') });
+  { k: 'ExplanationDue', l: 'Next step', f: (v, r) => (r.Overdue ? pill('Overdue') + ' ' : '') + `<span class="meta">${caseNext(r)}</span>` }]), rows,
+  { act: 'caseEdit', actId: r => r.CaseID, none: nothing('No cases', 'Record incidents here. The system walks you through the twin-notice steps and blocks a decision before the employee has had at least 5 days to explain.') });
 on(/^team\/cases$/, async () => {
   hero('Team', 'Incidents & discipline');
   CASES = await api('cases');
@@ -11227,25 +11256,26 @@ ACT.caseEdit = async a => {
     <div class="grid g2" style="gap:16px">${fld('Employee', `<select name="EmpID" required ${edit ? 'disabled' : ''}>${empOpts(ppl, c.EmpID)}</select>${edit ? `<input type="hidden" name="EmpID" value="${esc(c.EmpID)}">` : ''}`)}
     ${fld('Incident date', inp('IncidentDate', c.IncidentDate, 'date', 'required'))}${fld('Category', `<select name="Category">${opts(CASE_CATS, c.Category || 'Conduct')}</select>`)}</div>
     <section class="cs-half hr"><div class="cs-hh">${LOCK}<div><b>HR only</b><span>Never shown to the employee, in the hub or by email.</span></div></div>
-      ${fld('What happened (HR’s account)', `<textarea name="Description" required placeholder="Witnesses, store reports, your own notes">${esc(c.Description || '')}</textarea>`)}
-      ${fld('Evidence and statements (HR only)', fileDrop('hrFile', c.FileURL, 'Saved in their Drive folder under _HR Only, which they can’t see.'))}<input type="hidden" name="FileURL" value="${esc(c.FileURL || '')}">
+      ${fld('What happened (HR’s account)', `<textarea class="tall" name="Description" required placeholder="Witnesses, store reports, your own notes">${esc(c.Description || '')}</textarea>`)}
+      ${fld('Evidence and statements (HR only)', fileDrop('hrFile', c.FileURL, 'Saved in their Drive folder under _HR Only, which they can’t see.', 'FileURL'))}<input type="hidden" name="FileURL" value="${esc(c.FileURL || '')}">
       ${fld('Notes', inp('Notes', c.Notes))}</section>
     <section class="cs-half emp"><div class="cs-hh">${EYE}<div><b>Shared with the employee</b><span>They see this in My cases once the NTE date and notice are filled in.</span></div></div>
-      ${fld('Notice to explain, as served', `<textarea name="NoticeText" placeholder="The specific acts and dates, the company rule they break, and the possible penalty if proven.">${esc(c.NoticeText || '')}</textarea>`)}
+      ${fld('Notice to explain, as served', `<textarea class="tall" name="NoticeText" placeholder="The specific acts and dates, the company rule they break, and the possible penalty if proven.">${esc(c.NoticeText || '')}</textarea>`)}
       <div class="grid g2" style="gap:16px">${fld('NTE served', inp('NTEDate', c.NTEDate, 'date'))}${fld('Explain by (at least 5 days later)', inp('ExplanationDue', c.ExplanationDue, 'date'))}
       ${fld('Explanation received', inp('ExplanationDate', c.ExplanationDate, 'date'))}${fld('Hearing or conference', inp('HearingDate', c.HearingDate, 'date'))}</div>
-      ${fld('Signed copy for the employee (optional)', fileDrop('noticeFile', c.NoticeFileURL, 'The signed NTE or decision. Saved under Memos in their Drive folder; they can open it from My cases.'))}<input type="hidden" name="NoticeFileURL" value="${esc(c.NoticeFileURL || '')}">
+      ${fld('Signed copy for the employee (optional)', fileDrop('noticeFile', c.NoticeFileURL, 'The signed NTE or decision. Saved under Memos in their Drive folder; they can open it from My cases.', 'NoticeFileURL'))}<input type="hidden" name="NoticeFileURL" value="${esc(c.NoticeFileURL || '')}">
       ${reply}
       <div class="grid g2" style="gap:16px;margin-top:8px">${fld('Decision', `<select name="Decision">${opts(DECISIONS, c.Decision, 'Not yet')}</select>`)}${fld('Decision date', inp('DecisionDate', c.DecisionDate, 'date'))}
 </div>
-      ${fld('Decision as served, with its reasons', `<textarea name="DecisionText" placeholder="What was found, why, and the penalty or outcome (for a suspension, the number of days and the dates).">${esc(c.DecisionText || '')}</textarea>`)}
+      ${fld('Decision as served, with its reasons', `<textarea class="tall" name="DecisionText" placeholder="What was found, why, and the penalty or outcome (for a suspension, the number of days and the dates).">${esc(c.DecisionText || '')}</textarea>`)}
       <p class="cs-sent">${c.NoticeSentAt ? `Notice sent to them ${esc(whenTxt(c.NoticeSentAt))}.` : 'Notice not sent yet.'} ${c.DecisionSentAt ? `Decision sent ${esc(whenTxt(c.DecisionSentAt))}.` : c.NoticeSentAt ? 'Decision not sent yet.' : ''} Save draft keeps everything with HR until you send it.</p></section>
     ${edit && c.Stage !== 'Closed' ? '<label class="check"><input type="checkbox" name="close" value="1"> Close this case</label>' : ''}
     <input type="hidden" name="CaseID" value="${esc(c.CaseID || '')}">
     <div class="err hidden" id="mErr"></div><p class="cs-confirm" id="csConfirm" hidden>Press again to send. They’ll see it in My cases and get an email that something is waiting (without its contents).</p>
-    <div class="row">${edit ? delBtn('delCase', `data-id="${esc(c.CaseID)}"`) : ''}<span class="sp"></span><button type="button" class="btn sec" onclick="closeModal()">Cancel</button><button class="btn sec" data-mode="draft">Save draft</button><button class="btn" data-mode="send">Save and send to employee</button></div></form>`,
+    <div class="cs-foot">${edit ? `<button type="button" class="cs-del" data-act="delCase" data-id="${esc(c.CaseID)}"><i aria-hidden="true">${BIN}</i>Delete case</button>` : ''}
+      <div class="cs-acts"><button type="button" class="btn sec" onclick="closeModal()">Cancel</button><button class="btn sec" data-mode="draft">Save draft</button><button class="btn" data-mode="send">${I('<path d="M4 12l16-8-6 16-3-7z"/>')}Send to employee</button></div></div></form>`,
     async (d, b) => { const send = b && b.dataset.mode === 'send';
-      if (send && !b.dataset.armed) { b.dataset.armed = 1; b.textContent = 'Press again to send'; $('#csConfirm').hidden = false; return; }
+      if (send && !b.dataset.armed) { b.dataset.armed = 1; b.lastChild.textContent = 'Press again to send'; $('#csConfirm').hidden = false; return; }
       if (d.close) d.Stage = 'Closed'; delete d.close; if (!d.CaseID) delete d.CaseID; if (edit && c.Stage === 'Closed') d.Stage = 'Closed';
       const fm = $('#mForm'), hf = fm.hrFile.files[0], nf = fm.noticeFile.files[0]; delete d.hrFile; delete d.noticeFile;
       if (hf) d.FileURL = (await api('uploadCaseFile', Object.assign({ empId: d.EmpID, caseId: d.CaseID || '', kind: 'internal' }, await readFile(hf)))).url;
