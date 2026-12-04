@@ -219,7 +219,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = '5486c89a74';
+var CODE_VERSION = 'f0b27aa065';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -744,7 +744,7 @@ var QUIET_ACTS_ = { logout: 1 };
 function actLabel_(action, req, d) {
   var dt = function (x) { return isIso_(x) ? ld_(x) : ''; }, n = function (k, one, many) { return k + ' ' + (k === 1 ? one : many); };
   var L = {
-    updateProfile: function () { return 'Edited ' + (req.fields ? Object.keys(req.fields).join(', ') : 'profile details'); },
+    updateProfile: function () { var k = Object.keys(req.fields || {}).concat(Object.keys(req.role || {}).filter(function (x) { return d && d.changed; })); return 'Edited ' + (k.length ? k.join(', ') : 'nothing (no changes)'); },
     addEmployee: 'Added a new employee', addHistory: 'Added a role or pay change', fixRole: 'Corrected a role record', deleteHistory: 'Deleted a role or pay entry',
     fileLeave: function () { return (req.empId && req.empId !== (d && d.EmpID) ? 'Logged ' : 'Filed ') + 'leave ' + dt(req.start) + (req.end && req.end !== req.start ? ' to ' + dt(req.end) : ''); },
     decideLeave: function () { return String(req.decision || 'Decided').replace(/ed$/, 'ed') + ' a leave request'; }, cancelLeave: 'Cancelled a leave request', editLeave: 'Changed a leave request',
