@@ -7524,14 +7524,14 @@ const ICON = {
   grow: I('<path d="M12 21v-8"/><path d="M12 13c0-4 3-7 8-7 0 5-3 7-8 7z"/><path d="M12 15c0-3-2.5-5.5-7-5.5 0 4 2.5 5.5 7 5.5z"/>')
 };
 const WORK = [['team/people', 'People', 'Training', 'people'], ['team/stores', 'Stores', 'HR', 'store'], ['team/leave', 'Approvals', 'HR', 'leave'],
-  ['team/payroll', 'Payroll', 'HR', 'pay'], ['team/product', 'Training', 'Training', 'grow'], ['team/reviews', 'Evaluations', 'HR', 'perf'], ['team/reports', 'Reports', 'Training', 'reports'], ['team/health', 'System health', 'Admin', 'health']];
+  ['team/payroll', 'Attendance & pay', 'HR', 'pay'], ['team/product', 'Training', 'Training', 'grow'], ['team/reviews', 'Evaluations', 'HR', 'perf'], ['team/reports', 'Reports', 'Training', 'reports'], ['team/health', 'System health', 'Admin', 'health']];
 const SECTIONS = [
   [['profile', 'Profile'], ['documents', 'Documents'], ['requests', 'Requests']],
   [['leave', 'Leave'], ['attendance', 'Attendance']],
   [['reviews', 'Evaluations']],
   [['team/people', 'Directory', 'Training'], ['team/org', 'Org chart', 'Training'], ['team/checklists', 'Onboarding', 'HR'], ['team/records', 'Records', 'HR'], ['team/cases', 'Cases', 'Manager']],
   [['team/leave', 'Leave', 'HR'], ['team/requests', 'Requests', 'HR'], ['team/attendance', 'Attendance upload', 'HR'], ['team/yearend', 'Year-end', 'Manager']],
-  [['team/payroll', 'Payroll runs', 'Manager'], ['team/govt', 'Government & tax', 'Manager'], ['team/payrules', 'Pay rules', 'Manager'], ['team/holidays', 'Holidays', 'Admin']],
+  [['team/payroll', 'Payroll runs', 'Manager'], ['team/cutoff', 'Attendance', 'Manager'], ['team/govt', 'Government & tax', 'Manager'], ['team/payrules', 'Pay rules', 'Manager'], ['team/holidays', 'Holidays', 'Admin']],
   [['team/product', 'Product training', 'Training'], ['team/product/modules', 'Modules', 'Training'], ['team/training', 'Courses', 'Training']],
   [['team/reviews', 'Evaluations', 'Manager'], ['team/openeval', 'Open evaluations', 'HR'], ['team/evalreport', 'Report', 'Manager']],
   [['team/reports', 'Reports', 'Training'], ['team/surveys', 'Surveys', 'HR']],
@@ -7700,7 +7700,7 @@ function tabs(path) {
   S.mode = team ? 'team' : 'me';
   const base = path.split('/').slice(0, team ? 2 : 1).join('/');
   const ALIAS_TAB = { 'team/person': 'team/people', 'team/run': 'team/payroll', 'team/cutoff': isStaff('Manager') ? 'team/payroll' : 'team/cutoff', 'team/activity': 'team/health', 'team/signins': 'team/health', 'team/slip': 'team/payroll', 'team/review': 'team/reviews', 'team/2316': 'team/govt', 'team/product': 'team/product', payslip: 'payslips', review: 'reviews', feedback: 'reviews' };
-  const al = ALIAS_TAB[base] || base, sec = sectionOf(al), match = sec ? sec[0][0] : al;
+  const al = ALIAS_TAB[base] || base, sec = sectionOf(al), match = sec ? (sec.find(canSee) || [al])[0] : al;
   $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.k === match));
   moveInk();
   $('#app').classList.remove('nav-open');
