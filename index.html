@@ -268,6 +268,13 @@ tfoot td{font:700 13px var(--mont);border-top:2px solid var(--blue);border-botto
 .scale input:focus-visible+span{outline:2px solid var(--blue);outline-offset:2px}
 
 /* Toast,loader,modal */
+.work{position:fixed;inset:0;z-index:300;display:grid;place-items:center;padding:20px;background:rgba(16,33,59,.32);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);opacity:0;transition:opacity .22s var(--ease)}
+.work.on{opacity:1}.work[hidden]{display:none}
+.work-card{display:flex;align-items:center;gap:20px;max-width:460px;padding:24px 28px;border-radius:20px;background:var(--surface);box-shadow:0 30px 60px -24px rgba(16,33,59,.45);transform:translateY(10px) scale(.98);transition:transform .3s var(--ease)}
+.work.on .work-card{transform:none}.work-card b{display:block;font:800 19px/1.25 var(--mont);color:var(--ink)}.work-card p{margin:6px 0 0;font-size:14.5px;line-height:1.45;color:var(--muted)}
+.work-card .sw-line{width:96px;height:32px}
+@media (max-width:560px){.work-card{flex-direction:column;align-items:flex-start;gap:12px;padding:20px}}
+@media (prefers-reduced-motion:reduce){.work,.work-card{transition:none}}
 #bar{position:fixed;top:0;left:0;height:3px;width:0;background:var(--grad);z-index:100;transition:width .3s var(--ease),opacity .3s}
 #toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,24px);opacity:0;z-index:90;background:var(--ink);color:var(--white);padding:14px 20px;border-radius:12px;box-shadow:var(--lift);font-size:15px;max-width:min(560px,calc(100vw - 32px));transition:all .25s var(--ease)}
 #toast{pointer-events:none}#toast.on{transform:translate(-50%,0);opacity:1}
@@ -7074,7 +7081,38 @@ async function call(action, params, quiet, onPatch) {
   } finally { if (!quiet) busy(false); }
 }
 /* Reads run here, on this device's copy. Only a few (Drive files) still go to Google. */
+/* ---------- "Working on it" ----------
+   Anything that waits on Google (or takes a while here) shows a card with the heartbeat line, so it's clear the hub is busy.
+   It appears only if the wait passes a moment, stays long enough to read, and blocks clicks so nothing is pressed twice. */
+const WORK_MSG = {
+  computePayroll: ['Computing payroll…', 'Working out pay, deductions and contributions for everyone in this cutoff. This can take a minute.'],
+  finalizePayroll: ['Finalizing the run…', 'Locking the numbers.'], reopenPayroll: ['Reopening the run…', 'Turning it back into a draft.'],
+  releasePayslips: ['Releasing payslips…', 'Showing them to employees and sending each person an email.'],
+  logIncentives: ['Adding the incentives…', 'Saving each amount to the cutoff.'],
+  importAttendance: ['Importing attendance…', 'Reading the file and matching each punch to a person.'], saveYearEnd: ['Saving year-end decisions…', ''],
+  uploadPhoto: ['Uploading the photo…', ''], removePhoto: ['Removing the photo…', ''], uploadMedCert: ['Uploading the file…', ''], uploadRecordFile: ['Uploading the file…', 'Saving it to their Drive folder.'],
+  sendReminder: ['Sending the reminder…', ''], saveSurvey: ['Saving the survey…', ''], submitSurvey: ['Sending your answers…', ''],
+  deletePerson: ['Deleting the record…', 'Removing everything filed under them.'], deleteStore: ['Deleting the store…', ''], deletePersonCheck: ['Checking what would be removed…', ''],
+  changePassword: ['Saving your password…', ''], resetPassword: ['Resetting the password…', ''],
+  coe: ['Getting the details…', ''], earnings: ['Gathering the payslips…', ''], separation: ['Working out the final pay…', 'Clearance, unreleased pay, 13th month, leave and loans.'],
+  payrollRegister: ['Opening the register…', ''], bir2316: ['Gathering the year’s payslips…', ''], ceoReport: ['Putting the report together…', ''], evalReport: ['Putting the report together…', '']
+};
+let WORK_N = 0, WORK_T = 0, WORK_AT = 0;
+function workOn(title, sub = '') {
+  let el = $('#work');
+  if (!el) { document.body.insertAdjacentHTML('beforeend', `<div id="work" class="work" hidden role="status" aria-live="polite"><div class="work-card"><svg class="sw-line" viewBox="0 0 120 40" aria-hidden="true"><path d="M2 20h30l8-14 12 28 8-14h58"/></svg><div><b></b><p></p></div></div></div>`); el = $('#work'); }
+  $('b', el).textContent = title; const p = $('p', el); p.textContent = sub; p.hidden = !sub;
+  if (++WORK_N === 1) { clearTimeout(WORK_T); WORK_T = setTimeout(() => { el.hidden = false; requestAnimationFrame(() => el.classList.add('on')); WORK_AT = Date.now(); }, 350); }
+  let done = false;
+  return () => { if (done) return; done = true; if (--WORK_N > 0) return; clearTimeout(WORK_T);
+    if (el.hidden) return; const wait = Math.max(0, 550 - (Date.now() - WORK_AT));
+    setTimeout(() => { if (WORK_N) return; el.classList.remove('on'); setTimeout(() => { if (!WORK_N) el.hidden = true; }, 220); }, wait); };
+}
 async function api(action, params = {}) {
+  const w = WORK_MSG[action], off = w ? workOn(w[0], w[1]) : null;
+  try { return await api_(action, params); } finally { if (off) off(); }
+}
+async function api_(action, params = {}) {
   if (CORE.isRead(action)) {
     if (!haveData()) await sync();
     try { const d = clone(CORE.run(action, clone(params), ME())); sideEffects(action, d); return d; }
@@ -8557,11 +8595,11 @@ function separationPDF(r) {
 }
 /* Saves a made PDF under a readable name. */
 async function pdfSave(make, name, btn, done) {
-  if (btn) btn.disabled = true;
+  if (btn) btn.disabled = true; const off = workOn('Making the PDF…', 'Laying out the pages with the Acacia fonts and logo.');
   try { const blob = await make(), a = document.createElement('a');
     a.href = URL.createObjectURL(blob); a.download = String(name).replace(/[\\/:*?"<>|]/g, '') + '.pdf';
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast(done || 'Downloaded.');
-  } catch (x) { toast('Couldn’t make the PDF: ' + (x.message || x), true); } finally { if (btn) btn.disabled = false; }
+  } catch (x) { toast('Couldn’t make the PDF: ' + (x.message || x), true); } finally { off(); if (btn) btn.disabled = false; }
 }
 const downloadSlip = (p, btn) => pdfSave(() => payslipPDF(p), `Payslip ${p.slip.Name} ${p.run.PeriodStart} to ${p.run.PeriodEnd}`, btn, 'Payslip downloaded.');
 /* The certificate of employment drawn on a Letter page: the same design as the page in the hub. */
