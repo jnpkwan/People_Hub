@@ -1388,6 +1388,21 @@ thead .cs-nm{z-index:4}.cs-corner{padding:0 18px!important;font:700 12px var(--m
 .cs-c.hol{background:#F4FBF6}.cs-c:hover{background:#F2F6FD}
 .cs-c.on{background:#DCE7FB;box-shadow:inset 0 0 0 2px var(--blue)}.cs-c.on .cs-t{transform:scale(1.04)}
 .cs-c.lock{cursor:not-allowed;opacity:.55}
+/* The row under the pointer lifts and tints end to end, and its name lights up, so you always know whose days you're marking.
+   The date above the pointer lights up too. */
+.cs-tb tbody tr:not(.cs-dep)>*{transition:transform .22s var(--ease),box-shadow .22s var(--ease),background-color .15s}
+.cs-h.hov{background:#EEF4FE}.cs-h.hov b{color:var(--blue)}.cs-h.hov small{color:var(--blue)}
+@media (hover:hover){
+  /* the cells lift, not the row: Safari won't move or shadow a table row */
+  .cs-tb tbody tr:not(.cs-dep):hover>*{transform:translateY(-3px);z-index:2}
+  .cs-tb tbody tr:not(.cs-dep):hover>td:not(.on){background-color:#EEF4FE;box-shadow:inset 0 1.5px 0 rgba(27,77,160,.4),inset 0 -1.5px 0 rgba(27,77,160,.4),0 12px 16px -12px rgba(16,33,59,.5)}
+  .cs-tb tbody tr:not(.cs-dep):hover>td.cs-c:not(.on){position:relative}
+  .cs-tb tbody tr:not(.cs-dep):hover>td.cs-c:not(.on):hover{background-color:#DCE7FB}
+  .cs-tb tbody tr:not(.cs-dep):hover>.cs-nm{z-index:3;background:#EEF4FE;box-shadow:inset 5px 0 0 var(--blue),inset 0 1.5px 0 rgba(27,77,160,.4),inset 0 -1.5px 0 rgba(27,77,160,.4),1px 0 0 var(--silver),0 12px 16px -12px rgba(16,33,59,.5)}
+  .cs-tb tbody tr:not(.cs-dep):hover .cs-nm b{color:var(--blue)}
+  .cs-tb tbody tr:not(.cs-dep):hover>td.cs-s{background-color:#E4EDFC}
+}
+@media (prefers-reduced-motion:reduce){.cs-tb tbody tr:not(.cs-dep)>*{transition:none}.cs-tb tbody tr:not(.cs-dep):hover>*{transform:none}}
 .cs-t{display:inline-block;margin:2px;padding:4px 7px;border-radius:7px;font:800 12px/1 var(--mont);font-style:normal;white-space:nowrap;transition:transform .15s var(--ease)}
 .cs-t.a{background:#FDE8E7;color:#B3261E}.cs-t.l{background:#FFF1CC;color:#7A5200}.cs-t.u{background:#FFE6D5;color:#9A4300}.cs-t.o{background:#E3ECFA;color:var(--blue)}
 .cs-t.v{background:var(--g50);color:var(--g700)}.cs-t.v.unp{background:#FFF1CC;color:#7A5200}.cs-t.v.pend{background:transparent;box-shadow:inset 0 0 0 1.5px var(--g700);border:0}.cs-t.x{background:#EEF0F3;color:#4a5260}
@@ -1415,7 +1430,11 @@ body:has(.cs-card) main,body:has(.cs-card) .hero .in{max-width:none}
 .pc-start .pc-n{flex:none}.pc-start b{display:block;font:800 18px/1.25 var(--mont);color:var(--ink)}.pc-start small{display:block;font-size:14px;color:var(--muted);margin-top:3px}
 .pc-start>i{margin-left:auto;flex:none;display:grid;place-items:center;width:48px;height:48px;border-radius:50%;background:var(--blue);color:#fff;transition:transform .3s var(--ease)}.pc-start>i svg{width:22px;height:22px}.pc-start:hover>i{transform:translateX(5px)}
 html[data-theme=dark] .cs-tb th,html[data-theme=dark] .cs-tb td{border-color:#2c2c2c}html[data-theme=dark] .cs-dep th{background:#1b1b1b}html[data-theme=dark] .cs-s{background:#202020}
-html[data-theme=dark] .cs-c:hover{background:#1f2a3d}html[data-theme=dark] .cs-c.on{background:#20335a}html[data-theme=dark] .cs-c.hol,html[data-theme=dark] .cs-h.hol{background:#18261d}
+html[data-theme=dark] .cs-c:hover{background:#1f2a3d}html[data-theme=dark] .cs-h.hov{background:#1f2a3d}html[data-theme=dark] .cs-h.hov b{color:#8fb1ea}
+@media (hover:hover){html[data-theme=dark] .cs-tb tbody tr:not(.cs-dep):hover>td:not(.on){box-shadow:inset 0 1.5px 0 #3b6fd0,inset 0 -1.5px 0 #3b6fd0,0 12px 16px -12px #000}
+  html[data-theme=dark] .cs-tb tbody tr:not(.cs-dep):hover>.cs-nm{box-shadow:inset 5px 0 0 #3b6fd0,inset 0 1.5px 0 #3b6fd0,inset 0 -1.5px 0 #3b6fd0,1px 0 0 #2c2c2c,0 12px 16px -12px #000}
+  html[data-theme=dark] .cs-tb tbody tr:not(.cs-dep):hover>td:not(.on),html[data-theme=dark] .cs-tb tbody tr:not(.cs-dep):hover>.cs-nm{background-color:#1c2636}
+  html[data-theme=dark] .cs-tb tbody tr:not(.cs-dep):hover>td.cs-c:not(.on):hover{background-color:#24365a}html[data-theme=dark] .cs-tb tbody tr:not(.cs-dep):hover .cs-nm b{color:#8fb1ea}}html[data-theme=dark] .cs-c.on{background:#20335a}html[data-theme=dark] .cs-c.hol,html[data-theme=dark] .cs-h.hol{background:#18261d}
 html[data-theme=dark] .cs-nm b,html[data-theme=dark] .cs-h b,html[data-theme=dark] .cs-per b,html[data-theme=dark] .pc-start b,html[data-theme=dark] td.cs-s{color:#eee}html[data-theme=dark] .pc-start{background:linear-gradient(120deg,#1e2738,#18261d)}
 @media (max-width:760px){.cs-per{order:3;margin:0;width:100%;justify-content:space-between}.cs-go{order:2;margin-left:auto}.cs-nm{min-width:150px}.cs-nm button{padding:8px 12px}.cs-tools,.cs-legend{padding-left:16px;padding-right:16px}
   .cs-dock{left:0;right:0;bottom:0;max-width:none;border-radius:20px 20px 0 0;transform:translateY(110%);padding:10px 12px calc(10px + env(safe-area-inset-bottom))}.cs-dock.up{transform:none}.cs-dock{width:auto;flex-wrap:wrap;gap:10px}.cs-dt{flex:1 1 auto;flex-direction:row;align-items:baseline;gap:10px;min-width:0}.cs-x{order:2;width:40px;height:40px}.cs-acts{order:3;flex-basis:100%}.cs-mk{min-height:44px;padding:0 14px}}
@@ -7780,6 +7799,7 @@ async function route() {
       // Re-drawing the page you're already on (after a save, or when fresh data arrives) keeps your place:
       // same scroll position, same open sections, and nothing you've typed but not saved is thrown away.
       const same = (path === LAST_PATH || stay) && main.dataset.ready;
+      const inner = same || silent ? innerScrolls(main) : [];
       if (silent) {
         const el = document.activeElement;
         if (html === LAST_HTML || !$('#modal').classList.contains('hidden') || (el && main.contains(el) && /INPUT|SELECT|TEXTAREA/.test(el.tagName)) || dirty(main)) { PEND = null; return; }
@@ -7793,7 +7813,7 @@ async function route() {
       }
       LAST_HTML = html; LAST_PATH = path;
       hooks.forEach(h => { try { h(); } catch (e) { console.error(e); reportBug(e, 'page ' + path); } });
-      fitTables(main); todoTab();
+      fitTables(main); todoTab(); restoreScrolls(main, inner);
       return;
     }
   }
@@ -7813,6 +7833,16 @@ function keepPlace(main, draw) {
   main.style.minHeight = ''; holdY(y);
   requestAnimationFrame(() => holdY(y));
 }
+/* Boxes that scroll on their own (the attendance sheet, wide tables) keep their place too when the page redraws. */
+const scrollSel = el => el.id ? '#' + CSS.escape(el.id) : typeof el.className === 'string' && el.className.trim() ? '.' + el.className.trim().split(/\s+/).map(c => CSS.escape(c)).join('.') : '';
+function innerScrolls(main) {
+  const out = [];
+  try { $$('*', main).forEach(el => { if (!(el.scrollTop > 0 || el.scrollLeft > 0)) return; const sel = scrollSel(el); if (sel) out.push([sel, $$(sel, main).indexOf(el), el.scrollTop, el.scrollLeft]); }); } catch (e) { }
+  return out;
+}
+function restoreScrolls(main, list) {
+  list.forEach(([sel, i, t, l]) => { try { const el = $$(sel, main)[i]; if (el) { el.scrollTop = t; el.scrollLeft = l; } } catch (e) { } });
+}
 /* Filters, tabs and options never move the page. When a list gets shorter than the screen you're looking at, a blank
    spacer holds the page where it was instead of letting the browser snap up; it melts away as you scroll back up. */
 let STAY = ''; // the address a tab or option is about to open: that page keeps your place
@@ -7823,6 +7853,8 @@ function holdY(y) {
   if (need > 0) {
     if (!sp) { sp = document.createElement('div'); sp.id = 'scrollHold'; sp.setAttribute('aria-hidden', 'true'); main.appendChild(sp); }
     sp.style.height = need + 'px';
+    // a page with a minimum height swallows part of the spacer: measure again until the place really fits
+    for (let i = 0, d; i < 3 && (d = Math.ceil(Math.max(y, scrollY) + innerHeight - document.documentElement.scrollHeight)) > 0; i++) sp.style.height = sp.offsetHeight + d + 'px';
     if (scrollY < y - 1) window.scrollTo(0, y);
   } else if (sp) sp.remove();
 }
@@ -8925,7 +8957,7 @@ on(/^team\/people$/, async () => {
   after(() => { const f = () => filterPeople(list); $$('#pf input,#pf select').forEach(x => x.addEventListener('input', f)); f(); });
   return `<div class="card lead"><form id="pf" class="row" onsubmit="return false">
     <input class="input" style="flex:2;min-width:200px" name="q" placeholder="Search name, ID, position, store…" autofocus>
-    <select class="input" style="flex:1;min-width:150px" name="who"><option value="staff">Acacia staff</option><option value="agency">Agency merchandisers</option><option value="all">Everyone</option></select>
+    <select class="input" style="flex:1;min-width:150px" name="who"><option value="all" selected>Everyone</option><option value="staff">Acacia staff</option><option value="agency">Agency merchandisers</option></select>
     <select class="input" style="flex:1;min-width:150px" name="dept"><option value="">All departments</option>${depts.map(d => `<option>${esc(d)}</option>`).join('')}</select>
     <select class="input" style="flex:1;min-width:150px" name="level"><option value="">All levels</option>${levels.map(d => `<option>${esc(d)}</option>`).join('')}</select>
     <select class="input" style="flex:1;min-width:170px" name="sup"><option value="">Any supervisor</option>${[...new Map(list.filter(p => p.Active && list.some(x => x.SupervisorID === p.EmpID)).map(p => [p.EmpID, p.Name])).entries()].map(([id, n]) => `<option value="${esc(id)}">Reports to ${esc(n)}</option>`).join('')}<option value="-">No supervisor</option></select>
@@ -9322,7 +9354,7 @@ function csDraw() {
     ${D.days.map(d => `<th class="cs-h${d.rest ? ' rest' : ''}${d.hol ? ' hol' : ''}${d.d === t ? ' now' : ''}" scope="col"><button type="button" data-cs-col="${d.d}" ${d.hol || d.closed ? `data-tip="${esc(d.hol ? d.hol.name : d.closed)}" data-tip2="${d.closed ? 'Company closed' : d.hol.type === 'Regular' ? 'Regular holiday' : 'Special day'}" aria-label="${esc(d.hol ? d.hol.name : d.closed)}, ${esc(ldt(d.d))}"` : `title="Pick everyone on ${esc(ldt(d.d))}"`}><b>${+d.d.slice(8)}</b><small>${d.dow}</small>${d.hol || d.closed ? `<i class="cs-hd${d.closed ? ' cl' : ''}" aria-hidden="true"></i>` : ''}</button></th>`).join('')}
     <th class="cs-s">Absent</th><th class="cs-s">Late + UT min</th><th class="cs-s">OT h</th><th class="cs-s">Leave</th><th class="cs-end"></th></tr></thead><tbody>${body}</tbody></table>`
     : nothing('No one matches', 'Clear the search or pick another department.');
-  const g = $('#csGrid'); g.scrollLeft = CS.sx;
+  const g = $('#csGrid'); g.scrollLeft = CS.sx; g.scrollTop = CS.sy || 0;
   csDock();
 }
 function csDock() {
@@ -9339,7 +9371,7 @@ function csDock() {
 }
 function csCells() { return [...CS.sel].map(k => { const [empId, date] = k.split('|'); return { empId, date }; }); }
 async function csRun(action, params, label) {
-  CS.sx = $('#csGrid') ? $('#csGrid').scrollLeft : 0;
+  CS.sx = $('#csGrid') ? $('#csGrid').scrollLeft : 0; CS.sy = $('#csGrid') ? $('#csGrid').scrollTop : 0;
   const r = await api(action, Object.assign({ start: CS.data.start, end: CS.data.end, cells: csCells() }, params));
   CS.sel.clear();
   if (r.skipped && r.skipped.length) {
@@ -9394,7 +9426,7 @@ function csOpenDay() {
 on(/^team\/cutoff$/, () => { const c = cutoff(); location.replace('#/team/cutoff/' + c.start + '/' + c.end); });
 on(/^team\/cutoff\/(\d{4}-\d{2}-\d{2})\/(\d{4}-\d{2}-\d{2})(?:\/([^/]+))?$/, async (start, end, runId) => {
   const fresh = !CS.data || CS.data.start !== start || CS.data.end !== end;
-  CS.data = await api('cutoffSheet', { start, end }); if (fresh) { CS.sel.clear(); CS.sx = 0; }
+  CS.data = await api('cutoffSheet', { start, end }); if (fresh) { CS.sel.clear(); CS.sx = 0; CS.sy = 0; }
   syncClosedBg();
   const mgr = isStaff('Manager');
   hero(mgr ? 'Payroll · Step 1 of 3' : 'For payroll', 'Attendance', period(start, end));
@@ -9427,7 +9459,12 @@ function csWire() {
   csDraw();
   $('#csQ').oninput = e => { CS.q = e.target.value; csDraw(); };
   $('#csDep').onchange = e => { CS.dept = e.target.value; csDraw(); };
-  g.onscroll = () => { CS.sx = g.scrollLeft; };
+  g.onscroll = () => { CS.sx = g.scrollLeft; CS.sy = g.scrollTop; };
+  // Light up the date above the pointer.
+  let hovD = '';
+  const hov = d => { if (d === hovD) return; hovD = d; g.querySelectorAll('th.cs-h.hov').forEach(x => x.classList.remove('hov')); if (d) { const b = g.querySelector(`th.cs-h [data-cs-col="${d}"]`); if (b) b.closest('th').classList.add('hov'); } };
+  g.onpointerover = e => { const td = e.target.closest && e.target.closest('td.cs-c'); hov(td ? td.dataset.d : ''); };
+  g.onpointerleave = () => hov('');
   const cellAt = (x, y) => { const el = document.elementFromPoint(x, y); return el && el.closest && el.closest('td.cs-c'); };
   const vis = () => [...g.querySelectorAll('td.cs-c')];
   const rect = (a, b) => { const R = [...g.querySelectorAll('tbody tr')].filter(tr => tr.querySelector('td.cs-c')), ri = c => R.indexOf(c.parentElement), ci = c => [...c.parentElement.children].indexOf(c);
