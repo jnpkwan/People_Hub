@@ -837,7 +837,7 @@ html[data-theme=dark] .t-up{--tt:#7fd39a}html[data-theme=dark] .t-hold{--tt:#b8c
 .rv-said{margin-top:16px}.rv-said summary{cursor:pointer;font:700 14px/1.4 var(--mont);color:var(--blue-ink,var(--blue))}
 .rv-quote{margin-top:12px;padding:12px 16px;border-left:3px solid var(--b300);background:var(--b50);border-radius:0 10px 10px 0}
 .rv-quote b{font:700 13px/1.3 var(--mont)}.rv-quote p{margin:6px 0 0;white-space:pre-line}.rv-quote p span{display:block;font:700 11px/1.4 var(--mont);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
-.pp-list{max-height:min(46vh,380px);overflow:auto;display:flex;flex-direction:column;gap:2px;margin-top:8px;border:1px solid var(--silver);border-radius:12px;padding:6px}
+.pp-list{display:flex;flex-direction:column;gap:2px;margin-top:8px;border:1px solid var(--silver);border-radius:12px;padding:6px}
 .pp{padding:8px 10px;border-radius:8px}.pp:hover{background:var(--mist)}
 @media (max-width:640px){.rv-state{flex-wrap:wrap}.rv-state .btn{width:100%}}
 html[data-theme=dark] .rv-state{background:#232323;border-color:#2e2e2e}html[data-theme=dark] .rv-state.ready{border-color:#6b5414;background:#2a2516}html[data-theme=dark] .rv-state.ok{border-color:#1f4d2d;background:#1c2a20}
@@ -915,17 +915,32 @@ table.pt{border-collapse:separate;border-spacing:0;width:max-content;min-width:1
 .pt-c.ok{background:var(--g700);color:#fff}.pt-c.part{background:var(--y50);color:var(--amber700);box-shadow:inset 0 0 0 1.5px var(--yellow)}
 .pt-c.bad{background:var(--red50);color:var(--red700);box-shadow:inset 0 0 0 1.5px var(--red)}.pt-c.none{color:var(--grey300)}
 .pt-bar{display:flex;align-items:center;gap:8px}.pt-bar .prog{flex:1;min-width:60px}.pt-bar .prog i{background:var(--green)}
-.pt-rows{display:flex;flex-direction:column;margin-top:12px;max-height:60vh;overflow:auto}
-.pt-r{display:flex;align-items:center;gap:12px;padding:10px 8px;border-bottom:1px solid var(--silver);border-left:3px solid transparent;cursor:pointer}
-.pt-r[hidden]{display:none}.pt-r .grow{display:flex;flex-direction:column;min-width:0}.pt-r .grow b{font:700 14px/1.3 var(--mont)}
-.pt-r input[type=number]{width:92px;flex:none;text-align:center;font:700 16px var(--mont)}.pt-r .pt-note{width:200px;flex:none;font-size:14px}
-.pt-r.ok{border-left-color:var(--green);background:var(--g50)}.pt-r.bad{border-left-color:var(--red);background:var(--red50)}
+.pt-rows{display:flex;flex-direction:column;margin-top:16px}
+.pt-r,.pt-rh{display:grid;grid-template-columns:28px minmax(150px,1.5fr) minmax(0,1fr) minmax(0,1fr) 76px 92px minmax(130px,1.3fr);align-items:center;gap:0 14px;padding:0 12px 0 8px;border-bottom:1px solid var(--silver);border-left:4px solid transparent}
+.pt-rh{position:sticky;top:0;z-index:2;background:var(--card,#fff);font:700 11px/1.3 var(--mont);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);padding-top:10px;padding-bottom:10px;border-bottom:2px solid var(--silver)}
+.pt-rh .c,.pt-r .c{text-align:center;justify-self:center}.pt-rh i{font-style:normal}
+.pt-r{min-height:56px;cursor:text;transition:background .12s}.pt-r:hover{background:var(--g50)}.pt-r[hidden]{display:none}
+.pt-r .pt-no{font:600 13px var(--mont);color:var(--grey300);font-variant-numeric:tabular-nums;text-align:right}
+.pt-r .pt-nm{font:700 15px/1.3 var(--mont);color:var(--ink-text,var(--carbon));padding:8px 0}.pt-r .pt-cell{color:var(--carbon);font-size:14px;line-height:1.3}
+.pt-r .pt-sc{width:72px;height:44px;padding:0;text-align:center;font:800 20px var(--mont);font-variant-numeric:tabular-nums;border:1.5px solid var(--silver);border-radius:10px;background:var(--card,#fff);-moz-appearance:textfield}
+.pt-r .pt-sc::-webkit-inner-spin-button,.pt-r .pt-sc::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.pt-r .pt-sc::placeholder{color:var(--grey300);font-weight:600}.pt-r .pt-sc:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(29,78,216,.15);outline:none}
+.pt-r .pt-ck{width:24px;height:24px;accent-color:var(--green);cursor:pointer}
+.pt-res{font:700 12px var(--mont);letter-spacing:.04em;padding:5px 12px;border-radius:999px;white-space:nowrap}.pt-res:empty::before{content:'–';color:var(--grey300);font-weight:600}
+.pt-r.ok .pt-res{background:var(--g700);color:#fff}.pt-r.bad .pt-res{background:var(--red50);color:var(--red700);box-shadow:inset 0 0 0 1.5px var(--red)}.pt-r.oor .pt-res{background:var(--y50);color:var(--amber700)}
+.pt-r.ok{border-left-color:var(--green)}.pt-r.bad{border-left-color:var(--red)}.pt-r.oor{border-left-color:var(--yellow)}.pt-r.oor .pt-sc{border-color:var(--yellow)}
+.pt-r .pt-note{width:100%;height:40px;font-size:14px;border-color:transparent;background:transparent}.pt-r:hover .pt-note,.pt-r .pt-note:focus,.pt-r .pt-note:not(:placeholder-shown){border-color:var(--silver);background:var(--card,#fff)}
+#ptRec .sm-a,#ptRec.att .sm-s{display:none}#ptRec.att .sm-a{display:revert}#ptRec.att .pt-r{cursor:pointer}#ptRec.att .pt-rc{visibility:hidden}
+#ptRec.att .pt-r.on{border-left-color:var(--green);background:var(--g50)}
+.pt-foot{position:sticky;bottom:0;z-index:5;display:flex;align-items:center;gap:20px;padding:14px 20px;background:var(--card,#fff);border-radius:16px;box-shadow:0 -6px 24px rgba(15,23,42,.10),0 0 0 1px var(--silver)}
+.pt-tally{display:flex;gap:22px;flex-wrap:wrap;font-size:14px;color:var(--muted)}.pt-tally b{font:800 22px/1 var(--mont);color:var(--num,var(--carbon));margin-right:6px;font-variant-numeric:tabular-nums}.pt-tally .g b{color:var(--green-ink,var(--g700))}.pt-tally .r b{color:var(--red700)}
+@media (max-width:900px){.pt-rh{display:none}.pt-r{grid-template-columns:1fr 72px 84px;gap:4px 12px;padding:8px 12px}.pt-r .pt-no,.pt-r .pt-cell{display:none}.pt-r .pt-note{grid-column:1 / -1}.pt-r .pt-nm{padding:0}.pt-foot{flex-wrap:wrap;gap:12px;padding:12px 14px}.pt-tally{gap:14px;font-size:13px;flex-wrap:nowrap}.pt-tally b{font-size:18px;margin-right:4px}.pt-foot .sp{display:none}.pt-foot .btn{flex:1}}
 .pt-mods .pt-mod{display:flex;align-items:center;gap:12px}.pt-mods .pt-mod.sub{padding-left:28px}.pt-mods .pt-mod.sub .grow b{font-weight:600}
 .pt-mods .pt-mod.off{opacity:.55}
 .pt-code{font:800 14px var(--mont);color:var(--blue-ink,var(--blue));min-width:34px}
 .pt-done{font:700 13px var(--mont);color:var(--green-ink,var(--g700));white-space:nowrap}
 .pt-pct{font:800 32px/1 var(--mont);color:var(--num)}
-@media (max-width:640px){.pt-r{flex-wrap:wrap}.pt-r .grow{flex:1 1 60%}.pt-r .pt-note{flex:1 1 100%;width:auto}.pt .pt-p{min-width:150px;max-width:160px;padding-left:12px}}
+@media (max-width:640px){.pt .pt-p{min-width:150px;max-width:160px;padding-left:12px}}
 html[data-theme=dark] .pt-brands button{background:#232323;border-color:#3a3a3a;color:#d4d4d4}html[data-theme=dark] .pt-brands button.on{background:#1B4DA0;color:#fff}
 html[data-theme=dark] .pt-m b,html[data-theme=dark] .pt-code{color:#9fb6e0}
 
@@ -1106,7 +1121,7 @@ html[data-theme=dark] .subtabs{background:#232323;box-shadow:0 10px 30px rgba(0,
 .pick-h b{font:600 13px var(--os);color:var(--muted)}.pick-h .link{margin-left:auto;font-size:13px}
 .pick-g{display:flex;flex-direction:column;gap:6px;margin-top:10px}.pick-g>span{font-size:13px;color:var(--muted)}.pick-g .chips{margin:0}
 .pick-g .chips button{padding:7px 12px;font-size:12.5px;background:var(--mist);color:var(--carbon)}.pick-g .chips button:hover{background:var(--b50);color:var(--blue-ink,var(--blue))}
-.pick-list{margin-top:12px;max-height:260px;overflow:auto;border:1.5px solid var(--silver);border-radius:14px;padding:6px 14px}.pick-list .check{padding:6px 0}
+.pick-list{margin-top:12px;border:1.5px solid var(--silver);border-radius:14px;padding:6px 14px}.pick-list .check{padding:6px 0}
 html[data-theme=dark] .pick-g .chips button{background:#2e2e2e;color:#d4d4d4}
 /* Hover highlights: one green shade across the site */
 tbody tr.click:hover td,.pt tbody tr.click:hover td,.gs-hit:hover,.gs-hit.on,.org-p:hover,.pf-edit:hover,.pf-add:hover,.pp:hover,.subtabs a:not(.on):hover,.grid:has(> .card.stat)>.card.click:hover,.pick-g .chips button:hover,.btn.sec:hover,.co-t:hover{background:var(--g50)}
@@ -1408,7 +1423,7 @@ html[data-theme=dark] .cs-nm b,html[data-theme=dark] .cs-h b,html[data-theme=dar
 .rm-chip{display:inline-flex;align-items:center;gap:8px;padding:6px 14px 6px 6px;border-radius:999px;background:var(--b50);color:var(--blue-ink,var(--blue));font:600 14px var(--mont)}
 .rm-chip i{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--blue);color:#fff}.rm-chip svg{width:14px;height:14px}
 html[data-theme=dark] .rm-chip{background:#1e2738;color:#c9d8f2}
-.tp{margin:4px 0 6px}.tp-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;max-height:320px;overflow:auto;padding:2px}
+.tp{margin:4px 0 6px}.tp-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;padding:2px}
 .tp-it{display:flex;gap:10px;align-items:center;padding:10px 12px;border:1.5px solid var(--silver);border-radius:12px;cursor:pointer;transition:border-color .2s var(--ease),background .2s var(--ease)}
 .tp-it input{position:absolute;opacity:0;width:0;height:0}.tp-it b{display:block;font:700 14px/1.3 var(--mont);color:var(--carbon)}.tp-it small{font-size:12px;color:var(--muted)}
 .tp-it:has(input:checked){border-color:var(--g300);background:var(--g50)}.tp-it input:checked+.rm-ck{background:var(--g700);border-color:var(--g700)}.tp-it input:checked+.rm-ck svg{opacity:1}
@@ -1499,7 +1514,7 @@ html[data-theme=dark] .cs-del{color:#ff8f86}html[data-theme=dark] .cs-del i{back
 .mk-ackbtn{min-height:56px;padding:0 26px;font-size:16px;gap:10px}.mk-ackbtn svg{width:20px;height:20px}.mk-ack{margin-top:28px;display:flex;align-items:center;gap:10px}.mk-ack svg{width:20px;height:20px;flex:none}
 .mk-who{list-style:none;margin:8px 0 0;padding:0}.mk-who li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--silver)}.mk-who li span{display:flex;flex-direction:column}.mk-who small{color:var(--muted);font-size:13px}.mk-who em{font-style:normal;color:var(--muted);font-size:14px;white-space:nowrap}
 .mk-cols{gap:28px;align-items:start}.aud-c em,.aud-all em{font-style:normal;font-weight:600;color:var(--muted);margin-left:4px}.aud-all b{white-space:nowrap}
-#ptRec:not(.att) .pt-r input[type=checkbox]{display:none}#ptRec.att .pt-r input[type=number]{display:none}
+
 .as-form .chips{margin:6px 0 0;gap:8px}.as-form .chips button{font-size:14px;padding:10px 16px;min-height:42px;transition:background .15s,color .15s}.as-form .chips button.on{background:var(--blue);color:#fff}.as-form .chips button.on::before{content:'✓ ';}.as-quick{margin-top:8px}.as-quick>small{color:var(--muted);font-size:13px}
 .as-list-h{margin-top:16px}.as-list-h small{color:var(--muted);font-size:13px}.as-list{margin-top:6px;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));border-top:1px solid var(--silver)}
 .as-p{display:flex;align-items:center;gap:12px;padding:9px 10px;border-bottom:1px solid var(--silver);cursor:pointer;transition:background .15s}.as-p:hover{background:var(--mist)}.as-p input{width:20px;height:20px;flex:none;accent-color:var(--blue)}.as-p span{display:flex;flex-direction:column;min-width:0}.as-p small{color:var(--muted);font-size:13px}
@@ -11524,32 +11539,43 @@ on(/^team\/product\/record(?:\/([^/]+))?$/, async pre => {
   const ppl = d.people, coords = [...new Map(ppl.filter(p => p.CoordinatorID).map(p => [p.CoordinatorID, p.Coordinator])).entries()].sort((a, b) => a[1] < b[1] ? -1 : 1);
   const brands = [...new Set(leaves.map(l => l.brand))];
   after(() => {
-    const f = $('#ptRec'), sync = () => { const l = leaves.find(x => x.id === f.moduleId.value); $('#ptPass').textContent = l ? l.pass : c.passScore; $$('.pt-r input[type=number]', f).forEach(i => paint(i)); };
-    const paint = i => { const row = i.closest('.pt-r'), v = i.value, l = leaves.find(x => x.id === f.moduleId.value), pass = l ? +l.pass : +c.passScore;
-      row.classList.toggle('ok', v !== '' && +v >= pass); row.classList.toggle('bad', v !== '' && +v < pass); count(); };
-    const att = () => f.noTest.checked, picked = r => att() ? r.querySelector('input[type=checkbox]').checked : r.querySelector('input[type=number]').value !== '';
-    const count = () => { const n = $$('.pt-r', f).filter(picked).length, b = $('#ptN'); b.disabled = !n;
-      b.textContent = n ? (att() ? `Save ${n} ${n === 1 ? 'person' : 'people'} as attended` : `Save ${n} score${n === 1 ? '' : 's'}`) : (att() ? 'Tick who attended' : 'Type at least one score'); };
+    const f = $('#ptRec'), passOf = () => { const l = leaves.find(x => x.id === f.moduleId.value); return l ? +l.pass : +c.passScore; };
+    const sync = () => { $('#ptPass').textContent = passOf(); $$('.pt-sc', f).forEach(i => paint(i, true)); count(); };
+    const paint = (i, quiet) => { const row = i.closest('.pt-r'), v = i.value, n = +v, bad = v !== '' && (n < 0 || n > 100 || !Number.isInteger(n)), pass = passOf();
+      row.classList.toggle('oor', bad); row.classList.toggle('ok', !bad && v !== '' && n >= pass); row.classList.toggle('bad', !bad && v !== '' && n < pass);
+      row.querySelector('.pt-res').textContent = v === '' ? '' : bad ? T('0 to 100') : n >= pass ? T('Passed') : T('Retake'); if (!quiet) count(); };
+    const att = () => f.noTest.checked, picked = r => att() ? r.querySelector('.pt-ck').checked : r.querySelector('.pt-sc').value !== '';
+    const count = () => { const rows = $$('.pt-r', f), b = $('#ptN'), n = rows.filter(picked).length, ok = rows.filter(r => r.classList.contains('ok')).length, bd = rows.filter(r => r.classList.contains('bad')).length, er = rows.filter(r => r.classList.contains('oor')).length;
+      $('#ptT').innerHTML = att() ? `<span class="g"><b>${n}</b>${T('attended')}</span><span><b>${rows.length - n}</b>${T('not ticked')}</span>`
+        : `<span><b>${n}</b>${T('scored')}</span><span class="g"><b>${ok}</b>${T('passed')}</span><span class="r"><b>${bd}</b>${T('retake')}</span><span><b>${rows.length - n}</b>${T('blank')}</span>`;
+      b.disabled = !n || (!att() && er > 0);
+      b.textContent = !att() && er ? T('Fix scores over 100') : n ? (att() ? `Save ${n} ${n === 1 ? 'person' : 'people'} as attended` : `Save ${n} score${n === 1 ? '' : 's'}`) : (att() ? 'Tick who attended' : 'Type at least one score'); };
     const filt = () => { const q = $('#ptRq').value.trim().toLowerCase(), co = ($('#ptRc') || {}).value || ''; $$('.pt-r', f).forEach(r => r.hidden = !(picked(r) || ((!co || r.dataset.co === co) && (!q || r.dataset.s.includes(q))))); };
+    const go = (i, d) => { const all = $$('.pt-r:not([hidden]) .pt-sc', f), k = all.indexOf(i) + d; if (all[k]) { all[k].focus(); all[k].select(); all[k].scrollIntoView({ block: 'nearest' }); } };
     f.noTest.onchange = () => { f.classList.toggle('att', att()); $('#ptAllB').style.display = att() ? '' : 'none'; count(); filt(); };
-    f.moduleId.onchange = sync; $$('.pt-r input[type=number]', f).forEach(i => i.oninput = () => paint(i)); $$('.pt-r input[type=checkbox]', f).forEach(i => i.onchange = count);
+    f.moduleId.onchange = sync;
+    $$('.pt-sc', f).forEach(i => { i.oninput = () => { if (i.value.length > 3) i.value = i.value.slice(0, 3); paint(i); }; i.onfocus = () => i.select(); i.onwheel = e => { e.preventDefault(); };
+      i.onkeydown = e => { if (e.key === 'Enter' || e.key === 'ArrowDown') { e.preventDefault(); go(i, 1); } else if (e.key === 'ArrowUp') { e.preventDefault(); go(i, -1); } }; });
+    $$('.pt-ck', f).forEach(i => i.onchange = () => { i.closest('.pt-r').classList.toggle('on', i.checked); count(); });
+    $$('.pt-r', f).forEach(r => r.onclick = e => { if (e.target.closest('input')) return; if (att()) { const k = r.querySelector('.pt-ck'); k.checked = !k.checked; k.dispatchEvent(new Event('change')); } else r.querySelector('.pt-sc').focus(); });
     $('#ptRq').oninput = filt; if ($('#ptRc')) $('#ptRc').onchange = filt; sync(); filt();
     if (pre) { const i = f.querySelector(`input[name="s_${CSS.escape(pre)}"]`); if (i) { i.scrollIntoView({ block: 'center' }); i.focus(); } }
   });
-  ACT.ptAll = () => { $$('#ptRec .pt-r:not([hidden]) input[type=checkbox]').forEach(i => { i.checked = true; i.dispatchEvent(new Event('change')); }); };
+  ACT.ptAll = () => { $$('#ptRec .pt-r:not([hidden]) .pt-ck').forEach(i => { i.checked = true; i.dispatchEvent(new Event('change')); }); };
   return `<div class="row">${backBtn(`#/team/product`, 'Product training')}</div>
   <form class="stack" id="ptRec" data-form="ptRecord">
     <div class="card lead"><div class="grid g3" style="gap:16px">
       <label class="field" style="grid-column:span 2"><span>Module</span><select name="moduleId" required>${brands.map(b => `<optgroup label="${esc(b)}">${leaves.filter(l => l.brand === b).map(l => `<option value="${esc(l.id)}" ${l.brand === PT_BRAND && !pre && l === leaves.find(x => x.brand === PT_BRAND) ? 'selected' : ''}>${esc(l.label)}</option>`).join('')}</optgroup>`).join('')}</select></label>
       <label class="field"><span>Session date</span><input type="date" name="date" value="${todayISO()}" max="${todayISO()}" required></label></div>
-      <p class="meta" style="margin:12px 0 0">Pass mark <b id="ptPass"></b>. Scores are out of 100. Only people with a score are saved.</p>
+      <p class="meta" style="margin:12px 0 0">Pass mark <b id="ptPass"></b> out of 100. Type a score and press Enter to jump to the next person. Blank rows are skipped.</p>
       <label class="check" style="margin-top:12px"><input type="checkbox" name="noTest"> No test in this session: just record who attended</label></div>
     <div class="card"><div class="pt-filters"><input class="input" id="ptRq" placeholder="Find a person or store">${coords.length > 1 ? `<select class="input" id="ptRc"><option value="">All coordinators</option>${coords.map(x => `<option value="${esc(x[0])}">${esc(x[1])}</option>`).join('')}</select>` : ''}<button type="button" class="btn sec sm" id="ptAllB" data-act="ptAll" style="display:none">Mark everyone shown as attended</button></div>
-      <div class="pt-rows">${ppl.map(p => `<label class="pt-r" data-co="${esc(p.CoordinatorID)}" data-s="${esc([p.Name, p.Store, p.Region].join(' ').toLowerCase())}"><input type="checkbox" name="p_${esc(p.EmpID)}" aria-label="${esc(p.Name)} attended">
-        <span class="grow"><b>${esc(p.Name)}</b><span class="meta">${esc([p.Store, p.Coordinator].filter(Boolean).join(' · '))}</span></span>
-        <input class="input" type="number" name="s_${esc(p.EmpID)}" min="0" max="100" step="1" inputmode="numeric" placeholder="Score" aria-label="Score for ${esc(p.Name)}">
-        <input class="input pt-note" name="n_${esc(p.EmpID)}" placeholder="Note (optional)"></label>`).join('')}</div></div>
-    <div class="row"><span class="sp"></span><a class="btn sec" href="#/team/product">Cancel</a><button class="btn" id="ptN">Save scores</button></div></form>`;
+      <div class="pt-rows"><div class="pt-rh"><span></span><span>Name</span><span>Store</span><span>Coordinator</span><span class="c"><i class="sm-s">Score</i><i class="sm-a">Attended</i></span><span class="c pt-rc">Result</span><span>Note</span></div>${ppl.map((p, k) => `<div class="pt-r" data-co="${esc(p.CoordinatorID)}" data-s="${esc([p.Name, p.Store, p.Region].join(' ').toLowerCase())}">
+        <span class="pt-no">${k + 1}</span><span class="pt-nm">${esc(p.Name)}</span><span class="pt-cell">${esc(p.Store || '–')}</span><span class="pt-cell">${esc(p.Coordinator || '–')}</span>
+        <span class="c"><input class="pt-sc sm-s" type="number" name="s_${esc(p.EmpID)}" min="0" max="100" step="1" inputmode="numeric" placeholder="–" aria-label="Score for ${esc(p.Name)}"><input class="pt-ck sm-a" type="checkbox" name="p_${esc(p.EmpID)}" aria-label="${esc(p.Name)} attended"></span>
+        <span class="c pt-rc"><span class="pt-res"></span></span>
+        <input class="input pt-note" name="n_${esc(p.EmpID)}" placeholder="Add a note" aria-label="Note for ${esc(p.Name)}"></div>`).join('')}</div></div>
+    <div class="pt-foot"><div class="pt-tally" id="ptT"></div><span class="sp"></span><a class="btn sec" href="#/team/product">Cancel</a><button class="btn" id="ptN">Save scores</button></div></form>`;
 });
 FORM.ptRecord = async (f, d, sub) => {
   // A score saves that person; in a no-test session, the ticked people are saved as attended.
