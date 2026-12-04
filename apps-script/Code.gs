@@ -44,7 +44,7 @@ var AREAS = [
   { key: 'system', label: 'System health', what: 'The health check, activity log and sign-ins.', roles: [] }
 ];
 var AREA_KEYS = {}; AREAS.forEach(function (a) { AREA_KEYS[a.key] = a; });
-var ACTION_AREA = { employees: 'people', dashboard: 'people', resetPassword: 'records', coe: 'records', file201: 'records', cancelChecklist: 'records', deleteTask: 'records', reminderItems: 'records', sendReminder: 'records', addEmployee: 'records', startChecklist: 'records', saveDocRecord: 'records', uploadRecordFile: 'records', closeFollowUp: 'records', importAttendance: 'attendance', deleteExtra: 'attendance', cutoffSheet: 'attendance', cutoffApply: 'attendance', cutoffClear: 'attendance', saveMerch: 'stores', stores: 'stores', saveStore: 'stores', saveRoster: 'stores', endRoster: 'stores', saveSurvey: 'surveys', deleteSurvey: 'surveys', deleteRequest: 'leave', deleteLeave: 'leave', payrollRuns: 'pay', computePayroll: 'pay', payrollRegister: 'pay', earnings: 'pay', separation: 'pay', deleteRun: 'pay', extraRates: 'pay', logExtra: 'pay', loans: 'pay', saveLoan: 'pay', deleteLoan: 'pay', remittances: 'pay', saveRemit: 'pay', deleteRemit: 'pay', payRules: 'pay', savePayRules: 'pay', saveTaxTable: 'pay', deleteHistory: 'pay', yearEnd: 'pay', saveYearEnd: 'pay', addHistory: 'pay', ceoReport: 'pay', bir2316: 'pay', finalizePayroll: 'finalize', reopenPayroll: 'finalize', releasePayslips: 'finalize', holidayList: 'holidays', saveHoliday: 'holidays', deleteHoliday: 'holidays', openEval: 'evalopen', evalOpenings: 'evalopen', evalReport: 'evals', cases: 'cases', saveCase: 'cases', deleteCase: 'cases', courses: 'training', trainingOverview: 'training', assignTraining: 'training', assignRequired: 'training', updateTraining: 'training', deleteTraining: 'training', productModules: 'training', saveModule: 'training', recordTraining: 'training', deleteTrainingRec: 'training', report: 'reports', activity: 'history', deleteEvalPeriod: 'setup', saveEvalPeriod: 'setup', addBrand: 'setup', deletePerson: 'setup', deletePersonCheck: 'setup', deleteStore: 'setup', editHistory: 'setup', saveLeaveAdj: 'setup', deleteLeaveAdj: 'setup', deleteRoster: 'setup', saveCourse: 'setup', deleteCourse: 'setup', deleteModule: 'setup', health: 'system' };
+var ACTION_AREA = { employees: 'people', dashboard: 'people', resetPassword: 'records', coe: 'records', file201: 'records', cancelChecklist: 'records', deleteTask: 'records', reminderItems: 'records', sendReminder: 'records', addEmployee: 'records', startChecklist: 'records', saveDocRecord: 'records', uploadRecordFile: 'records', closeFollowUp: 'records', importAttendance: 'attendance', deleteExtra: 'attendance', cutoffSheet: 'attendance', cutoffApply: 'attendance', cutoffClear: 'attendance', saveMerch: 'stores', stores: 'stores', saveStore: 'stores', saveRoster: 'stores', endRoster: 'stores', saveSurvey: 'surveys', deleteSurvey: 'surveys', deleteRequest: 'leave', deleteLeave: 'leave', payrollRuns: 'pay', computePayroll: 'pay', payrollRegister: 'pay', earnings: 'pay', separation: 'pay', deleteRun: 'pay', extraRates: 'pay', logExtra: 'pay', logIncentives: 'pay', loans: 'pay', saveLoan: 'pay', deleteLoan: 'pay', remittances: 'pay', saveRemit: 'pay', deleteRemit: 'pay', payRules: 'pay', savePayRules: 'pay', saveTaxTable: 'pay', deleteHistory: 'pay', yearEnd: 'pay', saveYearEnd: 'pay', addHistory: 'pay', ceoReport: 'pay', bir2316: 'pay', finalizePayroll: 'finalize', reopenPayroll: 'finalize', releasePayslips: 'finalize', holidayList: 'holidays', saveHoliday: 'holidays', deleteHoliday: 'holidays', openEval: 'evalopen', evalOpenings: 'evalopen', evalReport: 'evals', cases: 'cases', saveCase: 'cases', deleteCase: 'cases', courses: 'training', trainingOverview: 'training', assignTraining: 'training', assignRequired: 'training', updateTraining: 'training', deleteTraining: 'training', productModules: 'training', saveModule: 'training', recordTraining: 'training', deleteTrainingRec: 'training', report: 'reports', activity: 'history', deleteEvalPeriod: 'setup', saveEvalPeriod: 'setup', addBrand: 'setup', deletePerson: 'setup', deletePersonCheck: 'setup', deleteStore: 'setup', editHistory: 'setup', saveLeaveAdj: 'setup', deleteLeaveAdj: 'setup', deleteRoster: 'setup', saveCourse: 'setup', deleteCourse: 'setup', deleteModule: 'setup', health: 'system' };
 function roleKey_(r) { return r === 'HR' ? 'Associate' : r; }
 function perms_() {
   return memo_('perms', function () {
@@ -273,7 +273,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = '514c9d1674';
+var CODE_VERSION = '59a2e7167b';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -342,6 +342,7 @@ var ACTIONS = {
   reminderItems: A_(reminderItems_, { role: 'HR' }),
   extraRates: A_(extraRates_, { role: 'Manager' }),
   logExtra: A_(logExtra_, { role: 'Manager', write: true }),
+  logIncentives: A_(logIncentives_, { role: 'Manager', write: true }),
   deleteExtra: A_(deleteExtra_, { role: 'HR', write: true }),
   cutoffSheet: A_(cutoffSheet_, { role: 'HR' }),
   activity: A_(activity_, { role: 'Manager' }),
@@ -1811,6 +1812,19 @@ function logExtra_(req, user) {
   append_('PayAdjustments', [row]);
   return row;
 }
+/* Incentives for a whole draft run at once: one earning per person, dated the last day of the cutoff, so the run picks it up. */
+function logIncentives_(req, user) {
+  var run = rows_('PayrollRuns').filter(function (r) { return r.RunID === req.runId; })[0];
+  if (!run) fail_('Payroll run not found.');
+  if (run.Status !== 'Draft' || run.Type !== 'Regular') fail_('Incentives go on a draft regular run.');
+  var label = String(req.label || '').trim().slice(0, 120) || 'Incentive', done = 0, total = 0, errors = [];
+  (req.rows || []).forEach(function (x) {
+    var amt = r2_(num_(x.amount, NaN)); if (!(amt > 0)) return;
+    try { logExtra_({ empId: x.empId, type: 'earning', date: run.PeriodEnd, amount: amt, taxable: req.taxable === 'N' ? 'N' : 'Y', notes: label }, user); done++; total = r2_(total + amt); }
+    catch (er) { errors.push(x.empId + ': ' + (er.message || er)); }
+  });
+  return { done: done, total: total, errors: errors };
+}
 function extrasOf_(id) {
   var since = addDays_(today_(), -120);
   return rows_('PayAdjustments').filter(function (p) { return p.EmpID === id && isIso_(p.From) && p.From >= since; })
@@ -2176,8 +2190,11 @@ function coePay_(e) {
 }
 /* Earnings and contributions statement: a year of finalized payslips, with the government shares and what was remitted. */
 function earnings_(req, user) {
-  var e = emp_(req.empId), y = String(+req.year || +today_().slice(0, 4)), runs = {};
-  rows_('PayrollRuns').forEach(function (r) { if (r.Status === 'Final' && r.Type !== 'Test' && String(r.PayDate).slice(0, 4) === y) runs[r.RunID] = r; });
+  var e = emp_(req.empId), all = {}, yrs = {};
+  rows_('PayrollRuns').forEach(function (r) { if (r.Status === 'Final' && r.Type !== 'Test') all[r.RunID] = r; });
+  rows_('Payslips').forEach(function (p) { if (p.EmpID === e.EmpID && all[p.RunID]) yrs[String(all[p.RunID].PayDate).slice(0, 4)] = 1; });
+  var years = Object.keys(yrs).sort().reverse(), y = String(+req.year || years[0] || today_().slice(0, 4)), runs = {};
+  Object.keys(all).forEach(function (k) { if (String(all[k].PayDate).slice(0, 4) === y) runs[k] = all[k]; });
   var rows = rows_('Payslips').filter(function (p) { return p.EmpID === e.EmpID && runs[p.RunID]; }).map(function (p) { var r = runs[p.RunID];
     return { RunID: r.RunID, Type: r.Type, PeriodStart: r.PeriodStart, PeriodEnd: r.PeriodEnd, PayDate: r.PayDate, Gross: num_(p.GrossPay, 0), Tax: num_(p.WithholdingTax, 0), Net: num_(p.NetPay, 0),
       SSS_EE: num_(p.SSS_EE, 0), SSS_ER: r2_(num_(p.SSS_ER, 0) + num_(p.SSS_EC, 0)), PH_EE: num_(p.PhilHealth_EE, 0), PH_ER: num_(p.PhilHealth_ER, 0), HDMF_EE: num_(p.PagIBIG_EE, 0), HDMF_ER: num_(p.PagIBIG_ER, 0) };
@@ -2185,7 +2202,7 @@ function earnings_(req, user) {
   var months = {}; rows.forEach(function (r) { months[String(r.PeriodEnd).slice(0, 7)] = 1; });
   var rem = []; try { rem = rows_('Remittances').filter(function (x) { return months[String(x.Month).slice(0, 7)]; }).map(function (x) { return { Month: String(x.Month).slice(0, 7), Agency: x.Agency, PaidOn: x.PaidOn || '', Reference: x.Reference || '' }; }); } catch (x) { }
   var s2 = summary_(e, false);
-  return { lh: lh_(), year: y, name: name_(e), empId: e.EmpID, position: s2.Position || '', department: s2.Department || '', TIN: e.TIN || '', SSS: e.SSS || '', PhilHealth: e.PhilHealth || '', PagIBIG: e.PagIBIG || '',
+  return { lh: lh_(), year: y, years: years, name: name_(e), empId: e.EmpID, position: s2.Position || '', department: s2.Department || '', TIN: e.TIN || '', SSS: e.SSS || '', PhilHealth: e.PhilHealth || '', PagIBIG: e.PagIBIG || '',
     hireDate: e.HireDate || '', rows: rows, remitted: rem, today: today_(), preparedBy: user.name };
 }
 /* Separation packet: clearance, and a final pay worksheet built only from what the hub already holds:

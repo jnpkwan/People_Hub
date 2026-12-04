@@ -1473,6 +1473,7 @@ html[data-theme=dark] .rm-r{background:#1e2738}html[data-theme=dark] .rm-r.done{
 .rd-dd.open .rd-menu{opacity:1;transform:none;pointer-events:auto}
 .rd-mi{display:flex;align-items:center;gap:12px;width:100%;padding:10px 12px;border:0;border-radius:12px;background:transparent;cursor:pointer;text-align:left;color:var(--ink);transition:background .2s}
 .rd-mi:hover,.rd-mi:focus-visible{background:var(--b50);outline:0}.rd-mi>i{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--b50);color:var(--blue);flex:none;transition:background .2s,color .2s}.rd-mi:hover>i{background:var(--blue);color:#fff}
+.inc-list{display:grid;gap:2px;margin-top:14px;border-top:1px solid var(--silver)}.inc-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:10px 4px;border-bottom:1px solid var(--silver)}.inc-row b{display:block;font:700 15px var(--mont);color:var(--ink)}.inc-row .meta{font-size:13px}.inc-row .pr-in{width:150px;flex:none}
 .pw-list{display:grid;gap:6px}.pw-opt{min-height:64px;padding:12px 14px;border:1.5px solid var(--silver)}.pw-opt>i{width:42px;height:42px}.pw-opt b{font-size:16px}.pw-opt small{font-size:13.5px}
 .rd-mi svg{width:17px;height:17px}.rd-mi b{display:block;font:700 14.5px var(--mont)}.rd-mi small{display:block;font-size:12.5px;color:var(--muted);margin-top:2px}
 html[data-theme=dark] .rd-mi{color:#eee}html[data-theme=dark] .rd-mi>i{background:#1e2738}
@@ -1820,7 +1821,7 @@ var AREAS = [
   { key: 'system', label: 'System health', what: 'The health check, activity log and sign-ins.', roles: [] }
 ];
 var AREA_KEYS = {}; AREAS.forEach(function (a) { AREA_KEYS[a.key] = a; });
-var ACTION_AREA = { employees: 'people', dashboard: 'people', resetPassword: 'records', coe: 'records', file201: 'records', cancelChecklist: 'records', deleteTask: 'records', reminderItems: 'records', sendReminder: 'records', addEmployee: 'records', startChecklist: 'records', saveDocRecord: 'records', uploadRecordFile: 'records', closeFollowUp: 'records', importAttendance: 'attendance', deleteExtra: 'attendance', cutoffSheet: 'attendance', cutoffApply: 'attendance', cutoffClear: 'attendance', saveMerch: 'stores', stores: 'stores', saveStore: 'stores', saveRoster: 'stores', endRoster: 'stores', saveSurvey: 'surveys', deleteSurvey: 'surveys', deleteRequest: 'leave', deleteLeave: 'leave', payrollRuns: 'pay', computePayroll: 'pay', payrollRegister: 'pay', earnings: 'pay', separation: 'pay', deleteRun: 'pay', extraRates: 'pay', logExtra: 'pay', loans: 'pay', saveLoan: 'pay', deleteLoan: 'pay', remittances: 'pay', saveRemit: 'pay', deleteRemit: 'pay', payRules: 'pay', savePayRules: 'pay', saveTaxTable: 'pay', deleteHistory: 'pay', yearEnd: 'pay', saveYearEnd: 'pay', addHistory: 'pay', ceoReport: 'pay', bir2316: 'pay', finalizePayroll: 'finalize', reopenPayroll: 'finalize', releasePayslips: 'finalize', holidayList: 'holidays', saveHoliday: 'holidays', deleteHoliday: 'holidays', openEval: 'evalopen', evalOpenings: 'evalopen', evalReport: 'evals', cases: 'cases', saveCase: 'cases', deleteCase: 'cases', courses: 'training', trainingOverview: 'training', assignTraining: 'training', assignRequired: 'training', updateTraining: 'training', deleteTraining: 'training', productModules: 'training', saveModule: 'training', recordTraining: 'training', deleteTrainingRec: 'training', report: 'reports', activity: 'history', deleteEvalPeriod: 'setup', saveEvalPeriod: 'setup', addBrand: 'setup', deletePerson: 'setup', deletePersonCheck: 'setup', deleteStore: 'setup', editHistory: 'setup', saveLeaveAdj: 'setup', deleteLeaveAdj: 'setup', deleteRoster: 'setup', saveCourse: 'setup', deleteCourse: 'setup', deleteModule: 'setup', health: 'system' };
+var ACTION_AREA = { employees: 'people', dashboard: 'people', resetPassword: 'records', coe: 'records', file201: 'records', cancelChecklist: 'records', deleteTask: 'records', reminderItems: 'records', sendReminder: 'records', addEmployee: 'records', startChecklist: 'records', saveDocRecord: 'records', uploadRecordFile: 'records', closeFollowUp: 'records', importAttendance: 'attendance', deleteExtra: 'attendance', cutoffSheet: 'attendance', cutoffApply: 'attendance', cutoffClear: 'attendance', saveMerch: 'stores', stores: 'stores', saveStore: 'stores', saveRoster: 'stores', endRoster: 'stores', saveSurvey: 'surveys', deleteSurvey: 'surveys', deleteRequest: 'leave', deleteLeave: 'leave', payrollRuns: 'pay', computePayroll: 'pay', payrollRegister: 'pay', earnings: 'pay', separation: 'pay', deleteRun: 'pay', extraRates: 'pay', logExtra: 'pay', logIncentives: 'pay', loans: 'pay', saveLoan: 'pay', deleteLoan: 'pay', remittances: 'pay', saveRemit: 'pay', deleteRemit: 'pay', payRules: 'pay', savePayRules: 'pay', saveTaxTable: 'pay', deleteHistory: 'pay', yearEnd: 'pay', saveYearEnd: 'pay', addHistory: 'pay', ceoReport: 'pay', bir2316: 'pay', finalizePayroll: 'finalize', reopenPayroll: 'finalize', releasePayslips: 'finalize', holidayList: 'holidays', saveHoliday: 'holidays', deleteHoliday: 'holidays', openEval: 'evalopen', evalOpenings: 'evalopen', evalReport: 'evals', cases: 'cases', saveCase: 'cases', deleteCase: 'cases', courses: 'training', trainingOverview: 'training', assignTraining: 'training', assignRequired: 'training', updateTraining: 'training', deleteTraining: 'training', productModules: 'training', saveModule: 'training', recordTraining: 'training', deleteTrainingRec: 'training', report: 'reports', activity: 'history', deleteEvalPeriod: 'setup', saveEvalPeriod: 'setup', addBrand: 'setup', deletePerson: 'setup', deletePersonCheck: 'setup', deleteStore: 'setup', editHistory: 'setup', saveLeaveAdj: 'setup', deleteLeaveAdj: 'setup', deleteRoster: 'setup', saveCourse: 'setup', deleteCourse: 'setup', deleteModule: 'setup', health: 'system' };
 function roleKey_(r) { return r === 'HR' ? 'Associate' : r; }
 function perms_() {
   return memo_('perms', function () {
@@ -2049,7 +2050,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = '514c9d1674';
+var CODE_VERSION = '59a2e7167b';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -2118,6 +2119,7 @@ var ACTIONS = {
   reminderItems: A_(reminderItems_, { role: 'HR' }),
   extraRates: A_(extraRates_, { role: 'Manager' }),
   logExtra: A_(logExtra_, { role: 'Manager', write: true }),
+  logIncentives: A_(logIncentives_, { role: 'Manager', write: true }),
   deleteExtra: A_(deleteExtra_, { role: 'HR', write: true }),
   cutoffSheet: A_(cutoffSheet_, { role: 'HR' }),
   activity: A_(activity_, { role: 'Manager' }),
@@ -3587,6 +3589,19 @@ function logExtra_(req, user) {
   append_('PayAdjustments', [row]);
   return row;
 }
+/* Incentives for a whole draft run at once: one earning per person, dated the last day of the cutoff, so the run picks it up. */
+function logIncentives_(req, user) {
+  var run = rows_('PayrollRuns').filter(function (r) { return r.RunID === req.runId; })[0];
+  if (!run) fail_('Payroll run not found.');
+  if (run.Status !== 'Draft' || run.Type !== 'Regular') fail_('Incentives go on a draft regular run.');
+  var label = String(req.label || '').trim().slice(0, 120) || 'Incentive', done = 0, total = 0, errors = [];
+  (req.rows || []).forEach(function (x) {
+    var amt = r2_(num_(x.amount, NaN)); if (!(amt > 0)) return;
+    try { logExtra_({ empId: x.empId, type: 'earning', date: run.PeriodEnd, amount: amt, taxable: req.taxable === 'N' ? 'N' : 'Y', notes: label }, user); done++; total = r2_(total + amt); }
+    catch (er) { errors.push(x.empId + ': ' + (er.message || er)); }
+  });
+  return { done: done, total: total, errors: errors };
+}
 function extrasOf_(id) {
   var since = addDays_(today_(), -120);
   return rows_('PayAdjustments').filter(function (p) { return p.EmpID === id && isIso_(p.From) && p.From >= since; })
@@ -3952,8 +3967,11 @@ function coePay_(e) {
 }
 /* Earnings and contributions statement: a year of finalized payslips, with the government shares and what was remitted. */
 function earnings_(req, user) {
-  var e = emp_(req.empId), y = String(+req.year || +today_().slice(0, 4)), runs = {};
-  rows_('PayrollRuns').forEach(function (r) { if (r.Status === 'Final' && r.Type !== 'Test' && String(r.PayDate).slice(0, 4) === y) runs[r.RunID] = r; });
+  var e = emp_(req.empId), all = {}, yrs = {};
+  rows_('PayrollRuns').forEach(function (r) { if (r.Status === 'Final' && r.Type !== 'Test') all[r.RunID] = r; });
+  rows_('Payslips').forEach(function (p) { if (p.EmpID === e.EmpID && all[p.RunID]) yrs[String(all[p.RunID].PayDate).slice(0, 4)] = 1; });
+  var years = Object.keys(yrs).sort().reverse(), y = String(+req.year || years[0] || today_().slice(0, 4)), runs = {};
+  Object.keys(all).forEach(function (k) { if (String(all[k].PayDate).slice(0, 4) === y) runs[k] = all[k]; });
   var rows = rows_('Payslips').filter(function (p) { return p.EmpID === e.EmpID && runs[p.RunID]; }).map(function (p) { var r = runs[p.RunID];
     return { RunID: r.RunID, Type: r.Type, PeriodStart: r.PeriodStart, PeriodEnd: r.PeriodEnd, PayDate: r.PayDate, Gross: num_(p.GrossPay, 0), Tax: num_(p.WithholdingTax, 0), Net: num_(p.NetPay, 0),
       SSS_EE: num_(p.SSS_EE, 0), SSS_ER: r2_(num_(p.SSS_ER, 0) + num_(p.SSS_EC, 0)), PH_EE: num_(p.PhilHealth_EE, 0), PH_ER: num_(p.PhilHealth_ER, 0), HDMF_EE: num_(p.PagIBIG_EE, 0), HDMF_ER: num_(p.PagIBIG_ER, 0) };
@@ -3961,7 +3979,7 @@ function earnings_(req, user) {
   var months = {}; rows.forEach(function (r) { months[String(r.PeriodEnd).slice(0, 7)] = 1; });
   var rem = []; try { rem = rows_('Remittances').filter(function (x) { return months[String(x.Month).slice(0, 7)]; }).map(function (x) { return { Month: String(x.Month).slice(0, 7), Agency: x.Agency, PaidOn: x.PaidOn || '', Reference: x.Reference || '' }; }); } catch (x) { }
   var s2 = summary_(e, false);
-  return { lh: lh_(), year: y, name: name_(e), empId: e.EmpID, position: s2.Position || '', department: s2.Department || '', TIN: e.TIN || '', SSS: e.SSS || '', PhilHealth: e.PhilHealth || '', PagIBIG: e.PagIBIG || '',
+  return { lh: lh_(), year: y, years: years, name: name_(e), empId: e.EmpID, position: s2.Position || '', department: s2.Department || '', TIN: e.TIN || '', SSS: e.SSS || '', PhilHealth: e.PhilHealth || '', PagIBIG: e.PagIBIG || '',
     hireDate: e.HireDate || '', rows: rows, remitted: rem, today: today_(), preparedBy: user.name };
 }
 /* Separation packet: clearance, and a final pay worksheet built only from what the hub already holds:
@@ -7527,7 +7545,7 @@ function sectionTabs(path) {
 }
 
 /* Bugs on someone's screen go to the Admin health check: code errors only (not messages for the person), at most 5 a visit. */
-const PAGE_CODE_VERSION = '514c9d1674';
+const PAGE_CODE_VERSION = '59a2e7167b';
 let BUGS = 0; const BUG_SEEN = new Set();
 function reportBug(e, where) {
   if (!e || e.user || e.net || e.auth || e.server || !/^(TypeError|ReferenceError|SyntaxError|RangeError|URIError)$/.test(e.name || '')) return;
@@ -8927,12 +8945,16 @@ ACT.coeNow = a => {
     ${can('pay') ? '<label class="check"><input type="checkbox" name="withPay" value="1"> Show their pay (basic pay and de minimis on file)</label>' : ''}${mFoot('Download certificate')}</form>`,
     async d => { const c = await api('coe', { empId: a.dataset.id, purpose: d.purpose, withPay: d.withPay === '1' }); closeModal(); await pdfSave(() => coePDF(c), `Certificate of Employment${c.pay ? ' and Compensation' : ''} ${c.name}`, null, 'Certificate downloaded.'); });
 };
-ACT.earnNow = a => {
-  const p = (PEOPLE || []).find(x => x.EmpID === a.dataset.id) || {}, y = +todayISO().slice(0, 4), first = Math.max(2022, p.HireDate ? +String(p.HireDate).slice(0, 4) : y);
-  const years = []; for (let v = y; v >= first; v--) years.push(v);
-  formModal(`<div class="eyebrow">${esc(p.Name || a.dataset.id)}</div><h2 class="h2">Earnings and contributions</h2><p class="meta" style="margin:4px 0 16px">Every finalized payslip in the year: gross pay, tax, and the employee and employer shares of SSS, PhilHealth and Pag-IBIG.</p>
-    <form id="mForm" class="form"><label class="field"><span>Year</span><select class="input" name="year">${years.map(v => `<option>${v}</option>`).join('')}</select></label>${mFoot('Download statement')}</form>`,
-    async d => { const r = await api('earnings', { empId: a.dataset.id, year: d.year }); closeModal(); await pdfSave(() => earningsPDF(r), `Earnings and contributions ${r.year} ${r.name}`, null, 'Statement downloaded.'); });
+ACT.earnNow = async a => {
+  const id = a.dataset.id, p = (PEOPLE || []).find(x => x.EmpID === id) || {};
+  // Only the years this person has finalized payslips in.
+  const r0 = await api('earnings', { empId: id });
+  if (!r0.years.length) { closeModal(); return toast(`${p.Name || 'They'} ha${p.Name ? 's' : 've'} no finalized payslips yet.`, true); }
+  const go = async y => { const r = +y === +r0.year ? r0 : await api('earnings', { empId: id, year: y }); closeModal(); await pdfSave(() => earningsPDF(r), `Earnings and contributions ${r.year} ${r.name}`, null, 'Statement downloaded.'); };
+  if (r0.years.length === 1) return go(r0.years[0]);
+  formModal(`<div class="eyebrow">${esc(p.Name || id)}</div><h2 class="h2">Earnings and contributions</h2><p class="meta" style="margin:4px 0 16px">Every finalized payslip in the year: gross pay, tax, and the employee and employer shares of SSS, PhilHealth and Pag-IBIG.</p>
+    <form id="mForm" class="form"><label class="field"><span>Year</span><select class="input" name="year">${r0.years.map(v => `<option>${v}</option>`).join('')}</select></label>${mFoot('Download statement')}</form>`,
+    d => go(d.year));
 };
 ACT.sepNow = async a => { a.disabled = true; try { const r = await api('separation', { empId: a.dataset.id }); closeModal(); await pdfSave(() => separationPDF(r), `Separation packet ${r.name}`, null, 'Separation packet downloaded.'); } catch (x) { toast(x.message, true); } finally { a.disabled = false; } };
 ACT.remind = async a => {
@@ -9990,6 +10012,25 @@ on(/^team\/run\/([^/]+)$/, async runId => {
     const r = await api('releasePayslips', { runId }); burst(b); toast(`Payslips released${r && r.emailed !== undefined ? ` · ${r.emailed} emailed${r.notEmailed ? `, ${r.notEmailed} without email` : ''}` : ''}.`); route(); };
   ACT.reopen = async () => { if (!await confirmBox('Reopen this run?', 'Employees stop seeing these payslips. Once it’s finalized again, release them again.', 'Reopen', true)) return; await api('reopenPayroll', { runId }); toast('Run reopened as draft.'); route(); };
   ACT.delRun = () => delThing('this draft payroll run', 'deleteRun', { runId }, () => { location.hash = '#/team/payroll'; });
+  /* Incentives for the whole cutoff in one go: an amount per person, saved as an earning on the cutoff's last day, then the run recomputes. */
+  ACT.incentives = () => {
+    const had = s => (s.Lines || []).filter(l => l.kind === 'Earning');
+    modal(`<div class="eyebrow">${esc(period(run.PeriodStart, run.PeriodEnd))}</div><h2 class="h2">Add incentives</h2>
+      <p class="meta" style="margin:4px 0 14px">Type an amount next to each person who gets one. Leave the rest blank. Each is added to their payslip for this cutoff as its own line.</p>
+      <form id="incForm" class="form"><div class="grid g2" style="gap:12px"><label class="field"><span>What it’s for</span><input name="label" maxlength="120" value="Incentive" required></label>
+        <label class="check" style="align-self:end;min-height:48px"><input type="checkbox" name="taxable" value="Y" checked> Taxable</label></div>
+        <div class="inc-list">${R.slips.map(s => `<div class="inc-row"><div><b>${esc(s.Name)}</b><span class="meta">${esc(s.Department || '')}${had(s).length ? ' · already: ' + had(s).map(l => `${esc(l.description)} ${money(l.amount)}`).join(', ') : ''}</span></div>
+          <span class="pr-in peso"><i>₱</i><input type="number" step="0.01" min="0" inputmode="decimal" data-emp="${esc(s.EmpID)}" aria-label="Incentive for ${esc(s.Name)}"></span></div>`).join('')}</div>
+        <p class="meta" id="incSum" style="margin:10px 0 0">Nothing entered yet.</p>
+        <div class="row" style="margin-top:16px"><span class="sp"></span><button class="btn sec" type="button" onclick="closeModal()">Cancel</button><button class="btn" id="incGo">Save and recompute</button></div></form>`);
+    const f = $('#incForm'), rows = () => [...f.querySelectorAll('[data-emp]')].map(i => ({ empId: i.dataset.emp, amount: +i.value || 0 })).filter(x => x.amount > 0);
+    f.addEventListener('input', () => { const r = rows(), t = r.reduce((a, x) => a + x.amount, 0); $('#incSum').textContent = r.length ? `${r.length} ${r.length === 1 ? 'person' : 'people'} · ${money(t)} in all` : 'Nothing entered yet.'; });
+    f.onsubmit = async ev => { ev.preventDefault(); const r = rows(), b = $('#incGo'); if (!r.length) return toast('Enter at least one amount.', true); b.disabled = true;
+      try { const x = await api('logIncentives', { runId, label: f.label.value, taxable: f.taxable.checked ? 'Y' : 'N', rows: r });
+        await api('computePayroll', { type: run.Type, start: run.PeriodStart, end: run.PeriodEnd, payDate: run.PayDate, empIds: R.slips.map(s => s.EmpID) });
+        closeModal(); burst(b); toast(`${x.done} incentive${x.done === 1 ? '' : 's'} added · ${money(x.total)}. Recomputed.${x.errors.length ? ' Not added: ' + x.errors.join('; ') : ''}`, !!x.errors.length); route();
+      } catch (er) { b.disabled = false; toast(er.message, true); } };
+  };
   ACT.recompute = async () => { const r = await api('computePayroll', { type: run.Type, start: run.PeriodStart, end: run.PeriodEnd, payDate: run.PayDate, empIds: R.slips.map(s => s.EmpID) }); toast('Recomputed.'); route(); };
   /* The payroll journal entry for accounting: salaries by department and the employer's share on the debit side; what's owed to
      the agencies, the BIR, loans and the employees on the credit side. Debits equal credits. */
@@ -10028,10 +10069,10 @@ on(/^team\/run\/([^/]+)$/, async runId => {
   const draft = run.Status === 'Draft', IC = {
     fix: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M9 15.5l2 2 4-4"/>', redo: '<path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v5h-5"/>',
     bin: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>', dl: '<path d="M12 4v11M7 10l5 5 5-5"/><path d="M5 20h14"/>', grid: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/>',
-    print: '<path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/>', open: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.6-1.8"/>', go: '<path d="M5 12h14M13 6l6 6-6 6"/>' };
+    inc: '<path d="M12 5v14M5 12h14"/><circle cx="12" cy="12" r="10"/>', print: '<path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/>', open: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.6-1.8"/>', go: '<path d="M5 12h14M13 6l6 6-6 6"/>' };
   const ra = (label, icon, attrs, fx, cls = '') => `<${attrs.startsWith('href') ? 'a' : 'button type="button"'} class="ra ${cls}" ${attrs}><i aria-hidden="true"><span class="fx-${fx}">${I(IC[icon])}</span></i>${label}</${attrs.startsWith('href') ? 'a' : 'button'}>`;
   const delLbl = `Delete ${isTest ? 'test run' : 'draft'}`;
-  const change = draft ? [run.Type !== '13th Month' ? ra('Fix attendance', 'fix', `href="#/team/cutoff/${run.PeriodStart}/${run.PeriodEnd}/${esc(runId)}"`, 'tilt') : '', ra('Recompute', 'redo', 'data-act="recompute"', 'spin')]
+  const change = draft ? [run.Type !== '13th Month' ? ra('Fix attendance', 'fix', `href="#/team/cutoff/${run.PeriodStart}/${run.PeriodEnd}/${esc(runId)}"`, 'tilt') : '', run.Type === 'Regular' ? ra('Add incentives', 'inc', 'data-act="incentives"', 'tilt') : '', ra('Recompute', 'redo', 'data-act="recompute"', 'spin')]
     : admin ? [ra('Reopen as draft', 'open', 'data-act="reopen"', 'tilt', 'danger')] : [];
   // Downloads and printing sit behind one button; each item says what it's for.
   const mi = (act, icon, label, sub) => `<button type="button" role="menuitem" class="rd-mi" data-act="${act}"><i aria-hidden="true">${I(IC[icon])}</i><span><b>${label}</b><small>${sub}</small></span></button>`;
