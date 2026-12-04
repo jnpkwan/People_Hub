@@ -7332,15 +7332,6 @@ function zipStore(files) {
   const end = new Uint8Array([...u32(0x06054b50), ...u16(0), ...u16(0), ...u16(n), ...u16(n), ...u32(csize), ...u32(off), ...u16(0)]);
   return new Blob([...parts, ...central, end], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
 }
-// The title names the saved PDF (Safari and Chrome use it as the file name).
-let PRINT_TITLE = null;
-function printHTML(html, title) { const p = $('#printArea'); p.innerHTML = html; document.body.classList.add('printing');
-  if (title) { PRINT_TITLE = document.title; document.title = String(title).replace(/[\\/:*?"<>|]+/g, '-'); }
-  // Letterhead documents print edge to edge, like the company's letter paper.
-  let pg = $('#pgLH'); if (/class="doc /.test(html)) { if (!pg) { pg = document.createElement('style'); pg.id = 'pgLH'; document.head.appendChild(pg); } pg.textContent = /class="doc payslip/.test(html) ? '@page{size:5.5in 8.5in;margin:0}' : '@page{size:letter;margin:0}';
-    if (!/class="doc (coe|payslip)/.test(html)) p.insertAdjacentHTML('beforeend', `<img class="lh-fix" alt="" src="${LH_MARK}"><i class="lh-fix lh-bar" aria-hidden="true"></i>`); } else if (pg) pg.textContent = '';
-  setTimeout(() => { window.print(); }, 50); }
-window.addEventListener('afterprint', () => { document.body.classList.remove('printing'); $('#printArea').innerHTML = ''; if (PRINT_TITLE !== null) { document.title = PRINT_TITLE; PRINT_TITLE = null; } });
 const formData = f => Object.fromEntries(new FormData(f).entries());
 function fail(e) { toast(e.message || String(e), true); }
 
@@ -8141,6 +8132,7 @@ function pdfNew(W, H) {
   const P = {
     W, H, width,
     addPage(h) { pages.push(ops = []); H = P.H = h || H; heights.push(H); return P; },
+    toPage(i) { ops = pages[i]; H = P.H = heights[i]; return P; },
     setHeight(h) { H = P.H = h; heights[heights.length - 1] = h; return P; },
     // text along a transform (for lettering around the seal): a b c d e f in PDF space
     textTm(s, f, size, color, a, b, c, d, e, g) { const r = runs(s, f)[0]; if (!r) return; used[r.f] = used[r.f] || new Map(); const gid = F[r.f].cmap[r.t.codePointAt(0)]; used[r.f].set(gid, r.t);
@@ -8222,14 +8214,18 @@ function pdfNew(W, H) {
   return P;
 }
 /* The payslip drawn at 5.5 × 8.5 in: the same design as the printed half-sheet. */
-/* The page is as tall as the payslip needs (5.5 in wide, at most 8.5 in): no empty band above the net pay. */
-const slipHeight = p => { const M = pdfNew(5.5 * 72, 8.5 * 72); return drawSlip(M, p); };
-async function payslipPDF(p) { const D = pdfNew(5.5 * 72, slipHeight(p)); D.title = `Payslip ${p.slip.Name} ${period(p.run.PeriodStart, p.run.PeriodEnd)}`; drawSlip(D, p); return D.bytes(); }
-async function payslipsPDF(list, title) { const D = pdfNew(5.5 * 72, list.length ? slipHeight(list[0]) : 612); D.title = title; list.forEach((p, i) => { if (i) D.addPage(slipHeight(p)); drawSlip(D, p); }); return D.bytes(); }
-function drawSlip(D, p) {
+/* Payslip PDF: always 5 × 7 in. Spare height is shared out between the sections, so there's no empty band anywhere. */
+const SLIP_W = 5 * 72, SLIP_H = 7 * 72;
+const slipNatural = p => drawSlip(pdfNew(SLIP_W, SLIP_H), p), slipExtra = p => Math.max(0, SLIP_H - slipNatural(p));
+// A payslip too long for 7 in (rare: many loan lines) gets a taller page rather than losing its bottom.
+const slipH = p => Math.max(SLIP_H, Math.ceil(slipNatural(p)));
+async function payslipPDF(p) { const D = pdfNew(SLIP_W, slipH(p)); D.title = `Payslip ${p.slip.Name} ${period(p.run.PeriodStart, p.run.PeriodEnd)}`; drawSlip(D, p, slipExtra(p)); return D.bytes(); }
+async function payslipsPDF(list, title) { const D = pdfNew(SLIP_W, list.length ? slipH(list[0]) : SLIP_H); D.title = title; list.forEach((p, i) => { if (i) D.addPage(slipH(p)); drawSlip(D, p, slipExtra(p)); }); return D.bytes(); }
+function drawSlip(D, p, ex = 0) { // ex: extra space shared out between the sections so the page fills 5 × 7 in exactly
+  const sp = ex / 6;
   const s = p.slip, r = p.run, e = p.employee || {}, C = PDFC, IN = 72;
   const L = Object.assign({}, LH_DEF, Object.fromEntries(Object.entries(p.lh || (p.company ? { company: p.company } : {})).filter(([, v]) => v).map(([k, v]) => [k, String(v).replace(/^'/, '')])));
-  const fx = .25 * IN, fy = .25 * IN, fw = D.W - 2 * fx, fh = D.H - 2 * fy, pad = .28 * IN, cx = fx + pad, cw = fw - 2 * pad, mid = D.W / 2;
+  const fx = .18 * IN, fy = .18 * IN, fw = D.W - 2 * fx, fh = D.H - 2 * fy, pad = .22 * IN, cx = fx + pad, cw = fw - 2 * pad, mid = D.W / 2;
   const m = v => money(v), draft = r.Status !== 'Final';
   const earn = [['Basic pay', s.BasicPay], ['Absences', s.AbsenceDeduction ? -s.AbsenceDeduction : 0], ['Late / undertime', s.TardinessDeduction ? -s.TardinessDeduction : 0],
     ['Overtime', s.OvertimePay], ['Holiday pay', s.HolidayPay], ['Day-off pay', s.RestDayPay], ['De minimis', s.Allowance]]
@@ -8253,18 +8249,18 @@ function drawSlip(D, p) {
   for (const ln of D.wrap(L.address, 'O4', 6.5, cw)) { D.text(ln, mid, y + 6.2, { size: 6.5, color: C.cm, align: 'center' }); y += 9.1; }
   if (L.phone) { D.text(L.phone, mid, y + 6.2, { size: 6.5, color: C.cm, align: 'center' }); y += 9.1; }
   // eyebrow + title + rule
-  y += .12 * IN; D.text((r.Type !== 'Regular' ? 'Payslip · ' + r.Type : 'Payslip').toUpperCase(), mid, y + 5.4, { f: 'M7', size: 6, color: C.g700, align: 'center', cs: 1.2 }); y += 7.2 + .03 * IN;
+  y += .12 * IN + sp; D.text((r.Type !== 'Regular' ? 'Payslip · ' + r.Type : 'Payslip').toUpperCase(), mid, y + 5.4, { f: 'M7', size: 6, color: C.g700, align: 'center', cs: 1.2 }); y += 7.2 + .03 * IN;
   D.text(period(r.PeriodStart, r.PeriodEnd), mid, y + 14, { f: 'M8', size: 16, color: C.blue, align: 'center', cs: -.3 }); y += 17.3 + .07 * IN;
   D.save().clip(mid - 14.4, y, 28.8, 1.6, .8).grad(mid - 14.4, y, 28.8, 1.6, [[0, '#22A749'], [.5, '#1E7A74'], [1, '#1B4DA0']]).restore(); y += 1.6;
   if (draft) { y += .08 * IN; D.rect(cx, y, cw, 13, '#FDF3E1', 4.5); D.dash([2, 1.5]).box(cx, y, cw, 13, '#E2B866', .6, 4.5).dash(null);
     D.text(r.Type === 'Test' ? 'TEST RUN · NOT FOR RELEASE' : 'DRAFT · NOT FINAL', mid, y + 8.8, { f: 'M8', size: 6, color: '#8A5A0B', align: 'center', cs: 1.2 }); y += 13; }
   // name + role
-  y += .1 * IN; for (const ln of D.wrap(s.Name, 'M8', 13, cw)) { D.text(ln, mid, y + 11.5, { f: 'M8', size: 13, color: C.blue, align: 'center', cs: -.26 }); y += 15.6; }
+  y += .1 * IN + sp; for (const ln of D.wrap(s.Name, 'M8', 13, cw)) { D.text(ln, mid, y + 11.5, { f: 'M8', size: 13, color: C.blue, align: 'center', cs: -.26 }); y += 15.6; }
   const role = [s.Position, s.Department].filter(Boolean).join(' · '); if (role) { for (const ln of D.wrap(role, 'M6', 7, cw)) { D.text(ln, mid, y + 6.6, { f: 'M6', size: 7, color: C.cm, align: 'center' }); y += 8.4; } }
   // facts panel
   const facts = [['Pay date', lhDate(r.PayDate)], ['Rate', m(s.Rate), s.PayType ? ' / ' + (s.PayType === 'Daily' ? 'day' : 'month') : '']]
     .concat(s.PayType ? [['Days worked', num(s.DaysWorked), +s.PaidLeaveDays ? ` + ${num(s.PaidLeaveDays)} leave` : '']] : [], e.TIN ? [['TIN', e.TIN]] : []);
-  y += .1 * IN; const fh2 = 28, gap = 2, cwid = (cw - gap * (facts.length - 1)) / facts.length;
+  y += .1 * IN + sp; const fh2 = 28, gap = 2, cwid = (cw - gap * (facts.length - 1)) / facts.length;
   D.save().clip(cx, y, cw, fh2, 7.5);
   facts.forEach((f, i) => { const x = cx + i * (cwid + gap), c = x + cwid / 2; D.rect(x, y, cwid, fh2, C.g50);
     D.text(f[0].toUpperCase(), c, y + 4.3 + 5, { f: 'M7', size: 6, color: C.g700, align: 'center', cs: .72 });
@@ -8273,7 +8269,7 @@ function drawSlip(D, p) {
   D.restore(); y += fh2;
   if (+s.AbsentDays || +s.OTHours) { y += .05 * IN; D.text([+s.AbsentDays ? num(s.AbsentDays) + ' day(s) absent' : '', +s.OTHours ? num(s.OTHours) + ' overtime hour(s)' : ''].filter(Boolean).join(' · '), mid, y + 6, { f: 'O4i', size: 6.5, color: C.cm, align: 'center' }); y += 8; }
   // tables
-  y += .12 * IN; const tg = .14 * IN, tw2 = (cw - tg) / 2, ph = .06 * IN;
+  y += .12 * IN + sp; const tg = .14 * IN, tw2 = (cw - tg) / 2, ph = .06 * IN;
   const table = (x, head, list, totLbl, totVal) => { let ty = y; D.rect(x, ty, tw2, 13, C.blue, 5);
     D.text(head.toUpperCase(), x + ph, ty + 8.8, { f: 'M7', size: 6, color: C.white, cs: .72 }); D.text('AMOUNT', x + tw2 - ph, ty + 8.8, { f: 'M7', size: 6, color: C.white, cs: .72, align: 'right' }); ty += 13;
     if (!list.length) { D.text('None', x + ph, ty + 10, { size: 7, color: C.cm }); ty += 15.5; D.line(x, ty, x + tw2, ty, C.silver, .6); }
@@ -8284,13 +8280,13 @@ function drawSlip(D, p) {
     D.text(totLbl, x + ph, ty + 7.4, { f: 'M8', size: 7.5, color: C.blue }); D.text(m(totVal), x + tw2 - ph, ty + 7.4, { f: 'M8', size: 7.5, color: C.blue, align: 'right' }); return ty + 11; };
   const tEnd = Math.max(table(cx, 'Earnings', earn, 'Gross pay', s.GrossPay), table(cx + tw2 + tg, 'Deductions', ded, 'Total deductions', totalDed));
   // straight on: net pay under the tables, then the note, then the base bar
-  const netH = 32, netY = tEnd + .18 * IN;
+  const netH = 32, netY = tEnd + .18 * IN + sp;
   D.save().clip(cx, netY, cw, netH, 7.5).grad(cx, netY, cw, netH, [[0, C.mid], [1, C.ink]], true).restore();
   D.text('NET PAY', cx + .16 * IN, netY + 7.2 + 5.2, { f: 'M7', size: 6, color: C.g300, cs: 1.2 });
   D.text('Released ' + lhDate(r.PayDate), cx + .16 * IN, netY + 7.2 + 7.2 + 1.4 + 6.4, { size: 6.5, color: C.b100 });
   D.text(m(s.NetPay), cx + cw - .16 * IN, netY + netH / 2 + 6, { f: 'M8', size: 17, color: C.white, align: 'right', cs: -.34 });
   const note = D.wrap(`This payslip is confidential and meant only for ${s.Name}. If you received it in error, please tell Human Resources and destroy all copies.`, 'O4', 6, cw);
-  const footTop = netY + netH + .1 * IN;
+  const footTop = netY + netH + .1 * IN + sp;
   D.line(cx, footTop, cx + cw, footTop, C.silver, .6); note.forEach((ln, i) => D.text(ln, mid, footTop + 2.9 + 6 + i * 8.4, { size: 6, color: C.cm, align: 'center' }));
   const bY = footTop + 2.9 + note.length * 8.4 + 3.6;
   D.save().clip(fx, fy, fw, fh, 9).grad(fx, bY, fw, Math.max(baseH, fy + fh - bY), [[0, '#22A749'], [.5, '#1E7A74'], [1, '#1B4DA0']]).restore();
@@ -8298,6 +8294,139 @@ function drawSlip(D, p) {
   D.text('Bold. Rooted. Trusted.', fx + fw - .2 * IN, bY + baseH / 2 + 2.9, { f: 'M8', size: 8, color: C.white, align: 'right', cs: -.08 });
   D.box(fx, fy, fw, fh, C.blue, 1.1, 9);
   return bY + baseH + fy; // the page height this payslip needs
+}
+/* ---------- Report PDFs: a flowing Letter document with the brand header, page footers and page breaks ---------- */
+function pdfFlow(o) {
+  const C = PDFC, IN = 72, D = pdfNew(8.5 * IN, 11 * IN), X0 = .65 * IN, CW0 = D.W - 2 * X0, BOT = D.H - .85 * IN; let X = X0, CW = CW0;
+  D.title = o.file || o.title;
+  const F = { D, X, CW, y: 0, page: 0 };
+  const head = first => {
+    if (first) {
+      const tw = .62 * IN, th = tw * 146 / 312; D.image(LH_LOGO, X, .5 * IN, tw, th);
+      D.text(o.company || LH_DEF.company, X + tw + 12, .5 * IN + 12, { f: 'M8', size: 12.5, color: C.blue, cs: -.25 });
+      D.text('BOLD. ROOTED. TRUSTED.', X + tw + 12, .5 * IN + 24, { f: 'M7', size: 6.5, color: C.g700, cs: 1.3 });
+      (o.meta || []).forEach((m, i) => D.text(m, X + CW, .5 * IN + 10 + i * 11, { f: i ? 'O4' : 'M7', size: 8, color: i ? C.cm : C.ck, align: 'right' }));
+      let y = .5 * IN + th + .3 * IN;
+      if (o.eyebrow) { D.text(String(o.eyebrow).toUpperCase(), X, y + 7, { f: 'M7', size: 8, color: C.g700, cs: 1.6 }); y += 13; }
+      const ts = o.compact ? 17 : 24; for (const ln of D.wrap(o.title, 'M8', ts, CW, -ts * .02)) { D.text(ln, X, y + ts * .92, { f: 'M8', size: ts, color: C.blue, cs: -ts * .02 }); y += ts * 1.17; }
+      if (o.sub) for (const ln of D.wrap(o.sub, 'O4', 10, CW)) { D.text(ln, X, y + 11, { size: 10, color: C.cm }); y += 15; }
+      y += 8; D.save().clip(X, y, 44, 3, 1.5).grad(X, y, 44, 3, [[0, '#22A749'], [.5, '#1E7A74'], [1, '#1B4DA0']]).restore();
+      F.y = y + 3 + (o.compact ? .12 : .26) * IN;
+    } else {
+      D.text(o.company || LH_DEF.company, X, .5 * IN + 8, { f: 'M8', size: 9, color: C.blue });
+      D.text(o.title, X + CW, .5 * IN + 8, { f: 'M6', size: 8, color: C.cm, align: 'right' });
+      D.line(X, .5 * IN + 16, X + CW, .5 * IN + 16, C.silver, .6); F.y = .5 * IN + 16 + .25 * IN;
+    }
+  };
+  F.newPage = () => { D.addPage(); F.page++; head(false); };
+  F.need = h => { if (F.y + h > BOT) F.newPage(); };
+  F.gap = h => { F.y += h; };
+  F.h = (eyebrow, title) => { F.need(52); F.y += 6; if (eyebrow) { D.text(String(eyebrow).toUpperCase(), X, F.y + 7, { f: 'M7', size: 7.5, color: C.g700, cs: 1.5 }); F.y += 12; }
+    D.text(title, X, F.y + 14, { f: 'M8', size: 15, color: C.blue, cs: -.3 }); F.y += 24; };
+  F.p = (t, s = {}) => { const size = s.size || 10, f = s.f || 'O4', lh = size * 1.55; for (const ln of D.wrap(t, f, size, s.w || CW)) { F.need(lh); D.text(ln, s.x || X, F.y + size, { f, size, color: s.color || C.ck }); F.y += lh; } };
+  F.facts = (list, cols = 3) => { const gap = 2, w = (CW - gap * (cols - 1)) / cols, rows = []; for (let i = 0; i < list.length; i += cols) rows.push(list.slice(i, i + cols));
+    const laid = rows.map(r => { const cells = r.map(([k, v]) => ({ k, lines: D.wrap(blank(v) ? '—' : String(v), 'M7', 10, w - 16) })); return { cells, h: 14 + 12 + Math.max(...cells.map(c => c.lines.length)) * 13 }; });
+    const tot = laid.reduce((a, r) => a + r.h, 0) + gap * (laid.length - 1); F.need(tot); const top = F.y;
+    D.save().clip(X, top, CW, tot, 9); laid.forEach(r => { r.cells.forEach((c, i) => { const x = X + i * (w + gap); D.rect(x, F.y, w, r.h, C.g50);
+      D.text(c.k.toUpperCase(), x + 8, F.y + 7 + 6.5, { f: 'M7', size: 6.5, color: C.g700, cs: 1.2 }); c.lines.forEach((ln, j) => D.text(ln, x + 8, F.y + 7 + 12 + 9 + j * 13, { f: 'M7', size: 10, color: C.ck })); });
+      for (let i = r.cells.length; i < cols; i++) D.rect(X + i * (w + gap), F.y, w, r.h, C.g50); F.y += r.h + gap; }); D.restore(); F.y = top + tot + 10; };
+  F.bars = (items, fmt = v => v, max) => { max = max || Math.max(1, ...items.map(i => +i.v || 0)); const lw = 2.1 * IN, vw = .55 * IN, tw = CW - lw - vw - 16;
+    items.forEach(i => { const lines = D.wrap(i.l, 'O4', 9, lw - 8), h = Math.max(18, lines.length * 12 + 6); F.need(h);
+      lines.forEach((ln, j) => D.text(ln, X, F.y + 11 + j * 12, { size: 9, color: C.ck }));
+      const ty = F.y + 6; D.rect(X + lw, ty, tw, 7, '#EDF1F7', 3.5); const v = +i.v || 0; if (v > 0) D.rect(X + lw, ty, Math.max(7, tw * Math.min(1, v / max)), 7, C.blue, 3.5);
+      D.text(String(fmt(i.v)), X + CW, F.y + 12, { f: 'M7', size: 9, color: C.ck, align: 'right' }); F.y += h; }); F.y += 6; };
+  // cols: [{ l, w (fraction), r (right-align), f: row => text }]
+  F.table = (cols, rows, opt = {}) => { const ws = cols.map(c => c.w * CW), pad = 6, size = opt.size || 8.5, lh = size * 1.4;
+    const header = () => { D.rect(X, F.y, CW, 17, C.blue, 5); let x = X; cols.forEach((c, i) => { D.text(String(c.l).toUpperCase(), c.r ? x + ws[i] - pad : x + pad, F.y + 11.3, { f: 'M7', size: 6.5, color: C.white, cs: .6, align: c.r ? 'right' : 'left' }); x += ws[i]; }); F.y += 17; };
+    if (!rows.length) { F.p(opt.empty || 'Nothing to show.', { color: C.cm, size: 9 }); return; }
+    F.need(17 + lh + 8); header();
+    rows.forEach((r, n) => { const cells = cols.map((c, i) => D.wrap(String(c.f ? c.f(r) : (blank(r[c.k]) ? '—' : r[c.k])), c.b ? 'M7' : 'O4', size, ws[i] - 2 * pad));
+      const h = Math.max(...cells.map(x => x.length)) * lh + 7; if (F.y + h > BOT) { F.newPage(); header(); }
+      if (n % 2) D.rect(X, F.y, CW, h, C.mist); let x = X;
+      cols.forEach((c, i) => { cells[i].forEach((ln, j) => D.text(ln, c.r ? x + ws[i] - pad : x + pad, F.y + 3.5 + size + j * lh, { f: c.b ? 'M7' : 'O4', size, color: C.ck, align: c.r ? 'right' : 'left' })); x += ws[i]; });
+      F.y += h; D.line(X, F.y, X + CW, F.y, C.silver, .5); });
+    if (opt.total) { const t = opt.total; F.need(20); D.line(X, F.y, X + CW, F.y, C.blue, 1.1); let x = X; cols.forEach((c, i) => { if (t[i] != null) D.text(String(t[i]), c.r ? x + ws[i] - pad : x + pad, F.y + 14, { f: 'M8', size: 9, color: C.blue, align: c.r ? 'right' : 'left' }); x += ws[i]; }); F.y += 20; }
+    F.y += 10; };
+  F.callout = (label, text) => { const lines = D.wrap(text, 'O4', 9.5, CW - 30), h = 16 + (label ? 13 : 0) + lines.length * 14; F.need(h); D.rect(X, F.y, CW, h, '#E8F5EC', 8); D.rect(X, F.y, 3, h, C.g700);
+    let y = F.y + 9; if (label) { D.text(label.toUpperCase(), X + 16, y + 7, { f: 'M7', size: 7, color: C.g700, cs: 1.4 }); y += 13; } lines.forEach(ln => { D.text(ln, X + 16, y + 10, { size: 9.5, color: C.ck }); y += 14; }); F.y += h + 10; };
+  F.kpi = (label, value, note, bad) => { F.need(60); D.text(label.toUpperCase(), X, F.y + 7, { f: 'M7', size: 7.5, color: C.g700, cs: 1.5 });
+    D.text(value, X, F.y + 36, { f: 'M8', size: 26, color: bad ? '#A52A24' : C.blue, cs: -.5 }); if (note) D.text(note, X, F.y + 50, { size: 8.5, color: C.cm }); F.y += 62; };
+  F.sign = labels => { F.need(80); F.y += 34; const w = (CW - 40) / labels.length; labels.forEach(([a, b], i) => { const x = X + i * (w + 40); D.line(x, F.y, x + w, F.y, C.ck, .75);
+    D.text(a, x, F.y + 14, { f: 'M8', size: 10, color: C.blue }); D.text(b, x, F.y + 26, { size: 8, color: C.cm }); }); F.y += 40; };
+  F.pageBreak = () => F.newPage();
+  // two blocks side by side (each must fit the page)
+  F.side = (a, b, g = 18) => { const y0 = F.y, w = (CW0 - g) / 2; X = X0; CW = w; a(); const y1 = F.y; F.y = y0; X = X0 + w + g; CW = w; b(); F.y = Math.max(y1, F.y); X = X0; CW = CW0; };
+  F.done = async () => { const n = F.page + 1; for (let i = 0; i < n; i++) { D.toPage(i);
+      D.line(X, D.H - .62 * IN, X + CW, D.H - .62 * IN, C.silver, .6);
+      D.text(((o.company || LH_DEF.company) + ' · ' + (o.foot || 'Confidential')).toUpperCase(), X, D.H - .62 * IN + 13, { f: 'M7', size: 6.5, color: C.cm, cs: 1 });
+      D.text(`Page ${i + 1} of ${n}`, X + CW, D.H - .62 * IN + 13, { f: 'M7', size: 7.5, color: C.blue, align: 'right' });
+      D.grad(0, D.H - .14 * IN, D.W, .14 * IN, [[0, '#22A749'], [.5, '#1E7A74'], [1, '#1B4DA0']]); }
+    return D.bytes(); };
+  head(true); return F;
+}
+/* Evaluation: the employee's own released evaluation (peer names stay hidden). */
+function evalPDF(ev) {
+  const of = ev.Scheme === 'sections' ? 10 : 5, sc = v => blank(v) ? '—' : num(v);
+  const F = pdfFlow({ file: `Evaluation ${ev.Name || ''} ${ev.Type} ${ev.EvalDate}`, eyebrow: 'Performance evaluation', title: `${ev.Type}${ev.Name ? ' · ' + ev.Name : ''}`,
+    sub: [ev.Position, ev.Department].filter(Boolean).join(' · '), meta: ['Evaluated ' + lhDate(ev.EvalDate), 'By ' + (ev.Evaluator || '—')], foot: 'Confidential evaluation' });
+  F.facts([['Overall score', blank(ev.OverallScore) ? '—' : `${num(ev.OverallScore)} / ${of}`], ['Rating', ev.Rating], ['Period', ev.PeriodFrom ? `${lhDate(ev.PeriodFrom)} – ${lhDate(ev.PeriodTo)}` : '—']]);
+  if ((ev.Scores || []).length) { F.h('Scores', 'By criterion'); F.bars(ev.Scores.map(s => ({ l: s.Criterion, v: s.Score })), sc, Math.max(5, ...ev.Scores.map(s => +s.Score || 0))); }
+  [['Strengths', ev.Strengths], ['To improve', ev.Improvements], ['Goals', ev.Goals]].forEach(([k, v]) => { F.h('', k); String(v || '—').split('\n').forEach(par => F.p(par || ' ')); });
+  F.gap(6); F.callout('Recommendation', (ev.Recommendation || '—') + (ev.Recommendation === 'Extend probation' && ev.ExtendTo ? ` until ${lhDate(ev.ExtendTo)}` : ''));
+  if (ev.AcknowledgedAt) F.callout('Acknowledged', lhDate(String(ev.AcknowledgedAt).slice(0, 10)) + (ev.EmployeeComment ? ' · “' + ev.EmployeeComment + '”' : ''));
+  const peers = (ev.Peers || []).filter(x => x.Status === 'Submitted');
+  if (peers.length) { F.h(`${peers.length} ${peers.length === 1 ? 'colleague' : 'colleagues'} · names hidden`, 'Peer feedback');
+    const avg = (ev.PeerAvg || []).filter(x => x.Count); if (avg.length) F.bars(avg.map(x => ({ l: x.Criterion, v: x.Average })), sc, 5);
+    peers.forEach(x => { F.need(30); F.p(x.Reviewer || 'Colleague', { f: 'M7', size: 9, color: PDFC.blue }); if (x.Strengths) F.p('Strengths: ' + x.Strengths, { size: 9 }); if (x.Improvements) F.p('To improve: ' + x.Improvements, { size: 9 }); F.gap(4); }); }
+  return F.done();
+}
+/* Evaluation report: what's on screen, filters included. */
+function evalReportPDF(R, q) {
+  const F = pdfFlow({ file: `Evaluation report ${todayISO()}`, company: R.company, eyebrow: 'Evaluations', title: 'Performance evaluation report',
+    sub: `${q.get('type') || 'All evaluation types'} · ${R.from ? lhDate(R.from) : 'All dates'} – ${R.to ? lhDate(R.to) : 'today'} · ${R.rows.length} evaluation${R.rows.length === 1 ? '' : 's'}`, meta: ['Prepared ' + lhDate(todayISO()), 'by ' + (S.user.name || '')] });
+  F.h('Distribution', 'Ratings'); F.bars(R.distribution.map(x => ({ l: x.Rating, v: x.Count })));
+  F.h('Average score (1–5)', 'By criterion'); F.bars(R.criteria.map(x => ({ l: x.Criterion, v: x.Average })), v => blank(v) ? '—' : num(v), 5);
+  if ((R.levels || []).length) { F.h('Average score', 'By level'); F.table([{ l: 'Level', w: .6, k: 'Level', b: 1 }, { l: 'Evaluations', w: .2, k: 'Count', r: 1 }, { l: 'Average', w: .2, r: 1, f: r => num(r.Average) }], R.levels); }
+  if ((R.departments || []).length) { F.h('Average score', 'By department'); F.table([{ l: 'Department', w: .6, k: 'Department', b: 1 }, { l: 'Evaluations', w: .2, k: 'Count', r: 1 }, { l: 'Average', w: .2, r: 1, f: r => num(r.Average) }], R.departments); }
+  F.h('Detail', 'Evaluations');
+  F.table([{ l: 'Employee', w: .21, b: 1, f: r => r.Name }, { l: 'Type', w: .15, k: 'Type' }, { l: 'Date', w: .11, f: r => r.EvalDate ? fdShort(r.EvalDate) : '—' }, { l: 'Score', w: .08, r: 1, f: r => blank(r.OverallScore) ? '—' : num(r.OverallScore) },
+    { l: 'Rating', w: .15, k: 'Rating' }, { l: 'Recommendation', w: .17, k: 'Recommendation' }, { l: 'Status', w: .13, f: r => r.AcknowledgedAt ? 'Acknowledged' : r.Status }], R.rows, { size: 8, empty: 'No evaluations match.' });
+  return F.done();
+}
+/* Monthly People Report for the CEO and stockholders. */
+function ceoPDF(d) {
+  const mo = new Date(d.from + 'T00:00:00').toLocaleDateString('en-PH', { month: 'long', year: 'numeric' }), cv = d.coverage, lb = d.labor, rc = d.records;
+  const prevName = new Date(lb.prevMonth + '-01T00:00:00').toLocaleDateString('en-PH', { month: 'long' }), delta = lb.prevTotal ? Math.round((lb.total - lb.prevTotal) / lb.prevTotal * 1000) / 10 : null, risk = rc.expired + rc.missing;
+  const F = pdfFlow({ file: `People Report ${d.from.slice(0, 7)}`, company: d.company, eyebrow: 'Monthly People Report', title: mo, meta: ['Prepared ' + lhDate(d.today), 'by ' + d.preparedBy] });
+  F.kpi('Store coverage', `${cv.staffed} / ${cv.stores}`, 'stores fully staffed');
+  F.p(`${cv.short.length ? `${cv.short.length} store${cv.short.length === 1 ? ' is' : 's are'} short by ${cv.peopleShort} merchandiser${cv.peopleShort === 1 ? '' : 's'}. An unstaffed store isn’t selling our lines.` : 'Every active store has the merchandisers it needs.'} ${cv.merchandisers} people are assigned to stores as of ${lhDate(d.asOf)}.`);
+  F.gap(6); if (cv.short.length) F.table([{ l: 'Short store', w: .46, k: 'StoreName', b: 1 }, { l: 'Region', w: .24, k: 'Region' }, { l: 'Needed', w: .15, k: 'Required', r: 1 }, { l: 'Assigned', w: .15, k: 'Assigned', r: 1 }], cv.short);
+  F.gap(8); F.kpi('Labor cost', lb.total ? money(lb.total) : '—', lb.total ? (delta === null ? 'first month on record' : `${delta > 0 ? '+' : ''}${delta}% vs ${prevName}`) : 'no finalized payroll yet');
+  if (lb.total) { F.p(`Gross pay ${money(lb.gross)} plus employer contributions ${money(lb.employer)}, from finalized payroll for ${mo}.`); F.gap(6);
+    F.table([{ l: 'Biggest costs', w: .46, k: 'Name', b: 1 }, { l: 'People', w: .14, k: 'Headcount', r: 1 }, { l: 'Total', w: .24, r: 1, f: r => money(r.Total) }, { l: 'Share', w: .16, r: 1, f: r => pct(r.Total, lb.total) + '%' }], lb.rows); }
+  else F.p(`This fills in once payroll for ${mo} is finalized in People Hub.`);
+  F.gap(8); F.kpi('Compliance risk', String(risk), 'expired or missing', risk > 0);
+  F.p(`${rc.expired} expired, ${rc.missing} missing, ${rc.expiring} expiring within 30 days. Stores can refuse entry without valid clearances and health cards.`); F.gap(6);
+  if (rc.list.length) F.table([{ l: 'Person', w: .4, k: 'Name', b: 1 }, { l: 'Document', w: .3, k: 'DocType' }, { l: 'Status', w: .3, f: r => r.State + (r.ExpiryDate ? ' · ' + lhDate(r.ExpiryDate) : '') }], rc.list.concat(rc.more ? [{ Name: `and ${rc.more} more`, DocType: '', State: '' }] : []));
+  return F.done();
+}
+/* BIR Form 2316 data sheets: one page per person, to transcribe to the official form. */
+function f2316PDF(d) {
+  const F = pdfFlow({ file: `BIR 2316 data ${d.year}`, company: d.company, eyebrow: `BIR Form 2316 data sheet · ${d.year}`, title: 'Certificate of Compensation Payment and Tax Withheld',
+    meta: ['Prepared ' + lhDate(todayISO())], foot: 'Confidential · Human Resources', compact: true });
+  d.people.forEach((p, i) => { if (i) F.pageBreak(); const nm = [p.LastName + ',', p.FirstName, p.MiddleName].filter(Boolean).join(' '), diff = +p.Difference || 0;
+    F.h(period(p.From, p.To), nm);
+    F.facts([['Gross compensation', money(p.Gross)], ['Non-taxable', money(p.NonTaxable)], ['Taxable compensation', money(p.Taxable)], ['Tax withheld', money(p.Withheld)],
+      ['Withholding check', diff === 0 ? 'Matches the tax due' : diff < 0 ? `${money(-diff)} over-withheld, to refund` : `${money(diff)} still to withhold`], ['Payslips', String(p.Payslips)]], 3);
+    F.side(() => { F.h('Part I', 'Employee'); F.facts([['TIN', p.TIN || 'Not on file'], ['Birthdate', p.Birthdate ? lhDate(p.Birthdate) : 'Not on file'], ['Name', nm], ['Address', p.Address || 'Not on file']], 2); },
+      () => { F.h('Part II', 'Employer'); F.facts([['TIN', d.companyTIN || 'Not on file'], ['Type', 'Main employer'], ['Name', d.company], ['Address', d.companyAddress || 'Not on file']], 2); });
+    F.side(() => { F.h('Part IV-A', 'Summary'); F.table([{ l: 'Item', w: .68, f: r => r[0] }, { l: 'Amount', w: .32, r: 1, f: r => money(r[1]) }],
+      [['Gross compensation income', p.Gross], ['Less non-taxable and exempt', p.NonTaxable], ['Taxable compensation income', p.Taxable], ['Tax due', p.TaxDue], ['Tax withheld', p.Withheld], [diff < 0 ? 'Over-withheld, to refund' : 'Still to withhold', Math.abs(diff)]], { size: 8 }); },
+      () => { F.h('Part IV-B', 'Non-taxable detail'); F.table([{ l: 'Item', w: .68, f: r => r[0] }, { l: 'Amount', w: .32, r: 1, f: r => money(r[1]) }],
+      [['13th month and other benefits (exempt part)', p.Exempt13], ['De minimis benefits', p.DeMinimis], ['SSS, PhilHealth and Pag-IBIG (employee share)', p.Contributions], ['Other non-taxable compensation', p.OtherNonTaxable]], { size: 8, total: ['Total non-taxable', money(p.NonTaxable)] }); });
+    F.sign([['Employer’s authorized representative', 'Signature over printed name and date'], [[p.FirstName, p.LastName].join(' '), 'Employee signature and date']]);
+    F.p(`Built from ${p.Payslips} finalized payslip${p.Payslips === 1 ? '' : 's'}. Transcribe to the official BIR Form 2316.`, { size: 8, color: PDFC.cm }); });
+  return F.done();
 }
 /* Saves a made PDF under a readable name. */
 async function pdfSave(make, name, btn, done) {
@@ -8448,8 +8577,8 @@ on(/^review\/([^/]+)$/, async id => {
   const ev = (await api('evals')).find(x => x.EvalID === id);
   if (!ev) throw new Error('Evaluation not found.');
   hero('Performance evaluation', ev.Type, fd(ev.EvalDate));
-  ACT.printEval = () => printHTML(`<div class="stack">${evalDetail(ev)}</div>`);
-  return `<div class="row noprint">${backBtn(`#/reviews`, T('My evaluations'))}<span class="sp"></span><button class="btn sec" data-act="printEval">Print</button></div>${evalDetail(ev)}${peerAnon(ev)}
+  ACT.pdfEval = b => pdfSave(() => evalPDF(ev), `Evaluation ${ev.Name || S.user.name || ''} ${ev.Type} ${ev.EvalDate}`, b, 'Evaluation downloaded.');
+  return `<div class="row noprint">${backBtn(`#/reviews`, T('My evaluations'))}<span class="sp"></span><button class="btn sec" data-act="pdfEval">Download PDF</button></div>${evalDetail(ev)}${peerAnon(ev)}
   ${!ev.AcknowledgedAt ? `<div class="card"><div class="eyebrow">${T('Your turn')}</div><h2 class="h2">${T('Acknowledge this evaluation')}</h2><form class="form" data-form="ack" data-id="${esc(id)}"><label class="field"><span>${T('Comment (optional)')}</span><textarea name="comment" maxlength="1000"></textarea></label><p class="meta">${T('Acknowledging means you’ve read it, not that you agree with every point.')}</p><button class="btn">${T('Acknowledge')}</button></form></div>` : ''}`;
 });
 FORM.ack = async (f, d, sub) => { await api('acknowledgeEval', { evalId: f.dataset.id, comment: d.comment }); burst(sub); toast(T('Thanks. Evaluation acknowledged.')); route(); };
@@ -8945,46 +9074,11 @@ on(/^team\/requests$/, async () => {
   ACT.rqCoe = async a => { a.disabled = true; try { const c = await api('coe', { requestId: a.dataset.id }); await pdfSave(() => coePDF(c), `Certificate of Employment ${c.name}`, null, 'Certificate downloaded.'); } finally { a.disabled = false; } };
   const row = (r, isOpen) => `<li style="align-items:flex-start;flex-wrap:wrap"><div class="grow" style="min-width:min(260px,100%)"><b>${esc(r.Name)} · ${esc(r.Type)}</b>
       <span class="meta">${T('Filed')} ${fd(String(r.FiledAt).slice(0, 10))}${!isOpen && r.HandledByName ? ` · ${esc(r.Status.toLowerCase())} by ${esc(r.HandledByName)}` : ''}</span>${r.Details ? `<div style="margin-top:4px">${esc(r.Details)}</div>` : ''}${r.Response ? `<div class="meta">${esc(r.Response)}</div>` : ''}</div>
-    <div class="row">${isOpen ? `${r.Type === 'Certificate of employment' ? '<button class="btn sec sm" data-act="rqCoe" data-id="' + esc(r.RequestID) + '">Download certificate</button>' : ''}<button class="btn sec sm" data-act="rqReject" data-id="${esc(r.RequestID)}">Can’t do</button><button class="btn sm" data-act="rqDone" data-id="${esc(r.RequestID)}">Mark done</button>`
+    <div class="row">${isOpen ? `${r.Type === 'Certificate of employment' && can('records') ? '<button class="btn sec sm" data-act="rqCoe" data-id="' + esc(r.RequestID) + '">Download certificate</button>' : ''}<button class="btn sec sm" data-act="rqReject" data-id="${esc(r.RequestID)}">Can’t do</button><button class="btn sm" data-act="rqDone" data-id="${esc(r.RequestID)}">Mark done</button>`
       : `${rqPill(r.Status)} <button class="link" data-act="rqReopen" data-id="${esc(r.RequestID)}">Reopen</button>${can('leave') && isStaff('Manager') ? ' · ' + delBtn('rqDel', `data-id="${esc(r.RequestID)}"`) : ''}`}</div></li>`;
   return `<div class="card lead">${cardHead(`${open.length} waiting`, 'Open requests')}${open.length ? `<ul class="list">${open.map(r => row(r, true)).join('')}</ul>` : nothing('Nothing waiting', 'Requests employees send from My profile → Requests land here.')}</div>
     ${done.length ? `<div class="card">${cardHead('Most recent first', 'Handled')}<ul class="list">${done.map(r => row(r, false)).join('')}</ul></div>` : ''}`;
 });
-/* A certificate of employment: a framed company certification with a printed seal, ready to sign. */
-const COE_SEAL = `<svg class="coe-seal" viewBox="0 0 200 200" aria-hidden="true">
-  <circle cx="100" cy="100" r="96" fill="#fff" stroke="#1B4DA0" stroke-width="1.5"/><circle cx="100" cy="100" r="91.5" fill="#EDF8F0" stroke="#1B4DA0" stroke-width=".5"/>
-  <circle cx="100" cy="100" r="66" fill="#fff" stroke="#1B4DA0" stroke-width=".9"/><circle cx="100" cy="100" r="62.5" fill="none" stroke="#1A713E" stroke-width=".4"/>
-  <path id="coeTop" d="M25.5 100A74.5 74.5 0 0 1 174.5 100" fill="none"/><path id="coeBot" d="M19.5 100A80.5 80.5 0 0 0 180.5 100" fill="none"/>
-  <g font-family="Montserrat,Arial,sans-serif" font-weight="700" fill="#1B4DA0" text-anchor="middle">
-    <text font-size="7.6" letter-spacing=".85"><textPath href="#coeTop" startOffset="50%">ACACIA HOME BUILDERS CORPORATION</textPath></text>
-    <text font-size="8" letter-spacing="2.6"><textPath href="#coeBot" startOffset="50%">HUMAN RESOURCES</textPath></text></g>
-  <circle cx="21.5" cy="100" r="2.2" fill="#22A749"/><circle cx="178.5" cy="100" r="2.2" fill="#22A749"/>
-  <image href="${LH_LOGO}" x="56" y="79.4" width="88" height="41.2"/></svg>`;
-function coeHTML(c) {
-  const him = c.sex === 'F' ? 'her' : c.sex === 'M' ? 'his' : 'the employee\'s', sep = c.separationDate && c.separationDate <= c.today;
-  const L = Object.assign({}, LH_DEF, Object.fromEntries(Object.entries(c.lh || {}).filter(([, v]) => v).map(([k, v]) => [k, String(v).replace(/^'/, '')]))), co = L.company || c.company;
-  const city = (String(L.address || '').split(',').map(x => x.trim()).find(x => /city/i.test(x))) || 'Davao City';
-  const status = !sep && /^(probationary|regular|contractual|project)$/i.test(c.status || '') ? c.status : '';
-  const ref = c.ref || 'COE-' + String(c.today).replace(/-/g, '');
-  const f = (k, v, w, r) => `<div class="w${w}${r ? ' r1' : ''}"><dt>${k}</dt><dd>${v}</dd></div>`;
-  const role = [f('Position', esc(c.position || 'Employee'), status ? 2 : 3, 1), f('Department', esc(c.department || '—'), status ? 2 : 3, 1)].concat(status ? [f('Employment status', esc(status), 2, 1)] : []);
-  const dates = [f('Date hired', c.hireDate ? esc(lhDate(c.hireDate)) : '—', 3), f(sep ? 'Last day of work' : 'Employed until', sep ? esc(lhDate(c.separationDate)) : 'Present', 3)];
-  return `<article class="doc coe"><div class="coe-frame">
-    <div class="coe-top"><span>No. <b>${esc(ref)}</b></span><span>Issued <b>${esc(lhDate(c.today))}</b></span></div>
-    <img class="coe-ghost" alt="" src="${LH_MARK}">
-    <header class="coe-co"><img alt="" src="${LH_LOGO}"><b>${esc(co)}</b><small>${esc(L.address)}${L.phone ? `<br>${esc(L.phone)}` : ''}</small></header>
-    <p class="coe-eye">Official certification</p>
-    <h1 class="coe-title">Certificate of Employment</h1>
-    <p class="coe-lead">This is to certify that</p>
-    <p class="coe-name${String(c.name).length > 26 ? ' long' : ''}">${esc(c.name)}</p>
-    <p class="coe-lead">${sep ? 'was employed by' : 'is employed by'} ${esc(co)} as follows:</p>
-    <dl class="coe-facts">${role.join('')}${dates.join('')}</dl>
-    <p class="coe-purpose">This certificate is issued upon ${him} request${c.purpose ? ' for ' + esc(c.purpose.replace(/\.$/, '')) : ''}, and for whatever legal purpose it may serve. Issued on ${esc(lhDate(c.today))} at ${esc(city)}, Philippines.</p>
-    <div class="coe-sign">${COE_SEAL}<div class="coe-sig"><p class="coe-by">Certified by</p><i></i><b>${esc(c.signatory)}</b><span>${esc(c.signatoryPosition)}</span></div></div>
-    <footer class="coe-foot"><span>Not valid without an authorized signature. To verify, call HR${L.phone ? ' at ' + esc(L.phone) : ''} with the certificate number.</span></footer>
-    <div class="coe-base"><span>${esc(co)}</span><b>Bold. Rooted. Trusted.</b></div>
-  </div></article>`;
-}
 /* ===================== Pay rules (HR Manager and Admin) ===================== */
 // kind: pct = stored 0.05, shown 5 % · peso = ₱ amount · num = plain number · ot = stored 1.25, shown 125 %
 const RULES = [
@@ -9066,11 +9160,11 @@ on(/^team\/ceo-report(?:\/(\d{4}-\d{2}))?$/, async m => {
   hero('Reports', 'Monthly People Report', 'One page for the CEO and stockholders.');
   const d = await api('ceoReport', { month: mo });
   const months = Array.from({ length: 12 }, (_, i) => { const x = new Date(t.slice(0, 8) + '01T00:00:00'); x.setMonth(x.getMonth() - i); return x.toISOString().slice(0, 7); });
-  ACT.ceoPrint = () => printHTML(ceoHTML(d));
+  ACT.ceoPdf = b => pdfSave(() => ceoPDF(d), `People Report ${mo}`, b, 'Report downloaded.');
   after(() => { const sel = $('#ceoMo'); if (sel) sel.onchange = () => { location.hash = STAY = '#/team/ceo-report/' + sel.value; }; });
   return `<div class="row ceo-bar">${backBtn('#/team/reports', 'Reports')}<span class="sp"></span>
     <label class="ceo-mo"><span>Month</span><select id="ceoMo" class="input">${months.map(x => `<option value="${x}" ${x === mo ? 'selected' : ''}>${new Date(x + '-01T00:00:00').toLocaleDateString('en-PH', { month: 'long', year: 'numeric' })}</option>`).join('')}</select></label>
-    <button class="btn" data-act="ceoPrint">${I('<path d="M6 9V3h12v6M6 18H4v-7h16v7h-2M8 14h8v7H8z"/>')}Print or save PDF</button></div>
+    <button class="btn" data-act="ceoPdf">${I('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>')}Download PDF</button></div>
   <div class="ceo-paper">${ceoHTML(d)}</div>`;
 });
 /* ===================== 201 file ===================== */
@@ -9938,11 +10032,11 @@ on(/^team\/evalreport$/, async () => {
     <div class="card"><div class="eyebrow">Detail</div><h2 class="h2">Evaluations</h2>${tbl([{ k: 'Name', l: 'Employee', f: (v, r) => `<b>${esc(v)}</b><div class="meta">${esc([r.Position, r.Level].filter(Boolean).join(' · '))}</div>` },
       { k: 'Type', l: 'Type' }, { k: 'EvalDate', l: 'Date', f: fd }, { k: 'OverallScore', l: 'Score', n: 1, f: v => blank(v) ? '—' : `<b>${num(v)}</b>` }, { k: 'Rating', l: 'Rating' },
       { k: 'Recommendation', l: 'Recommendation' }, { k: 'Status', l: 'Status', f: (v, r) => pill(r.AcknowledgedAt ? 'Acknowledged' : v) }], R.rows, { href: r => `#/team/review/edit/${r.EvalID}/${r.EmpID}`, empty: 'No evaluations match.' })}</div>`;
-  ACT.printReport = () => printHTML(`<div class="stack">${report()}</div>`);
+  ACT.pdfReport = b => pdfSave(() => evalReportPDF(R, q), `Evaluation report ${todayISO()}`, b, 'Report downloaded.');
   return `<form class="card row noprint" data-form="evalFilter"><select class="input" name="type" style="flex:1;min-width:160px"><option value="">All evaluation types</option>${R.types.map(t => `<option ${t === q.get('type') ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>
     <input class="input" type="date" name="from" value="${esc(q.get('from') || '')}" style="width:auto"><input class="input" type="date" name="to" value="${esc(q.get('to') || '')}" style="width:auto">
     <label class="check"><input type="checkbox" name="drafts" value="1" ${q.get('drafts') === '1' ? 'checked' : ''}> Drafts</label><button class="btn sec sm">Filter</button><span class="sp"></span>
-    <button type="button" class="btn sec sm" data-act="printReport">Print report</button></form>${report()}`;
+    <button type="button" class="btn sec sm" data-act="pdfReport">Download PDF</button></form>${report()}`;
 });
 /* Evaluation periods: Admins open and lock them; everyone else sees whether evaluations are open. */
 const PSTATE = { Open: 'ok', Upcoming: 'info', Closed: '', Locked: 'bad' };
@@ -10873,8 +10967,8 @@ FORM.govYear = async (f, d, sub) => {
 on(/^team\/2316\/(\d{4})(?:\/([^/]+))?$/, async (year, empId) => {
   const d = await api('bir2316', { year, empId });
   hero('BIR Form 2316 data', `${year} · ${d.people.length} employee${d.people.length === 1 ? '' : 's'}`, d.company);
-  ACT.print2316 = () => printHTML(d.people.map(p => f2316(p, d)).join(''));
-  const back = `<div class="row noprint">${backBtn(`#/team/govt`, 'Government & tax')}<span class="sp"></span>${d.people.length ? '<button class="btn sec" data-act="print2316">Print all</button>' : ''}</div>`;
+  ACT.pdf2316 = b => pdfSave(() => f2316PDF(d), `BIR 2316 data ${year}${d.people.length === 1 ? ' ' + d.people[0].LastName : ''}`, b, 'Downloaded.');
+  const back = `<div class="row noprint">${backBtn(`#/team/govt`, 'Government & tax')}<span class="sp"></span>${d.people.length ? '<button class="btn sec" data-act="pdf2316">Download PDF</button>' : ''}</div>`;
   if (!d.people.length) return back + `<div class="card lead">${nothing('No finalized payroll in ' + year, 'The 2316 figures come from finalized payslips. Finalize the year’s runs first.')}</div>`;
   return back + (d.companyTIN ? '' : '<div class="callout w">Company TIN is blank. Add CompanyTIN and CompanyAddress in the Settings tab.</div>') + d.people.map(p => f2316(p, d)).join('');
 });
