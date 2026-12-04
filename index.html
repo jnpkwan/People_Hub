@@ -8133,13 +8133,20 @@ async function pdfImage(src) { // PNG data URL → RGB + alpha byte arrays
   return { w: c.width, h: c.height, rgb, a };
 }
 function pdfNew(W, H) {
-  const F = pdfFonts(), used = {}, ops = [], imgs = {};
+  const F = pdfFonts(), used = {}, pages = [[]], heights = [H], imgs = {}; let ops = pages[0];
   const Y = y => (H - y).toFixed(2), N = v => (+v).toFixed(2);
   const fontFor = (f, ch) => F[f].cmap[ch.codePointAt(0)] != null ? f : F.M6.cmap[ch.codePointAt(0)] != null ? 'M6' : null;
   const runs = (s, f) => { const out = []; for (const ch of String(s)) { const g = fontFor(f, ch); if (!g) continue; const last = out[out.length - 1]; if (last && last.f === g) last.t += ch; else out.push({ f: g, t: ch }); } return out; };
   const width = (s, f, size, cs = 0) => { let w = 0, n = 0; for (const r of runs(s, f)) for (const ch of r.t) { w += F[r.f].w[F[r.f].cmap[ch.codePointAt(0)]] * size / 1000; n++; } return w + cs * Math.max(0, n - 1); };
   const P = {
     W, H, width,
+    addPage(h) { pages.push(ops = []); H = P.H = h || H; heights.push(H); return P; },
+    setHeight(h) { H = P.H = h; heights[heights.length - 1] = h; return P; },
+    // text along a transform (for lettering around the seal): a b c d e f in PDF space
+    textTm(s, f, size, color, a, b, c, d, e, g) { const r = runs(s, f)[0]; if (!r) return; used[r.f] = used[r.f] || new Map(); const gid = F[r.f].cmap[r.t.codePointAt(0)]; used[r.f].set(gid, r.t);
+      ops.push('BT', pdfRGB(color) + ' rg', '0 Tc', `/${r.f} ${N(size)} Tf ${[a, b, c, d, e, g].map(v => (+v).toFixed(4)).join(' ')} Tm <${gid.toString(16).padStart(4, '0')}> Tj`, 'ET'); },
+    circle(cx, cy, r) { const k = r * .5523, X = v => N(v), Yc = v => Y(v); ops.push(`${X(cx + r)} ${Yc(cy)} m ${X(cx + r)} ${Yc(cy + k)} ${X(cx + k)} ${Yc(cy + r)} ${X(cx)} ${Yc(cy + r)} c ${X(cx - k)} ${Yc(cy + r)} ${X(cx - r)} ${Yc(cy + k)} ${X(cx - r)} ${Yc(cy)} c ${X(cx - r)} ${Yc(cy - k)} ${X(cx - k)} ${Yc(cy - r)} ${X(cx)} ${Yc(cy - r)} c ${X(cx + k)} ${Yc(cy - r)} ${X(cx + r)} ${Yc(cy - k)} ${X(cx + r)} ${Yc(cy)} c h`); return P; },
+    paint(op) { ops.push(op); return P; },
     fill(c) { ops.push(pdfRGB(c) + ' rg'); return P; }, stroke(c) { ops.push(pdfRGB(c) + ' RG'); return P; },
     lw(w) { ops.push(N(w) + ' w'); return P; }, dash(a) { ops.push(a ? `[${a.join(' ')}] 0 d` : '[] 0 d'); return P; },
     save() { ops.push('q'); return P; }, restore() { ops.push('Q'); return P; },
@@ -8198,11 +8205,10 @@ function pdfNew(W, H) {
       for (const key of Object.keys(imgs)) { const im = await pdfImage(key);
         const sm = await stream(`/Type /XObject /Subtype /Image /Width ${im.w} /Height ${im.h} /ColorSpace /DeviceGray /BitsPerComponent 8`, im.a);
         imgRefs.push(await stream(`/Type /XObject /Subtype /Image /Width ${im.w} /Height ${im.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /SMask ${sm} 0 R`, im.rgb)); }
-      const content = await stream('', enc(ops.join('\n')));
+      const contents = []; for (const pg of pages) contents.push(await stream('', enc(pg.join('\n'))));
       const res = `<< /Font << ${Object.entries(fontRefs).map(([k, r]) => `/${k} ${r} 0 R`).join(' ')} >> /XObject << ${imgRefs.map((r, i) => `/Im${i} ${r} 0 R`).join(' ')} >> /ExtGState << ${[...(P._ga || [])].map(v => `/GA${v} << /ca ${v / 100} /CA ${v / 100} >>`).join(' ')} >> >>`;
-      const pagesId = objs.length + 2;
-      const page = add([`<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${W} ${H}] /Resources ${res} /Contents ${content} 0 R >>`]);
-      add([`<< /Type /Pages /Kids [${page} 0 R] /Count 1 >>`]);
+      const pagesId = objs.length + contents.length + 1, kids = contents.map((c, i) => add([`<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${W} ${(+heights[i]).toFixed(2)}] /Resources ${res} /Contents ${c} 0 R >>`]));
+      add([`<< /Type /Pages /Kids [${kids.map(k => k + ' 0 R').join(' ')}] /Count ${kids.length} >>`]);
       const u16hex = t => [...String(t)].map(c => { const v = c.codePointAt(0); return v > 0xffff ? '' : v.toString(16).padStart(4, '0'); }).join('');
       const info = add([`<< /Producer (People Hub) /Title <FEFF${u16hex(P.title || 'Payslip')}> >>`]);
       const cat = add([`<< /Type /Catalog /Pages ${pagesId} 0 R >>`]);
@@ -8216,11 +8222,14 @@ function pdfNew(W, H) {
   return P;
 }
 /* The payslip drawn at 5.5 × 8.5 in: the same design as the printed half-sheet. */
-async function payslipPDF(p) {
+/* The page is as tall as the payslip needs (5.5 in wide, at most 8.5 in): no empty band above the net pay. */
+const slipHeight = p => { const M = pdfNew(5.5 * 72, 8.5 * 72); return drawSlip(M, p); };
+async function payslipPDF(p) { const D = pdfNew(5.5 * 72, slipHeight(p)); D.title = `Payslip ${p.slip.Name} ${period(p.run.PeriodStart, p.run.PeriodEnd)}`; drawSlip(D, p); return D.bytes(); }
+async function payslipsPDF(list, title) { const D = pdfNew(5.5 * 72, list.length ? slipHeight(list[0]) : 612); D.title = title; list.forEach((p, i) => { if (i) D.addPage(slipHeight(p)); drawSlip(D, p); }); return D.bytes(); }
+function drawSlip(D, p) {
   const s = p.slip, r = p.run, e = p.employee || {}, C = PDFC, IN = 72;
   const L = Object.assign({}, LH_DEF, Object.fromEntries(Object.entries(p.lh || (p.company ? { company: p.company } : {})).filter(([, v]) => v).map(([k, v]) => [k, String(v).replace(/^'/, '')])));
-  const D = pdfNew(5.5 * IN, 8.5 * IN), fx = .25 * IN, fy = .25 * IN, fw = D.W - 2 * fx, fh = D.H - 2 * fy, pad = .28 * IN, cx = fx + pad, cw = fw - 2 * pad, mid = D.W / 2;
-  D.title = `Payslip ${s.Name} ${period(r.PeriodStart, r.PeriodEnd)}`;
+  const fx = .25 * IN, fy = .25 * IN, fw = D.W - 2 * fx, fh = D.H - 2 * fy, pad = .28 * IN, cx = fx + pad, cw = fw - 2 * pad, mid = D.W / 2;
   const m = v => money(v), draft = r.Status !== 'Final';
   const earn = [['Basic pay', s.BasicPay], ['Absences', s.AbsenceDeduction ? -s.AbsenceDeduction : 0], ['Late / undertime', s.TardinessDeduction ? -s.TardinessDeduction : 0],
     ['Overtime', s.OvertimePay], ['Holiday pay', s.HolidayPay], ['Day-off pay', s.RestDayPay], ['De minimis', s.Allowance]]
@@ -8274,28 +8283,108 @@ async function payslipPDF(p) {
     D.line(x, ty, x + tw2, ty, C.blue, 1.1); ty += 3.6;
     D.text(totLbl, x + ph, ty + 7.4, { f: 'M8', size: 7.5, color: C.blue }); D.text(m(totVal), x + tw2 - ph, ty + 7.4, { f: 'M8', size: 7.5, color: C.blue, align: 'right' }); return ty + 11; };
   const tEnd = Math.max(table(cx, 'Earnings', earn, 'Gross pay', s.GrossPay), table(cx + tw2 + tg, 'Deductions', ded, 'Total deductions', totalDed));
-  // bottom up: base bar, footer, net pay
-  const note = D.wrap(`This payslip is confidential and meant only for ${s.Name}. If you received it in error, please tell Human Resources and destroy all copies.`, 'O4', 6, cw);
-  const footTop = baseY - (2.9 + note.length * 8.4 + 3.6);
-  D.line(cx, footTop, cx + cw, footTop, C.silver, .6); note.forEach((ln, i) => D.text(ln, mid, footTop + 2.9 + 6 + i * 8.4, { size: 6, color: C.cm, align: 'center' }));
-  const netH = 32, netY = Math.max(footTop - .08 * IN - netH, tEnd + 8);
+  // straight on: net pay under the tables, then the note, then the base bar
+  const netH = 32, netY = tEnd + .18 * IN;
   D.save().clip(cx, netY, cw, netH, 7.5).grad(cx, netY, cw, netH, [[0, C.mid], [1, C.ink]], true).restore();
   D.text('NET PAY', cx + .16 * IN, netY + 7.2 + 5.2, { f: 'M7', size: 6, color: C.g300, cs: 1.2 });
   D.text('Released ' + lhDate(r.PayDate), cx + .16 * IN, netY + 7.2 + 7.2 + 1.4 + 6.4, { size: 6.5, color: C.b100 });
   D.text(m(s.NetPay), cx + cw - .16 * IN, netY + netH / 2 + 6, { f: 'M8', size: 17, color: C.white, align: 'right', cs: -.34 });
-  // base bar, clipped to the frame's rounded corners, then the frame on top
-  D.save().clip(fx, fy, fw, fh, 9).grad(fx, baseY, fw, baseH, [[0, '#22A749'], [.5, '#1E7A74'], [1, '#1B4DA0']]).restore();
-  D.text(L.company.toUpperCase(), fx + .2 * IN, baseY + baseH / 2 + 2, { f: 'M7', size: 5.5, color: C.white, cs: .77 });
-  D.text('Bold. Rooted. Trusted.', fx + fw - .2 * IN, baseY + baseH / 2 + 2.9, { f: 'M8', size: 8, color: C.white, align: 'right', cs: -.08 });
+  const note = D.wrap(`This payslip is confidential and meant only for ${s.Name}. If you received it in error, please tell Human Resources and destroy all copies.`, 'O4', 6, cw);
+  const footTop = netY + netH + .1 * IN;
+  D.line(cx, footTop, cx + cw, footTop, C.silver, .6); note.forEach((ln, i) => D.text(ln, mid, footTop + 2.9 + 6 + i * 8.4, { size: 6, color: C.cm, align: 'center' }));
+  const bY = footTop + 2.9 + note.length * 8.4 + 3.6;
+  D.save().clip(fx, fy, fw, fh, 9).grad(fx, bY, fw, Math.max(baseH, fy + fh - bY), [[0, '#22A749'], [.5, '#1E7A74'], [1, '#1B4DA0']]).restore();
+  D.text(L.company.toUpperCase(), fx + .2 * IN, bY + baseH / 2 + 2, { f: 'M7', size: 5.5, color: C.white, cs: .77 });
+  D.text('Bold. Rooted. Trusted.', fx + fw - .2 * IN, bY + baseH / 2 + 2.9, { f: 'M8', size: 8, color: C.white, align: 'right', cs: -.08 });
   D.box(fx, fy, fw, fh, C.blue, 1.1, 9);
+  return bY + baseH + fy; // the page height this payslip needs
+}
+/* Saves a made PDF under a readable name. */
+async function pdfSave(make, name, btn, done) {
+  if (btn) btn.disabled = true;
+  try { const blob = await make(), a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = String(name).replace(/[\\/:*?"<>|]/g, '') + '.pdf';
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast(done || 'Downloaded.');
+  } catch (x) { toast('Couldn’t make the PDF: ' + (x.message || x), true); } finally { if (btn) btn.disabled = false; }
+}
+const downloadSlip = (p, btn) => pdfSave(() => payslipPDF(p), `Payslip ${p.slip.Name} ${p.run.PeriodStart} to ${p.run.PeriodEnd}`, btn, 'Payslip downloaded.');
+/* The certificate of employment drawn on a Letter page: the same design as the page in the hub. */
+async function coePDF(c) {
+  const C = PDFC, IN = 72, D = pdfNew(8.5 * IN, 11 * IN);
+  const him = c.sex === 'F' ? 'her' : c.sex === 'M' ? 'his' : 'the employee’s', sep = c.separationDate && c.separationDate <= c.today;
+  const L = Object.assign({}, LH_DEF, Object.fromEntries(Object.entries(c.lh || {}).filter(([, v]) => v).map(([k, v]) => [k, String(v).replace(/^'/, '')]))), co = L.company || c.company;
+  const city = (String(L.address || '').split(',').map(x => x.trim()).find(x => /city/i.test(x))) || 'Davao City';
+  const status = !sep && /^(probationary|regular|contractual|project)$/i.test(c.status || '') ? c.status : '';
+  const ref = c.ref || 'COE-' + String(c.today).replace(/-/g, '');
+  D.title = `Certificate of Employment ${c.name}`;
+  const fx = .4 * IN, fy = .4 * IN, fw = D.W - 2 * fx, fh = D.H - 2 * fy, padX = .62 * IN, cx = fx + padX, cw = fw - 2 * padX, mid = D.W / 2, baseH = .46 * IN, baseY = fy + fh - baseH;
+  // ghost tree, clipped to the frame
+  D.save().clip(fx, fy, fw, fh, 12).alpha(.75); const gw = 3.9 * IN, gh = gw * 600 / 1089; D.image(LH_MARK, fx + fw + .7 * IN - gw, baseY - .0 * IN - gh, gw, gh).restore();
+  D.box(fx + 6, fy + 6, fw - 12, fh - 12, C.g700, .75, 8);
+  let y = fy + .32 * IN;
+  const pair = (lbl, val, x, al) => { const w1 = D.width(lbl, 'M6', 8.5), w2 = D.width(val, 'M7', 8.5), x0 = al === 'right' ? x - w1 - w2 : x;
+    D.text(lbl, x0, y + 7.2, { f: 'M6', size: 8.5, color: C.cm }); D.text(val, x0 + w1, y + 7.2, { f: 'M7', size: 8.5, color: C.ck }); };
+  pair('No. ', ref, cx, 'left'); pair('Issued ', lhDate(c.today), cx + cw, 'right'); y += 10.5 + .1 * IN;
+  const tw = 1.05 * IN, th = tw * 146 / 312; D.image(LH_LOGO, mid - tw / 2, y, tw, th); y += th + .1 * IN;
+  D.text(co, mid, y + 15, { f: 'M8', size: 17, color: C.blue, align: 'center', cs: -.34 }); y += 19.5 + .08 * IN;
+  for (const ln of D.wrap(L.address, 'O4', 9, cw)) { D.text(ln, mid, y + 9.6, { size: 9, color: C.cm, align: 'center' }); y += 13.5; }
+  if (L.phone) { D.text(L.phone, mid, y + 9.6, { size: 9, color: C.cm, align: 'center' }); y += 13.5; }
+  y += .22 * IN; D.text('OFFICIAL CERTIFICATION', mid, y + 7.6, { f: 'M7', size: 8.5, color: C.g700, align: 'center', cs: 1.7 }); y += 10.2 + .08 * IN;
+  D.text('Certificate of Employment', mid, y + 27, { f: 'M8', size: 31, color: C.blue, align: 'center', cs: -.62 }); y += 33.5 + .16 * IN;
+  D.save().clip(mid - .3 * IN, y, .6 * IN, 2.25, 1.1).grad(mid - .3 * IN, y, .6 * IN, 2.25, [[0, '#22A749'], [.5, '#1E7A74'], [1, '#1B4DA0']]).restore(); y += 2.25;
+  y += .2 * IN; D.text('This is to certify that', mid, y + 12, { f: 'O4i', size: 11.5, color: C.cm, align: 'center' }); y += 16.1;
+  const nsz = String(c.name).length > 26 ? 19 : 25, nl = D.wrap(c.name, 'M8', nsz, cw - .6 * IN, -nsz * .02);
+  y += .08 * IN; nl.forEach(ln => { D.text(ln, mid, y + nsz * .95, { f: 'M8', size: nsz, color: C.blue, align: 'center', cs: -nsz * .02 }); y += nsz * 1.2; });
+  y += .08 * IN; const ulw = Math.min(cw, Math.max(4.4 * IN, Math.max(...nl.map(ln => D.width(ln, 'M8', nsz, -nsz * .02))) + .6 * IN)); D.line(mid - ulw / 2, y, mid + ulw / 2, y, C.silver, .75);
+  y += .11 * IN; for (const ln of D.wrap(`${sep ? 'was employed by' : 'is employed by'} ${co} as follows:`, 'O4i', 11.5, cw)) { D.text(ln, mid, y + 12, { f: 'O4i', size: 11.5, color: C.cm, align: 'center' }); y += 16.1; }
+  // facts: role row, then dates row
+  const rows = [[['Position', c.position || 'Employee'], ['Department', c.department || '—']].concat(status ? [['Employment status', status]] : []),
+    [['Date hired', c.hireDate ? lhDate(c.hireDate) : '—'], [sep ? 'Last day of work' : 'Employed until', sep ? lhDate(c.separationDate) : 'Present']]];
+  y += .2 * IN; const gap = 1.5, padY = .12 * IN, padC = .1 * IN, top = y;
+  const laid = rows.map(row => { const w = (cw - gap * (row.length - 1)) / row.length; const cells = row.map(([k, v]) => ({ k, v, lines: D.wrap(v, 'M7', 12.5, w - 2 * padC) }));
+    const h = padY * 2 + 9 + 3.6 + Math.max(...cells.map(x => x.lines.length)) * 16.25; return { w, cells, h }; });
+  const fhT = laid.reduce((a, r) => a + r.h, 0) + gap;
+  D.save().clip(cx, top, cw, fhT, 10.5);
+  laid.forEach(r => { r.cells.forEach((cell, i) => { const x = cx + i * (r.w + gap), m = x + r.w / 2; D.rect(x, y, r.w, r.h, C.g50);
+      D.text(cell.k.toUpperCase(), m, y + padY + 6.8, { f: 'M7', size: 7.5, color: C.g700, align: 'center', cs: 1.5 });
+      cell.lines.forEach((ln, j) => D.text(ln, m, y + padY + 9 + 3.6 + 12 + j * 16.25, { f: 'M7', size: 12.5, color: C.ck, align: 'center' })); });
+    y += r.h + gap; });
+  D.restore(); y = top + fhT;
+  y += .18 * IN; for (const ln of D.wrap(`This certificate is issued upon ${him} request${c.purpose ? ' for ' + c.purpose.replace(/\.$/, '') : ''}, and for whatever legal purpose it may serve. Issued on ${lhDate(c.today)} at ${city}, Philippines.`, 'O4', 11, 6.3 * IN)) {
+    D.text(ln, mid, y + 12.5, { size: 11, color: C.ck, align: 'center' }); y += 17.6; }
+  // bottom up: base bar, footer, signature row
+  const note = D.wrap(`Not valid without an authorized signature. To verify, call HR${L.phone ? ' at ' + L.phone : ''} with the certificate number.`, 'O4', 8, cw);
+  const footTop = baseY - (.1 * IN + note.length * 12 + .08 * IN);
+  D.line(cx, footTop, cx + cw, footTop, C.silver, .75); note.forEach((ln, i) => D.text(ln, mid, footTop + .08 * IN + 8.5 + i * 12, { size: 8, color: C.cm, align: 'center' }));
+  const sealD = 1.3 * IN, signBottom = footTop - .16 * IN, sealY = signBottom - sealD;
+  coeSeal(D, cx, sealY, sealD);
+  const sx = cx + cw - Math.max(2.9 * IN, D.width(c.signatory, 'M8', 13.5) + 4), sw = cx + cw - sx;
+  const roleL = D.wrap(String(c.signatoryPosition || '').toUpperCase(), 'M7', 8, sw, 1.6);
+  let sy = signBottom - roleL.length * 10.4 - 3 - 16.9 - .1 * IN - .42 * IN - 9;
+  D.text('CERTIFIED BY', sx, sy + 7, { f: 'M7', size: 7.5, color: C.g700, cs: 1.5 }); sy += 9 + .42 * IN; D.line(sx, sy, sx + sw, sy, C.ck, .75); sy += .1 * IN;
+  D.text(c.signatory, sx, sy + 13, { f: 'M8', size: 13.5, color: C.blue, cs: -.14 }); sy += 16.9 + 3;
+  roleL.forEach(ln => { D.text(ln, sx, sy + 7.4, { f: 'M7', size: 8, color: C.g700, cs: 1.6 }); sy += 10.4; });
+  D.save().clip(fx, fy, fw, fh, 12).grad(fx, baseY, fw, baseH, [[0, '#22A749'], [.5, '#1E7A74'], [1, '#1B4DA0']]).restore();
+  D.text(co.toUpperCase(), fx + .4 * IN, baseY + baseH / 2 + 2.7, { f: 'M7', size: 7.5, color: C.white, cs: 1.35 });
+  D.text('Bold. Rooted. Trusted.', fx + fw - .4 * IN, baseY + baseH / 2 + 3.9, { f: 'M8', size: 11, color: C.white, align: 'right', cs: -.11 });
+  D.box(fx, fy, fw, fh, C.blue, 1.5, 12);
   return D.bytes();
 }
-async function downloadSlip(p, btn) {
-  if (btn) btn.disabled = true;
-  try { const blob = await payslipPDF(p), s = p.slip, r = p.run, a = document.createElement('a');
-    a.href = URL.createObjectURL(blob); a.download = `Payslip ${s.Name} ${r.PeriodStart} to ${r.PeriodEnd}.pdf`.replace(/[\\/:*?"<>|]/g, '');
-    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast('Payslip downloaded.');
-  } catch (x) { toast('Couldn’t make the PDF: ' + (x.message || x), true); } finally { if (btn) btn.disabled = false; }
+/* The printed seal: rings, the company name around the top, Human Resources around the bottom, the tree in the middle. */
+function coeSeal(D, x, y, d) {
+  const k = d / 200, cx = x + d / 2, cy = y + d / 2, C = PDFC;
+  const ring = (r, fill, stroke, lw) => { D.circle(cx, cy, r * k); if (fill && stroke) { D.fill(fill).stroke(stroke).lw(lw * k).paint('B'); } else if (fill) D.fill(fill).paint('f'); else D.stroke(stroke).lw(lw * k).paint('S'); };
+  ring(96, '#FFFFFF', C.blue, 1.5); ring(91.5, C.g50, C.blue, .5); ring(66, '#FFFFFF', C.blue, .9); ring(62.5, null, C.g700, .4);
+  const cyP = D.H - cy; // PDF space centre
+  const arc = (txt, R, size, ls, top) => { const f = 'M7', sz = size * k, rr = R * k, lsp = ls * k, ws = [...txt].map(ch => D.width(ch, f, sz));
+    const L = ws.reduce((a, w) => a + w, 0) + lsp * (ws.length - 1); let s = -L / 2;
+    [...txt].forEach((ch, i) => { const w = ws[i], m = s + w / 2, phi = top ? Math.PI / 2 - m / rr : -Math.PI / 2 + m / rr;
+      const tx = top ? Math.sin(phi) : -Math.sin(phi), ty = top ? -Math.cos(phi) : Math.cos(phi), ux = top ? Math.cos(phi) : -Math.cos(phi), uy = top ? Math.sin(phi) : -Math.sin(phi);
+      const px = cx + rr * Math.cos(phi) - tx * w / 2, py = cyP + rr * Math.sin(phi) - ty * w / 2;
+      if (ch !== ' ') D.textTm(ch, f, sz, C.blue, tx, ty, ux, uy, px, py); s += w + lsp; }); };
+  arc('ACACIA HOME BUILDERS CORPORATION', 74.5, 7.6, .85, true); arc('HUMAN RESOURCES', 80.5, 8, 2.6, false);
+  D.circle(x + 21.5 * k, cy, 2.2 * k); D.fill('#22A749').paint('f'); D.circle(x + 178.5 * k, cy, 2.2 * k); D.fill('#22A749').paint('f');
+  D.image(LH_LOGO, x + 56 * k, y + 79.4 * k, 88 * k, 41.2 * k);
 }
 
 on(/^attendance$/, async () => attendanceView());
@@ -8584,8 +8673,8 @@ function followUpCard(x, e) {
 ACT.coeNow = a => {
   const p = (PEOPLE || []).find(x => x.EmpID === a.dataset.id) || {};
   formModal(`<div class="eyebrow">${esc(p.Name || a.dataset.id)}</div><h2 class="h2">Certificate of employment</h2><p class="meta" style="margin:4px 0 16px">${p.Active === false ? 'They’ve left, so it says they worked here, from their hire date to their last day.' : 'It says they work here, from their hire date to the present.'}</p>
-    <form id="mForm" class="form"><label class="field"><span>What it’s for</span><input name="purpose" maxlength="200" placeholder="Optional, e.g. a bank loan or a new employer"></label>${mFoot('Print certificate')}</form>`,
-    async d => { const c = await api('coe', { empId: a.dataset.id, purpose: d.purpose }); closeModal(); printHTML(coeHTML(c), `Certificate of Employment - ${c.name}`); });
+    <form id="mForm" class="form"><label class="field"><span>What it’s for</span><input name="purpose" maxlength="200" placeholder="Optional, e.g. a bank loan or a new employer"></label>${mFoot('Download certificate')}</form>`,
+    async d => { const c = await api('coe', { empId: a.dataset.id, purpose: d.purpose }); closeModal(); await pdfSave(() => coePDF(c), `Certificate of Employment ${c.name}`, null, 'Certificate downloaded.'); });
 };
 ACT.remind = async a => {
   const empId = (a && a.dataset.id) || PROFILE.empId, r = await api('reminderItems', { empId }), first = r.first;
@@ -8853,10 +8942,10 @@ on(/^team\/requests$/, async () => {
   ACT.rqReject = a => handle(all.find(r => r.RequestID === a.dataset.id), 'Rejected');
   ACT.rqReopen = async a => { await api('handleRequest', { requestId: a.dataset.id, status: 'Open' }); toast('Reopened.'); route(); };
   ACT.rqDel = a => delThing('this request', 'deleteRequest', { requestId: a.dataset.id });
-  ACT.rqCoe = async a => { const c = await api('coe', { requestId: a.dataset.id }); printHTML(coeHTML(c), `Certificate of Employment - ${c.name}`); };
+  ACT.rqCoe = async a => { a.disabled = true; try { const c = await api('coe', { requestId: a.dataset.id }); await pdfSave(() => coePDF(c), `Certificate of Employment ${c.name}`, null, 'Certificate downloaded.'); } finally { a.disabled = false; } };
   const row = (r, isOpen) => `<li style="align-items:flex-start;flex-wrap:wrap"><div class="grow" style="min-width:min(260px,100%)"><b>${esc(r.Name)} · ${esc(r.Type)}</b>
       <span class="meta">${T('Filed')} ${fd(String(r.FiledAt).slice(0, 10))}${!isOpen && r.HandledByName ? ` · ${esc(r.Status.toLowerCase())} by ${esc(r.HandledByName)}` : ''}</span>${r.Details ? `<div style="margin-top:4px">${esc(r.Details)}</div>` : ''}${r.Response ? `<div class="meta">${esc(r.Response)}</div>` : ''}</div>
-    <div class="row">${isOpen ? `${r.Type === 'Certificate of employment' ? '<button class="btn sec sm" data-act="rqCoe" data-id="' + esc(r.RequestID) + '">Print certificate</button>' : ''}<button class="btn sec sm" data-act="rqReject" data-id="${esc(r.RequestID)}">Can’t do</button><button class="btn sm" data-act="rqDone" data-id="${esc(r.RequestID)}">Mark done</button>`
+    <div class="row">${isOpen ? `${r.Type === 'Certificate of employment' ? '<button class="btn sec sm" data-act="rqCoe" data-id="' + esc(r.RequestID) + '">Download certificate</button>' : ''}<button class="btn sec sm" data-act="rqReject" data-id="${esc(r.RequestID)}">Can’t do</button><button class="btn sm" data-act="rqDone" data-id="${esc(r.RequestID)}">Mark done</button>`
       : `${rqPill(r.Status)} <button class="link" data-act="rqReopen" data-id="${esc(r.RequestID)}">Reopen</button>${can('leave') && isStaff('Manager') ? ' · ' + delBtn('rqDel', `data-id="${esc(r.RequestID)}"`) : ''}`}</div></li>`;
   return `<div class="card lead">${cardHead(`${open.length} waiting`, 'Open requests')}${open.length ? `<ul class="list">${open.map(r => row(r, true)).join('')}</ul>` : nothing('Nothing waiting', 'Requests employees send from My profile → Requests land here.')}</div>
     ${done.length ? `<div class="card">${cardHead('Most recent first', 'Handled')}<ul class="list">${done.map(r => row(r, false)).join('')}</ul></div>` : ''}`;
@@ -9670,7 +9759,7 @@ on(/^team\/run\/([^/]+)$/, async runId => {
     xlsx(`${run.Type === 'Test' ? 'TEST-' : ''}payroll-register-${run.PeriodEnd}.xlsx`, 'Payroll register', cols, R.slips.map(s => Object.assign({}, s, { W: s.Warnings.join('; ') })),
       { subtitle: `${period(run.PeriodStart, run.PeriodEnd)}   ·   Pay date ${ldt(run.PayDate)}   ·   ${status}`, groups: G, totals: true, noTotal: ['Rate'], highlight: ['NetPay'], freezeCols: 2 });
   };
-  ACT.printAll = () => printHTML(R.slips.map(s => payslipHTML({ run, slip: s, company: R.company, lh: R.lh, employee: {} })).join(''), `Payslips - ${period(run.PeriodStart, run.PeriodEnd)}`);
+  ACT.pdfAll = b => pdfSave(() => payslipsPDF(R.slips.map(s => ({ run, slip: s, company: R.company, lh: R.lh, employee: {} })), `Payslips ${period(run.PeriodStart, run.PeriodEnd)}`), `Payslips ${run.PeriodStart} to ${run.PeriodEnd}`, b, `${R.slips.length} payslips downloaded.`);
   ACT.finalize = async () => { const pend = R.slips.filter(s => s.Warnings.some(w => /^Pending leave/.test(w)));
     if (!await confirmBox('Finalize this run?', (pend.length ? `${pend.length} ${pend.length === 1 ? 'person has' : 'people have'} leave still waiting for a decision in this cutoff (${pend.map(s => s.Name).join(', ')}). It’s paid as worked days. ` : '') + 'Employees will see these payslips. Only an Admin can reopen it.', pend.length ? 'Finalize anyway' : 'Finalize')) return; const r = await api('finalizePayroll', { runId }); burst($('[data-act=finalize]')); toast(`Run finalized. Payslips released${r && r.emailed !== undefined ? ` · ${r.emailed} emailed${r.notEmailed ? `, ${r.notEmailed} without email` : ''}` : ''}.`); route(); };
   ACT.reopen = async () => { if (!await confirmBox('Reopen this run?', 'Employees will stop seeing these payslips until it’s finalized again.', 'Reopen', true)) return; await api('reopenPayroll', { runId }); toast('Run reopened as draft.'); route(); };
@@ -9721,7 +9810,7 @@ on(/^team\/run\/([^/]+)$/, async runId => {
   // Downloads and printing sit behind one button; each item says what it's for.
   const mi = (act, icon, label, sub) => `<button type="button" role="menuitem" class="rd-mi" data-act="${act}"><i aria-hidden="true">${I(IC[icon])}</i><span><b>${label}</b><small>${sub}</small></span></button>`;
   const files = `<div class="rd-dd"><button type="button" class="ra" data-act="rdMenu" aria-haspopup="menu" aria-expanded="false"><i aria-hidden="true"><span class="fx-drop">${I(IC.dl)}</span></i>Download<svg class="rd-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
-    <div class="rd-menu" role="menu">${canRelease && run.Status !== 'Final' ? mi('accountingFile', 'dl', 'Excel for accounting', 'One row per person, plus the journal entry') : ''}${mi('exportRun', 'grid', 'Detailed register', 'Every pay line, grouped, with totals')}${mi('printAll', 'print', 'Print all payslips', 'One Letter page each')}</div></div>`;
+    <div class="rd-menu" role="menu">${canRelease && run.Status !== 'Final' ? mi('accountingFile', 'dl', 'Excel for accounting', 'One row per person, plus the journal entry') : ''}${mi('exportRun', 'grid', 'Detailed register', 'Every pay line, grouped, with totals')}${mi('pdfAll', 'dl', 'All payslips', 'One PDF, a half-Letter page each')}</div></div>`;
   ACT.rdMenu = b => { const dd = b.closest('.rd-dd'), open = !dd.classList.contains('open'); dd.classList.toggle('open', open); b.setAttribute('aria-expanded', open);
     if (open) setTimeout(() => document.addEventListener('click', function off(e) { if (!dd.contains(e.target) || e.target.closest('.rd-mi')) { dd.classList.remove('open'); b.setAttribute('aria-expanded', 'false'); document.removeEventListener('click', off); } }), 0); };
   const next = draft && admin && !isTest ? ['finalize', 'Finalize', 'Releases the payslips to employees'] : run.Status === 'Final' ? ['accountingFile', 'Excel for accounting', `${money(t.NetPay)} to release`] : null;
