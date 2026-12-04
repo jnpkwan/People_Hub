@@ -960,7 +960,7 @@ body[data-page="team"] .hero .sub{font-size:17px;color:#c9d6ec}
 .td-pulse{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));background:var(--surface);border-radius:16px;box-shadow:var(--shadow);overflow:hidden}
 .td-p{display:grid;gap:2px;padding:12px 14px;border-left:1px solid var(--silver);color:var(--carbon);position:relative}.td-p:first-child{border-left:0}
 .td-p::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:var(--ac)}
-.td-pulse.g3{grid-template-columns:repeat(3,1fr)}.td-pulse.g3 .td-p:nth-child(3n+1){border-left:0}.td-pulse.g3 .td-p:nth-child(n+4){border-top:1px solid var(--silver)}
+.td-pulse.g6{grid-template-columns:repeat(6,1fr)}.td-pulse.g6 .td-p.r0{border-left:0}.td-pulse.g6 .td-p.rn{border-top:1px solid var(--silver)}
 .td-p>b{font:800 22px/1.1 var(--mont);color:var(--num)}.td-p>span{font-size:12px;color:var(--muted);line-height:1.3}
 .dx-dot.ok{background:var(--green);box-shadow:0 0 0 6px rgba(34,167,73,.16)}
 .td-p:hover{background:var(--mist);text-decoration:none}
@@ -9293,8 +9293,12 @@ function todoHTML(d, o, mine = '') {
   const pulse = pp ? tile('stores', '#/team/product', cnt(pp.trainees, 'int'), 'Trainees') + tile('people', '#/team/product', `${cnt(pp.pct, 'int')}%`, 'Training done') + tile('leave', '#/team/product/record', cnt(pp.notStarted.length, 'int'), 'Not started') + tile('rec', '#/team/product', cnt(pp.retake.length, 'int'), 'Need a retake')
     : tile('people', '#/team/people', cnt(o.headcount, 'int'), 'Staff') + (cv ? tile('stores', '#/team/stores', `${cnt(cv.staffed, 'int')}/${cv.stores}`, 'Stores staffed') : '') + tile('leave', '#/team/leave', cnt(o.pendingLeave || 0, 'int'), 'Leave to approve')
       + tile('people', '#/team/people', cnt(o.regularization.length, 'int'), 'Regularizations') + tile('rec', '#/team/records', cnt(o.expiring.length, 'int'), 'Records to renew') + (o.openCases != null && can('cases') ? tile('rec', '#/team/cases', cnt(o.openCases, 'int'), o.openCases === 1 ? 'Open case' : 'Open cases') : '');
-  const nTiles = (pulse.match(/class="td-p /g) || []).length;
-  return `<div class="td-pulse${nTiles === 6 ? ' g3' : ''}">${pulse}</div>${mine}
+  // Rows of up to three on a 6-column grid. A short last row stretches its tiles to fill the width,
+  // and a lone leftover tile pairs up with the row above (4 → 2+2, 7 → 3+2+2) so nothing looks missing.
+  const tl = pulse.match(/<a class="td-p [\s\S]*?<\/a>/g) || [], nT = tl.length, rows = [];
+  for (let left = nT; left > 0;) { const k = left === 4 ? 2 : Math.min(3, left); rows.push(k); left -= k; }
+  let ti = 0; const laid = rows.map((k, r) => tl.slice(ti, ti += k).map((t, j) => t.replace('<a class="td-p ', `<a style="grid-column:span ${6 / k}" class="td-p${j === 0 ? ' r0' : ''}${r > 0 ? ' rn' : ''} `)).join('')).join('');
+  return `<div class="td-pulse g6">${laid}</div>${mine}
   ${!d.flags.length ? `<div class="dx-clear"><span>${I('<path d="M20 6 9 17l-5-5"/>')}</span><div><b>Nothing needs you right now.</b><p>No approvals, coverage gaps or deadlines waiting.</p></div></div>` : ''}
   ${group('bad', 'Do today', hi, true)}${group('warn', 'This week', med, true)}${group('', 'When you can', low, !hi.length && !med.length)}
   ${can('records') && o.lastBackup !== null && !o.lastBackup ? `<div class="callout w"><b>No backup yet.</b> In the Sheet, run HR System → Turn on daily backup.</div>` : ''}`;
