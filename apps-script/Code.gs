@@ -20,7 +20,6 @@ var VERSION = '1.0';
 var TZ = Session.getScriptTimeZone() || 'Asia/Manila';
 // Associate = HR without pay, payroll, government reports, reviews or discipline cases. 'HR' is the old name for Associate.
 var ROLE_RANK = { Employee: 1, Training: 2, HR: 3, Associate: 3, Manager: 4, Admin: 5 };
-function isMgr_(user) { return ROLE_RANK[user.role] >= ROLE_RANK.Manager; }
 /* ---------- Permissions: what each role may use, area by area. Admins always have everything (never locked out);
    employees always have their own pages. The defaults are how People Hub worked before permissions could be changed.
    Saved in Settings (key Permissions); every action, check and data share reads from here. ---------- */
@@ -31,7 +30,6 @@ var AREAS = [
   { key: 'leave', label: 'Leave & requests', what: 'Approve, log and change anyone’s leave, and handle requests sent to HR.', roles: ['Associate', 'Manager'] },
   { key: 'attendance', label: 'Attendance', what: 'The attendance sheet (absences, lates, overtime hours) and the attendance upload.', roles: ['Associate', 'Manager'] },
   { key: 'stores', label: 'Stores & merchandisers', what: 'Stores, coverage and who is assigned where.', roles: ['Associate', 'Manager'] },
-  { key: 'hiring', label: 'Hiring', what: 'Openings and applicants.', roles: ['Associate', 'Manager'], hidden: true }, // not in use yet
   { key: 'pay', label: 'Payroll & salaries', what: 'Compute payroll, see salaries and payslips, pay rules, loans, government and tax reports, year-end payouts.', roles: ['Manager'] },
   { key: 'finalize', label: 'Finalize payroll', what: 'Release payslips to employees, and reopen a finalized payroll.', roles: [] },
   { key: 'holidays', label: 'Holidays', what: 'Add, change and delete holidays.', roles: ['Manager'] },
@@ -46,7 +44,7 @@ var AREAS = [
   { key: 'system', label: 'System health', what: 'The health check, activity log and sign-ins.', roles: [] }
 ];
 var AREA_KEYS = {}; AREAS.forEach(function (a) { AREA_KEYS[a.key] = a; });
-var ACTION_AREA = { employees: 'people', dashboard: 'people', resetPassword: 'records', coe: 'records', file201: 'records', cancelChecklist: 'records', deleteTask: 'records', reminderItems: 'records', sendReminder: 'records', addEmployee: 'records', fixRole: 'records', startChecklist: 'records', saveDocRecord: 'records', uploadRecordFile: 'records', closeFollowUp: 'records', importAttendance: 'attendance', deleteExtra: 'attendance', cutoffSheet: 'attendance', cutoffApply: 'attendance', cutoffClear: 'attendance', saveMerch: 'stores', stores: 'stores', saveStore: 'stores', saveRoster: 'stores', endRoster: 'stores', deleteCandidate: 'hiring', deleteOpening: 'hiring', pipeline: 'hiring', saveOpening: 'hiring', saveCandidate: 'hiring', saveSurvey: 'surveys', deleteSurvey: 'surveys', deleteRequest: 'leave', deleteLeave: 'leave', payrollRuns: 'pay', computePayroll: 'pay', payrollRegister: 'pay', deleteRun: 'pay', extraRates: 'pay', logExtra: 'pay', loans: 'pay', saveLoan: 'pay', deleteLoan: 'pay', remittances: 'pay', saveRemit: 'pay', deleteRemit: 'pay', payRules: 'pay', savePayRules: 'pay', saveTaxTable: 'pay', deleteHistory: 'pay', yearEnd: 'pay', saveYearEnd: 'pay', addHistory: 'pay', ceoReport: 'pay', bir2316: 'pay', finalizePayroll: 'finalize', reopenPayroll: 'finalize', holidayList: 'holidays', saveHoliday: 'holidays', deleteHoliday: 'holidays', openEval: 'evalopen', evalOpenings: 'evalopen', evalReport: 'evals', cases: 'cases', saveCase: 'cases', deleteCase: 'cases', courses: 'training', trainingOverview: 'training', assignTraining: 'training', assignRequired: 'training', updateTraining: 'training', deleteTraining: 'training', productModules: 'training', saveModule: 'training', recordTraining: 'training', deleteTrainingRec: 'training', report: 'reports', activity: 'history', deleteEvalPeriod: 'setup', saveEvalPeriod: 'setup', addBrand: 'setup', deletePerson: 'setup', deletePersonCheck: 'setup', deleteStore: 'setup', editHistory: 'setup', saveLeaveAdj: 'setup', deleteLeaveAdj: 'setup', deleteRoster: 'setup', saveCourse: 'setup', deleteCourse: 'setup', deleteModule: 'setup', health: 'system' };
+var ACTION_AREA = { employees: 'people', dashboard: 'people', resetPassword: 'records', coe: 'records', file201: 'records', cancelChecklist: 'records', deleteTask: 'records', reminderItems: 'records', sendReminder: 'records', addEmployee: 'records', startChecklist: 'records', saveDocRecord: 'records', uploadRecordFile: 'records', closeFollowUp: 'records', importAttendance: 'attendance', deleteExtra: 'attendance', cutoffSheet: 'attendance', cutoffApply: 'attendance', cutoffClear: 'attendance', saveMerch: 'stores', stores: 'stores', saveStore: 'stores', saveRoster: 'stores', endRoster: 'stores', saveSurvey: 'surveys', deleteSurvey: 'surveys', deleteRequest: 'leave', deleteLeave: 'leave', payrollRuns: 'pay', computePayroll: 'pay', payrollRegister: 'pay', deleteRun: 'pay', extraRates: 'pay', logExtra: 'pay', loans: 'pay', saveLoan: 'pay', deleteLoan: 'pay', remittances: 'pay', saveRemit: 'pay', deleteRemit: 'pay', payRules: 'pay', savePayRules: 'pay', saveTaxTable: 'pay', deleteHistory: 'pay', yearEnd: 'pay', saveYearEnd: 'pay', addHistory: 'pay', ceoReport: 'pay', bir2316: 'pay', finalizePayroll: 'finalize', reopenPayroll: 'finalize', holidayList: 'holidays', saveHoliday: 'holidays', deleteHoliday: 'holidays', openEval: 'evalopen', evalOpenings: 'evalopen', evalReport: 'evals', cases: 'cases', saveCase: 'cases', deleteCase: 'cases', courses: 'training', trainingOverview: 'training', assignTraining: 'training', assignRequired: 'training', updateTraining: 'training', deleteTraining: 'training', productModules: 'training', saveModule: 'training', recordTraining: 'training', deleteTrainingRec: 'training', report: 'reports', activity: 'history', deleteEvalPeriod: 'setup', saveEvalPeriod: 'setup', addBrand: 'setup', deletePerson: 'setup', deletePersonCheck: 'setup', deleteStore: 'setup', editHistory: 'setup', saveLeaveAdj: 'setup', deleteLeaveAdj: 'setup', deleteRoster: 'setup', saveCourse: 'setup', deleteCourse: 'setup', deleteModule: 'setup', health: 'system' };
 function roleKey_(r) { return r === 'HR' ? 'Associate' : r; }
 function perms_() {
   return memo_('perms', function () {
@@ -129,8 +127,6 @@ var SCHEMA = {
   ChecklistItems: ['Type', 'Item', 'Owner', 'DueDays', 'AppliesTo', 'Order'],
   Tasks: ['TaskID', 'EmpID', 'Type', 'Item', 'Owner', 'DueDate', 'Status', 'DoneDate', 'DoneBy', 'Notes'],
   DocRecords: ['DocID', 'EmpID', 'DocType', 'Number', 'IssueDate', 'ExpiryDate', 'FileURL', 'Notes'],
-  Openings: ['OpeningID', 'Position', 'Department', 'Location', 'Headcount', 'Status', 'OpenedDate', 'Owner', 'Notes'],
-  Candidates: ['CandID', 'OpeningID', 'Name', 'Mobile', 'Email', 'Source', 'Stage', 'AppliedDate', 'UpdatedAt', 'ResumeURL', 'Rating', 'EmpID', 'Notes'],
   Requests: ['RequestID', 'EmpID', 'Type', 'Details', 'Status', 'FiledAt', 'HandledBy', 'HandledAt', 'Response', 'DocURL'],
   RequiredDocs: ['DocType', 'AppliesTo', 'Notes'],
   Surveys: ['SurveyID', 'Title', 'Description', 'FormURL', 'Opens', 'Closes', 'Audience', 'Status', 'CreatedBy', 'CreatedAt'],
@@ -140,7 +136,7 @@ var SCHEMA = {
 };
 
 // Columns kept as plain text so Sheets never turns "0012" into 12, an SSS number into 1.2E+10, or "08:00" into a time.
-var TEXT_COLS = { RequestID: 1, SurveyID: 1, ModuleID: 1, ParentID: 1, RecID: 1, PersonID: 1, TrainerID: 1, MerchID: 1, CoordinatorID: 1, StoreCode: 1, RosterID: 1, TaskID: 1, DocID: 1, OpeningID: 1, CandID: 1, CaseID: 1, Days: 1, Number: 1, EmpID: 1, ReqID: 1, RunID: 1, EvalID: 1, ItemID: 1, CourseID: 1, Code: 1, LeaveCode: 1, SupervisorID: 1,
+var TEXT_COLS = { RequestID: 1, SurveyID: 1, ModuleID: 1, ParentID: 1, RecID: 1, PersonID: 1, TrainerID: 1, MerchID: 1, CoordinatorID: 1, StoreCode: 1, RosterID: 1, TaskID: 1, DocID: 1, CaseID: 1, Days: 1, Number: 1, EmpID: 1, ReqID: 1, RunID: 1, EvalID: 1, ItemID: 1, CourseID: 1, Code: 1, LeaveCode: 1, SupervisorID: 1,
   TIN: 1, SSS: 1, PhilHealth: 1, PagIBIG: 1, Mobile: 1, EmergencyPhone: 1, TimeIn: 1, TimeOut: 1,
   ShiftStart: 1, ShiftEnd: 1, WorkDays: 1, PasswordHash: 1, PasswordSalt: 1, Lines: 1, Thumb: 1, Photo: 1 };
 var TIME_COLS = { TimeIn: 1, TimeOut: 1, ShiftStart: 1, ShiftEnd: 1 };
@@ -168,8 +164,6 @@ var DROPDOWNS = {
   DocRecords: { DocType: ['Employment contract', 'NBI clearance', 'Police clearance', 'Barangay clearance', 'Medical certificate', 'Health card', 'Birth certificate (PSA)', 'Resume', 'Diploma or transcript', '2x2 ID photo', 'Store ID / gate pass', 'Driver’s license', 'Training certificate', 'Other'] },
   Requests: { Status: ['Open', 'Done', 'Rejected', 'Cancelled'], Type: ['Certificate of employment', 'Payslip copy', 'BIR 2316', 'Company ID replacement', 'Other'] },
   Surveys: { Status: ['Draft', 'Open', 'Closed'] },
-  Openings: { Status: ['Open', 'On hold', 'Filled', 'Cancelled'] },
-  Candidates: { Stage: ['Applied', 'Screening', 'Interview', 'Offer', 'Hired', 'Rejected', 'Withdrawn'], Source: ['Referral', 'Walk-in', 'Job board', 'Facebook', 'Agency', 'Other'] },
   Incidents: { Stage: ['Reported', 'NTE issued', 'Explanation received', 'Hearing', 'Decided', 'Closed'], Category: ['Attendance', 'Conduct', 'Performance', 'Policy', 'Safety', 'Store complaint', 'Other'],
     Decision: ['No action', 'Verbal warning', 'Written warning', 'Suspension', 'Termination'] }
 };
@@ -279,7 +273,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = 'd742d1b6f0';
+var CODE_VERSION = 'da63099193';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -338,8 +332,6 @@ var ACTIONS = {
   cancelChecklist: A_(cancelChecklist_, { role: 'HR', write: true }),
   deleteTask: A_(deleteTask_, { role: 'HR', write: true }),
   deleteCase: A_(deleteCase_, { role: 'Manager', write: true }),
-  deleteCandidate: A_(deleteCandidate_, { role: 'HR', write: true }),
-  deleteOpening: A_(deleteOpening_, { role: 'HR', write: true }),
   deleteRun: A_(deleteRun_, { role: 'Manager', write: true }),
   evalScore: A_(function (req) { return scoreEval_(criteria_(req.type), req.scores || {}); }),
   saveEval: A_(saveEval_, { write: true }),
@@ -426,7 +418,6 @@ var ACTIONS = {
   deleteTrainingRec: A_(deleteTrainingRec_, { role: 'Training', write: true }),
   personProduct: A_(personProduct_),
   addHistory: A_(addHistory_, { role: 'Manager', write: true }),
-  fixRole: A_(fixRole_, { role: 'HR', write: true }),
   report: A_(report_, { role: 'Training' }),
   ceoReport: A_(ceoReport_, { role: 'Manager' }),
   home: A_(home_),
@@ -442,9 +433,6 @@ var ACTIONS = {
   docRecords: A_(docRecords_),
   saveDocRecord: A_(saveDocRecord_, { role: 'HR', write: true }),
   uploadRecordFile: A_(uploadRecordFile_, { role: 'HR', write: true }),
-  pipeline: A_(pipeline_, { role: 'HR' }),
-  saveOpening: A_(saveOpening_, { role: 'HR', write: true }),
-  saveCandidate: A_(saveCandidate_, { role: 'HR', write: true }),
   cases: A_(cases_, { role: 'Manager' }),
   saveCase: A_(saveCase_, { role: 'Manager', write: true }),
   bir2316: A_(bir2316_, { role: 'Manager' }),
@@ -633,8 +621,6 @@ function scopeTab_(name, c) {
         if (A.history) out.push(o); return;
       case 'Incidents':
         if (A.cases) out.push(o); return;
-      case 'Openings': case 'Candidates':
-        if (A.hiring) out.push(o); return;
       case 'Requests':
         if (A.leave || id === c.me) out.push(o); return;
       case 'SurveyDone':
@@ -1230,7 +1216,7 @@ function num_(v, d) {
 }
 // The browser shows a save before Google confirms it, so it makes the new record IDs and sends them along; the same code then uses the same IDs here.
 var ID_Q = [];
-function usedIds_() { return memo_('usedIds', function () { var m = {}; ['LeaveRequests', 'Evaluations', 'PeerReviews', 'PayrollRuns', 'TrainingPlan', 'Tasks', 'DocRecords', 'Openings', 'Candidates', 'Incidents', 'Roster', 'ProductModules', 'ProductTraining', 'Merchandisers', 'EvalPeriods']
+function usedIds_() { return memo_('usedIds', function () { var m = {}; ['LeaveRequests', 'Evaluations', 'PeerReviews', 'PayrollRuns', 'TrainingPlan', 'Tasks', 'DocRecords', 'Incidents', 'Roster', 'ProductModules', 'ProductTraining', 'Merchandisers', 'EvalPeriods']
   .forEach(function (n) { try { rows_(n).forEach(function (r) { var k = r[SCHEMA[n][0]]; if (k) m[k] = 1; }); } catch (x) { } }); return m; }); }
 function id_(prefix) {
   var x = ID_Q.length ? ID_Q.shift() : '';
@@ -2111,23 +2097,6 @@ function deleteCase_(req, user) {
   if (!c) fail_('Case not found.');
   rewrite_('Incidents', function (x) { return x.CaseID !== c.CaseID; }, []);
   logDel_(user, c.EmpID, 'Case ' + c.CaseID + ' ' + (c.Category || '') + ' ' + (c.IncidentDate || '') + ' (' + c.Stage + ')');
-  return true;
-}
-function deleteCandidate_(req, user) {
-  var c = rows_('Candidates').filter(function (x) { return x.CandID === req.candId; })[0];
-  if (!c) fail_('Applicant not found.');
-  if (c.EmpID) fail_('This applicant already has an employee record. Move them to Withdrawn instead.');
-  rewrite_('Candidates', function (x) { return x.CandID !== c.CandID; }, []);
-  logDel_(user, '', 'Applicant ' + c.Name + ' (' + c.Stage + ')');
-  return true;
-}
-function deleteOpening_(req, user) {
-  var o = rows_('Openings').filter(function (x) { return x.OpeningID === req.openingId; })[0];
-  if (!o) fail_('Opening not found.');
-  var n = rows_('Candidates').filter(function (c) { return c.OpeningID === o.OpeningID; }).length;
-  if (n) fail_('This opening has ' + n + ' applicant' + (n === 1 ? '' : 's') + '. Set it to Cancelled or Filled instead, or delete the applicants first.');
-  rewrite_('Openings', function (x) { return x.OpeningID !== o.OpeningID; }, []);
-  logDel_(user, '', 'Opening ' + o.Position);
   return true;
 }
 function deleteRun_(req, user) {
@@ -3363,7 +3332,6 @@ function dashboard_(req, user) {
     expiring: can_(user, 'records') ? docRecords_({ expiring: true }, user).slice(0, 8) : [],
     openTasks: can_(user, 'records') ? (function () { var l = tasks_({ all: true }, user); return { total: l.length, overdue: l.filter(function (x) { return x.Overdue; }).length }; })() : null,
     openCases: can_(user, 'cases') ? rows_('Incidents').filter(function (c) { return c.CaseID && c.Stage !== 'Closed' && c.Stage !== 'Decided'; }).length : null,
-    hiring: can_(user, 'hiring') ? (function () { var c = rows_('Candidates').filter(function (x) { return x.CandID; }); return { openings: rows_('Openings').filter(function (o) { return o.Status === 'Open'; }).length, active: c.filter(function (x) { return STAGES.indexOf(x.Stage) < 4; }).length }; })() : null
   };
 }
 
@@ -3824,10 +3792,6 @@ function report_(req, user) {
         People: st2.roster.filter(function (r) { return r.StoreCode === x.StoreCode; }).map(function (r) { return r.Name; }).join('; ') }; return o; }) };
   } else if (type === 'expiring') {
     out = { title: 'Expiring and missing records', columns: [C('EmpID', 'Employee ID'), C('Name', 'Name'), C('DocType', 'Document'), C('State', 'State'), C('ExpiryDate', 'Expires', 'date'), C('Number', 'Number')], rows: docRecords_({ expiring: true }, user) };
-  } else if (type === 'pipeline') {
-    var pl = pipeline_(), opn = {}; pl.openings.forEach(function (o) { opn[o.OpeningID] = o; });
-    out = { title: 'Hiring pipeline', columns: [C('Name', 'Candidate'), C('Position', 'Opening'), C('Location', 'Location'), C('Stage', 'Stage'), C('Source', 'Source'), C('AppliedDate', 'Applied', 'date'), C('Rating', 'Rating', 'num'), C('Mobile', 'Mobile'), C('Email', 'Email'), C('Notes', 'Notes')],
-      rows: pl.candidates.map(function (c) { var o = clean_(c), op = opn[c.OpeningID] || {}; o.Position = op.Position || ''; o.Location = op.Location || ''; return o; }) };
   } else if (type === 'cases') {
     out = { title: 'Incidents and discipline', columns: [C('CaseID', 'Case'), C('Name', 'Employee'), C('IncidentDate', 'Incident', 'date'), C('Category', 'Category'), C('Stage', 'Stage'), C('NTEDate', 'NTE', 'date'),
       C('ExplanationDue', 'Explanation due', 'date'), C('ExplanationDate', 'Explained', 'date'), C('HearingDate', 'Hearing', 'date'), C('Decision', 'Decision'), C('DecisionDate', 'Decided', 'date'), C('SuspensionDays', 'Suspension days', 'num'), C('Description', 'What happened')],
@@ -4229,7 +4193,6 @@ function deletePerson_(req, user) {
     if (rows_(t).some(hit)) rewrite_(t, function (x) { return !hit(x); }, []);
   });
   if (rows_('EvalScores').some(function (x) { return evals[x.EvalID]; })) rewrite_('EvalScores', function (x) { return !evals[x.EvalID]; }, []);
-  rows_('Candidates').filter(function (c) { return c.EmpID === id; }).forEach(function (c) { update_('Candidates', c, { EmpID: '' }); });
   if (e._agency) rewrite_('Merchandisers', function (x) { return x.MerchID !== id; }, []);
   else rewrite_('Employees', function (x) { return x.EmpID !== id; }, []);
   try { var P = PropertiesService.getScriptProperties(); ['LL:', 'FL:', 'LS:'].forEach(function (k) { P.deleteProperty(k + id); }); } catch (x) { }
@@ -4386,44 +4349,6 @@ function saveDocRecord_(req, user) {
   var row = { DocID: f.DocID || id_('DR'), EmpID: e.EmpID, DocType: f.DocType, Number: String(f.Number || '').trim(), IssueDate: f.IssueDate || '', ExpiryDate: f.ExpiryDate || '', FileURL: String(f.FileURL || '').trim(), Notes: String(f.Notes || '').trim() };
   var ex = f.DocID ? rows_('DocRecords').filter(function (r) { return r.DocID === f.DocID; })[0] : null;
   if (ex) update_('DocRecords', ex, row); else append_('DocRecords', [row]);
-  return row;
-}
-
-// ===========================================================================
-// HIRING PIPELINE
-// ===========================================================================
-
-var STAGES = ['Applied', 'Screening', 'Interview', 'Offer', 'Hired', 'Rejected', 'Withdrawn'];
-function pipeline_() {
-  var ops = rows_('Openings').filter(function (o) { return o.OpeningID; }).map(clean_);
-  var cands = rows_('Candidates').filter(function (c) { return c.CandID; }).map(clean_);
-  ops.forEach(function (o) { var mine = cands.filter(function (c) { return c.OpeningID === o.OpeningID; }); o.Candidates = mine.length; o.Hired = mine.filter(function (c) { return c.Stage === 'Hired'; }).length; o.Active = mine.filter(function (c) { return STAGES.indexOf(c.Stage) < 4; }).length; });
-  return { openings: ops.sort(function (a, b) { return (a.Status === 'Open' ? 0 : 1) - (b.Status === 'Open' ? 0 : 1) || (a.OpenedDate < b.OpenedDate ? 1 : -1); }), candidates: cands, stages: STAGES };
-}
-function saveOpening_(req, user) {
-  var f = req.opening || {};
-  if (!String(f.Position || '').trim()) fail_('Enter the position.');
-  var row = { OpeningID: f.OpeningID || id_('OP'), Position: String(f.Position).trim(), Department: String(f.Department || '').trim(), Location: String(f.Location || '').trim(),
-    Headcount: Math.max(1, Math.round(num_(f.Headcount, 1))), Status: DROPDOWNS.Openings.Status.indexOf(f.Status) >= 0 ? f.Status : 'Open', OpenedDate: isIso_(f.OpenedDate) ? f.OpenedDate : today_(), Owner: f.Owner || user.name, Notes: String(f.Notes || '').trim() };
-  var ex = f.OpeningID ? rows_('Openings').filter(function (o) { return o.OpeningID === f.OpeningID; })[0] : null;
-  if (ex) update_('Openings', ex, row); else append_('Openings', [row]);
-  return row;
-}
-function saveCandidate_(req, user) {
-  var f = req.candidate || {}, ex = f.CandID ? rows_('Candidates').filter(function (c) { return c.CandID === f.CandID; })[0] : null;
-  var base = ex ? clean_(ex) : {};
-  Object.keys(f).forEach(function (k) { base[k] = f[k]; });
-  if (!String(base.Name || '').trim()) fail_('Enter the candidate’s name.');
-  if (base.Stage && STAGES.indexOf(base.Stage) < 0) fail_('Unknown stage.');
-  if (base.Email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(base.Email)) fail_('Email doesn’t look right.');
-  var row = { CandID: base.CandID || id_('CA'), OpeningID: base.OpeningID || '', Name: String(base.Name).trim(), Mobile: String(base.Mobile || '').trim(), Email: String(base.Email || '').trim(),
-    Source: base.Source || '', Stage: base.Stage || 'Applied', AppliedDate: isIso_(base.AppliedDate) ? base.AppliedDate : today_(), UpdatedAt: now_(), ResumeURL: String(base.ResumeURL || '').trim(),
-    Rating: base.Rating === '' || base.Rating === undefined ? '' : Math.max(1, Math.min(5, Math.round(num_(base.Rating, 3)))), EmpID: base.EmpID || '', Notes: String(base.Notes || '').slice(0, 1000) };
-  if (ex) update_('Candidates', ex, row); else append_('Candidates', [row]);
-  if (row.Stage === 'Hired' && row.OpeningID) {
-    var op = rows_('Openings').filter(function (o) { return o.OpeningID === row.OpeningID; })[0];
-    if (op) { var hired = rows_('Candidates').filter(function (c) { return c.OpeningID === op.OpeningID && c.Stage === 'Hired'; }).length; if (hired >= num_(op.Headcount, 1) && op.Status === 'Open') update_('Openings', op, { Status: 'Filled' }); }
-  }
   return row;
 }
 
@@ -4672,7 +4597,7 @@ function inbox_(req, user) {
     if (draftEv.length) F('low', 'People', plural(draftEv.length, 'evaluation') + ' still in draft', 'Released evaluations need the employee’s acknowledgment.', '#/team/reviews?drafts=1', 'Finish', draftEv.map(function (v) { return nm[v.EmpID] + ' · ' + v.Type; }));
     var unack = evals.filter(function (v) { return v.Status === 'Final' && v.Released !== 'N' && !v.AcknowledgedAt && nm[v.EmpID] && v.EvalDate && days(v.EvalDate, t) > 7; });
     if (unack.length) F('high', 'People', plural(unack.length, 'evaluation') + ' not acknowledged after a week', 'Open their profile and send a reminder.', '#/team/reviews', 'Open', unack.map(function (v) { return nm[v.EmpID]; }));
-    // ---- Onboarding, records, cases, hiring
+    // ---- Onboarding, records, cases
     var tk = tasks_({ all: true }, user), tkOver = tk.filter(function (x) { return x.Overdue; });
     if (tkOver.length) F('med', 'People', plural(tkOver.length, 'onboarding/offboarding task') + ' overdue', '', '#/team/checklists', 'Open', tkOver.map(function (x) { return x.Name + ' · ' + x.Item; }));
     // ---- Employee requests waiting on HR
@@ -4697,11 +4622,6 @@ function inbox_(req, user) {
     if (csOver.length) F('high', 'Cases', plural(csOver.length, 'case') + ' ready for a decision', 'The 5-day explanation period has ended.', '#/team/cases', 'Decide', csOver.map(function (c) { return c.Name + ' · ' + c.Category; }));
     if (csNew.length) F('med', 'Cases', plural(csNew.length, 'incident') + ' without a Notice to Explain', 'Serve the NTE so the 5-day clock starts.', '#/team/cases', 'Open', csNew.map(function (c) { return c.Name + ' · ' + c.Category + ' ' + fmt(c.IncidentDate); }));
     cs.forEach(function (c) { if (c.Stage === 'NTE issued' && c.ExplanationDue) C(c.ExplanationDue, 'Case', 'Explanation due: ' + c.Name, c.Category, '#/team/cases'); if (c.HearingDate && c.Stage !== 'Closed') C(c.HearingDate, 'Case', 'Hearing: ' + c.Name, c.Category, '#/team/cases'); });
-    var cands = rows_('Candidates').filter(function (c) { return c.CandID && ['Applied', 'Screening', 'Interview', 'Offer'].indexOf(c.Stage) >= 0; });
-    var stale = cands.filter(function (c) { var u = String(c.UpdatedAt || c.AppliedDate || '').slice(0, 10); return isIso_(u) && days(u, t) >= 7; });
-    if (false && stale.length) F('low', 'Hiring', plural(stale.length, 'applicant') + ' untouched for a week or more', 'Move them along or close them out.', '#/team/hiring', 'Open', stale.map(function (c) { return c.Name + ' · ' + c.Stage; }));
-    var hired = rows_('Candidates').filter(function (c) { return c.CandID && c.Stage === 'Hired' && !c.EmpID; });
-    if (false && hired.length) F('med', 'Hiring', plural(hired.length, 'hire') + ' without an employee record', 'Create the record to start onboarding.', '#/team/hiring', 'Create', hired.map(function (c) { return c.Name; }));
     // ---- Setup gaps
     var noPw = act.filter(function (e) { return !e.PasswordHash && !noLogin_(e); });
     if (noPw.length) F('low', 'Setup', plural(noPw.length, 'person', 'people') + ' can’t log in yet', 'Issue a password from their profile.', '#/team/people', 'Open', noPw.map(function (e) { return nm[e.EmpID]; }));
