@@ -10084,7 +10084,7 @@ function filterPeople(list) {
   fitTables($('#pl'));
 }
 
-const PTABS = [['', 'Overview', 'people'], ['leave', 'Leave', 'leave'], ['attendance', 'Attendance', 'attendance'], ['pay', 'Payslips', 'pay'], ['reviews', 'Evaluations', 'evals'], ['product', 'Product training', 'training'],
+const PTABS = [['', 'Overview', 'people'], ['leave', 'Leave', 'leave'], ['attendance', 'Attendance', 'attendance'], ['pay', 'Payslips', 'pay'], ['reviews', 'Evaluations', 'evals'], ['training', 'Training', 'training'], ['product', 'Product training', 'training'],
   ['checklist', 'Onboarding', 'records'], ['records', 'Records', 'records'], ['cases', 'Cases', 'cases'], ['docs', 'Documents', 'records']];
 on(/^team\/person\/([^/]+)(?:\/([a-z]+))?$/, async (id, tab = '') => {
   const list = await people();
@@ -11318,12 +11318,18 @@ on(/^team\/training$/, async () => {
       ${fld('Required for', inp('RequiredFor', x.RequiredFor, 'text', 'placeholder="All, or departments or positions"'))}</div>${fld('Notes', inp('Notes', x.Notes))}
       ${mFoot(x.CourseID ? 'Save' : 'Add course', x.CourseID ? delBtn('courseDel', `data-id="${esc(x.CourseID)}"`, 'Delete course') : '')}</form>`,
       async (d, b) => { await api('saveCourse', { course: Object.assign({ CourseID: x.CourseID || '' }, d) }); closeModal(); burst(b); toast(x.CourseID ? 'Course saved.' : 'Course added.'); route(); }); };
+  ACT.courseWho = a => { const x = crs(a.dataset.id), its = o.items.filter(i => i.CourseID === a.dataset.id).sort((p, q) => (p.Status === 'Completed') - (q.Status === 'Completed') || (p.Name < q.Name ? -1 : 1));
+    modal(`<div class="eyebrow">${esc(x.Category || 'Course')}</div><h2 class="h2">${esc(x.Title || a.dataset.id)}</h2>
+      ${its.length ? tbl([{ k: 'Name', l: 'Employee', f: (v, r) => `<a class="link" href="#/team/person/${esc(r.EmpID)}/training">${esc(v)}</a><div class="meta">${esc(r.Department)}</div>` },
+        { k: 'DisplayStatus', l: 'Status', f: (v, r) => pill(v, r.Status === 'Completed' ? 'ok' : r.Overdue ? 'bad' : '') },
+        { k: 'DueDate', l: 'Due', f: v => fd(v) }, { k: 'CompletedDate', l: 'Completed', f: v => v ? fd(v) : '—' }], its) : `<p class="meta">Nobody has this course yet.</p>`}
+      <div class="row" style="margin-top:18px"><span class="sp"></span><button type="button" class="btn sec" onclick="closeModal()">Close</button></div>`); };
   ACT.courseDel = async a => { const x = crs(a.dataset.id), n = (o.courses.find(c => c.CourseID === x.CourseID) || {}).Assigned || 0;
     if (!await confirmBox(`Delete ${x.Title}?`, `For a course entered by mistake.${n ? ` Its ${n} ${n === 1 ? 'assignment goes' : 'assignments go'} too, done or not.` : ''} It can’t be undone; it’s noted in the ChangeLog tab.`, 'Delete course', true)) return;
     const r = await api('deleteCourse', { courseId: x.CourseID }); closeModal(); toast(`${r.name} deleted.`); route(); };
   return `<div class="grid g2"><div class="card lead">${isAdmin() ? cardHead('Catalog', 'Completion by course', addBtn('Add a course', 'data-act="courseEdit"')) : '<div class="eyebrow">Catalog</div><h2 class="h2">Completion by course</h2>'}
     ${tbl([{ k: 'Title', l: 'Course', f: (v, r) => `<b>${esc(v)}</b><div class="meta">${esc(r.Category)}</div>${isAdmin() ? `<div class="fixes">${fixBtn('courseEdit', `data-id="${esc(r.CourseID)}"`)}</div>` : ''}` }, { k: 'Completed', l: 'Done', n: 1, f: (v, r) => `${v}/${r.Assigned}` },
-      { k: 'Assigned', l: 'Progress', f: (v, r) => `<div class="prog" title="${v ? Math.round(r.Completed / v * 100) : 0}%"><i style="width:${v ? r.Completed / v * 100 : 0}%"></i></div>` }, { k: 'Overdue', l: 'Overdue', n: 1, f: v => +v ? pill(String(v), 'bad') : '—' }], o.courses)}
+      { k: 'Assigned', l: 'Progress', f: (v, r) => `<div class="prog" title="${v ? Math.round(r.Completed / v * 100) : 0}%"><i style="width:${v ? r.Completed / v * 100 : 0}%"></i></div>` }, { k: 'Overdue', l: 'Overdue', n: 1, f: v => +v ? pill(String(v), 'bad') : '—' }], o.courses, { act: 'courseWho', actId: r => r.CourseID })}
     ${isAdmin() ? '' : '<p class="note" style="margin-top:16px">An Admin adds and edits courses here.</p>'}</div>
     <form class="card" id="asgn" data-form="assign"><div class="eyebrow">Assign</div><h2 class="h2">Assign a course</h2><div class="form" style="margin-top:16px">
       <label class="field"><span>Course</span><select name="courseId" required>${courses.map(c => `<option value="${esc(c.CourseID)}">${esc(c.Title)}</option>`).join('')}</select></label>
