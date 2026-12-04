@@ -274,7 +274,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = 'b67f6e09a6';
+var CODE_VERSION = '972944adc2';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -1161,9 +1161,11 @@ function remittances_(req, user) {
   var dueOn = isoMonthNext_(month) + '-' + (dd < 10 ? '0' : '') + dd;
   var rows = REMIT_AG_.map(function (a) { var r = rec.filter(function (x) { return x.Month === month && x.Agency === a; })[0];
     return { Agency: a, Due: due[a], Paid: r || null, Diff: r ? r2_(num_(r.Amount, 0) - due[a]) : null }; });
-  var months = []; for (var i = 0, m = month; i < 6; i++) { months.push(m); var d = addDays_(m + '-01', -1); m = d.slice(0, 7); }
+  // The hub has no data before its first finalized payroll, so months stop there (no empty history).
+  var first = rows_('PayrollRuns').filter(function (r) { return r.Status === 'Final' && r.Type !== 'Test' && r.PayDate; }).reduce(function (a, r) { var mo = String(r.PayDate).slice(0, 7); return !a || mo < a ? mo : a; }, '') || prev;
+  var months = []; for (var i = 0, m = month; i < 6 && m >= first; i++) { months.push(m); var d = addDays_(m + '-01', -1); m = d.slice(0, 7); }
   var history = months.map(function (m) { return { Month: m, Done: REMIT_AG_.map(function (a) { return rec.some(function (x) { return x.Month === m && x.Agency === a; }); }) }; });
-  return { month: month, dueOn: dueOn, slips: due.slips, rows: rows, history: history, agencies: REMIT_AG_ };
+  return { month: month, firstMonth: first, dueOn: dueOn, slips: due.slips, rows: rows, history: history, agencies: REMIT_AG_ };
 }
 function saveRemit_(req, user) {
   var month = String(req.month || ''), ag = String(req.agency || ''), amt = r2_(num_(req.amount, NaN));

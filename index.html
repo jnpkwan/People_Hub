@@ -2082,7 +2082,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = 'b67f6e09a6';
+var CODE_VERSION = '972944adc2';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -2969,9 +2969,11 @@ function remittances_(req, user) {
   var dueOn = isoMonthNext_(month) + '-' + (dd < 10 ? '0' : '') + dd;
   var rows = REMIT_AG_.map(function (a) { var r = rec.filter(function (x) { return x.Month === month && x.Agency === a; })[0];
     return { Agency: a, Due: due[a], Paid: r || null, Diff: r ? r2_(num_(r.Amount, 0) - due[a]) : null }; });
-  var months = []; for (var i = 0, m = month; i < 6; i++) { months.push(m); var d = addDays_(m + '-01', -1); m = d.slice(0, 7); }
+  // The hub has no data before its first finalized payroll, so months stop there (no empty history).
+  var first = rows_('PayrollRuns').filter(function (r) { return r.Status === 'Final' && r.Type !== 'Test' && r.PayDate; }).reduce(function (a, r) { var mo = String(r.PayDate).slice(0, 7); return !a || mo < a ? mo : a; }, '') || prev;
+  var months = []; for (var i = 0, m = month; i < 6 && m >= first; i++) { months.push(m); var d = addDays_(m + '-01', -1); m = d.slice(0, 7); }
   var history = months.map(function (m) { return { Month: m, Done: REMIT_AG_.map(function (a) { return rec.some(function (x) { return x.Month === m && x.Agency === a; }); }) }; });
-  return { month: month, dueOn: dueOn, slips: due.slips, rows: rows, history: history, agencies: REMIT_AG_ };
+  return { month: month, firstMonth: first, dueOn: dueOn, slips: due.slips, rows: rows, history: history, agencies: REMIT_AG_ };
 }
 function saveRemit_(req, user) {
   var month = String(req.month || ''), ag = String(req.agency || ''), amt = r2_(num_(req.amount, NaN));
@@ -7732,7 +7734,7 @@ function sectionTabs(path) {
 }
 
 /* Bugs on someone's screen go to the Admin health check: code errors only (not messages for the person), at most 5 a visit. */
-const PAGE_CODE_VERSION = 'b67f6e09a6';
+const PAGE_CODE_VERSION = '972944adc2';
 let BUGS = 0; const BUG_SEEN = new Set();
 function reportBug(e, where) {
   if (!e || e.user || e.net || e.auth || e.server || !/^(TypeError|ReferenceError|SyntaxError|RangeError|URIError)$/.test(e.name || '')) return;
@@ -11349,8 +11351,10 @@ function loanActs(empId) {
   ACT.loanDel = a => delThing('this loan', 'deleteLoan', { loanId: a.dataset.id });
 }
 // Month pickers are dropdowns ("November 2026"): Safari has no month picker and shows a bare "2026-11" text box.
-function monthSel(attrs, val) { const t = todayISO(); let y = +t.slice(0, 4), m = +t.slice(5, 7); const out = [];
-    for (let i = 0; i < 18; i++) { const v = `${y}-${String(m).padStart(2, '0')}`; out.push(`<option value="${v}"${v === val ? ' selected' : ''}>${new Date(y, m - 1, 1).toLocaleDateString('en-PH', { month: 'long', year: 'numeric' })}</option>`); if (--m === 0) { m = 12; y--; } }
+// They list this month back to the hub's first finalized payroll, never months the hub has no data for.
+let REMIT_FIRST = '';
+function monthSel(attrs, val) { const t = todayISO(); let y = +t.slice(0, 4), m = +t.slice(5, 7); const out = [], first = REMIT_FIRST || val || t.slice(0, 7);
+    for (let i = 0; i < 60; i++) { if (`${y}-${String(m).padStart(2, '0')}` < first) break; const v = `${y}-${String(m).padStart(2, '0')}`; out.push(`<option value="${v}"${v === val ? ' selected' : ''}>${new Date(y, m - 1, 1).toLocaleDateString('en-PH', { month: 'long', year: 'numeric' })}</option>`); if (--m === 0) { m = 12; y--; } }
     if (val && !out.some(o => o.includes(`"${val}"`))) out.push(`<option value="${esc(val)}" selected>${esc(val)}</option>`);
     return `<select class="input" ${attrs}>${out.join('')}</select>`; }
 function loanList(list, withName) {
@@ -11362,7 +11366,7 @@ function loanList(list, withName) {
 }
 /* ----- Remittance log on Government & tax ----- */
 async function remitCard(month) {
-  const R = await api('remittances', { month }), mName = m => new Date(m + '-01T00:00:00').toLocaleDateString('en-PH', { month: 'long', year: 'numeric' });
+  const R = await api('remittances', { month }); REMIT_FIRST = R.firstMonth || ''; const mName = m => new Date(m + '-01T00:00:00').toLocaleDateString('en-PH', { month: 'long', year: 'numeric' });
   ACT.remitPay = a => { const r = R.rows.find(x => x.Agency === a.dataset.ag), p = r.Paid || {};
     formModal(`<div class="eyebrow">${esc(mName(R.month))}</div><h2 class="h2">${esc(r.Agency)} payment</h2><p class="meta" style="margin:4px 0 16px">Payroll deducted and owes <b>${money(r.Due)}</b> for this month${r.Agency === 'BIR 1601-C' ? ' in withholding tax' : ', employee and employer shares together'}.</p>
       <form id="mForm" class="form"><div class="grid g2" style="gap:16px;align-items:start">
