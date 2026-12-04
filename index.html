@@ -8025,8 +8025,8 @@ function navLists() {
   const sup = S.user && S.user.isSupervisor;
   /* Every role gets the same personal pages in the same order; roles only add Work pages below. */
   const work = staffNav() ? WORK.filter(t => { const sec = sectionOf(t[0]); return sec ? sec.some(canSee) : can(t[2]); }).map(t => [t[0], t[0] === 'team/reports' ? (can('surveys') ? (can('reports') ? 'Reports & Surveys' : 'Surveys') : 'Reports') : t[0] === 'team/payroll' && !can('pay') && !can('holidays') ? 'Attendance' : t[1], t[3]]) : [];
-  return { work, me: [['home', T('Home'), 'home'], ['profile', T('My profile'), 'me'], ['leave', T(attOn() ? 'My leaves & attendance' : 'My leaves'), 'leave'], ['payslips', T('My payslips'), 'pay'],
-    ['reviews', T('My evaluations'), 'perf'], ['cases', T('My cases'), 'case'], ['training', T('My training'), 'grow'], ['announcements', T('Announcements'), 'memo']].concat(sup ? [['myteam', T('My team'), 'team']] : []) };
+  return { work, me: [['home', T('Home'), 'home'], ['announcements', T('Announcements'), 'memo'], ['profile', T('My profile'), 'me'], ['leave', T(attOn() ? 'My leaves & attendance' : 'My leaves'), 'leave'],
+    ['reviews', T('My evaluations'), 'perf'], ['payslips', T('My payslips'), 'pay'], ['training', T('My training'), 'grow'], ['cases', T('My cases'), 'case']].concat(sup ? [['myteam', T('My team'), 'team']] : []) };
 }
 function sectionTabs(path) {
   const base = path.split('/').slice(0, 2).join('/'), inner = ['team/cutoff'].includes(base) ? base : path; // a page inside a tab, like one cutoff of Attendance
@@ -9074,7 +9074,7 @@ async function coePDF(c) {
   let y = fy + .32 * IN;
   const pair = (lbl, val, x, al) => { const w1 = D.width(lbl, 'M6', 8.5), w2 = D.width(val, 'M7', 8.5), x0 = al === 'right' ? x - w1 - w2 : x;
     D.text(lbl, x0, y + 7.2, { f: 'M6', size: 8.5, color: C.cm }); D.text(val, x0 + w1, y + 7.2, { f: 'M7', size: 8.5, color: C.ck }); };
-  pair('No. ', ref, cx, 'left'); pair('Issued ', lhDate(c.today), cx + cw, 'right'); y += 10.5 + .1 * IN;
+  pair('Issued ', lhDate(c.today), cx + cw, 'right'); y += 10.5 + .1 * IN;
   const tw = 1.05 * IN, th = tw * 146 / 312; D.image(LH_LOGO, mid - tw / 2, y, tw, th); y += th + .1 * IN;
   D.text(co, mid, y + 11, { f: 'M7', size: 12, color: C.ck, align: 'center' }); y += 14.5 + .08 * IN;
   for (const ln of D.wrap(L.address, 'O4', 9, cw)) { D.text(ln, mid, y + 9.6, { size: 9, color: C.cm, align: 'center' }); y += 13.5; }
@@ -9104,7 +9104,7 @@ async function coePDF(c) {
   y += .18 * IN; for (const ln of D.wrap(`${c.pay ? `Pay shown is as on file on ${lhDate(c.pay.AsOf)}. ` : ''}This certificate is issued upon ${him} request${c.purpose ? ' for ' + c.purpose.trim().replace(/^for\s+/i, '').replace(/\.$/, '') : ''}, and for whatever legal purpose it may serve. Issued on ${lhDate(c.today)} at ${city}, Philippines.`, 'O4', 11, 6.3 * IN)) {
     D.text(ln, mid, y + 12.5, { size: 11, color: C.ck, align: 'center' }); y += 17.6; }
   // bottom up: base bar, footer, signature row
-  const note = D.wrap(`Not valid without an authorized signature. To verify, call HR${L.phone ? ' at ' + L.phone : ''} with the certificate number.`, 'O4', 8, cw);
+  const note = D.wrap(`To verify this certificate, call HR${L.phone ? ' at ' + L.phone : ''}.`, 'O4', 8, cw);
   const footTop = baseY - (.1 * IN + note.length * 12 + .08 * IN);
   D.line(cx, footTop, cx + cw, footTop, C.silver, .75); note.forEach((ln, i) => D.text(ln, mid, footTop + .08 * IN + 8.5 + i * 12, { size: 8, color: C.cm, align: 'center' }));
   const sealD = 1.3 * IN, signBottom = footTop - .16 * IN, sealY = signBottom - sealD;
