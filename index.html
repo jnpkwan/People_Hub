@@ -1499,6 +1499,8 @@ html[data-theme=dark] .cs-del{color:#ff8f86}html[data-theme=dark] .cs-del i{back
 .mk-ackbtn{min-height:56px;padding:0 26px;font-size:16px;gap:10px}.mk-ackbtn svg{width:20px;height:20px}.mk-ack{margin-top:28px;display:flex;align-items:center;gap:10px}.mk-ack svg{width:20px;height:20px;flex:none}
 .mk-who{list-style:none;margin:8px 0 0;padding:0}.mk-who li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--silver)}.mk-who li span{display:flex;flex-direction:column}.mk-who small{color:var(--muted);font-size:13px}.mk-who em{font-style:normal;color:var(--muted);font-size:14px;white-space:nowrap}
 .mk-cols{gap:28px;align-items:start}.aud-c em,.aud-all em{font-style:normal;font-weight:600;color:var(--muted);margin-left:4px}.aud-all b{white-space:nowrap}
+.mk-cols2{display:grid;grid-template-columns:1.3fr 1fr;gap:32px;align-items:start}.mk-left,.mk-right{display:grid;gap:18px;align-content:start}.mk-left .mk-opts{grid-template-columns:1fr 1fr}#modal .card:has(#mForm.mk-form){max-width:1040px}
+@media (max-width:860px){.mk-cols2{grid-template-columns:1fr}}
 .mk-opts{display:grid;grid-template-columns:1fr 1fr;gap:12px}.mk-opt{position:relative;display:flex;flex-direction:column;gap:4px;padding:16px 18px;border-radius:14px;border:1.5px solid var(--silver);cursor:pointer;transition:border-color .2s,background .2s}
 .mk-opt input{position:absolute;opacity:0;pointer-events:none}.mk-opt b{font:800 16px var(--mont)}.mk-opt small{color:var(--muted);font-size:14px;line-height:1.45}
 .mk-opt:has(input:checked){border-color:var(--blue-ink,var(--blue));background:var(--b50);box-shadow:inset 0 0 0 1px var(--blue-ink,var(--blue))}.mk-opt:has(input:focus-visible){outline:2px solid var(--blue-ink,var(--blue));outline-offset:2px}
@@ -9876,16 +9878,16 @@ ACT.mmNew = async () => {
   const r = await api('memos', {}), depts = r.depts || [];
   const reach = f => { const all = f.audAll.checked, picked = new Set([...f.querySelectorAll('input[name=aud]:checked')].map(i => i.value)); return all ? r.staff : depts.filter(d => picked.has(d.name)).reduce((a, d) => a + d.n, 0); };
   formModal(`<div class="eyebrow">New post</div><h2 class="h2">Post to the office staff</h2>
-    <form id="mForm" class="form">
+    <form id="mForm" class="form mk-form"><div class="mk-cols2"><div class="mk-left">
       <div class="field"><span>What is it?</span><div class="mk-opts">
         <label class="mk-opt"><input type="radio" name="Kind" value="Memo" checked><b>Memo</b><small>Each person must read it and acknowledge it. You see who has.</small></label>
         <label class="mk-opt"><input type="radio" name="Kind" value="Announcement"><b>Announcement</b><small>For their information. No acknowledgment.</small></label></div></div>
       <label class="field"><span>Title</span><input name="Title" required maxlength="150" placeholder="e.g. New leave filing deadline"></label>
-      <label class="field"><span>Message</span><textarea class="tall" name="Body" required></textarea></label>
-      <div class="field"><span>Who gets it</span><div class="aud">
+      <label class="field"><span>Message</span><textarea class="tall" name="Body" required></textarea></label></div>
+      <div class="mk-right"><div class="field"><span>Who gets it</span><div class="aud">
         <label class="aud-all"><input type="checkbox" name="audAll" checked><b>All office staff <em>${r.staff}</em></b></label>
         <div class="aud-d" hidden><small>Or only these departments</small><div class="aud-c">${depts.map(d => `<label><input type="checkbox" name="aud" value="${esc(d.name)}"><span>${esc(d.name)} <em>${d.n}</em></span></label>`).join('')}</div></div></div></div>
-      <div class="field"><span>Attach a file (optional)</span>${fileDrop('memoFile', '', 'The signed memo, for example. They can download it from the post.')}</div>
+      <div class="field"><span>Attach a file (optional)</span>${fileDrop('memoFile', '', 'The signed memo, for example. They can download it from the post.')}</div></div></div>
       ${mFoot('Post and email')}</form>`,
     async (d, b, f) => {
       const all = f.audAll.checked, picked = [...f.querySelectorAll('input[name=aud]:checked')].map(i => i.value);
