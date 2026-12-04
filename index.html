@@ -1972,7 +1972,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = '4ebd16ad2a';
+var CODE_VERSION = '5486c89a74';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -5361,6 +5361,10 @@ function addHistory_(req, user) {
   var e = emp_(req.empId), h = histRow_(e.EmpID, req.history || {});
   if (!h.EffectiveDate) fail_('Enter the effective date.');
   if (!h.Reason) h.Reason = histReason_(compAsOf_(e, h.EffectiveDate) || e._hist[e._hist.length - 1] || {}, h);
+  // The same change saved twice (a double click, or saving again because the page looked unchanged) is refused.
+  var same = function (x) { return ['EffectiveDate', 'Position', 'Level', 'Department', 'Location', 'PayType'].every(function (k) { return String(x[k] || '') === String(h[k] || ''); })
+    && ['BasicRate', 'Allowance'].every(function (k) { return num_(x[k], 0) === num_(h[k], 0); }); };
+  if (e._hist.some(same)) fail_('That change is already recorded for ' + ld_(h.EffectiveDate) + '. To fix it, use Correct entry on it.');
   append_('History', [h]);
   append_('ChangeLog', [{ ChangedAt: now_(), EmpID: e.EmpID, Field: 'History', OldValue: '', NewValue: h.EffectiveDate + ' ' + h.Reason + ': ' + h.Position, ChangedBy: user.empId }]);
   return true;
@@ -7596,7 +7600,7 @@ function sectionTabs(path) {
 }
 
 /* Bugs on someone's screen go to the Admin health check: code errors only (not messages for the person), at most 5 a visit. */
-const PAGE_CODE_VERSION = '4ebd16ad2a';
+const PAGE_CODE_VERSION = '5486c89a74';
 let BUGS = 0; const BUG_SEEN = new Set();
 function reportBug(e, where) {
   if (!e || e.user || e.net || e.auth || e.server || !/^(TypeError|ReferenceError|SyntaxError|RangeError|URIError)$/.test(e.name || '')) return;
@@ -8470,18 +8474,18 @@ ACT.editHist = a => {
   modal(historyForm('Correct this entry', p.employee.Name, h, true, h.Reason || '', h.Notes || ''));
   const f = $('#hForm'); f.EffectiveDate.value = h.EffectiveDate || ''; $('button:not([type=button])', f).textContent = 'Save correction';
   f.onsubmit = async ev => {
-    ev.preventDefault(); const d = formData(ev.target), b = ev.submitter;
+    ev.preventDefault(); const d = formData(ev.target), b = ev.submitter || $('#hForm .btn:not(.sec)'); if (b.disabled) return; b.disabled = true;
     try { await api('editHistory', { empId, row: h.Row, date: h.EffectiveDate || '', history: d }); closeModal(); burst(b); toast('Entry corrected.'); PEOPLE = null; route(); }
-    catch (x) { const er = $('#hErr'); er.textContent = x.message; er.classList.remove('hidden'); }
+    catch (x) { b.disabled = false; const er = $('#hErr'); er.textContent = x.message; er.classList.remove('hidden'); }
   };
 };
 ACT.addHistory = async a => {
   const { p, empId } = PROFILE, cur = p.history[0] || {}, ds = (a && a.dataset) || {};
   modal(historyForm(ds.title || 'Record a role or pay change', p.employee.Name, cur, true, ds.reason || '', ds.note || ''));
   $('#hForm').onsubmit = async ev => {
-    ev.preventDefault(); const d = formData(ev.target), b = ev.submitter;
+    ev.preventDefault(); const d = formData(ev.target), b = ev.submitter || $('#hForm .btn:not(.sec)'); if (b.disabled) return; b.disabled = true;
     try { await api('addHistory', { empId, history: d }); closeModal(); burst(b); toast('Change recorded.'); PEOPLE = null; route(); }
-    catch (x) { const er = $('#hErr'); er.textContent = x.message; er.classList.remove('hidden'); }
+    catch (x) { b.disabled = false; const er = $('#hErr'); er.textContent = x.message; er.classList.remove('hidden'); }
   };
 };
 /* A finished evaluation's recommendation, waiting to be put into the record. Big buttons, plain words. */

@@ -219,7 +219,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = '4ebd16ad2a';
+var CODE_VERSION = '5486c89a74';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -3608,6 +3608,10 @@ function addHistory_(req, user) {
   var e = emp_(req.empId), h = histRow_(e.EmpID, req.history || {});
   if (!h.EffectiveDate) fail_('Enter the effective date.');
   if (!h.Reason) h.Reason = histReason_(compAsOf_(e, h.EffectiveDate) || e._hist[e._hist.length - 1] || {}, h);
+  // The same change saved twice (a double click, or saving again because the page looked unchanged) is refused.
+  var same = function (x) { return ['EffectiveDate', 'Position', 'Level', 'Department', 'Location', 'PayType'].every(function (k) { return String(x[k] || '') === String(h[k] || ''); })
+    && ['BasicRate', 'Allowance'].every(function (k) { return num_(x[k], 0) === num_(h[k], 0); }); };
+  if (e._hist.some(same)) fail_('That change is already recorded for ' + ld_(h.EffectiveDate) + '. To fix it, use Correct entry on it.');
   append_('History', [h]);
   append_('ChangeLog', [{ ChangedAt: now_(), EmpID: e.EmpID, Field: 'History', OldValue: '', NewValue: h.EffectiveDate + ' ' + h.Reason + ': ' + h.Position, ChangedBy: user.empId }]);
   return true;
