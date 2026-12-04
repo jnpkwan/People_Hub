@@ -8362,7 +8362,7 @@ function payslipHTML(p) {
     <h1 class="coe-title">${esc(period(r.PeriodStart, r.PeriodEnd))}</h1>
     ${draft ? `<div class="doc-stamp">${r.Type === 'Test' ? 'Test run · not for release' : 'Draft · not final'}</div>` : ''}
     <p class="ps-name">${esc(s.Name)}</p><p class="ps-role">${esc([s.Position, s.Department].filter(Boolean).join(' · '))}</p>
-    <dl class="coe-facts ps-facts" style="--n:${facts.length}">${facts.join('')}</dl>
+    <dl class="coe-facts ps-facts" style="--n:${facts.length === 4 ? 2 : facts.length}">${facts.join('')}</dl>
     ${+s.AbsentDays || +s.OTHours ? `<p class="ps-note">${[+s.AbsentDays ? num(s.AbsentDays) + ' day(s) absent' : '', +s.OTHours ? num(s.OTHours) + ' overtime hour(s)' : ''].filter(Boolean).join(' · ')}</p>` : ''}
     <div class="ps-cols">${tbl2('Earnings', earn, 'Gross pay', s.GrossPay)}${tbl2('Deductions', ded, 'Total deductions', totalDed)}</div>
     <div class="ps-net"><div><span>Net pay</span><small>Released ${esc(lhDate(r.PayDate))}</small></div><b>${money(s.NetPay)}</b></div>
@@ -8527,13 +8527,14 @@ function drawSlip(D, p, ex = 0) { // ex: extra space shared out between the sect
   // facts panel
   const facts = [['Pay date', lhDate(r.PayDate)], ['Rate', m(s.Rate), s.PayType ? ' / ' + (s.PayType === 'Daily' ? 'day' : 'month') : '']]
     .concat(s.PayType ? [['Days worked', num(s.DaysWorked), +s.PaidLeaveDays ? ` + ${num(s.PaidLeaveDays)} leave` : '']] : [], e.TIN ? [['TIN', e.TIN]] : []);
-  y += .1 * IN + sp; const fh2 = 28, gap = 2, cwid = (cw - gap * (facts.length - 1)) / facts.length;
-  D.save().clip(cx, y, cw, fh2, 7.5);
-  facts.forEach((f, i) => { const x = cx + i * (cwid + gap), c = x + cwid / 2; D.rect(x, y, cwid, fh2, C.g50);
+  // Four facts sit two by two so a long month and a full TIN have room; fewer stay on one row.
+  y += .1 * IN + sp; const fh2 = 28, gap = 2, ncol = facts.length === 4 ? 2 : facts.length, nrow = Math.ceil(facts.length / ncol), cwid = (cw - gap * (ncol - 1)) / ncol, panelH = nrow * fh2 + (nrow - 1) * gap;
+  D.save().clip(cx, y, cw, panelH, 7.5); const y00 = y;
+  facts.forEach((f, i) => { const x = cx + (i % ncol) * (cwid + gap), c = x + cwid / 2, y = y00 + Math.floor(i / ncol) * (fh2 + gap); D.rect(x, y, cwid, fh2, C.g50);
     D.text(f[0].toUpperCase(), c, y + 4.3 + 5, { f: 'M7', size: 6, color: C.g700, align: 'center', cs: .72 });
     let sz = 7.5; const tot = () => D.width(f[1], 'M7', sz) + (f[2] ? D.width(f[2], 'O4', sz * .8) : 0); while (tot() > cwid - 6 && sz > 5.5) sz -= .25;
     const x0 = c - tot() / 2, w1 = D.text(f[1], x0, y + 4.3 + 7.2 + 1.4 + 7.2, { f: 'M7', size: sz, color: C.ck }); if (f[2]) D.text(f[2], x0 + w1, y + 4.3 + 7.2 + 1.4 + 7.2, { size: sz * .8, color: C.cm }); });
-  D.restore(); y += fh2;
+  D.restore(); y += panelH;
   if (+s.AbsentDays || +s.OTHours) { y += .05 * IN; D.text([+s.AbsentDays ? num(s.AbsentDays) + ' day(s) absent' : '', +s.OTHours ? num(s.OTHours) + ' overtime hour(s)' : ''].filter(Boolean).join(' · '), mid, y + 6, { f: 'O4i', size: 6.5, color: C.cm, align: 'center' }); y += 8; }
   // tables
   y += .12 * IN + sp; const tg = .14 * IN, tw2 = (cw - tg) / 2, ph = .06 * IN;
