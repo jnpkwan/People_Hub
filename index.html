@@ -8026,7 +8026,7 @@ function navLists() {
   /* Every role gets the same personal pages in the same order; roles only add Work pages below. */
   const work = staffNav() ? WORK.filter(t => { const sec = sectionOf(t[0]); return sec ? sec.some(canSee) : can(t[2]); }).map(t => [t[0], t[0] === 'team/reports' ? (can('surveys') ? (can('reports') ? 'Reports & Surveys' : 'Surveys') : 'Reports') : t[0] === 'team/payroll' && !can('pay') && !can('holidays') ? 'Attendance' : t[1], t[3]]) : [];
   return { work, me: [['home', T('Home'), 'home'], ['announcements', T('Announcements'), 'memo'], ['profile', T('My profile'), 'me'], ['leave', T(attOn() ? 'My leaves & attendance' : 'My leaves'), 'leave'],
-    ['reviews', T('My evaluations'), 'perf'], ['payslips', T('My payslips'), 'pay'], ['training', T('My training'), 'grow'], ['cases', T('My cases'), 'case']].concat(sup ? [['myteam', T('My team'), 'team']] : []) };
+    ['payslips', T('My payslips'), 'pay'], ['training', T('My training'), 'grow'], ['reviews', T('My evaluations'), 'perf'], ['cases', T('My cases'), 'case']].concat(sup ? [['myteam', T('My team'), 'team']] : []) };
 }
 function sectionTabs(path) {
   const base = path.split('/').slice(0, 2).join('/'), inner = ['team/cutoff'].includes(base) ? base : path; // a page inside a tab, like one cutoff of Attendance
