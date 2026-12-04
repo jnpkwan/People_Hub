@@ -7570,6 +7570,7 @@ const ROUTES = [];
 const on = (re, fn) => ROUTES.push([re, fn]);
 async function route() {
   if (!S.token) return showLogin();
+  const stay = !!STAY && STAY === location.hash; STAY = '';
   const path = (location.hash.replace(/^#\/?/, '').split('?')[0] || 'home').replace(/\/$/, '');
   if (path.startsWith('team') && !isStaff('Training')) { location.hash = '#/home'; return; }
   if (!SILENT) tabs(path);
@@ -7590,7 +7591,7 @@ async function route() {
       const hooks = AFTER; AFTER = [];
       // Re-drawing the page you're already on (after a save, or when fresh data arrives) keeps your place:
       // same scroll position, same open sections, and nothing you've typed but not saved is thrown away.
-      const same = path === LAST_PATH && main.dataset.ready;
+      const same = (path === LAST_PATH || stay) && main.dataset.ready;
       if (silent) {
         const el = document.activeElement;
         if (html === LAST_HTML || !$('#modal').classList.contains('hidden') || (el && main.contains(el) && /INPUT|SELECT|TEXTAREA/.test(el.tagName)) || dirty(main)) { PEND = null; return; }
@@ -7621,9 +7622,35 @@ function keepPlace(main, draw) {
   draw();
   const ds = $$('details', main); if (ds.length === open.length) ds.forEach((d, i) => { d.open = open[i]; });
   sel.forEach(([k, c]) => { const e = $(`[data-keep="${CSS.escape(k)}"]`, main); if (e) e.className = c; });
-  window.scrollTo(0, y);
-  requestAnimationFrame(() => { main.style.minHeight = ''; window.scrollTo(0, y); });
+  main.style.minHeight = ''; holdY(y);
+  requestAnimationFrame(() => holdY(y));
 }
+/* Filters, tabs and options never move the page. When a list gets shorter than the screen you're looking at, a blank
+   spacer holds the page where it was instead of letting the browser snap up; it melts away as you scroll back up. */
+let STAY = ''; // the address a tab or option is about to open: that page keeps your place
+function holdY(y) {
+  const main = $('#main'); if (!main) return;
+  let sp = $('#scrollHold', main); const spH = sp ? sp.offsetHeight : 0;
+  const need = Math.ceil(Math.max(y, scrollY) + innerHeight - (document.documentElement.scrollHeight - spH));
+  if (need > 0) {
+    if (!sp) { sp = document.createElement('div'); sp.id = 'scrollHold'; sp.setAttribute('aria-hidden', 'true'); main.appendChild(sp); }
+    sp.style.height = need + 'px';
+    if (scrollY < y - 1) window.scrollTo(0, y);
+  } else if (sp) sp.remove();
+}
+addEventListener('scroll', () => {
+  const sp = document.getElementById('scrollHold'); if (!sp) return;
+  const spH = sp.offsetHeight, need = Math.ceil(scrollY + innerHeight - (document.documentElement.scrollHeight - spH));
+  if (need <= 0) sp.remove(); else if (need < spH) sp.style.height = need + 'px';
+}, { passive: true });
+// Any filter, search box or option: whatever it redraws, the page stays put.
+let HOLD_AT = null;
+['input', 'change'].forEach(t => {
+  document.addEventListener(t, e => { if (e.target.closest && e.target.closest('#main')) HOLD_AT = scrollY; }, true);
+  document.addEventListener(t, () => { if (HOLD_AT !== null) { const y = HOLD_AT; HOLD_AT = null; holdY(y); } });
+});
+// Tabs, and links that only switch what a page shows (the next cutoff, another month), keep your place too.
+document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('#main .subtabs a[href], #main .cs-per a[href], #main a[data-stay]'); if (a) STAY = a.getAttribute('href'); }, true);
 window.addEventListener('hashchange', route);
 document.addEventListener('click', e => {
   const h = e.target.closest('[data-href]'); if (h && !e.target.closest('a,button,select,input')) { location.hash = h.dataset.href; return; }
@@ -8611,7 +8638,7 @@ on(/^team\/ceo-report(?:\/(\d{4}-\d{2}))?$/, async m => {
   const d = await api('ceoReport', { month: mo });
   const months = Array.from({ length: 12 }, (_, i) => { const x = new Date(t.slice(0, 8) + '01T00:00:00'); x.setMonth(x.getMonth() - i); return x.toISOString().slice(0, 7); });
   ACT.ceoPrint = () => printHTML(ceoHTML(d));
-  after(() => { const sel = $('#ceoMo'); if (sel) sel.onchange = () => { location.hash = '#/team/ceo-report/' + sel.value; }; });
+  after(() => { const sel = $('#ceoMo'); if (sel) sel.onchange = () => { location.hash = STAY = '#/team/ceo-report/' + sel.value; }; });
   return `<div class="row ceo-bar">${backBtn('#/team/reports', 'Reports')}<span class="sp"></span>
     <label class="ceo-mo"><span>Month</span><select id="ceoMo" class="input">${months.map(x => `<option value="${x}" ${x === mo ? 'selected' : ''}>${new Date(x + '-01T00:00:00').toLocaleDateString('en-PH', { month: 'long', year: 'numeric' })}</option>`).join('')}</select></label>
     <button class="btn" data-act="ceoPrint">${I('<path d="M6 9V3h12v6M6 18H4v-7h16v7h-2M8 14h8v7H8z"/>')}Print or save PDF</button></div>
