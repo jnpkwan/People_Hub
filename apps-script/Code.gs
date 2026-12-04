@@ -276,7 +276,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = 'da9d7f79c3';
+var CODE_VERSION = '9972ffd079';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -882,7 +882,7 @@ function signins_() {
   var props = PropertiesService.getScriptProperties().getProperties(), t = today_(), ago = addDays_(t, -30);
   return people_().filter(function (e) { return !e._agency && isActive_(e, t) && e.PortalRole !== 'Disabled' && !noLogin_(e); }).map(function (e) {
     var s = summary_(e, false), last = props['LL:' + e.EmpID] || '', seen = props['LS:' + e.EmpID] || last;
-    return { EmpID: e.EmpID, Name: name_(e), Department: s.Department || '', Position: s.Position || '', Role: role_(e), First: props['FL:' + e.EmpID] || '', Last: last, Seen: seen > last ? seen : last,
+    return { EmpID: e.EmpID, Name: name_(e), Department: s.Department || '', Position: s.Position || '', Role: ROLE_SHEET_[role_(e)] || role_(e), First: props['FL:' + e.EmpID] || '', Last: last, Seen: seen > last ? seen : last,
       Status: !last ? 'Never signed in' : (seen > last ? seen : last).slice(0, 10) < ago ? 'Not in 30 days' : 'Active', HasPassword: !!e.PasswordHash };
   }).sort(function (a, b) { var r = { 'Never signed in': 0, 'Not in 30 days': 1, Active: 2 }; return r[a.Status] - r[b.Status] || (a.Name < b.Name ? -1 : 1); });
 }
@@ -3804,7 +3804,7 @@ function report_(req, user) {
       C('Email', 'Email'), C('Mobile', 'Mobile'), C('Birthdate', 'Birthdate', 'date'), C('Address', 'Address'), C('EmergencyContact', 'Emergency contact'), C('EmergencyPhone', 'Emergency phone'),
       C('TIN', 'TIN'), C('SSS', 'SSS'), C('PhilHealth', 'PhilHealth'), C('PagIBIG', 'Pag-IBIG'),
       C('PayType', 'Pay type'), C('BasicRate', 'Basic rate', 'money'), C('Allowance', 'De minimis', 'money'), C('PortalRole', 'Portal role')],
-      rows: act.map(function (e) { var s = summary_(e, true); ['MiddleName', 'Birthdate', 'Address', 'EmergencyContact', 'EmergencyPhone', 'TIN', 'SSS', 'PhilHealth', 'PagIBIG'].forEach(function (k) { s[k] = e[k]; }); return s; }) };
+      rows: act.map(function (e) { var s = summary_(e, true); ['MiddleName', 'Birthdate', 'Address', 'EmergencyContact', 'EmergencyPhone', 'TIN', 'SSS', 'PhilHealth', 'PagIBIG'].forEach(function (k) { s[k] = e[k]; }); s.PortalRole = ROLE_SHEET_[s.PortalRole] || s.PortalRole; return s; }) };
     if (!can_(user, 'pay')) { var payCols = ['PayType', 'BasicRate', 'Allowance'];
       out.columns = out.columns.filter(function (c) { return payCols.indexOf(c.k) < 0; }); out.rows.forEach(function (r) { payCols.forEach(function (k) { delete r[k]; }); }); }
   } else if (type === 'product') {
