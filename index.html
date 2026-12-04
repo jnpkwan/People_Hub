@@ -2105,7 +2105,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = '04289e181d';
+var CODE_VERSION = '7342daddda';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -5308,7 +5308,8 @@ function assignTraining_(req, user) {
     add.push({ ItemID: id_('TR'), EmpID: id, CourseID: c.CourseID, AssignedDate: t, DueDate: due, Status: 'Assigned', AssignedBy: user.empId });
   });
   append_('TrainingPlan', add);
-  return { assigned: add.length, skipped: skipped };
+  var emailed = add.filter(function (x) { return courseMail_(x, c) === 'sent'; }).length;
+  return { assigned: add.length, skipped: skipped, emailed: emailed };
 }
 
 function assignRequired_(req, user) {
@@ -5322,9 +5323,25 @@ function assignRequired_(req, user) {
       DueDate: addDays_(maxS_(t, e.HireDate), num_(c.DefaultDueDays, 30)), Status: 'Assigned', AssignedBy: user.empId });
   });
   append_('TrainingPlan', add);
+  var cm = courseMap_(); add.forEach(function (x) { courseMail_(x, cm[x.CourseID] || {}); });
   return { assigned: add.length };
 }
 
+/** One email when a course is assigned, so the person knows it's there (it also shows on their Home, To-do and My training). */
+function courseMail_(x, c) {
+  try {
+    var e = emp_(x.EmpID); if (noLogin_(e)) return 'level';
+    var first = e.FirstName || name_(e).split(' ')[0], link = String(S_('PortalURL') || '').replace(/#.*$/, '') + '#/training';
+    var bits = [c.Category, c.Provider, c.DurationHours ? c.DurationHours + (+c.DurationHours === 1 ? ' hour' : ' hours') : ''].filter(String).join(' · ');
+    var html = '<p>Good day, ' + h_(first) + '!</p><p>HR assigned you a course in People Hub:</p>' +
+      '<div style="border-left:4px solid #22A749;padding:2px 0 2px 16px;margin:20px 0"><div style="font-size:19px;font-weight:bold;color:#10213B;line-height:1.3">' + h_(c.Title || x.CourseID) + '</div>' +
+      (bits ? '<div style="margin-top:6px;color:#6E6E6E">' + h_(bits) + '</div>' : '') +
+      '<div style="margin-top:10px">Please finish it by <b>' + h_(ld_(x.DueDate)) + '</b>.</div>' + (c.Notes ? '<div style="margin-top:10px">' + h_(c.Notes).replace(/\n/g, '<br>') + '</div>' : '') + '</div>' +
+      '<p>When you’re done, send HR your certificate or proof of completion.</p>' +
+      '<p><a href="' + h_(link) + '" style="display:inline-block;background:#1B4DA0;color:#fff;text-decoration:none;font-weight:bold;padding:11px 22px;border-radius:999px">See my training</a></p><p>Thank you!</p>';
+    return notify_(e, 'New course: ' + (c.Title || x.CourseID), html);
+  } catch (err) { return 'error'; }
+}
 function updateTraining_(req, user) {
   var x = rows_('TrainingPlan').filter(function (i) { return i.ItemID === req.itemId; })[0];
   if (!x) fail_('Training item not found.');
@@ -7478,6 +7495,7 @@ function sideEffects(a, d) {
   if (a === 'inbox') setBadge('team/leave', d.counts.leave);
   if (a === 'home' && d.teamPending !== null) setBadge('myteam', d.teamPending);
   if (a === 'home' && d.memos) setBadge('announcements', d.memos.length);
+  if (a === 'home' && d.training) setBadge('training', d.training.filter(t => !['Completed', 'Waived'].includes(t.Status)).length);
   if (a === 'myTeam') setBadge('myteam', d.queue.pending.length);
 }
 async function call(action, params, quiet, onPatch) {
@@ -8007,7 +8025,7 @@ function navLists() {
   /* Every role gets the same personal pages in the same order; roles only add Work pages below. */
   const work = staffNav() ? WORK.filter(t => { const sec = sectionOf(t[0]); return sec ? sec.some(canSee) : can(t[2]); }).map(t => [t[0], t[0] === 'team/reports' ? (can('surveys') ? (can('reports') ? 'Reports & Surveys' : 'Surveys') : 'Reports') : t[0] === 'team/payroll' && !can('pay') && !can('holidays') ? 'Attendance' : t[1], t[3]]) : [];
   return { work, me: [['home', T('Home'), 'home'], ['profile', T('My profile'), 'me'], ['leave', T(attOn() ? 'My leaves & attendance' : 'My leaves'), 'leave'], ['payslips', T('My payslips'), 'pay'],
-    ['reviews', T('My evaluations'), 'perf'], ['cases', T('My cases'), 'case'], ['announcements', T('Announcements'), 'memo']].concat(sup ? [['myteam', T('My team'), 'team']] : []) };
+    ['reviews', T('My evaluations'), 'perf'], ['cases', T('My cases'), 'case'], ['training', T('My training'), 'grow'], ['announcements', T('Announcements'), 'memo']].concat(sup ? [['myteam', T('My team'), 'team']] : []) };
 }
 function sectionTabs(path) {
   const base = path.split('/').slice(0, 2).join('/'), inner = ['team/cutoff'].includes(base) ? base : path; // a page inside a tab, like one cutoff of Attendance
@@ -8017,7 +8035,7 @@ function sectionTabs(path) {
 }
 
 /* Bugs on someone's screen go to the Admin health check: code errors only (not messages for the person), at most 5 a visit. */
-const PAGE_CODE_VERSION = '04289e181d';
+const PAGE_CODE_VERSION = '7342daddda';
 let BUGS = 0; const BUG_SEEN = new Set();
 function reportBug(e, where) {
   if (!e || e.user || e.net || e.auth || e.server || !/^(TypeError|ReferenceError|SyntaxError|RangeError|URIError)$/.test(e.name || '')) return;
@@ -8341,6 +8359,7 @@ on(/^home$/, async () => {
 `;
   const asks = `
   ${(h.certs || []).length ? `<div class="callout w row"><span><b>${T('Upload your medical certificate')}</b> ${T('for your sick leave on')} ${h.certs.map(c => fd(c.StartDate)).join(', ')}.</span><span class="sp"></span><a class="btn sm" href="#/leave">${T('Upload')}</a></div>` : ''}
+  ${myCourses(h).length ? `<div class="callout${myCourses(h).some(t => t.Overdue) ? ' w' : ''} row"><span><b>${myCourses(h).length === 1 ? T('Your course') + ' “' + esc(myCourses(h)[0].Title) + '”' : myCourses(h).length + ' ' + T('courses to finish')}</b> ${myCourses(h).length === 1 ? (myCourses(h)[0].Overdue ? T('was due') : T('is due')) + ' ' + fd(myCourses(h)[0].DueDate) + '.' : T('Assigned by HR.')}</span><span class="sp"></span><a class="btn sm" href="#/training">${T('See my training')}</a></div>` : ''}
   ${(h.memos || []).length ? `<div class="callout w row"><span><b>${h.memos.length === 1 ? T('A memo from HR') + ': “' + esc(h.memos[0].Title) + '”' : h.memos.length + ' ' + T('memos from HR')}</b> ${T(h.memos.length === 1 ? 'needs your acknowledgment.' : 'need your acknowledgment.')}</span><span class="sp"></span><a class="btn sm" href="${h.memos.length === 1 ? '#/announcements/' + esc(h.memos[0].MemoID) : '#/announcements'}">${T('Read it')}</a></div>` : ''}
   ${(h.surveys || []).length ? `<div class="callout row"><span><b>${h.surveys.length === 1 ? T('The survey') + ' “' + esc(h.surveys[0].Title) + '”' : h.surveys.length + ' ' + T('surveys')}</b> ${T(h.surveys.length === 1 ? 'is waiting for your answers. Answers go to HR without your name.' : 'are waiting for your answers. Answers go to HR without your name.')}</span><span class="sp"></span><a class="btn sm" href="#/survey/${esc(h.surveys[0].SurveyID)}">${T('Answer')}</a></div>` : ''}
   ${(h.toFill || []).length ? `<div class="callout row"><span><b>${h.toFill.length === 1 ? esc(h.toFill[0].Name) + '’s ' + esc(h.toFill[0].Type) + ' ' + T('evaluation is waiting for you') : h.toFill.length + ' ' + T('evaluations are waiting for you')}</b> ${T('Opened by HR. Fill it in, then HR releases it.')}</span><span class="sp"></span><a class="btn sm" href="${h.toFill.length === 1 ? (h.toFill[0].Direct && !isStaff('Manager') ? `#/myteam/${esc(h.toFill[0].EmpID)}/review/edit/${esc(h.toFill[0].EvalID)}` : `#/team/review/edit/${esc(h.toFill[0].EvalID)}/${esc(h.toFill[0].EmpID)}`) : (isStaff('Manager') ? '#/team/openeval' : '#/myteam')}">${T('Fill in')}</a></div>` : ''}
@@ -9144,7 +9163,7 @@ async function attendanceView(empId) {
 FORM.attRange = (f, d) => { location.hash = f.dataset.base + '?from=' + d.from + '&to=' + d.to; };
 
 on(/^training$/, async () => {
-  hero('My HR', 'Training plan');
+  hero(T('My HR'), T('My training'), T('Courses HR assigned to you. When you finish one, send HR your certificate or proof and they’ll mark it done.'));
   const tr = await api('training');
   const done = tr.filter(t => t.Status === 'Completed').length;
   return `<div class="grid g3"><div class="card lead stat"><div class="num g">${cnt(done, 'int')}<small>of ${tr.length}</small></div><div class="eyebrow">${T('Completed')}</div></div>
@@ -9599,6 +9618,7 @@ function todoHTML(d, o, mine = '') {
 function myTodos(h) {
   const out = [];
   (h.certs || []).forEach(c => out.push({ t: T('Upload your medical certificate'), d: T('For your sick leave on') + ' ' + fd(c.StartDate) + '.', href: '#/leave', a: T('Upload') }));
+  myCourses(h).forEach(c => out.push({ t: T('Finish your course') + ': ' + c.Title, d: (c.Overdue ? T('Was due') : T('Due')) + ' ' + fd(c.DueDate) + '. ' + T('Assigned by HR.'), href: '#/training', a: T('See it') }));
   (h.memos || []).forEach(m => out.push({ t: T('Read and acknowledge the memo') + ': ' + m.Title, d: T('Posted by HR') + ' ' + fd(String(m.PostedAt).slice(0, 10)) + '.', href: '#/announcements/' + m.MemoID, a: T('Read') }));
   (h.surveys || []).forEach(v => out.push({ t: T('Answer the survey') + ': ' + v.Title, d: v.Closes ? T('Closes') + ' ' + fd(v.Closes) + '.' : T('Takes a few minutes.'), href: '#/survey/' + v.SurveyID, a: T('Answer') }));
   (h.toAck || []).forEach(v => out.push({ t: T('Read and acknowledge your evaluation'), d: v.Type, href: '#/reviews', a: T('Read') }));
@@ -9843,6 +9863,8 @@ on(/^team\/surveys$/, async () => {
       { k: 'SurveyID', l: '', f: (v, r) => `<span class="nowrap"><a class="link" href="#/survey/${esc(v)}">Preview</a><a class="link" href="${esc(r.FormURL)}" target="_blank" rel="noopener">Form</a><button class="link" data-act="svEdit" data-id="${esc(v)}">Edit</button><button class="link" data-act="svStatus" data-id="${esc(v)}" data-s="${r.Status === 'Closed' ? 'Open' : 'Closed'}">${r.Status === 'Closed' ? 'Reopen' : 'Close'}</button>${isStaff('Manager') ? ' · ' + delBtn('svDel', `data-id="${esc(v)}"`) : ''}</span>` }], list,
       { none: nothing('No surveys yet', 'Make the Form in Google Forms, then add it here with its edit link. Turn off “Collect email addresses” and “Limit to 1 response” in the Form’s settings: the hub keeps track of who answered.') })}</div>`;
 });
+/* Open courses HR assigned to me: Home, To-do and the My training badge. */
+const myCourses = h => (h.training || []).filter(t => !['Completed', 'Waived'].includes(t.Status));
 /* ---------- Announcements: memos (each person acknowledges) and announcements (for their information) from HR to the office staff.
    HR Managers and Admins post them, to everyone or to chosen departments; posting emails everyone it goes to. ---------- */
 const memoTo = m => m.Departments && m.Departments.length ? m.Departments.join(', ') : T('All office staff');
@@ -11319,7 +11341,7 @@ FORM.assign = async f => {
   const emps = $$('input[name=emp]:checked', f).map(i => i.value);
   const r = await api('assignTraining', { courseId: f.courseId.value, dueDate: f.dueDate.value, empIds: emps });
   if (r.assigned) burst($('button.btn:not(.sec)', f));
-  toast(`${r.assigned} assigned${r.skipped.length ? ` · ${r.skipped.length} already had it` : ''}.`); route();
+  toast(`${r.assigned} assigned${r.assigned ? `, ${r.emailed || 0} emailed` : ''}${r.skipped.length ? ` · ${r.skipped.length} already had it` : ''}.`); route();
 };
 
 

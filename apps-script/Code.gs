@@ -281,7 +281,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = '04289e181d';
+var CODE_VERSION = '7342daddda';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -3484,7 +3484,8 @@ function assignTraining_(req, user) {
     add.push({ ItemID: id_('TR'), EmpID: id, CourseID: c.CourseID, AssignedDate: t, DueDate: due, Status: 'Assigned', AssignedBy: user.empId });
   });
   append_('TrainingPlan', add);
-  return { assigned: add.length, skipped: skipped };
+  var emailed = add.filter(function (x) { return courseMail_(x, c) === 'sent'; }).length;
+  return { assigned: add.length, skipped: skipped, emailed: emailed };
 }
 
 function assignRequired_(req, user) {
@@ -3498,9 +3499,25 @@ function assignRequired_(req, user) {
       DueDate: addDays_(maxS_(t, e.HireDate), num_(c.DefaultDueDays, 30)), Status: 'Assigned', AssignedBy: user.empId });
   });
   append_('TrainingPlan', add);
+  var cm = courseMap_(); add.forEach(function (x) { courseMail_(x, cm[x.CourseID] || {}); });
   return { assigned: add.length };
 }
 
+/** One email when a course is assigned, so the person knows it's there (it also shows on their Home, To-do and My training). */
+function courseMail_(x, c) {
+  try {
+    var e = emp_(x.EmpID); if (noLogin_(e)) return 'level';
+    var first = e.FirstName || name_(e).split(' ')[0], link = String(S_('PortalURL') || '').replace(/#.*$/, '') + '#/training';
+    var bits = [c.Category, c.Provider, c.DurationHours ? c.DurationHours + (+c.DurationHours === 1 ? ' hour' : ' hours') : ''].filter(String).join(' · ');
+    var html = '<p>Good day, ' + h_(first) + '!</p><p>HR assigned you a course in People Hub:</p>' +
+      '<div style="border-left:4px solid #22A749;padding:2px 0 2px 16px;margin:20px 0"><div style="font-size:19px;font-weight:bold;color:#10213B;line-height:1.3">' + h_(c.Title || x.CourseID) + '</div>' +
+      (bits ? '<div style="margin-top:6px;color:#6E6E6E">' + h_(bits) + '</div>' : '') +
+      '<div style="margin-top:10px">Please finish it by <b>' + h_(ld_(x.DueDate)) + '</b>.</div>' + (c.Notes ? '<div style="margin-top:10px">' + h_(c.Notes).replace(/\n/g, '<br>') + '</div>' : '') + '</div>' +
+      '<p>When you’re done, send HR your certificate or proof of completion.</p>' +
+      '<p><a href="' + h_(link) + '" style="display:inline-block;background:#1B4DA0;color:#fff;text-decoration:none;font-weight:bold;padding:11px 22px;border-radius:999px">See my training</a></p><p>Thank you!</p>';
+    return notify_(e, 'New course: ' + (c.Title || x.CourseID), html);
+  } catch (err) { return 'error'; }
+}
 function updateTraining_(req, user) {
   var x = rows_('TrainingPlan').filter(function (i) { return i.ItemID === req.itemId; })[0];
   if (!x) fail_('Training item not found.');
