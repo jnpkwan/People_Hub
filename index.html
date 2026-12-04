@@ -11689,7 +11689,8 @@ on(/^team\/training$/, async () => {
   const [o, cat] = await Promise.all([api('trainingOverview'), api('courses')]), info = id => cat.find(c => c.CourseID === id) || {}, open = o.items.filter(i => !['Completed', 'Waived'].includes(i.Status)).sort((p, q) => q.Overdue - p.Overdue || (p.DueDate < q.DueDate ? -1 : 1));
   const acts = addBtn('Assign a course', 'data-act="assignCourse"') + (isAdmin() ? addBtn('Add a course', 'data-act="courseEdit"', '', true) : '');
   return `<div class="card lead">${cardHead('Catalog', `${o.courses.length} ${o.courses.length === 1 ? 'course' : 'courses'}`, acts)}
-    ${tbl([{ k: 'Title', l: 'Course', f: (v, r) => { const c = info(r.CourseID); return `<b>${esc(v)}</b><div class="meta">${esc([r.Category, c.Provider, c.DurationHours ? c.DurationHours + (+c.DurationHours === 1 ? ' hour' : ' hours') : ''].filter(Boolean).join(' · '))}</div>`; } },
+    ${tbl([{ k: 'Title', l: 'Course', f: v => `<b>${esc(v)}</b>` }, { k: 'Category', l: 'Category', f: v => esc(v || '—') },
+      { k: 'CourseID', l: 'Provider', f: v => esc(info(v).Provider || '—') }, { k: 'Hours', l: 'Hours', n: 1, f: (v, r) => { const h = info(r.CourseID).DurationHours; return h ? esc(h) : '—'; } },
       { k: 'Assigned', l: 'Assigned', n: 1, f: v => +v ? esc(v) : '—' },
       { k: 'Completed', l: 'Completed', f: (v, r) => r.Assigned ? `<div style="min-width:150px"><b>${v}</b> of ${r.Assigned}<div class="prog" style="margin-top:6px"><i style="width:${Math.round(v / r.Assigned * 100)}%"></i></div></div>` : '<span class="meta">Not assigned yet</span>' },
       { k: 'Overdue', l: 'Overdue', n: 1, f: v => +v ? pill(String(v), 'bad') : '—' }],
