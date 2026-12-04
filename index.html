@@ -1625,9 +1625,9 @@ html[data-theme=dark] .pc-seg{background:#1e2738}html[data-theme=dark] .pc-seg s
 .coe-base{align-self:stretch;display:flex;justify-content:space-between;align-items:center;gap:calc(.3*var(--u));margin:0 calc(-.62*var(--u));height:calc(.46*var(--u));padding:0 calc(.4*var(--u));background:linear-gradient(135deg,#22A749 0%,#1E7A74 50%,#1B4DA0 100%);color:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .coe-base span{font:700 calc(7.5*var(--u)/72) var(--mont);letter-spacing:.18em;text-transform:uppercase}.coe-base b{font:800 calc(11*var(--u)/72) var(--mont);letter-spacing:-.01em}
 /* The payslip wears the certificate's frame, masthead and base bar. */
-.ps .coe-frame{padding-top:calc(.26*var(--u))}.ps .coe-co img{width:calc(.85*var(--u));margin-bottom:calc(.08*var(--u))}.ps .coe-co b{font-size:calc(14.5*var(--u)/72)}.ps .coe-eye{margin-top:calc(.2*var(--u))}.ps .coe-title{font-size:calc(24*var(--u)/72)}.ps .coe-title::after{margin-top:calc(.12*var(--u))}
+.ps .coe-frame{padding-top:calc(.26*var(--u))}.ps .coe-co img{width:calc(.85*var(--u));margin-bottom:calc(.08*var(--u))}.ps .coe-co b{font:700 calc(11*var(--u)/72)/1.2 var(--mont);letter-spacing:0;color:var(--ck)}.ps .coe-eye{margin-top:calc(.2*var(--u))}.ps .coe-title{font-size:calc(24*var(--u)/72)}.ps .coe-title::after{margin-top:calc(.12*var(--u))}
 .ps .doc-stamp{margin:calc(.14*var(--u)) 0 0;align-self:stretch}
-.ps-name{margin:calc(.2*var(--u)) 0 0;font:800 calc(20*var(--u)/72)/1.2 var(--mont);letter-spacing:-.02em;color:var(--cb)}.ps-role{margin:calc(.03*var(--u)) 0 0;font:600 calc(10*var(--u)/72) var(--mont);color:var(--cm)}
+.ps-name{margin:calc(.2*var(--u)) 0 0;font:700 calc(15*var(--u)/72)/1.2 var(--mont);letter-spacing:-.01em;color:var(--ck)}.ps-role{margin:calc(.03*var(--u)) 0 0;font:600 calc(10*var(--u)/72) var(--mont);color:var(--cm)}
 .ps .ps-facts{grid-template-columns:repeat(var(--n),1fr);margin-top:calc(.16*var(--u))}.ps .ps-facts dd{font-size:calc(11.5*var(--u)/72);white-space:nowrap}.ps-facts small{font:600 calc(9*var(--u)/72) var(--os);color:var(--cm)}
 .ps-note{margin:calc(.08*var(--u)) 0 0;font:italic 400 calc(9.5*var(--u)/72) var(--os);color:var(--cm)}
 .ps-cols{align-self:stretch;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:calc(.24*var(--u));margin-top:calc(.2*var(--u));align-items:start;text-align:left}
@@ -1666,11 +1666,11 @@ html[data-theme=dark] .pc-seg{background:#1e2738}html[data-theme=dark] .pc-seg s
   #printArea .ps .coe-frame>.coe-ghost{right:calc(-.45*var(--u));bottom:calc(.3*var(--u));width:calc(2.4*var(--u))}
   #printArea .ps .coe-top{font-size:calc(6.5*var(--u)/72)}
   #printArea .ps .coe-co{margin-top:calc(.05*var(--u))}#printArea .ps .coe-co img{width:calc(.55*var(--u));margin-bottom:calc(.05*var(--u))}
-  #printArea .ps .coe-co b{font-size:calc(11*var(--u)/72)}#printArea .ps .coe-co small{font-size:calc(6.5*var(--u)/72);line-height:1.4}#printArea .ps .coe-co b+small{margin-top:calc(.03*var(--u))}
+  #printArea .ps .coe-co b{font-size:calc(8*var(--u)/72)}#printArea .ps .coe-co small{font-size:calc(6.5*var(--u)/72);line-height:1.4}#printArea .ps .coe-co b+small{margin-top:calc(.03*var(--u))}
   #printArea .ps .coe-eye{margin-top:calc(.12*var(--u));font-size:calc(6*var(--u)/72)}
   #printArea .ps .coe-title{margin-top:calc(.03*var(--u));font-size:calc(16*var(--u)/72)}#printArea .ps .coe-title::after{width:calc(.4*var(--u));height:2px;margin-top:calc(.07*var(--u))}
   #printArea .ps .doc-stamp{margin:calc(.08*var(--u)) 0 0;padding:calc(.03*var(--u));border-radius:6px;font-size:calc(6*var(--u)/72)}
-  #printArea .ps .ps-name{margin-top:calc(.1*var(--u));font-size:calc(13*var(--u)/72)}#printArea .ps .ps-role{margin-top:calc(.01*var(--u));font-size:calc(7*var(--u)/72)}
+  #printArea .ps .ps-name{margin-top:calc(.1*var(--u));font-size:calc(10.5*var(--u)/72)}#printArea .ps .ps-role{margin-top:calc(.01*var(--u));font-size:calc(7*var(--u)/72)}
   #printArea .ps .ps-facts{margin-top:calc(.1*var(--u));border-radius:10px}#printArea .ps .coe-facts>div{padding:calc(.06*var(--u)) calc(.04*var(--u))}
   #printArea .ps .coe-facts dt{font-size:calc(6*var(--u)/72);letter-spacing:.12em}#printArea .ps .ps-facts dd{margin-top:calc(.02*var(--u));font-size:calc(7.5*var(--u)/72)}#printArea .ps .ps-facts small{font-size:calc(6*var(--u)/72)}
   #printArea .ps .ps-note{margin-top:calc(.05*var(--u));font-size:calc(6.5*var(--u)/72)}
@@ -8512,7 +8512,7 @@ function drawSlip(D, p, ex = 0) { // ex: extra space shared out between the sect
   tl('Run ', r.RunID, cx, 'left'); tl('Employee ID ', s.EmpID, cx + cw, 'right'); y += 8 + .05 * IN;
   // masthead
   const tw = .55 * IN, th = tw * 146 / 312; D.image(LH_LOGO, mid - tw / 2, y, tw, th); y += th + .05 * IN;
-  D.text(L.company, mid, y + 9.6, { f: 'M8', size: 11, color: C.blue, align: 'center', cs: -.2 }); y += 12.6 + .03 * IN;
+  D.text(L.company, mid, y + 7.4, { f: 'M7', size: 8, color: C.ck, align: 'center' }); y += 9.8 + .03 * IN;
   for (const ln of D.wrap(L.address, 'O4', 6.5, cw)) { D.text(ln, mid, y + 6.2, { size: 6.5, color: C.cm, align: 'center' }); y += 9.1; }
   if (L.phone) { D.text(L.phone, mid, y + 6.2, { size: 6.5, color: C.cm, align: 'center' }); y += 9.1; }
   // eyebrow + title + rule
@@ -8522,7 +8522,7 @@ function drawSlip(D, p, ex = 0) { // ex: extra space shared out between the sect
   if (draft) { y += .08 * IN; D.rect(cx, y, cw, 13, '#FDF3E1', 4.5); D.dash([2, 1.5]).box(cx, y, cw, 13, '#E2B866', .6, 4.5).dash(null);
     D.text(r.Type === 'Test' ? 'TEST RUN · NOT FOR RELEASE' : 'DRAFT · NOT FINAL', mid, y + 8.8, { f: 'M8', size: 6, color: '#8A5A0B', align: 'center', cs: 1.2 }); y += 13; }
   // name + role
-  y += .1 * IN + sp; for (const ln of D.wrap(s.Name, 'M8', 13, cw)) { D.text(ln, mid, y + 11.5, { f: 'M8', size: 13, color: C.blue, align: 'center', cs: -.26 }); y += 15.6; }
+  y += .1 * IN + sp; for (const ln of D.wrap(s.Name, 'M7', 10.5, cw)) { D.text(ln, mid, y + 9.3, { f: 'M7', size: 10.5, color: C.ck, align: 'center', cs: -.1 }); y += 12.8; }
   const role = [s.Position, s.Department].filter(Boolean).join(' · '); if (role) { for (const ln of D.wrap(role, 'M6', 7, cw)) { D.text(ln, mid, y + 6.6, { f: 'M6', size: 7, color: C.cm, align: 'center' }); y += 8.4; } }
   // facts panel
   const facts = [['Pay date', lhDate(r.PayDate)], ['Rate', m(s.Rate), s.PayType ? ' / ' + (s.PayType === 'Daily' ? 'day' : 'month') : '']]
