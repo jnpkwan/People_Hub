@@ -7561,7 +7561,7 @@ const staffNav = () => isStaff('Training');
 const sectionOf = k => SECTIONS.find(sec => sec.some(x => x[0] === k));
 const ATT_ROUTES = new Set(['attendance', 'team/attendance']);
 const canSee = x => (!ATT_ROUTES.has(x[0]) || attOn()) && (!x[2] || isStaff(x[2]));
-const navHref = k => { const sec = sectionOf(k); const first = sec ? sec.find(canSee) : null; return '#/' + (first ? first[0] : k); };
+const navHref = k => { const sec = sectionOf(k); if (!sec) return '#/' + k; const own = sec.find(x => x[0] === k && canSee(x)), first = own || sec.find(canSee); return '#/' + (first ? first[0] : k); }; // a sidebar item opens its own page; another tab only if you can't see it
 function navLists() {
   const sup = S.user && S.user.isSupervisor;
   /* Every role gets the same personal pages in the same order; roles only add Work pages below. */
