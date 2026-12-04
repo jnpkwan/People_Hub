@@ -9894,7 +9894,7 @@ ACT.mmNew = async () => {
       const res = await api('postMemo', { memo: { Kind: d.Kind, Title: d.Title, Body: d.Body, Departments: all ? [] : picked }, data: fx.data || '', mime: fx.mime || '' });
       closeModal(); burst(b); toast(`Posted. ${res.emailed} of ${res.reach} ${res.reach === 1 ? 'person was' : 'people were'} emailed.`); location.hash = '#/announcements/' + res.MemoID;
     });
-  const f = $('#mForm'), sub = $('button.btn:not(.sec)', f), upd = () => { const n = reach(f); sub.textContent = `Post and email ${n} ${n === 1 ? 'person' : 'people'}`; };
+  const f = $('#mForm'), sub = $('button.btn:not(.sec)', f), upd = () => { const n = reach(f); sub.disabled = !n; sub.textContent = n ? `Post and email ${n} ${n === 1 ? 'person' : 'people'}` : 'Pick who gets it'; const er = $('#mErr', f); if (n && er) er.classList.add('hidden'); };
   f.addEventListener('change', e => { SV_AUD(e); upd(); }); upd(); wireDrop(f);
 };
 on(/^announcements$/, async () => {
