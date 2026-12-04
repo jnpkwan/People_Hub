@@ -2082,7 +2082,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = 'dee0123a5e';
+var CODE_VERSION = '6d587e0b9c';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -4030,7 +4030,7 @@ function earnings_(req, user) {
   var e = emp_(req.empId), all = {}, yrs = {};
   rows_('PayrollRuns').forEach(function (r) { if (r.Status === 'Final' && r.Type !== 'Test') all[r.RunID] = r; });
   rows_('Payslips').forEach(function (p) { if (p.EmpID === e.EmpID && all[p.RunID]) yrs[String(all[p.RunID].PayDate).slice(0, 4)] = 1; });
-  var years = Object.keys(yrs).sort().reverse(), y = String(+req.year || years[0] || today_().slice(0, 4)), runs = {};
+  var years = Object.keys(yrs).filter(function (k) { return +k >= FIRST_TAX_YEAR; }).sort().reverse(), y = String(taxYear_(+req.year || years[0] || Math.max(FIRST_TAX_YEAR, +today_().slice(0, 4)))), runs = {};
   Object.keys(all).forEach(function (k) { if (String(all[k].PayDate).slice(0, 4) === y) runs[k] = all[k]; });
   var rows = rows_('Payslips').filter(function (p) { return p.EmpID === e.EmpID && runs[p.RunID]; }).map(function (p) { var r = runs[p.RunID];
     return { RunID: r.RunID, Type: r.Type, PeriodStart: r.PeriodStart, PeriodEnd: r.PeriodEnd, PayDate: r.PayDate, Gross: num_(p.GrossPay, 0), Tax: num_(p.WithholdingTax, 0), Net: num_(p.NetPay, 0),
@@ -5686,7 +5686,7 @@ function report_(req, user) {
     out = { title: ({ sss: 'SSS contributions (R3 data)', philhealth: 'PhilHealth premiums (RF1 data)', pagibig: 'Pag-IBIG contributions (MCRF data)', withholding: 'Tax withheld (1601-C support)' }[type]) + ' ' + mo,
       columns: cols.concat([C('EmpID', 'Employee ID'), C('Missing', 'Check')]), rows: rowsR };
   } else if (type === 'alphalist') {
-    var yr = +req.year || +t.slice(0, 4);
+    var yr = taxYear_(+req.year || +t.slice(0, 4));
     var ids = {}; finalSlips_(yr + '-01-01', yr + '-12-31').forEach(function (p) { ids[p.EmpID] = 1; });
     out = { title: 'Alphalist of employees ' + yr, columns: [C('TIN', 'TIN'), C('LastName', 'Last name'), C('FirstName', 'First name'), C('MiddleName', 'Middle name'), C('From', 'Employed from', 'date'), C('To', 'Employed to', 'date'),
       C('Gross', 'Gross compensation', 'money'), C('Exempt13', '13th month & benefits (exempt)', 'money'), C('DeMinimis', 'De minimis', 'money'), C('Contributions', 'SSS, PhilHealth, Pag-IBIG (EE)', 'money'),
@@ -6397,8 +6397,11 @@ function yearSummary_(e, year) {
     Gross: gross, Thirteenth: thirteenth, Exempt13: exempt13, DeMinimis: deminimis, Contributions: contrib, OtherNonTaxable: nonTaxableOther, NonTaxable: nonTaxable,
     Taxable: taxable, TaxDue: due, Withheld: withheld, Difference: r2_(due - withheld), Payslips: mine.length };
 }
+/** Yearly tax documents start in 2027: 2026 was the hub's test year, and its year-end tax was done outside the hub. */
+var FIRST_TAX_YEAR = 2027;
+function taxYear_(y) { y = +y; if (y < FIRST_TAX_YEAR) throw new Error('Yearly tax documents start with ' + FIRST_TAX_YEAR + '. ' + y + ' was handled outside the hub.'); return y; }
 function bir2316_(req) {
-  var year = +req.year || +today_().slice(0, 4);
+  var year = taxYear_(+req.year || +today_().slice(0, 4));
   var list = req.empId ? [emp_(req.empId)] : people_().filter(function (e) { return finalSlips_(year + '-01-01', year + '-12-31').some(function (p) { return p.EmpID === e.EmpID; }); });
   return { year: year, lh: lh_(), company: S_('CompanyName'), companyTIN: S_('CompanyTIN'), companyAddress: S_('CompanyAddress'), people: list.map(function (e) { return yearSummary_(e, year); }) };
 }
@@ -7729,7 +7732,7 @@ function sectionTabs(path) {
 }
 
 /* Bugs on someone's screen go to the Admin health check: code errors only (not messages for the person), at most 5 a visit. */
-const PAGE_CODE_VERSION = 'dee0123a5e';
+const PAGE_CODE_VERSION = '6d587e0b9c';
 let BUGS = 0; const BUG_SEEN = new Set();
 function reportBug(e, where) {
   if (!e || e.user || e.net || e.auth || e.server || !/^(TypeError|ReferenceError|SyntaxError|RangeError|URIError)$/.test(e.name || '')) return;
@@ -9118,7 +9121,7 @@ ACT.paperwork = a => {
   const opt = (act, icon, title, sub) => `<button type="button" class="rd-mi pw-opt" data-act="${act}" data-id="${esc(id)}"><i aria-hidden="true">${I(icon)}</i><span><b>${title}</b><small>${sub}</small></span></button>`;
   const DOC = '<path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4M9 12h6M9 16h4"/>', CHART = '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', OUT = '<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/>';
   const list = [can('records') ? opt('coeNow', DOC, 'Certificate of employment', can('pay') ? 'With or without their pay' : 'Position, department and dates') : '',
-    can('pay') ? opt('earnNow', CHART, 'Earnings and contributions', 'A year of pay, tax, SSS, PhilHealth and Pag-IBIG') : '',
+    can('pay') && +todayISO().slice(0, 4) >= 2027 ? opt('earnNow', CHART, 'Earnings and contributions', 'A year of pay, tax, SSS, PhilHealth and Pag-IBIG') : '',
     can('pay') && left ? opt('sepNow', OUT, 'Separation packet', 'Clearance and final pay worksheet') : ''].join('');
   modal(`<div class="eyebrow">${esc(p.Name || id)}</div><h2 class="h2">Paperwork</h2><p class="meta" style="margin:4px 0 14px">Each one downloads as a PDF.</p><div class="pw-list">${list}</div>
     <div class="row" style="margin-top:16px"><span class="sp"></span><button class="btn sec" type="button" onclick="closeModal()">Close</button></div>`);
@@ -9134,7 +9137,7 @@ ACT.earnNow = async a => {
   const id = a.dataset.id, p = (PEOPLE || []).find(x => x.EmpID === id) || {};
   // Only the years this person has finalized payslips in.
   const r0 = await api('earnings', { empId: id });
-  if (!r0.years.length) { closeModal(); return toast(`${p.Name || 'They'} ha${p.Name ? 's' : 've'} no finalized payslips yet.`, true); }
+  if (!r0.years.length) { closeModal(); return toast(`Statements start with 2027. ${p.Name || 'They'} ha${p.Name ? 's' : 've'} no finalized 2027 payslips yet.`, true); }
   const go = async y => { const r = +y === +r0.year ? r0 : await api('earnings', { empId: id, year: y }); closeModal(); await pdfSave(() => earningsPDF(r), `Earnings and contributions ${r.year} ${r.name}`, null, 'Statement downloaded.'); };
   if (r0.years.length === 1) return go(r0.years[0]);
   formModal(`<div class="eyebrow">${esc(p.Name || id)}</div><h2 class="h2">Earnings and contributions</h2><p class="meta" style="margin:4px 0 16px">Every finalized payslip in the year: gross pay, tax, and the employee and employer shares of SSS, PhilHealth and Pag-IBIG.</p>
@@ -11383,9 +11386,9 @@ on(/^team\/govt$/, async () => {
     ${fld('Month', `<input type="month" name="month" value="${prev}" required>`)}
     <div class="row" style="margin-top:16px"><button class="btn sm" name="type" value="sss">SSS (R3)</button><button class="btn sm" name="type" value="philhealth">PhilHealth (RF1)</button><button class="btn sm" name="type" value="pagibig">Pag-IBIG (MCRF)</button><button class="btn sec sm" name="type" value="withholding">Tax withheld</button></div></form>
   <div class="card"><div class="eyebrow">Yearly</div><h2 class="h2">BIR alphalist &amp; 2316</h2>
-    <p class="meta" style="margin:8px 0 16px">Annual compensation, exemptions, tax due and tax withheld per employee. Print 2316 sheets to hand out or transcribe.</p>
-    <form data-form="govYear" class="form">${fld('Year', `<input type="number" name="year" value="${ly}" min="2022" max="${y}" required>`)}
-    <div class="row"><button class="btn sm" name="type" value="alphalist">Download alphalist</button><button class="btn sec sm" name="type" value="2316">Open 2316 sheets</button></div></form></div></div>
+    <p class="meta" style="margin:8px 0 16px">Annual compensation, exemptions, tax due and tax withheld per employee. 2316 sheets to download and hand out or transcribe.</p>
+    ${y < 2027 ? `<div class="callout">Starts with 2027. The 2026 alphalist and 2316s are done the usual way, outside the hub.</div></div></div>` : `<form data-form="govYear" class="form">${fld('Year', `<input type="number" name="year" value="${Math.max(2027, ly)}" min="2027" max="${y}" required>`)}
+    <div class="row"><button class="btn sm" name="type" value="alphalist">Download alphalist</button><button class="btn sec sm" name="type" value="2316">Open 2316 sheets</button></div></form></div></div>`}
   <div class="callout w"><b>Check before filing.</b> These are data sheets, not the agencies’ upload files. Rows flagged “No … number on file” need the employee’s ID added in their profile first. Set CompanyTIN and CompanyAddress in the Settings tab for the 2316 header.</div>`;
 });
 FORM.govMonth = async (f, d, sub) => {

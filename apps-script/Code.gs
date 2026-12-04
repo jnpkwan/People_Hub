@@ -274,7 +274,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = 'dee0123a5e';
+var CODE_VERSION = '6d587e0b9c';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -2222,7 +2222,7 @@ function earnings_(req, user) {
   var e = emp_(req.empId), all = {}, yrs = {};
   rows_('PayrollRuns').forEach(function (r) { if (r.Status === 'Final' && r.Type !== 'Test') all[r.RunID] = r; });
   rows_('Payslips').forEach(function (p) { if (p.EmpID === e.EmpID && all[p.RunID]) yrs[String(all[p.RunID].PayDate).slice(0, 4)] = 1; });
-  var years = Object.keys(yrs).sort().reverse(), y = String(+req.year || years[0] || today_().slice(0, 4)), runs = {};
+  var years = Object.keys(yrs).filter(function (k) { return +k >= FIRST_TAX_YEAR; }).sort().reverse(), y = String(taxYear_(+req.year || years[0] || Math.max(FIRST_TAX_YEAR, +today_().slice(0, 4)))), runs = {};
   Object.keys(all).forEach(function (k) { if (String(all[k].PayDate).slice(0, 4) === y) runs[k] = all[k]; });
   var rows = rows_('Payslips').filter(function (p) { return p.EmpID === e.EmpID && runs[p.RunID]; }).map(function (p) { var r = runs[p.RunID];
     return { RunID: r.RunID, Type: r.Type, PeriodStart: r.PeriodStart, PeriodEnd: r.PeriodEnd, PayDate: r.PayDate, Gross: num_(p.GrossPay, 0), Tax: num_(p.WithholdingTax, 0), Net: num_(p.NetPay, 0),
@@ -3878,7 +3878,7 @@ function report_(req, user) {
     out = { title: ({ sss: 'SSS contributions (R3 data)', philhealth: 'PhilHealth premiums (RF1 data)', pagibig: 'Pag-IBIG contributions (MCRF data)', withholding: 'Tax withheld (1601-C support)' }[type]) + ' ' + mo,
       columns: cols.concat([C('EmpID', 'Employee ID'), C('Missing', 'Check')]), rows: rowsR };
   } else if (type === 'alphalist') {
-    var yr = +req.year || +t.slice(0, 4);
+    var yr = taxYear_(+req.year || +t.slice(0, 4));
     var ids = {}; finalSlips_(yr + '-01-01', yr + '-12-31').forEach(function (p) { ids[p.EmpID] = 1; });
     out = { title: 'Alphalist of employees ' + yr, columns: [C('TIN', 'TIN'), C('LastName', 'Last name'), C('FirstName', 'First name'), C('MiddleName', 'Middle name'), C('From', 'Employed from', 'date'), C('To', 'Employed to', 'date'),
       C('Gross', 'Gross compensation', 'money'), C('Exempt13', '13th month & benefits (exempt)', 'money'), C('DeMinimis', 'De minimis', 'money'), C('Contributions', 'SSS, PhilHealth, Pag-IBIG (EE)', 'money'),
@@ -4589,8 +4589,11 @@ function yearSummary_(e, year) {
     Gross: gross, Thirteenth: thirteenth, Exempt13: exempt13, DeMinimis: deminimis, Contributions: contrib, OtherNonTaxable: nonTaxableOther, NonTaxable: nonTaxable,
     Taxable: taxable, TaxDue: due, Withheld: withheld, Difference: r2_(due - withheld), Payslips: mine.length };
 }
+/** Yearly tax documents start in 2027: 2026 was the hub's test year, and its year-end tax was done outside the hub. */
+var FIRST_TAX_YEAR = 2027;
+function taxYear_(y) { y = +y; if (y < FIRST_TAX_YEAR) throw new Error('Yearly tax documents start with ' + FIRST_TAX_YEAR + '. ' + y + ' was handled outside the hub.'); return y; }
 function bir2316_(req) {
-  var year = +req.year || +today_().slice(0, 4);
+  var year = taxYear_(+req.year || +today_().slice(0, 4));
   var list = req.empId ? [emp_(req.empId)] : people_().filter(function (e) { return finalSlips_(year + '-01-01', year + '-12-31').some(function (p) { return p.EmpID === e.EmpID; }); });
   return { year: year, lh: lh_(), company: S_('CompanyName'), companyTIN: S_('CompanyTIN'), companyAddress: S_('CompanyAddress'), people: list.map(function (e) { return yearSummary_(e, year); }) };
 }
