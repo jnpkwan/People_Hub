@@ -7757,7 +7757,7 @@ const PILL = { Approved: 'ok', Completed: 'ok', Final: 'ok', Present: 'ok', Regu
   Pending: 'warn', Draft: 'warn', 'In Progress': 'warn', Assigned: 'info', Probationary: 'warn', 'No time-out': 'warn',
   Rejected: 'bad', Overdue: 'bad', Absent: 'bad', Resigned: '', Terminated: 'bad',
   Cancelled: '', Waived: '', 'Day off': '', 'No record': '', Holiday: 'info', 'On leave': 'info', Contractual: 'info', Project: 'info' };
-const pill = (s, cls) => s ? `<span class="pill ${cls ?? PILL[s] ?? ''}">${esc(s)}</span>` : '';
+const pill = (s, cls) => s ? `<span class="pill ${cls ?? PILL[s] ?? ''}">${esc(T(s))}</span>` : '';
 function bars(items, fmt = v => v) {
   const max = Math.max(1, ...items.map(i => +i.v || 0));
   return `<div class="bars">${items.map((i, n) => `<div class="b" style="--i:${n}" title="${esc(i.l)}: ${esc(fmt(i.v))}"><span>${esc(i.l)}</span><span class="t"><i style="width:${(+i.v || 0) / max * 100}%"></i></span><span class="v">${esc(fmt(i.v))}</span></div>`).join('')}</div>`;
@@ -7766,11 +7766,11 @@ function tbl(cols, rows, opt = {}) {
   if (!rows.length) return opt.none || `<div class="empty">${esc(opt.empty || 'Nothing here yet.')}</div>`;
   const cls = c => [c.n ? 'r' : '', c.h ? 'hm' : ''].join(' ').trim();
   const cell = (c, r) => { const v = c.f ? c.f(r[c.k], r) : esc(blank(r[c.k]) ? '—' : r[c.k]); return `<td class="${cls(c)}">${v}</td>`; };
-  return `<div class="tw"><table><thead><tr>${cols.map(c => `<th class="${cls(c)}">${esc(c.l)}</th>`).join('')}</tr></thead><tbody>${rows.map((r, ri) =>
+  return `<div class="tw"><table><thead><tr>${cols.map(c => `<th class="${cls(c)}">${esc(T(c.l))}</th>`).join('')}</tr></thead><tbody>${rows.map((r, ri) =>
     `<tr style="--r:${ri}"${opt.href ? ` class="click" data-href="${esc(opt.href(r))}"` : opt.act ? ` class="click" data-act="${opt.act}" data-id="${esc(opt.actId(r))}" tabindex="0"` : ''}>${cols.map(c => cell(c, r)).join('')}</tr>`).join('')}</tbody>${opt.foot ? `<tfoot><tr>${opt.foot}</tr></tfoot>` : ''}</table></div>`;
 }
 let PEND = null, SEQ = 0, AFTER = [];
-function hero(eyebrow, title, sub = '') { PEND = { eyebrow, title, sub }; }
+function hero(eyebrow, title, sub = '') { PEND = { eyebrow: T(eyebrow), title: T(title), sub: T(sub) }; }
 function applyHero() { if (!PEND) return; $('#hEyebrow').textContent = PEND.eyebrow; $('#hTitle').textContent = PEND.title; $('#hSub').textContent = PEND.sub; document.title = 'People Hub · Acacia'; /* same tab title on every page, like the other hubs */ PEND = null; }
 const after = fn => AFTER.push(fn);
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -8106,15 +8106,309 @@ const TL = {
   'Save password': 'I-save ang password', 'New passwords don’t match.': 'Hindi magkapareho ang bagong password.', 'Password updated.': 'Napalitan na ang password.',
   'Add People Hub to your phone': 'Ilagay ang People Hub sa phone mo', 'Opens like an app, straight to your balances and payslips.': 'Bubukas na parang app, diretso sa leave balance at payslip mo.',
   'In Safari, tap the Share button, then “Add to Home Screen”.': 'Sa Safari, i-tap ang Share, tapos “Add to Home Screen”.', 'Install app': 'I-install', 'Not now': 'Mamaya na',
-  'In Chrome, open the ⋮ menu, then “Add to Home screen”.': 'Sa Chrome, buksan ang ⋮ menu, tapos “Add to Home screen”.', 'My records': 'Mga record ko', 'Expires': 'Mag-e-expire', 'Document': 'Dokumento'
+  'In Chrome, open the ⋮ menu, then “Add to Home screen”.': 'Sa Chrome, buksan ang ⋮ menu, tapos “Add to Home screen”.', 'My records': 'Mga record ko', 'Expires': 'Mag-e-expire', 'Document': 'Dokumento',
+  // Added Dec 5, 2026: Announcements, My training, My cases, Requests, the To-do drawer, surveys, feedback and the rest
+  "Home": "Home",
+  "Announcements": "Mga announcement",
+  "My profile": "Profile ko",
+  "My payslips": "Mga payslip ko",
+  "My training": "Training ko",
+  "My cases": "Mga case ko",
+  "Upload your medical certificate": "I-upload ang medical certificate mo",
+  "for your sick leave on": "para sa sick leave mo noong",
+  "Upload": "I-upload",
+  "Your course": "Ang course mo",
+  "courses to finish": "course na kailangang tapusin",
+  "was due": "ay due na noong",
+  "is due": "ay due sa",
+  "Assigned by HR.": "Bigay ng HR.",
+  "See my training": "Tingnan ang training ko",
+  "A memo from HR": "May memo galing HR",
+  "memos from HR": "memo galing HR",
+  "Read it": "Basahin",
+  "The survey": "Ang survey",
+  "surveys": "survey",
+  "Answer": "Sagutan",
+  "evaluation is waiting for you": "evaluation ang naghihintay sa ’yo",
+  "evaluations are waiting for you": "evaluation ang naghihintay sa ’yo",
+  "Opened by HR. Fill it in, then HR releases it.": "Binuksan ng HR. Sagutan mo, tapos ire-release ito ng HR.",
+  "Fill in": "Sagutan",
+  "your feedback was requested": "hinihingi ang feedback mo",
+  "colleagues need your feedback": "katrabaho ang humihingi ng feedback mo",
+  "Takes about 3 minutes. Your name stays hidden from them.": "Mga 3 minuto lang. Hindi nila makikita ang pangalan mo.",
+  "Give feedback": "Magbigay ng feedback",
+  "Assigned to you": "Naka-assign sa ’yo",
+  "Waiting for a decision": "Hinihintay pa ang desisyon",
+  "My leave requests": "Mga leave request ko",
+  "Today": "Ngayon",
+  "Tomorrow": "Bukas",
+  "Nothing on the calendar": "Walang nakalagay sa calendar",
+  "Company events for the next 30 days show up here.": "Dito lalabas ang mga event ng company sa susunod na 30 araw.",
+  "Next 30 days": "Susunod na 30 araw",
+  "Company calendar and events": "Company calendar at mga event",
+  "Short reason": "Maikling dahilan",
+  "Half day": "Half day",
+  "Morning": "Umaga",
+  "Afternoon": "Hapon",
+  "Vacation Leave: file at least": "Vacation Leave: mag-file nang hindi bababa sa",
+  "days ahead.": "araw bago ang leave.",
+  "afternoon": "hapon",
+  "morning": "umaga",
+  "half day": "half day",
+  "Certificate waived": "Hindi na kailangan ng certificate",
+  "Certificate received": "Natanggap na ang certificate",
+  "Certificate": "Certificate",
+  "Upload medical certificate": "I-upload ang medical certificate",
+  "Heads up": "Paalala",
+  "Got it": "Sige",
+  "Back to": "Bumalik sa",
+  "Pending request": "Pending na request",
+  "Change your leave": "Baguhin ang leave mo",
+  "Save changes": "I-save",
+  "Changed": "Nabago",
+  "Sick leave": "Sick leave",
+  "Medical certificate": "Medical certificate",
+  "Only HR and your supervisor can see it.": "HR at supervisor mo lang ang makakakita nito.",
+  "Pick a file.": "Pumili ng file.",
+  "That file is over 10 MB.": "Lampas 10 MB ang file na ’yan.",
+  "Uploaded. Thank you.": "Na-upload na. Salamat!",
+  "Use “File a leave”. Your supervisor or HR gets notified right away.": "Gamitin ang “Mag-file ng leave”. Malalaman agad ng supervisor mo o ng HR.",
+  "Request": "Request",
+  "Your supervisor or HR gets notified right away.": "Malalaman agad ng supervisor mo o ng HR.",
+  "Deducted from pay": "Ibinawas sa sahod",
+  "Absences and undertime": "Absent at undertime",
+  "Logged by HR or your supervisor. Each is deducted in the cutoff it falls in. Ask them if something looks wrong.": "Inilagay ng HR o ng supervisor mo. Ibinabawas ito sa cutoff kung kailan nangyari. Magtanong sa kanila kung may mali.",
+  "What": "Ano",
+  "Absent, whole day": "Absent, buong araw",
+  "Note": "Note",
+  "Deducted": "Ibinawas",
+  "Next payroll": "Susunod na payroll",
+  "Nothing logged": "Walang nakatala",
+  "Absences, lates and undertime": "Absent, late at undertime",
+  "My HR": "HR ko",
+  "Courses HR assigned to you. When you finish one, send HR your certificate or proof and they’ll mark it done.": "Mga course na bigay ng HR sa ’yo. Pag natapos mo, ipadala sa HR ang certificate o patunay at imamarka nila itong tapos.",
+  "Your answers are shared without your name": "Ibinabahagi ang sagot mo nang walang pangalan",
+  "Feedback you’ve been asked to give": "Feedback na hinihingi sa ’yo",
+  "asked": "hiningi",
+  "Feedback you’ve already sent:": "Feedback na naipadala mo na:",
+  "names hidden": "nakatago ang pangalan",
+  "Peer feedback": "Feedback ng katrabaho",
+  "Strengths": "Mga kalakasan",
+  "To improve": "Dapat pang pagbutihin",
+  "Account": "Account",
+  "Password": "Password",
+  "Close": "Isara",
+  "For your sick leave on": "Para sa sick leave mo noong",
+  "Finish your course": "Tapusin ang course mo",
+  "Was due": "Due noong",
+  "Due": "Due",
+  "See it": "Tingnan",
+  "Read and acknowledge the memo": "Basahin at i-acknowledge ang memo",
+  "Posted by HR": "Pinost ng HR noong",
+  "Read": "Basahin",
+  "Answer the survey": "Sagutan ang survey",
+  "Closes": "Magsasara sa",
+  "Takes a few minutes.": "Ilang minuto lang.",
+  "Read and acknowledge your evaluation": "Basahin at i-acknowledge ang evaluation mo",
+  "Evaluation opened by HR. Fill it in, then HR releases it.": "Evaluation na binuksan ng HR. Sagutan mo, tapos ire-release ito ng HR.",
+  "Feedback on": "Feedback para kay",
+  "A colleague’s evaluation. Takes about 3 minutes.": "Evaluation ng katrabaho. Mga 3 minuto lang.",
+  "Waiting for your approval.": "Hinihintay ang approval mo.",
+  "Review": "Tingnan",
+  "Yours": "Para sa ’yo",
+  "due": "due",
+  "Open": "Buksan",
+  "You’re all caught up": "Wala kang naiwan",
+  "yours": "para sa ’yo",
+  "Nothing needs you right now.": "Wala kang kailangang gawin ngayon.",
+  "Requests, evaluations and tasks for you show up here.": "Dito lalabas ang mga request, evaluation at gagawin mo.",
+  "Coming up": "Paparating",
+  "next 30 days": "susunod na 30 araw",
+  "All": "Lahat",
+  "You’re on leave": "Naka-leave ka",
+  "Ask HR": "Magtanong sa HR",
+  "New request": "Bagong request",
+  "HR gets it right away. You’re emailed when it’s done.": "Matatanggap agad ng HR. Ie-email ka pag tapos na.",
+  "What do you need?": "Ano ang kailangan mo?",
+  "Details": "Detalye",
+  "For a certificate: what it’s for, e.g. a bank loan or visa": "Para sa certificate: para saan, hal. bank loan o visa",
+  "Send request": "Ipadala ang request",
+  "Sent to HR.": "Naipadala na sa HR.",
+  "Certificates, payslip copies, IDs": "Certificate, kopya ng payslip, ID",
+  "Filed": "Na-file noong",
+  "Open the file": "Buksan ang file",
+  "No requests yet": "Wala ka pang request",
+  "Ask HR for a certificate of employment, a payslip copy, your 2316 or a new company ID.": "Humingi sa HR ng certificate of employment, kopya ng payslip, 2316 mo o bagong company ID.",
+  "All office staff": "Lahat ng office staff",
+  "Announcement": "Announcement",
+  "Memo": "Memo",
+  "Memos and announcements to the office staff. Posting one emails everyone it goes to.": "Mga memo at announcement para sa office staff. Pag nag-post ka, ie-email lahat ng makakatanggap.",
+  "Memos and announcements from HR.": "Mga memo at announcement galing HR.",
+  "From HR": "Galing HR",
+  "Posts": "Mga post",
+  "Post": "Post",
+  "Acknowledged": "Na-acknowledge",
+  "Sent to": "Ipinadala sa",
+  "Needs your acknowledgment": "Kailangan ng acknowledgment mo",
+  "Nothing posted yet": "Wala pang post",
+  "Memos and announcements from HR show up here.": "Dito lalabas ang mga memo at announcement galing HR.",
+  "This post isn’t here": "Wala na ang post na ito",
+  "It may have been removed.": "Baka tinanggal na.",
+  "Posted": "Pinost noong",
+  "Thank you. HR can see that you’ve read it.": "Salamat! Makikita ng HR na nabasa mo na.",
+  "You acknowledged this on": "Na-acknowledge mo ito noong",
+  "at": "nang",
+  "Please read the whole memo. Pressing the button records that you’ve read and understood it.": "Pakibasa ang buong memo. Pag pinindot mo ang button, maitatala na nabasa at naintindihan mo ito.",
+  "I’ve read and understood this": "Nabasa at naintindihan ko ito",
+  "Download the attached file": "I-download ang naka-attach na file",
+  "Survey": "Survey",
+  "Thank you": "Salamat",
+  "You already answered this survey.": "Nasagutan mo na ang survey na ito.",
+  "Choose…": "Pumili…",
+  "Your answers go to HR without your name.": "Mapupunta sa HR ang sagot mo nang walang pangalan.",
+  "Some questions can only be answered in Google Forms.": "May mga tanong na sa Google Forms lang masasagutan.",
+  "Open the Form": "Buksan ang Form",
+  "Send answers": "Ipadala ang sagot",
+  "Thank you. Your answers were sent.": "Salamat! Naipadala na ang sagot mo.",
+  "Weighted average": "Weighted average",
+  "So far": "Sa ngayon",
+  "Keep scoring": "Ituloy ang pag-score",
+  "Not scored yet": "Wala pang score",
+  "of": "sa",
+  "scored": "may score",
+  "Write here": "Isulat dito",
+  "What they do well. A specific example says more than an adjective.": "Ano ang magaling niyang ginagawa. Mas malinaw ang isang halimbawa kaysa isang salitang papuri.",
+  "Areas of improvement": "Dapat pang pagbutihin",
+  "Where they fell short, and what good looks like.": "Saan siya nagkulang, at ano ang inaasahan.",
+  "Action plan and suggested trainings": "Action plan at mga mungkahing training",
+  "Goals": "Mga goal",
+  "What they’ll do next, and which trainings would help.": "Ano ang susunod niyang gagawin, at anong training ang makakatulong.",
+  "What they should aim for by the next evaluation.": "Ano ang dapat niyang maabot bago ang susunod na evaluation.",
+  "Recommendation": "Rekomendasyon",
+  "What happens after probation.": "Ano ang mangyayari pagkatapos ng probation.",
+  "Optional.": "Hindi required.",
+  "Your manager and HR see your name. The employee sees your answers without your name, and only after their manager releases the evaluation.": "Makikita ng manager mo at ng HR ang pangalan mo. Makikita ng empleyado ang sagot mo nang walang pangalan, at pag na-release na lang ng manager niya ang evaluation.",
+  "How does": "Kumusta si",
+  "do?": "sa trabaho?",
+  "In your words": "Sa sarili mong salita",
+  "Your feedback": "Ang feedback mo",
+  "What they do well": "Ano ang magaling niyang ginagawa",
+  "A specific example says more than an adjective.": "Mas malinaw ang isang halimbawa kaysa isang salitang papuri.",
+  "What would help them grow": "Ano ang makakatulong sa paglago niya",
+  "This evaluation was already released, so feedback is closed.": "Na-release na ang evaluation na ito, kaya sarado na ang feedback.",
+  "Sent. Thank you.": "Naipadala na. Salamat!",
+  "I can’t give feedback on this person": "Hindi ako makakapagbigay ng feedback sa kanya",
+  "Send feedback": "Ipadala ang feedback",
+  "Decline this request?": "Tanggihan ang request na ito?",
+  "The manager will see that you declined.": "Makikita ng manager na tumanggi ka.",
+  "Decline": "Tanggihan",
+  "Declined.": "Tinanggihan.",
+  "Product training progress": "Progress sa product training",
+  "Product training": "Product training",
+  "Your merchandisers’ progress, module by module.": "Progress ng mga merchandiser mo, bawat module.",
+  "Hidden from them until you release it": "Hindi pa nila makikita hangga’t hindi mo nire-release",
+  "Written by their supervisor or HR": "Isinulat ng supervisor nila o ng HR",
+  "New evaluation": "Bagong evaluation",
+  "You can ask peers for feedback before you release it.": "Puwede kang humingi ng feedback sa mga katrabaho bago mo i-release.",
+  "Their supervisor or HR starts evaluations.": "Ang supervisor nila o ang HR ang nagsisimula ng evaluation.",
+  "incident on": "insidente noong",
+  "With HR": "Nasa HR",
+  "Your reply is due": "Due ang sagot mo sa",
+  "Notice served": "Naibigay ang notice",
+  "Your written reply": "Ang nakasulat mong sagot",
+  "by": "bago mag",
+  "Hearing or conference": "Hearing o conference",
+  "if asked for or needed": "kung hihilingin o kailangan",
+  "Decision": "Desisyon",
+  "The notice": "Ang notice",
+  "Open the signed notice": "Buksan ang pirmadong notice",
+  "Your explanation": "Ang paliwanag mo",
+  "you asked for a hearing": "humiling ka ng hearing",
+  "HR received your written explanation on": "Natanggap ng HR ang nakasulat mong paliwanag noong",
+  "Your written explanation": "Ang nakasulat mong paliwanag",
+  "Tell your side in your own words. You have at least 5 calendar days from the notice. You can also reply on paper; HR files it the same way.": "Ikuwento ang panig mo sa sarili mong salita. May hindi bababa sa 5 calendar days ka mula sa notice. Puwede ka ring sumagot sa papel; ganoon din itong itatala ng HR.",
+  "I’d like a hearing or conference": "Gusto ko ng hearing o conference",
+  "Send my explanation": "Ipadala ang paliwanag ko",
+  "Only you and HR can see this case.": "Ikaw at ang HR lang ang makakakita ng case na ito.",
+  "My leaves": "Mga leave ko",
+  "My leaves & attendance": "Leave at attendance ko",
+  "Search": "Hanapin",
+  "Log out": "Mag-log out",
+  "No record": "Walang record",
+  "In": "Pasok",
+  "Out": "Uwi",
+  "No cases": "Walang case",
+  "Waiting on you": "Hinihintay ang sagot mo",
+  "If HR ever serves you a notice to explain, it shows here with the date your reply is due. Only you and HR can see it.": "Kung bibigyan ka ng HR ng notice to explain, dito ito lalabas kasama ang due date ng sagot mo. Ikaw at ang HR lang ang makakakita nito.",
+  "No Drive folder linked yet. HR adds it in Employees.DriveFolderURL.": "Wala pang naka-link na Drive folder. Ang HR ang maglalagay nito.",
+  "Holidays": "Mga holiday",
+  "Open to-do": "Buksan ang gagawin",
+  "needs your acknowledgment.": "kailangan ng acknowledgment mo.",
+  "need your acknowledgment.": "kailangan ng acknowledgment mo.",
+  "things need you": "bagay ang kailangan mo",
+  "thing needs you": "bagay ang kailangan mo",
+  "Trainees": "Mga trainee",
+  "Training done": "Tapos na ang training",
+  "Not started": "Hindi pa nagsisimula",
+  "Need a retake": "Kailangang umulit",
+  "Their best score on at least one module is below the pass mark.": "Mas mababa sa pass mark ang pinakamataas nilang score sa kahit isang module.",
+  "Reports to": "Supervisor",
+  "Work details": "Detalye ng trabaho",
+  "Role & pay history": "History ng posisyon at sahod",
+  "Regular since": "Regular mula",
+  "Hired": "Na-hire noong",
+  "Tenure": "Tagal sa company",
+  "Employment": "Trabaho",
+  "Location": "Lugar",
+  "Sex": "Kasarian",
+  "Phone": "Telepono",
+  "Hire": "Na-hire",
+  "You don’t have anyone reporting to you.": "Wala ka pang taong direktang nagre-report sa ’yo.",
+  "Courses": "Mga course",
+  "Assigned": "Naka-assign",
+  "In Progress": "Ginagawa pa",
+  "Pending": "Pending",
+  "Approved": "Approved",
+  "Rejected": "Hindi inaprubahan",
+  "Cancelled": "Na-cancel",
+  "Company calendar": "Company calendar",
+  "History": "History"
 };
 let LANG = 'en';
 function setLang() {
   let v = null; try { v = localStorage.getItem('acaciaLang'); } catch (e) { }
   LANG = v || (S.user && /merchandiser/i.test(S.user.level || '') ? 'tl' : 'en');
   document.documentElement.lang = LANG === 'tl' ? 'fil' : 'en';
+  tlWatch();
 }
 const T = s => (LANG === 'tl' && TL[s]) || s;
+/* Taglish everywhere: any text on screen that exactly matches a phrase in TL (or one of the patterns below) is swapped as it appears,
+   so labels, buttons, tags, headers, dialogs and toasts follow the language without wrapping each one in T(). Names and data never match. */
+const TL_RX = [
+  [/^In (\d+) days$/, 'Sa loob ng $1 araw'], [/^(\d+) days? ago$/, '$1 araw na ang nakalipas'],
+  [/^(\d+) things? needs? you$/, '$1 bagay ang kailangan mo'], [/^(\d+) this week or later$/, '$1 ngayong linggo o mamaya'], [/^(\d+) this week$/, '$1 ngayong linggo'], [/^(\d+) later$/, '$1 mamaya'],
+  [/^(\d+) for you · (\d+) this week or later$/, '$1 para sa ’yo · $2 ngayong linggo o mamaya'], [/^(\d+) for you$/, '$1 para sa ’yo'], [/^(\d+) today$/, '$1 ngayong araw'], [/^(\d+) yours$/, '$1 para sa ’yo'],
+  [/^Day (\d+) of (\d+) · All day/, 'Araw $1 ng $2 · Buong araw'], [/^All day · /, 'Buong araw · '], [/^All day$/, 'Buong araw'],
+  [/^Office closed: (.+)$/, 'Sarado ang opisina: $1'], [/^Regular holiday · double pay if worked$/, 'Regular holiday · doble ang bayad kapag pumasok'], [/^Special non-working day$/, 'Special non-working day'],
+  [/^of (\d+)$/, 'sa $1'], [/^(\d+) pending$/, '$1 pending'], [/^(\d+) nagamit · (\d+) pending$/, '$1 nagamit · $2 pending'],
+  [/^Late (\d+) min · Undertime (\d+) min · /, 'Late $1 min · Undertime $2 min · '], [/^\/ month \+ (.+) de minimis$/, '/ buwan + $1 de minimis'], [/^\/ month$/, '/ buwan'], [/^\/ day$/, '/ araw'],
+  [/^(\d+) yrs? (\d+) mo$/, '$1 taon $2 buwan'], [/^(\d+) mo$/, '$1 buwan'], [/^Shift (.+)$/, 'Shift $1']];
+function tlText(t) { if (TL[t]) return TL[t]; for (const [rx, to] of TL_RX) if (rx.test(t)) return t.replace(rx, to); return null; }
+function tlDom(root) {
+  if (LANG !== 'tl' || !root) return;
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let n;
+  while ((n = w.nextNode())) { const raw = n.nodeValue, t = raw.trim(); if (!t || !/[A-Za-z]/.test(t) || (n.parentElement && n.parentElement.closest('script,style,.doc,textarea,[data-notl]'))) continue;
+    const to = tlText(t); if (to && to !== t) n.nodeValue = raw.replace(t, to); }
+  if (root.querySelectorAll) root.querySelectorAll('[placeholder],[aria-label],[title]').forEach(e => ['placeholder', 'aria-label', 'title'].forEach(k => { const v = e.getAttribute(k); const to = v && tlText(v.trim()); if (to && to !== v) e.setAttribute(k, to); }));
+}
+let TL_OBS = null;
+function tlWatch() {
+  if (TL_OBS) { TL_OBS.disconnect(); TL_OBS = null; }
+  if (LANG !== 'tl' || typeof MutationObserver === 'undefined' || !document.body) return;
+  tlDom(document.body);
+  TL_OBS = new MutationObserver(ms => { for (const m of ms) m.addedNodes.forEach(x => { if (x.nodeType === 1) tlDom(x); else if (x.nodeType === 3 && x.parentElement) tlDom(x.parentElement); }); });
+  TL_OBS.observe(document.body, { childList: true, subtree: true });
+}
 
 /* ---------- Empty states: say what's missing and what to do next ---------- */
 const SPROUT = '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="23" fill="var(--sage)"/><path d="M24 36V22" stroke="var(--g700)" stroke-width="2.5" stroke-linecap="round"/><path d="M24 24c0-6 4-10 11-10 0 7-4 10-11 10z" fill="var(--green)"/><path d="M24 28c0-5-3.5-8-9.5-8 0 5.5 3.5 8 9.5 8z" fill="var(--g700)"/><path d="M15 36h18" stroke="var(--g300)" stroke-width="2.5" stroke-linecap="round"/></svg>';
@@ -8123,8 +8417,8 @@ const PLUS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-
 const addBtn = (label, attrs = '', href = '', quiet = false) => href
   ? `<a class="add${quiet ? ' quiet' : ''}" href="${href}"><i>${PLUS}</i>${label}</a>`
   : `<button type="button" class="add${quiet ? ' quiet' : ''}" ${attrs}><i>${PLUS}</i>${label}</button>`;
-const cardHead = (eyebrow, title, acts = '') => `<div class="pf-ch"><div>${eyebrow ? `<div class="eyebrow">${eyebrow}</div>` : ''}<h2 class="h2">${title}</h2></div>${acts ? `<div class="ch-acts">${acts}</div>` : ''}</div>`;
-function nothing(title, text = '', action = '') { return `<div class="nothing">${SPROUT}<b>${esc(title)}</b>${text ? `<p>${text}</p>` : ''}${action ? `<div class="row">${action}</div>` : ''}</div>`; }
+const cardHead = (eyebrow, title, acts = '') => `<div class="pf-ch"><div>${eyebrow ? `<div class="eyebrow">${T(eyebrow)}</div>` : ''}<h2 class="h2">${T(title)}</h2></div>${acts ? `<div class="ch-acts">${acts}</div>` : ''}</div>`;
+function nothing(title, text = '', action = '') { return `<div class="nothing">${SPROUT}<b>${esc(T(title))}</b>${text ? `<p>${T(text)}</p>` : ''}${action ? `<div class="row">${action}</div>` : ''}</div>`; }
 
 /* ---------- Light / dark ---------- */
 const MOON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>';
@@ -9186,7 +9480,7 @@ function trainingTable(tr, edit) {
     { k: 'DueDate', l: 'Due', f: fd }, { k: 'DisplayStatus', l: 'Status', f: (v, r) => edit ? statusSelect(r) : pill(v) },
     { k: 'CompletedDate', l: T('Completed'), h: 1, f: fd }, { k: 'Score', l: 'Score', n: 1, h: 1 },
     { k: 'CertificateURL', l: 'Certificate', f: v => v ? `<a href="${esc(v)}" target="_blank" rel="noopener">${T('View')}</a>` : '—' }].concat(edit ? [{ k: 'ItemID', l: '', f: v => delBtn('delTraining', `data-id="${esc(v)}"`, 'Remove') }] : []), tr,
-    { none: edit ? nothing('No training assigned', 'Use “Assign required training” on the Overview tab, or assign a course from Team → Training.') : nothing(T('No training assigned yet'), T('When HR assigns a course, it shows up here with a due date.')) });
+    { none: edit ? nothing('No training assigned', 'Use “Assign a course” above. They get an email with the due date.') : nothing(T('No training assigned yet'), T('When HR assigns a course, it shows up here with a due date.')) });
 }
 function statusSelect(r) { return `<select class="input" style="padding:6px 8px;font-size:14px;width:auto" data-item="${esc(r.ItemID)}" onchange="ACT.trStatus(this)">${['Assigned', 'In Progress', 'Completed', 'Waived'].map(s => `<option ${s === r.Status ? 'selected' : ''}>${s}</option>`).join('')}</select>${r.Overdue ? ' ' + pill('Overdue') : ''}`; }
 ACT.delTraining = a => delThing('this course assignment', 'deleteTraining', { itemId: a.dataset.id });
@@ -10125,7 +10419,7 @@ on(/^team\/person\/([^/]+)(?:\/([a-z]+))?$/, async (id, tab = '') => {
     body = `<div class="card lead">${cardHead('Performance', 'Evaluations', addBtn('New evaluation', '', '#/team/review/new/' + esc(id)))}${evalTable(ev, r => '#/team/review/edit/' + r.EvalID + '/' + id)}</div>`;
   } else if (tab === 'training') {
     const tr = await api('training', { empId: id });
-    body = `<div class="card lead">${cardHead('Courses', 'Training plan', addBtn('Assign required training', `data-act="assignReq" data-emp="${esc(id)}"`))}${trainingTable(tr, true)}</div>`;
+    body = `<div class="card lead">${cardHead('Courses', 'Training plan', addBtn('Assign a course', `data-act="assignCourse" data-emp="${esc(id)}"`))}${trainingTable(tr, true)}</div>`;
   } else if (tab === 'docs') body = await docsView(id);
   else if (tab === 'checklist') {
     const list = await api('tasks', { empId: id });
@@ -11324,7 +11618,7 @@ on(/^team\/training\/course\/([^/]+)$/, async id => {
   if (!c) { hero('Team', 'Training'); return `${backBtn('#/team/training', 'Training')}<div class="card lead">${nothing('This course isn’t here', 'It may have been deleted.')}</div>`; }
   const its = o.items.filter(i => i.CourseID === id).sort((p, q) => (p.Status === 'Completed') - (q.Status === 'Completed') || q.Overdue - p.Overdue || (p.Name < q.Name ? -1 : 1));
   const done = its.filter(i => i.Status === 'Completed').length, late = its.filter(i => i.Overdue).length, edit = can('training');
-  hero(c.Category || 'Course', c.Title, [c.Provider, c.DurationHours ? c.DurationHours + ' ' + (+c.DurationHours === 1 ? 'hour' : 'hours') : '', c.RequiredFor ? 'Required for ' + c.RequiredFor : ''].filter(Boolean).join(' · '));
+  hero(c.Category || 'Course', c.Title, [c.Provider, c.DurationHours ? c.DurationHours + ' ' + (+c.DurationHours === 1 ? 'hour' : 'hours') : ''].filter(Boolean).join(' · '));
   return `${backBtn('#/team/training', 'Training')}
   <div class="grid g3"><div class="card lead stat"><div class="num g">${cnt(done, 'int')}<small>of ${its.length}</small></div><div class="eyebrow">Completed</div></div>
     <div class="card stat"><div class="num${late ? ' bad' : ''}">${cnt(late, 'int')}</div><div class="eyebrow">Overdue</div></div>
@@ -11344,7 +11638,7 @@ async function courseEdit(id) {
   formModal(`<div class="eyebrow">Course</div><h2 class="h2">${x.CourseID ? 'Edit course' : 'Add a course'}</h2><form id="mForm" class="form"><div class="grid g2" style="gap:16px">
     ${fld('Title', inp('Title', x.Title, 'text', 'required'))}${fld('Category', inp('Category', x.Category, 'text', 'placeholder="e.g. Onboarding, Safety, Product"'))}${fld('Provider', inp('Provider', x.Provider, 'text', 'placeholder="e.g. HR, a supplier, an online school"'))}
     ${fld('Hours', inp('DurationHours', x.DurationHours, 'number', 'min="0" step="0.5"'))}${fld('Days to finish', inp('DefaultDueDays', x.DefaultDueDays, 'number', 'min="0" placeholder="30"'))}
-    ${fld('Required for', inp('RequiredFor', x.RequiredFor, 'text', 'placeholder="All, or departments or positions"'))}</div>${fld('Notes for the people taking it', `<textarea name="Notes" placeholder="Where to take it, a link, what to send HR when done">${esc(x.Notes || '')}</textarea>`)}
+</div>${fld('Notes for the people taking it', `<textarea name="Notes" placeholder="Where to take it, a link, what to send HR when done">${esc(x.Notes || '')}</textarea>`)}
     ${mFoot(x.CourseID ? 'Save' : 'Add course', x.CourseID ? delBtn('courseDel', `data-id="${esc(x.CourseID)}"`, 'Delete course') : '')}</form>`,
     async (d, b) => { const r = await api('saveCourse', { course: Object.assign({ CourseID: x.CourseID || '' }, d) }); closeModal(); burst(b); toast(x.CourseID ? 'Course saved.' : 'Course added.'); route(); });
 }
@@ -11354,7 +11648,7 @@ ACT.courseDel = async a => {
   if (!await confirmBox(`Delete ${x.Title}?`, `For a course entered by mistake.${n ? ` Its ${n} ${n === 1 ? 'assignment goes' : 'assignments go'} too, done or not.` : ''} It can’t be undone; it’s noted in the ChangeLog tab.`, 'Delete course', true)) return;
   const r = await api('deleteCourse', { courseId: x.CourseID }); closeModal(); toast(`${r.name} deleted.`); location.hash = '#/team/training';
 };
-async function assignDialog(courseId) {
+async function assignDialog(courseId, empId) {
   const [courses, list] = await Promise.all([api('courses'), people()]);
   if (!courses.length) return toast('Add a course first.', true);
   // Courses are for the office staff; merchandisers have product training.
@@ -11368,7 +11662,7 @@ async function assignDialog(courseId) {
       <div class="field"><span>Who takes it</span>
         <div class="as-quick"><small>Add everyone in</small><div class="chips">${depts.map(d => `<button type="button" data-act="asDept" data-v="${esc(d)}">${esc(d)}</button>`).join('')}</div></div>
         <div class="as-quick"><small>Add everyone at</small><div class="chips">${lvls.map(l => `<button type="button" data-act="asLevel" data-v="${esc(l)}">${esc(l)}</button>`).join('')}</div></div>
-        <div class="as-groups">${byDept.map(([d, ps]) => `<div class="as-g"><b>${esc(d)}</b>${ps.map(p => `<label class="as-p"><input type="checkbox" name="emp" value="${esc(p.EmpID)}" data-dept="${esc(p.Department)}" data-level="${esc(p.Level)}"><span><b>${esc(p.Name)}</b><small>${esc(p.Position || '')}</small></span></label>`).join('')}</div>`).join('')}</div></div>
+        <div class="as-groups">${byDept.map(([d, ps]) => `<div class="as-g"><b>${esc(d)}</b>${ps.map(p => `<label class="as-p"><input type="checkbox" name="emp" value="${esc(p.EmpID)}" ${p.EmpID === empId ? 'checked' : ''} data-dept="${esc(p.Department)}" data-level="${esc(p.Level)}"><span><b>${esc(p.Name)}</b><small>${esc(p.Position || '')}</small></span></label>`).join('')}</div>`).join('')}</div></div>
       ${mFoot('Assign', '<button type="button" class="btn sec" data-act="asNone">Clear</button>')}</form>`,
     async (d, b, f) => {
       const emps = $$('input[name=emp]:checked', f).map(i => i.value);
@@ -11388,14 +11682,14 @@ async function assignDialog(courseId) {
   ACT.asNone = () => { $$('input[name=emp]', f).forEach(i => i.checked = false); upd(); };
   f.addEventListener('change', upd); upd();
 }
-ACT.assignCourse = a => assignDialog(a && a.dataset && a.dataset.id);
+ACT.assignCourse = a => assignDialog(a && a.dataset && a.dataset.id, a && a.dataset && a.dataset.emp);
 
 on(/^team\/training$/, async () => {
   hero('Team', 'Training', 'Courses for the team, who they’re assigned to, and who has finished.');
-  const o = await api('trainingOverview'), open = o.items.filter(i => !['Completed', 'Waived'].includes(i.Status)).sort((p, q) => q.Overdue - p.Overdue || (p.DueDate < q.DueDate ? -1 : 1));
+  const [o, cat] = await Promise.all([api('trainingOverview'), api('courses')]), info = id => cat.find(c => c.CourseID === id) || {}, open = o.items.filter(i => !['Completed', 'Waived'].includes(i.Status)).sort((p, q) => q.Overdue - p.Overdue || (p.DueDate < q.DueDate ? -1 : 1));
   const acts = addBtn('Assign a course', 'data-act="assignCourse"') + (isAdmin() ? addBtn('Add a course', 'data-act="courseEdit"', '', true) : '');
   return `<div class="card lead">${cardHead('Catalog', `${o.courses.length} ${o.courses.length === 1 ? 'course' : 'courses'}`, acts)}
-    ${tbl([{ k: 'Title', l: 'Course', f: (v, r) => `<b>${esc(v)}</b><div class="meta">${esc(r.Category || '')}</div>` },
+    ${tbl([{ k: 'Title', l: 'Course', f: (v, r) => { const c = info(r.CourseID); return `<b>${esc(v)}</b><div class="meta">${esc([r.Category, c.Provider, c.DurationHours ? c.DurationHours + (+c.DurationHours === 1 ? ' hour' : ' hours') : ''].filter(Boolean).join(' · '))}</div>`; } },
       { k: 'Assigned', l: 'Assigned', n: 1, f: v => +v ? esc(v) : '—' },
       { k: 'Completed', l: 'Completed', f: (v, r) => r.Assigned ? `<div style="min-width:150px"><b>${v}</b> of ${r.Assigned}<div class="prog" style="margin-top:6px"><i style="width:${Math.round(v / r.Assigned * 100)}%"></i></div></div>` : '<span class="meta">Not assigned yet</span>' },
       { k: 'Overdue', l: 'Overdue', n: 1, f: v => +v ? pill(String(v), 'bad') : '—' }],
@@ -11420,9 +11714,9 @@ function formModal(inner, onSave) {
     try { await onSave(formData(f), b, f); } catch (x) { er.textContent = x.message; er.classList.remove('hidden'); } finally { if (b) b.disabled = false; }
   };
 }
-const mFoot = (label, extra = '') => `<div class="err hidden" id="mErr"></div><div class="row">${extra}<span class="sp"></span><button type="button" class="btn sec" onclick="closeModal()">Cancel</button><button class="btn">${esc(label)}</button></div>`;
+const mFoot = (label, extra = '') => `<div class="err hidden" id="mErr"></div><div class="row">${extra}<span class="sp"></span><button type="button" class="btn sec" onclick="closeModal()">${T('Cancel')}</button><button class="btn">${esc(T(label))}</button></div>`;
 const opts = (arr, v, blankLabel) => (blankLabel !== undefined ? `<option value="">${esc(blankLabel)}</option>` : '') + arr.map(x => Array.isArray(x) ? `<option value="${esc(x[0])}" ${x[0] === v ? 'selected' : ''}>${esc(x[1])}</option>` : `<option ${x === v ? 'selected' : ''}>${esc(x)}</option>`).join('');
-const fld = (label, inner, wide) => `<label class="field${wide ? ' wide' : ''}"><span>${label}</span>${inner}</label>`;
+const fld = (label, inner, wide) => `<label class="field${wide ? ' wide' : ''}"><span>${T(label)}</span>${inner}</label>`;
 const inp = (name, v = '', type = 'text', attrs = '') => `<input name="${name}" type="${type}" value="${esc(blank(v) ? '' : v)}" ${attrs}>`;
 const empOpts = (list, v) => opts(list.map(p => [p.EmpID, p.Name + (p.Position ? ' · ' + p.Position : '')]), v, 'Choose…');
 const DOC_TYPES = ['Employment contract', 'NBI clearance', 'Police clearance', 'Barangay clearance', 'Medical certificate', 'Health card', 'Birth certificate (PSA)', 'Resume', 'Diploma or transcript', '2x2 ID photo', 'Store ID / gate pass', 'Driver’s license', 'Training certificate', 'Other'];
