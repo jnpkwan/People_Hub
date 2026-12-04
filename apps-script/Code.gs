@@ -276,7 +276,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = '536fc9512a';
+var CODE_VERSION = 'b70809be73';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -5300,15 +5300,16 @@ function backupInfo_(ss, copyFile, problems) {
 /** Every Drive file the hub keeps or links to: { id: { file, path } }. Never the backups themselves or this Sheet. */
 function backupSources_() {
   var out = {}, seen = {}, bk = S_('BackupFolderId'), me = ss_().getId();
-  var addFile = function (f, path) { var id = f.getId(); if (id !== me && !out[id]) out[id] = { file: f, path: path }; };
-  var walk = function (folder, path, depth) {
+  // dirs: the folder names from the top folder down, so the mirror is laid out like the real folders.
+  var addFile = function (f, dirs) { var id = f.getId(); if (id !== me && !out[id]) out[id] = { file: f, dirs: dirs, path: dirs.concat(f.getName()).join(' › ') }; };
+  var walk = function (folder, dirs, depth) {
     var fid = folder.getId(); if (seen[fid] || fid === bk || depth > 8) return; seen[fid] = 1;
-    var it = folder.getFiles(); while (it.hasNext()) { var f = it.next(); if (!f.isTrashed() && f.getName().indexOf(BK_MARK) < 0) addFile(f, path + ' › ' + f.getName()); }
-    var sub = folder.getFolders(); while (sub.hasNext()) { var s = sub.next(); walk(s, path + ' › ' + s.getName(), depth + 1); }
+    var it = folder.getFiles(); while (it.hasNext()) { var f = it.next(); if (!f.isTrashed() && f.getName().indexOf(BK_MARK) < 0) addFile(f, dirs); }
+    var sub = folder.getFolders(); while (sub.hasNext()) { var s = sub.next(); walk(s, dirs.concat(s.getName()), depth + 1); }
   };
-  var tryFolder = function (id, path) { if (!id) return; try { var fo = DriveApp.getFolderById(id); if (!fo.isTrashed()) walk(fo, path, 0); } catch (x) { } };
-  tryFolder(folderId_(S_('DriveRootFolderId')) || S_('DriveRootFolderId'), 'Employee files');
-  tryFolder(S_('MedCertFolderId'), 'Medical certificates');
+  var tryFolder = function (id, dirs) { if (!id) return; try { var fo = DriveApp.getFolderById(id); if (!fo.isTrashed()) walk(fo, dirs || [fo.getName()], 0); } catch (x) { } };
+  tryFolder(folderId_(S_('DriveRootFolderId')) || S_('DriveRootFolderId'));
+  tryFolder(S_('MedCertFolderId'));
   // Anything linked from a cell: employee folders kept elsewhere, uploads, case files, notices.
   var re = /https?:\/\/(?:drive|docs)\.google\.com\/[^\s"'<>]*/g;
   ss_().getSheets().forEach(function (sh) {
@@ -5317,9 +5318,9 @@ function backupSources_() {
       if (typeof v !== 'string' || v.indexOf('google.com') < 0) return;
       (v.match(re) || []).forEach(function (u) {
         var id = folderId_(u); if (!id || id === me) return;
-        if (/\/folders\//.test(u)) return tryFolder(id, sh.getName() + ' folder');
+        if (/\/folders\//.test(u)) return tryFolder(id, null);
         if (out[id]) return;
-        try { var f = DriveApp.getFileById(id); if (!f.isTrashed()) addFile(f, sh.getName() + ' › ' + f.getName()); } catch (x) { }
+        try { var f = DriveApp.getFileById(id); if (!f.isTrashed()) addFile(f, ['Linked from the Sheet', sh.getName()]); } catch (x) { }
       });
     }); });
   });
@@ -5328,9 +5329,14 @@ function backupSources_() {
 
 /** Brings the Files mirror up to date. Each copy's description holds {o: original id, m: original's last change, r: when it stopped being current}. */
 function mirrorFiles_(deadline) {
-  var mirror = subFolder_(backupFolder_(DriveApp.getFileById(ss_().getId())), 'Files'), src = backupSources_(), have = {}, now = Date.now();
-  var it = mirror.getFiles();
-  while (it.hasNext()) { var f = it.next(), d = {}; if (f.isTrashed()) continue; try { d = JSON.parse(f.getDescription() || '{}'); } catch (x) { } if (!d.o) continue; (have[d.o] = have[d.o] || []).push({ f: f, d: d }); }
+  var mirror = subFolder_(backupFolder_(DriveApp.getFileById(ss_().getId())), 'Files'), src = backupSources_(), have = {}, now = Date.now(), dirs = {};
+  var scan = function (fo, depth) {
+    var it = fo.getFiles();
+    while (it.hasNext()) { var f = it.next(), d = {}; if (f.isTrashed()) continue; try { d = JSON.parse(f.getDescription() || '{}'); } catch (x) { } if (!d.o) continue; (have[d.o] = have[d.o] || []).push({ f: f, d: d }); }
+    if (depth < 10) { var sub = fo.getFolders(); while (sub.hasNext()) { var s = sub.next(); if (!s.isTrashed()) scan(s, depth + 1); } }
+  };
+  scan(mirror, 0);
+  var dirOf = function (segs) { var key = segs.join('\u0001'); if (!dirs[key]) dirs[key] = segs.reduce(function (fo, n) { return subFolder_(fo, String(n).slice(0, 200)); }, mirror); return dirs[key]; };
   var copied = 0, failed = [], left = 0;
   Object.keys(src).forEach(function (id) {
     var s = src[id], m = 0; try { m = s.file.getLastUpdated().getTime(); } catch (x) { }
@@ -5338,7 +5344,7 @@ function mirrorFiles_(deadline) {
     if (cur) { if (cur.d.r) { delete cur.d.r; cur.f.setDescription(JSON.stringify(cur.d)); } }
     else if (Date.now() > deadline) { left++; return; }
     else {
-      try { var c = s.file.makeCopy(s.path.slice(0, 240), mirror), d = { o: id, m: m, p: s.path }; c.setDescription(JSON.stringify(d)); cur = { f: c, d: d }; list.push(cur); have[id] = list; copied++; }
+      try { var c = s.file.makeCopy(s.file.getName(), dirOf(s.dirs)), d = { o: id, m: m, p: s.path }; c.setDescription(JSON.stringify(d)); cur = { f: c, d: d }; list.push(cur); have[id] = list; copied++; }
       catch (x) { failed.push(s.path); return; }
     }
     list.forEach(function (x) { if (x !== cur && !x.d.r) { x.d.r = now; x.f.setDescription(JSON.stringify(x.d)); } }); // replaced: keep 30 more days
