@@ -264,11 +264,12 @@ function doPost(e) {
     if (!a.write) return json_({ ok: true, data: a.fn(req, user) });
     // A save answers with the rows it changed (only those this person may see), so the browser updates its copy without reloading.
     return json_(withLock_(function () {
-      BUMP = {}; TOUCH = {}; ID_Q = Array.isArray(req._ids) ? req._ids.slice(0, 500) : [];
+      BUMP = {}; TOUCH = {}; ID_Q = Array.isArray(req._ids) ? req._ids.slice(0, 500) : []; MAILS_ = [];
       var before = effVers_(), data = a.fn(req, user);
       flushVers_();
       try { logActivity_(req.action, req, user, data); } catch (x) { }
-      return { ok: true, data: data, patch: patch_(user, before) };
+      var mails = MAILS_; MAILS_ = null;
+      return { ok: true, data: data, patch: patch_(user, before), mail: mails.length ? mails : undefined }; // the page shows who was emailed (and who wasn't)
     }));
   } catch (err) {
     if (!(err && (err.user || err.auth))) try { logError_('Server', req && req.action, user && user.empId, err); } catch (x) { }
@@ -282,7 +283,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = '574aafa3d3';
+var CODE_VERSION = '2b38058bb9';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -4303,8 +4304,13 @@ function mailBlock_(e) {
 }
 /** Email goes into an outbox that a 1-minute trigger sends, so saving never waits on Gmail. Password emails go right away. */
 var QUIET_ = false; // set while a split leave's other parts are decided, so people get one email, not one per part
+var MAILS_ = null;  // during a save: every email it tried to send, and how it went, for the note on the page
+function logMail_(e, subject, r) { if (!MAILS_) return; try { MAILS_.push({ to: e && e.FirstName ? (e.FirstName + ' ' + (e.LastName || '')).trim() : String((e && e.Email) || ''), subject: String(subject || '').slice(0, 140), r: r || 'error' }); } catch (x) { } }
 function notify_(e, subject, html, now) {
   if (QUIET_) return '';
+  var r = notifyRun_(e, subject, html, now); logMail_(e, subject, r); return r;
+}
+function notifyRun_(e, subject, html, now) {
   try {
     var why = mailBlock_(e); if (why) return why;
     var props = PropertiesService.getScriptProperties();
@@ -4396,7 +4402,7 @@ function sendReminder_(req, user) {
       ? '<p>This is a friendly reminder to kindly ' + h_(items[0].title.charAt(0).toLowerCase() + items[0].title.slice(1)) + ': ' + h_(items[0].detail) + '. ' + h_(items[0].how || 'You can do it in People Hub under ' + items[0].page + '.') + '</p><p>' + btn(items[0].href, 'Do it now') + '</p>'
       : '<p>This is a friendly reminder to kindly accomplish the following in People Hub:</p><ul style="padding-left:20px">' + items.map(function (i) { return '<li style="margin-bottom:6px"><b>' + h_(i.title) + '</b>: ' + h_(i.detail) + '</li>'; }).join('') + '</ul><p>' + btn(String(S_('PortalURL') || ''), 'Open People Hub') + '</p>') +
     '<p>Thank you!</p>';
-  var r = sendNow_(String(e.Email).trim(), subject, html);
+  var r = sendNow_(String(e.Email).trim(), subject, html); logMail_(e, subject, r);
   if (r !== 'sent') fail_('The email didn’t go out. Try again in a minute.');
   append_('ChangeLog', [{ ChangedAt: now_(), EmpID: e.EmpID, Field: 'Reminder sent', OldValue: '', NewValue: items.map(function (i) { return i.title; }).join('; '), ChangedBy: user.empId }]);
   return { sent: items.length, to: String(e.Email).trim() };

@@ -1774,6 +1774,14 @@ html[data-theme=dark] .pt-c.none{color:#8a8a8a}html[data-theme=dark] .pt-c.part{
 #modal .m-odd{grid-column:1 / -1}
 .money{position:relative;display:block}.money::before{content:'₱';position:absolute;left:16px;top:50%;transform:translateY(-50%);font:600 16px var(--sans,inherit);color:var(--muted);pointer-events:none}.money input{padding-left:36px;width:100%}
 .m-tip{margin:0;align-self:end;min-height:52px;display:flex;align-items:center;padding:10px 16px;border-radius:12px;background:var(--g50);color:var(--carbon);font-size:14px;line-height:1.45}.m-tip:empty{background:transparent}
+
+#mailNote{position:fixed;right:24px;bottom:24px;z-index:120;display:flex;flex-direction:column;gap:10px;max-width:min(440px,calc(100vw - 48px))}
+.mn-card{display:flex;gap:14px;align-items:flex-start;padding:14px 14px 14px 16px;border-radius:16px;background:var(--surface);box-shadow:0 12px 36px rgba(15,23,42,.18),0 0 0 1px var(--silver);animation:pop .3s var(--ease);transition:opacity .35s,transform .35s}
+.mn-card.out{opacity:0;transform:translateY(8px)}.mn-card.bad{box-shadow:0 12px 36px rgba(15,23,42,.18),inset 0 0 0 1.5px var(--red)}
+.mn-i{flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--g50);color:var(--green-ink,var(--g700))}.mn-card.bad .mn-i{background:var(--red50);color:var(--red700)}.mn-i svg,.mn-x svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2}
+.mn-b{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.mn-b b{font:800 15px/1.3 var(--mont);color:var(--carbon)}.mn-b b.mn-no{color:var(--red700);margin-top:4px}.mn-b b:first-child{margin-top:0}.mn-b span{font-size:14px;line-height:1.45;color:var(--carbon)}.mn-b .mn-q{color:var(--muted);font-size:13px;margin-top:4px}
+.mn-x{flex:none;width:32px;height:32px;border:0;border-radius:50%;background:transparent;color:var(--muted);cursor:pointer;display:grid;place-items:center}.mn-x:hover{background:var(--g50)}
+@media(max-width:640px){#mailNote{left:12px;right:12px;bottom:12px;max-width:none}}
 </style>
 </head>
 <body>
@@ -2157,11 +2165,12 @@ function doPost(e) {
     if (!a.write) return json_({ ok: true, data: a.fn(req, user) });
     // A save answers with the rows it changed (only those this person may see), so the browser updates its copy without reloading.
     return json_(withLock_(function () {
-      BUMP = {}; TOUCH = {}; ID_Q = Array.isArray(req._ids) ? req._ids.slice(0, 500) : [];
+      BUMP = {}; TOUCH = {}; ID_Q = Array.isArray(req._ids) ? req._ids.slice(0, 500) : []; MAILS_ = [];
       var before = effVers_(), data = a.fn(req, user);
       flushVers_();
       try { logActivity_(req.action, req, user, data); } catch (x) { }
-      return { ok: true, data: data, patch: patch_(user, before) };
+      var mails = MAILS_; MAILS_ = null;
+      return { ok: true, data: data, patch: patch_(user, before), mail: mails.length ? mails : undefined }; // the page shows who was emailed (and who wasn't)
     }));
   } catch (err) {
     if (!(err && (err.user || err.auth))) try { logError_('Server', req && req.action, user && user.empId, err); } catch (x) { }
@@ -2175,7 +2184,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = '574aafa3d3';
+var CODE_VERSION = '2b38058bb9';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -6196,8 +6205,13 @@ function mailBlock_(e) {
 }
 /** Email goes into an outbox that a 1-minute trigger sends, so saving never waits on Gmail. Password emails go right away. */
 var QUIET_ = false; // set while a split leave's other parts are decided, so people get one email, not one per part
+var MAILS_ = null;  // during a save: every email it tried to send, and how it went, for the note on the page
+function logMail_(e, subject, r) { if (!MAILS_) return; try { MAILS_.push({ to: e && e.FirstName ? (e.FirstName + ' ' + (e.LastName || '')).trim() : String((e && e.Email) || ''), subject: String(subject || '').slice(0, 140), r: r || 'error' }); } catch (x) { } }
 function notify_(e, subject, html, now) {
   if (QUIET_) return '';
+  var r = notifyRun_(e, subject, html, now); logMail_(e, subject, r); return r;
+}
+function notifyRun_(e, subject, html, now) {
   try {
     var why = mailBlock_(e); if (why) return why;
     var props = PropertiesService.getScriptProperties();
@@ -6289,7 +6303,7 @@ function sendReminder_(req, user) {
       ? '<p>This is a friendly reminder to kindly ' + h_(items[0].title.charAt(0).toLowerCase() + items[0].title.slice(1)) + ': ' + h_(items[0].detail) + '. ' + h_(items[0].how || 'You can do it in People Hub under ' + items[0].page + '.') + '</p><p>' + btn(items[0].href, 'Do it now') + '</p>'
       : '<p>This is a friendly reminder to kindly accomplish the following in People Hub:</p><ul style="padding-left:20px">' + items.map(function (i) { return '<li style="margin-bottom:6px"><b>' + h_(i.title) + '</b>: ' + h_(i.detail) + '</li>'; }).join('') + '</ul><p>' + btn(String(S_('PortalURL') || ''), 'Open People Hub') + '</p>') +
     '<p>Thank you!</p>';
-  var r = sendNow_(String(e.Email).trim(), subject, html);
+  var r = sendNow_(String(e.Email).trim(), subject, html); logMail_(e, subject, r);
   if (r !== 'sent') fail_('The email didn’t go out. Try again in a minute.');
   append_('ChangeLog', [{ ChangedAt: now_(), EmpID: e.EmpID, Field: 'Reminder sent', OldValue: '', NewValue: items.map(function (i) { return i.title; }).join('; '), ChangedBy: user.empId }]);
   return { sent: items.length, to: String(e.Email).trim() };
@@ -7810,11 +7824,29 @@ async function call(action, params, quiet, onPatch) {
     if (!j.ok) { if (j.auth) signOut(true); else if (CORE.isWrite(action)) syncSoon(400); throw Object.assign(new Error(j.error || 'Something went wrong.'), { auth: !!j.auth }); }
     if (onPatch) onPatch(); // a queued save leaves the queue before its rows land
     if (j.patch) applyPatch(j.patch);
+    if (j.mail && j.mail.length) mailNote(j.mail);
     return j.data;
   } catch (e) {
     if (e instanceof TypeError) throw Object.assign(new Error('Can’t reach Google. Check your connection.'), { net: true });
     throw e;
   } finally { if (!quiet) busy(false); }
+}
+/* After a save that sent email: a small note saying who was emailed, and who wasn't and why. It stays until closed if anything didn't go out. */
+const MAIL_WHY = { off: 'People Hub emails are turned off in Settings', noemail: 'no email address on their profile', quota: 'today’s email limit is used up', error: 'Google couldn’t send it' };
+function mailNote(list) {
+  let box = $('#mailNote'); if (!box) { box = document.createElement('div'); box.id = 'mailNote'; box.setAttribute('role', 'status'); document.body.appendChild(box); }
+  const sent = list.filter(m => m.r === 'sent'), lvl = list.filter(m => m.r === 'level'), bad = list.filter(m => m.r !== 'sent' && m.r !== 'level');
+  const names = a => { const u = [...new Set(a.map(m => m.to))]; return esc(u.slice(0, 3).join(', ')) + (u.length > 3 ? ` and ${u.length - 3} more` : ''); };
+  const subj = [...new Set(sent.map(m => m.subject))];
+  const byWhy = {}; bad.forEach(m => (byWhy[m.r] = byWhy[m.r] || []).push(m));
+  const html = `<div class="mn-card ${bad.length ? 'bad' : ''}"><span class="mn-i">${I('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>')}</span><div class="mn-b">
+    ${sent.length ? `<b>${sent.length === 1 ? 'Email sent' : sent.length + ' emails sent'}</b><span>To ${names(sent)}${subj.length === 1 ? ` · “${esc(subj[0])}”` : ''}</span>` : ''}
+    ${Object.keys(byWhy).map(k => `<b class="mn-no">${byWhy[k].length === 1 ? 'Email not sent' : byWhy[k].length + ' emails not sent'}</b><span>To ${names(byWhy[k])}: ${MAIL_WHY[k] || k}.</span>`).join('')}
+    ${lvl.length ? `<span class="mn-q">${lvl.length === 1 ? names(lvl) + ' isn’t' : lvl.length + ' people aren’t'} emailed (merchandisers don’t get People Hub emails).</span>` : ''}
+    </div><button class="mn-x" type="button" aria-label="Close" onclick="this.closest('.mn-card').remove()">${I('<path d="M18 6 6 18M6 6l12 12"/>')}</button></div>`;
+  box.insertAdjacentHTML('afterbegin', html);
+  const card = box.firstElementChild; [...box.children].slice(3).forEach(x => x.remove());
+  if (!bad.length) setTimeout(() => { card.classList.add('out'); setTimeout(() => card.remove(), 400); }, 9000);
 }
 /* Reads run here, on this device's copy. Only a few (Drive files) still go to Google. */
 /* ---------- "Working on it" ----------
@@ -8337,7 +8369,7 @@ function sectionTabs(path) {
 }
 
 /* Bugs on someone's screen go to the Admin health check: code errors only (not messages for the person), at most 5 a visit. */
-const PAGE_CODE_VERSION = '574aafa3d3';
+const PAGE_CODE_VERSION = '2b38058bb9';
 let BUGS = 0; const BUG_SEEN = new Set();
 function reportBug(e, where) {
   if (!e || e.user || e.net || e.auth || e.server || !/^(TypeError|ReferenceError|SyntaxError|RangeError|URIError)$/.test(e.name || '')) return;
