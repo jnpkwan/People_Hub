@@ -723,7 +723,11 @@ html[data-theme=dark] .wk i.ok{color:#9fdcb3}html[data-theme=dark] .wk i.short{c
 .cc-evs{flex:1;min-width:0;display:grid;gap:8px;align-content:center}
 .cc-ev b{display:block;font:600 15px/1.35 var(--os);color:var(--carbon)}.cc-ev .meta{font-size:13px}
 .cc-rel{font:700 10px/1 var(--mont);letter-spacing:.16em;text-transform:uppercase;color:var(--green-ink,var(--g700))}
-.lv-dt{display:grid;grid-template-columns:minmax(0,1fr) minmax(120px,.8fr);gap:8px}.lv-hc{min-height:52px;display:flex;align-items:center;gap:10px}.lv-back{margin-top:4px;font:700 13px/1.4 var(--mont);color:var(--green-ink,var(--g700))}@media(max-width:640px){.lv-hw>span{display:none}.lv-hc{min-height:0}}.lv-step{margin-top:8px;font-size:13px;line-height:1.5}
+.lv-form{display:grid;grid-template-columns:1fr 1fr;gap:18px 20px;align-items:end}.lv-form .lv-w{grid-column:1 / -1}.lv-form .field{margin:0}
+.lv-form textarea{min-height:120px;resize:vertical;line-height:1.5}.lv-opt{font-style:normal;font-weight:600;letter-spacing:0;text-transform:none;color:var(--muted)}
+.lv-tip{margin:0;align-self:end;min-height:52px;display:flex;align-items:center;padding:8px 14px;border-radius:12px;background:var(--g50);color:var(--carbon);font-size:13px;line-height:1.4}
+@media(max-width:640px){.lv-form{grid-template-columns:1fr}.lv-form .lv-w{grid-column:auto}.lv-tip{margin-top:0}}
+.lv-dt{display:grid;grid-template-columns:minmax(0,1fr) minmax(120px,.8fr);gap:8px}.lv-back{margin-top:4px;font:700 13px/1.4 var(--mont);color:var(--green-ink,var(--g700))}@media(max-width:640px){.lv-hw>span{display:none}.lv-hc{min-height:0}}.lv-step{margin-top:8px;font-size:13px;line-height:1.5}
 .also-off{margin-top:8px;padding:8px 12px;border-radius:8px;background:var(--y50);font-size:13px;line-height:1.45}
 @media (prefers-reduced-motion:reduce){.add,.add i{transition:none}.add:hover i{transform:none}}
 .pf-kv{margin-top:20px}
@@ -8254,6 +8258,7 @@ const TL = {
   "Company calendar and events": "Company calendar at mga event",
   "Short reason": "Maikling dahilan",
   "Days off and holidays aren’t counted. A one-day leave of half your shift or less counts as a half day.": "Hindi kasama ang day off at holiday. Ang isang araw na leave na kalahati o mas maikli sa shift mo ay half day.",
+  "Half your shift or less on one day counts as a half day. Days off and holidays aren’t counted.": "Half day kung kalahati o mas maikli sa shift mo, sa isang araw. Hindi kasama ang day off at holiday.", "What the leave is for": "Para saan ang leave",
   "Leave starts": "Simula ng leave", "Leave ends": "Tapos ng leave", "Start date": "Petsa ng simula", "Start time": "Oras ng simula", "End date": "Petsa ng tapos", "End time": "Oras ng tapos",
   "Back at work on": "Babalik sa trabaho sa", "Back at work": "Balik sa trabaho", "The day you’ll report back, so your team expects you.": "Ang araw ng balik mo, para alam ng team kung kailan ka aasahan.",
   "With manager": "Nasa manager", "With HR": "Nasa HR", "Filed. Your manager approves it first, then HR.": "Na-file na. Aaprubahan muna ng manager mo, tapos ng HR.", "Filed. HR will review it.": "Na-file na. Titingnan ito ng HR.",
@@ -8835,13 +8840,14 @@ function balanceTable(bal) {
 /* One set of leave fields for filing, changing and logging. */
 function leaveFields(types, v = {}, rules = {}) {
   const t = todayISO(), sh = rules.opt ? {} : rules.shift || (LV_CTX && LV_CTX.shift) || {}, rq = rules.opt ? '' : 'required';
-  return `<div class="grid g2" style="gap:16px;align-items:start">
-      <label class="field"><span>${T('Type')}</span><select name="code" required>${types.map(b => `<option value="${esc(b.Code)}" ${b.Code === v.LeaveCode ? 'selected' : ''}>${esc(b.Name)}${b.RequiresBalance ? ` (${num(b.Available)})` : ''}</option>`).join('')}</select></label>
-      <label class="field"><span>${T('Reason')}</span><input name="reason" required maxlength="500" value="${esc(v.Reason || '')}" placeholder="${esc(T('Short reason'))}"></label>
+  return `<div class="lv-form">
+      <label class="field lv-w"><span>${T('Type')}</span><select name="code" required>${types.map(b => `<option value="${esc(b.Code)}" ${b.Code === v.LeaveCode ? 'selected' : ''}>${esc(b.Name)}${b.RequiresBalance ? ` (${num(b.Available)})` : ''}</option>`).join('')}</select></label>
       <div class="field"><span>${T('Leave starts')}</span><div class="lv-dt"><input type="date" name="start" required value="${esc(v.StartDate || t)}" aria-label="${esc(T('Start date'))}"><input type="time" name="startTime" ${rq} value="${esc(v.StartTime || sh.start || '')}" aria-label="${esc(T('Start time'))}"></div></div>
       <div class="field" data-end><span>${T('Leave ends')}</span><div class="lv-dt"><input type="date" name="end" required value="${esc(v.EndDate || v.StartDate || t)}" aria-label="${esc(T('End date'))}"><input type="time" name="endTime" ${rq} value="${esc(v.EndTime || sh.end || '')}" aria-label="${esc(T('End time'))}"></div></div>
-      <label class="field"><span>${T('Back at work on')}</span><input type="date" name="returnDate" ${rq} value="${esc(v.ReturnDate || '')}"><small class="meta" style="margin-top:6px">${rules.opt ? 'Optional when logging for someone.' : T('The day you’ll report back, so your team expects you.')}</small></label></div>
-    <p class="meta" style="margin:4px 0 0">${T('Days off and holidays aren’t counted. A one-day leave of half your shift or less counts as a half day.')}${rules.vlNotice ? ' ' + T('Vacation Leave: file at least') + ' ' + rules.vlNotice + ' ' + T('days ahead.') : ''}</p>`;
+      <label class="field"><span>${T('Back at work on')}${rules.opt ? ' <i class="lv-opt">(optional)</i>' : ''}</span><input type="date" name="returnDate" ${rq} value="${esc(v.ReturnDate || '')}"></label>
+      <p class="lv-tip">${T('Half your shift or less on one day counts as a half day. Days off and holidays aren’t counted.')}</p>
+      <label class="field lv-w"><span>${T('Reason')}</span><textarea name="reason" required maxlength="500" rows="4" placeholder="${esc(T('What the leave is for'))}">${esc(v.Reason || '')}</textarea></label></div>
+    ${rules.vlNotice ? `<p class="meta" style="margin:2px 0 0">${T('Vacation Leave: file at least')} ${rules.vlNotice} ${T('days ahead.')}</p>` : ''}`;
 }
 document.addEventListener('change', e => { const f = e.target.form; if (!f || !f.returnDate || e.target.name !== 'start') return; if (f.end.value < f.start.value) f.end.value = f.start.value; });
 const leavePayload = d => ({ code: d.code, start: d.start, end: d.end, startTime: d.startTime, endTime: d.endTime, returnDate: d.returnDate, reason: d.reason }); // half day comes from the times, on the server
