@@ -9771,9 +9771,9 @@ async function profileView(empId) {
         <div class="pf-links"><span class="meta">${esc(e.EmpID)}</span>${canEd('FirstName') ? '<button class="link" data-act="editGroup" data-g="Name">Edit name</button>' : ''}${e.CanEditPhoto && e.Photo ? `<button class="link" data-act="removePhoto" data-emp="${esc(empId || '')}">Remove photo</button>` : ''}</div></div>
     </div>
     <div class="pf-facts">
-      ${fact('tenure', 'Tenure', esc(e.Tenure || ''), e.HireDate ? '' : 'No hire date', 'a')}
       ${fact('hired', 'Hired', e.HireDate ? fd(e.HireDate) : '', '', 'b')}
       ${fact('reg', 'Regular since', regTxt, e.RegAssumed && !e.RegularizationDate ? 'Assumed' : (/probation/i.test(e.EmploymentStatus || '') ? 'On probation' : ''), 'c')}
+      ${fact('tenure', 'Tenure', esc(e.Tenure || ''), e.HireDate ? '' : 'No hire date', 'a')}
       ${fact('sup', 'Reports to', esc(e.Supervisor || ''), '', 'd')}
     </div>
   </div>
