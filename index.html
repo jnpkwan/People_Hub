@@ -1750,6 +1750,20 @@ html[data-theme=dark] .doc{color:#2C2C2C}
 html[data-theme=dark] :is(.doc,.ceo){color-scheme:light;--blue-ink:#1B4DA0;--ink-text:#10213B;--green-ink:#1A713E;--surface:#FFFFFF;--page:#F5F5F5;--carbon:#2C2C2C;--muted:#6E6E6E;--grey500:#8A8A8A;--grey300:#BBBBBB;--silver:#DDDDDD;--mist:#F5F5F5}
 html[data-theme=dark] .pt-c.none{color:#8a8a8a}html[data-theme=dark] .pt-c.part{color:#f0c36a}html[data-theme=dark] .pt-c.bad{color:#ff8f86}html[data-theme=dark] .doc-t tbody tr td{background:none}
 @media (prefers-reduced-motion:reduce){.btn,.link,.add,.back-btn,.btn::after,.btn svg,.link svg{transition:none!important;animation:none!important}.btn:hover,.link:hover{transform:none}}
+
+/* Dialogs, everywhere: room to breathe, quiet labels, one rhythm, and a clear footer. */
+@media (min-width:641px){#modal:not(.gs-open) .card{padding:40px 44px 32px}}
+#modal:not(.gs-open) .card .h2+p.meta{font-size:15px;line-height:1.55;max-width:64ch;margin:14px 0 4px!important}
+#modal .form>*+*{margin-top:24px}
+#modal .form .grid,#modal .form .lv-form{gap:24px 28px!important}
+#modal .field>span{margin-bottom:10px}
+#modal input[type=number]{-moz-appearance:textfield}#modal input[type=number]::-webkit-inner-spin-button,#modal input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+#modal .form>.row:last-child{margin-top:32px;padding-top:24px;border-top:1px solid var(--silver)}
+#modal .form>.err:not(.hidden){margin-top:20px}
+#modal .field.wide,#modal .m-w{grid-column:1 / -1}
+#modal .m-odd{grid-column:1 / -1}
+.money{position:relative;display:block}.money::before{content:'₱';position:absolute;left:16px;top:50%;transform:translateY(-50%);font:600 16px var(--sans,inherit);color:var(--muted);pointer-events:none}.money input{padding-left:36px;width:100%}
+.m-tip{margin:0;align-self:end;min-height:52px;display:flex;align-items:center;padding:10px 16px;border-radius:12px;background:var(--g50);color:var(--carbon);font-size:14px;line-height:1.45}.m-tip:empty{background:transparent}
 </style>
 </head>
 <body>
@@ -11885,6 +11899,12 @@ on(/^team\/training$/, async () => {
 function formModal(inner, onSave) {
   modal(inner);
   const f = $('#mForm');
+  // Money boxes get a ₱ sign inside the box instead of as the placeholder.
+  $$('input[placeholder="₱"]', f).forEach(i => { const w = document.createElement('span'); w.className = 'money'; i.replaceWith(w); w.appendChild(i); i.placeholder = '0.00'; });
+  // In two-column grids, an odd field out spans the row, so there's never a hole. Re-checked when fields show or hide.
+  const even = () => $$('.grid.g2', f).forEach(g => { const kids = [...g.children].filter(k => !k.hidden && getComputedStyle(k).display !== 'none'); kids.forEach(k => k.classList.remove('m-odd'));
+    let col = 0, last = null; kids.forEach(k => { if (k.classList.contains('m-w') || k.classList.contains('wide')) { col = 0; return; } col = (col + 1) % 2; last = k; }); if (col === 1 && last) last.classList.add('m-odd'); });
+  even(); f.addEventListener('change', () => setTimeout(even));
   f.onsubmit = async ev => {
     ev.preventDefault(); const b = ev.submitter, er = $('#mErr', f);
     if (b) b.disabled = true; er.classList.add('hidden');
@@ -12258,17 +12278,18 @@ const loanBar = l => { const pct = l.Principal ? Math.min(100, Math.round(l.Paid
 function loanActs(empId) {
   ACT.addLoan = () => { const t = todayISO(), c = cutoff(), next = t > c.start ? (c.start.slice(8) === '01' ? c.start.slice(0, 8) + '16' : addDays(c.end, 1)) : c.start;
     formModal(`<div class="eyebrow">Deducted every cutoff</div><h2 class="h2">Add a loan or cash advance</h2><p class="meta" style="margin:4px 0 16px">Payroll takes the amount off each cutoff until the total is paid, and shows what’s left on every payslip.</p>
-      <form id="mForm" class="form"><div class="grid g2" style="gap:16px;align-items:start">
-      <label class="field"><span>What</span><select name="kind" required>${LOAN_KINDS.map(k => `<option>${esc(k)}</option>`).join('')}</select></label>
-      <label class="field"><span>Note on the payslip</span><input name="description" maxlength="120" placeholder="Optional, e.g. October advance"></label>
-      <label class="field"><span>Total to deduct</span><input name="principal" type="number" min="1" step="0.01" inputmode="decimal" required placeholder="₱"></label>
-      <label class="field"><span>Each cutoff</span><input name="perCutoff" type="number" min="1" step="0.01" inputmode="decimal" required placeholder="₱"></label>
+      <form id="mForm" class="form"><div class="grid g2" style="align-items:end">
+      <label class="field m-w"><span>What</span><select name="kind" required>${LOAN_KINDS.map(k => `<option>${esc(k)}</option>`).join('')}</select></label>
+      <label class="field"><span>Total to deduct</span><span class="money"><input name="principal" type="number" min="1" step="0.01" inputmode="decimal" required placeholder="0.00"></span></label>
+      <label class="field"><span>Each cutoff</span><span class="money"><input name="perCutoff" type="number" min="1" step="0.01" inputmode="decimal" required placeholder="0.00"></span></label>
       <label class="field"><span>Start with the cutoff on</span><input name="start" type="date" required value="${next}"></label>
-      <label class="field"><span>Notes</span><input name="notes" maxlength="300" placeholder="Optional, e.g. SSS loan number"></label></div>
-      <p class="meta ln-calc" data-ln-calc></p>${mFoot('Add it')}</form>`,
+      <p class="m-tip" data-ln-calc></p>
+      <label class="field"><span>Note on the payslip <i class="lv-opt">(optional)</i></span><input name="description" maxlength="120" placeholder="e.g. October advance"></label>
+      <label class="field"><span>Notes <i class="lv-opt">(optional)</i></span><input name="notes" maxlength="300" placeholder="e.g. SSS loan number"></label></div>
+      ${mFoot('Add it')}</form>`,
       async (d, b) => { await api('saveLoan', Object.assign({ empId }, d)); closeModal(); burst(b); toast(`${d.kind} added.`); route(); });
-    const f = $('#mForm'), calc = () => { const tot = +f.principal.value, per = +f.perCutoff.value; $('[data-ln-calc]').textContent = tot > 0 && per > 0 ? `About ${Math.ceil(tot / per)} cutoffs, so roughly ${Math.ceil(tot / per / 2)} month${Math.ceil(tot / per / 2) === 1 ? '' : 's'}.` : ''; };
-    f.addEventListener('input', calc); };
+    const f = $('#mForm'), calc = () => { const tot = +f.principal.value, per = +f.perCutoff.value; $('[data-ln-calc]').textContent = tot > 0 && per > 0 ? `About ${Math.ceil(tot / per)} cutoffs, so roughly ${Math.ceil(tot / per / 2)} month${Math.ceil(tot / per / 2) === 1 ? '' : 's'}.` : 'Type the total and the amount per cutoff to see how long it takes.'; };
+    f.addEventListener('input', calc); calc(); };
   ACT.loanStop = async a => { const stop = a.dataset.s === 'Stopped'; if (stop && !await confirmBox('Stop this deduction?', 'Payroll stops taking it from the next computed run. What’s been paid stays on record. You can resume it.', 'Stop', true)) return;
     await api('saveLoan', { loanId: a.dataset.id, status: a.dataset.s }); toast(stop ? 'Deduction stopped.' : 'Deduction resumed.'); route(); };
   ACT.loanDel = a => delThing('this loan', 'deleteLoan', { loanId: a.dataset.id });
