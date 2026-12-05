@@ -10075,14 +10075,13 @@ function todoHTML(d, o, mine = '') {
   const tile = (a, href, num, label) => `<a class="td-p ar-${a}" href="${href}"><b>${num}</b><span>${label}</span></a>`;
   const cv = o.coverage, pp = o.product;
   const pulse = pp ? tile('stores', '#/team/product', cnt(pp.trainees, 'int'), 'Trainees') + tile('people', '#/team/product', `${cnt(pp.pct, 'int')}%`, 'Training done') + tile('leave', '#/team/product/record', cnt(pp.notStarted.length, 'int'), 'Not started') + tile('rec', '#/team/product', cnt(pp.retake.length, 'int'), 'Need a retake')
-    : tile('people', '#/team/people', cnt(o.headcount, 'int'), 'Staff') + (cv ? tile('stores', '#/team/stores', `${cnt(cv.staffed, 'int')}/${cv.stores}`, 'Stores staffed') : '') + tile('leave', '#/team/leave', cnt(o.pendingLeave || 0, 'int'), 'Leave to approve')
-      + tile('people', '#/team/people', cnt(o.regularization.length, 'int'), 'Regularizations') + tile('rec', '#/team/records', cnt(o.expiring.length, 'int'), 'Records to renew') + (o.openCases != null && can('cases') ? tile('rec', '#/team/cases', cnt(o.openCases, 'int'), o.openCases === 1 ? 'Open case' : 'Open cases') : '');
+    : ''; // HR's counts (staff, stores, approvals, renewals, cases) live in the To-do list instead
   // Rows of up to three on a 6-column grid. A short last row stretches its tiles to fill the width,
   // and a lone leftover tile pairs up with the row above (4 → 2+2, 7 → 3+2+2) so nothing looks missing.
   const tl = pulse.match(/<a class="td-p [\s\S]*?<\/a>/g) || [], nT = tl.length, rows = [];
   for (let left = nT; left > 0;) { const k = left === 4 ? 2 : Math.min(3, left); rows.push(k); left -= k; }
   let ti = 0; const laid = rows.map((k, r) => tl.slice(ti, ti += k).map((t, j) => t.replace('<a class="td-p ', `<a style="grid-column:span ${6 / k}" class="td-p${j === 0 ? ' r0' : ''}${r > 0 ? ' rn' : ''} `)).join('')).join('');
-  return `<div class="td-pulse g6">${laid}</div>${mine}
+  return `${nT ? `<div class="td-pulse g6">${laid}</div>` : ''}${mine}
   ${!d.flags.length ? `<div class="dx-clear"><span>${I('<path d="M20 6 9 17l-5-5"/>')}</span><div><b>Nothing needs you right now.</b><p>No approvals, coverage gaps or deadlines waiting.</p></div></div>` : ''}
   ${group('bad', 'Do today', hi, true)}${group('warn', 'This week', med, true)}${group('', 'When you can', low, !hi.length && !med.length)}
   ${can('system') && o.lastBackup !== null && !o.lastBackup ? `<div class="callout w"><b>Nothing is being backed up yet.</b> Turn on daily backup in <a href="#/team/health">System Health</a>.</div>` : ''}`;
