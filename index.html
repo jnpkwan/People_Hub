@@ -727,6 +727,13 @@ html[data-theme=dark] .wk i.ok{color:#9fdcb3}html[data-theme=dark] .wk i.short{c
 .lv-form textarea{min-height:120px;resize:vertical;line-height:1.5}.lv-opt{font-style:normal;font-weight:600;letter-spacing:0;text-transform:none;color:var(--muted)}
 .lv-tip{margin:0;align-self:end;min-height:52px;display:flex;align-items:center;padding:8px 14px;border-radius:12px;background:var(--g50);color:var(--carbon);font-size:13px;line-height:1.4}
 @media(max-width:640px){.lv-form{grid-template-columns:1fr}.lv-form .lv-w{grid-column:auto}.lv-tip{margin-top:0}}
+.lw{display:flex;align-items:center;gap:20px;padding:16px 24px;margin:24px 0 0;border-radius:18px;background:var(--g50);box-shadow:inset 0 0 0 1px var(--silver)}.card .lw{margin-top:16px;border-radius:14px}
+.lw-n{font:800 34px/1 var(--mont);color:var(--carbon);font-variant-numeric:tabular-nums;white-space:nowrap}.lw-n small{font:700 15px var(--mont);color:var(--muted);margin-left:6px}
+.lw-t{font:700 12px/1.3 var(--mont);letter-spacing:.1em;text-transform:uppercase;color:var(--carbon);margin-bottom:3px}
+@media(max-width:640px){.lw{gap:14px;padding:14px 16px}.lw-n{font-size:28px}}
+.lv-notice{display:flex;gap:14px;align-items:flex-start;padding:14px 16px;border-radius:14px;background:var(--y50);box-shadow:inset 0 0 0 1.5px var(--yellow);font-size:14px;line-height:1.45;color:var(--carbon)}
+.lv-notice b{display:block;font:800 15px/1.35 var(--mont);margin-bottom:2px}.lv-notice .lv-ni{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--yellow);color:#3b2a00;font:900 15px var(--mont)}
+.lv-notice.late{background:var(--red50);box-shadow:inset 0 0 0 1.5px var(--red)}.lv-notice.late .lv-ni{background:var(--red);color:#fff}.lv-notice.late b,.lv-notice.late span{color:var(--red700)}
 .lv-dt{display:grid;grid-template-columns:minmax(0,1fr) minmax(120px,.8fr);gap:8px}.lv-back{margin-top:4px;font:700 13px/1.4 var(--mont);color:var(--green-ink,var(--g700))}@media(max-width:640px){.lv-hw>span{display:none}.lv-hc{min-height:0}}.lv-step{margin-top:8px;font-size:13px;line-height:1.5}
 .also-off{margin-top:8px;padding:8px 12px;border-radius:8px;background:var(--y50);font-size:13px;line-height:1.45}
 @media (prefers-reduced-motion:reduce){.add,.add i{transition:none}.add:hover i{transform:none}}
@@ -1955,7 +1962,7 @@ var SCHEMA = {
     'EmergencyContact', 'EmergencyPhone', 'DriveFolderURL', 'Notes', 'PasswordHash', 'PasswordSalt', 'MustChangePassword'],
   History: ['EmpID', 'EffectiveDate', 'Position', 'Level', 'Department', 'Location', 'PayType', 'BasicRate', 'Allowance', 'Reason', 'Notes'],
   LeaveTypes: ['Code', 'Name', 'Paid', 'RequiresBalance', 'AccrualPerMonth', 'AnnualGrant', 'EligibleFrom', 'CarryoverMax', 'ForSex', 'Notes'],
-  LeaveRequests: ['ReqID', 'EmpID', 'LeaveCode', 'StartDate', 'EndDate', 'HalfDay', 'Days', 'Reason', 'Status', 'FiledAt', 'DecidedBy', 'DecidedAt', 'DecisionNote', 'HalfDayPart', 'MedCert', 'MedCertFile', 'StartTime', 'EndTime', 'ReturnDate', 'MgrBy', 'MgrAt', 'MgrNote'],
+  LeaveRequests: ['ReqID', 'EmpID', 'LeaveCode', 'StartDate', 'EndDate', 'HalfDay', 'Days', 'Reason', 'Status', 'FiledAt', 'DecidedBy', 'DecidedAt', 'DecisionNote', 'HalfDayPart', 'MedCert', 'MedCertFile', 'StartTime', 'EndTime', 'ReturnDate', 'MgrBy', 'MgrAt', 'MgrNote', 'LateNotice'],
   LeaveAdjustments: ['EmpID', 'LeaveCode', 'Date', 'Days', 'Reason', 'EnteredBy'],
   Holidays: ['Date', 'Name', 'Type', 'Observed'],
   Attendance: ['EmpID', 'Date', 'TimeIn', 'TimeOut', 'LateMins', 'UndertimeMins', 'OTHours', 'Remarks', 'Source'],
@@ -2143,7 +2150,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = '5a894f3d78';
+var CODE_VERSION = 'ace6f898ad';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -3624,7 +3631,7 @@ function leave_(req, user) {
   var upcoming = Object.keys(hol).filter(function (d) { return d >= t; }).sort().slice(0, 6)
     .map(function (d) { return { Date: d, Name: hol[d].Name, Type: hol[d].Type }; });
   return { balances: balances_(e, t), requests: requests, holidays: upcoming, workDays: e.WorkDays || S_('WorkDays'), absences: absencesOf_(id), extras: can_(user, 'pay') && (id !== user.empId || can_(user, 'setup')) ? extrasOf_(id) : [], adjustments: user.role === 'Admin' ? leaveAdjRows_(id) : [],
-    rules: { vlNotice: num_(S_('VLNoticeDays'), 0), borrow: num_(S_('LeaveBorrowDays'), 0), certTypes: certTypes_() }, shift: { start: normTime_(e.ShiftStart || S_('ShiftStart')), end: normTime_(e.ShiftEnd || S_('ShiftEnd')) } };
+    rules: { vlNotice: num_(S_('VLNoticeDays'), 0), borrow: num_(S_('LeaveBorrowDays'), 0), certTypes: certTypes_() }, lateThisYear: lateFilings_(t.slice(0, 4))[e.EmpID] || 0, shift: { start: normTime_(e.ShiftStart || S_('ShiftStart')), end: normTime_(e.ShiftEnd || S_('ShiftEnd')) } };
 }
 
 /* Absences and undertime logged by HR or the supervisor (until attendance comes from the fingerprint machine).
@@ -3890,8 +3897,10 @@ function checkLeave_(e, req, user, selfFiled, exceptId) {
   if (half && req.halfDayPart && ['AM', 'PM'].indexOf(req.halfDayPart) < 0) fail_('Pick morning or afternoon.');
   if (half && !req.halfDayPart) fail_('Pick which half: morning or afternoon.');
   // Vacation Leave needs notice when the employee files it; HR or a supervisor logging it on their behalf can enter any date.
-  var notice = num_(S_('VLNoticeDays'), 0);
-  if (selfFiled && code === 'VL' && notice > 0 && start < addDays_(t, notice)) fail_('Vacation Leave is filed at least ' + notice + ' days ahead. The earliest you can start is ' + ld_(addDays_(t, notice)) + '. For a sudden need, ask HR or your supervisor.');
+  // Inside the notice period only HR can file it, and it's marked as a late filing on the person's record.
+  var notice = num_(S_('VLNoticeDays'), 0), late = code === 'VL' && notice > 0 && start < addDays_(t, notice);
+  if (late && selfFiled) fail_('Vacation Leave must be filed at least ' + notice + ' days ahead. The earliest you can start is ' + ld_(addDays_(t, notice)) + '. For anything sooner, ask HR to file it for you. HR keeps a record of late filings.');
+  if (late && !exceptId && !can_(user, 'leave')) fail_('Vacation Leave starting before ' + ld_(addDays_(t, notice)) + ' is a late filing. Only HR can file it.');
   if (code === 'BL' && bmd_(e) && (start.slice(5, 7) !== bmd_(e).slice(0, 2) || end.slice(5, 7) !== bmd_(e).slice(0, 2)))
     fail_('Birthday Leave is taken in your birthday month (' + ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][+bmd_(e).slice(0, 2) - 1] + ').');
   var logged = absRows_().filter(function (a) { return a.EmpID === e.EmpID && a.Date >= start && a.Date <= end && (a.Kind === 'Absent' || !half); })[0];
@@ -3909,12 +3918,14 @@ function checkLeave_(e, req, user, selfFiled, exceptId) {
     var avail = r2_(bal.Available + (mine && mine.LeaveCode === code ? num_(mine.Days, 0) : 0)), can = r2_(avail + borrow_(bal));
     if (days > can) fail_('Not enough ' + bal.Name + '. Available: ' + avail + ' day(s)' + (borrow_(bal) ? ' (plus ' + borrow_(bal) + ' you can borrow)' : '') + ', requested: ' + days + '.');
   }
-  return { code: code, start: start, end: end, half: half, days: days, bal: bal, part: half ? req.halfDayPart : '' };
+  return { code: code, start: start, end: end, half: half, days: days, bal: bal, part: half ? req.halfDayPart : '', late: late };
 }
 
 /* Leave goes to the person's direct manager first, then HR gives the final approval.
    A manager who is also HR (or has no one above them on the HR side) decides in one step. */
-var LV_COLS_ = ['StartTime', 'EndTime', 'ReturnDate', 'MgrBy', 'MgrAt', 'MgrNote'];
+var LV_COLS_ = ['StartTime', 'EndTime', 'ReturnDate', 'MgrBy', 'MgrAt', 'MgrNote', 'LateNotice'];
+/** Late Vacation Leave filings (inside the notice period, so HR had to file it), per person, for a year. */
+function lateFilings_(year) { var n = {}; rows_('LeaveRequests').forEach(function (r) { if (r.LateNotice === 'Y' && String(r.StartDate).slice(0, 4) === String(year)) n[r.EmpID] = (n[r.EmpID] || 0) + 1; }); return n; }
 function hrDecides_(user, e) {
   if (e.EmpID === user.empId) return canDecideLeave_(user, e) === 'self';
   return can_(user, 'leave') && (ROLE_RANK[role_(e)] >= ROLE_RANK.Manager ? ROLE_RANK[user.role] >= ROLE_RANK.Manager : true);
@@ -3936,14 +3947,13 @@ function leaveTurn_(user, r, e) {
 function hrDeciders_(e) { var t = today_(); return people_().filter(function (p) { return !p._agency && p.EmpID !== e.EmpID && isActive_(p, t) && p.PortalRole !== 'Disabled' && hrDecides_({ empId: p.EmpID, role: role_(p) }, e); }); }
 /** Times and the return-to-work date, checked the same way for filing and changing. */
 function leaveWhen_(req, c, need) {
+  // need: the employee filing their own. HR or a manager logging for someone may leave any of these blank.
   var st = normTime_(req.startTime), et = normTime_(req.endTime), back = String(req.returnDate || '');
-  if (!need && !req.startTime && !req.endTime && !back) return {}; // HR or a manager logging leave for someone may leave these blank
-  if (!st) fail_('Add the time your leave starts.');
-  if (!et) fail_('Add the time your leave ends.');
-  if (c.start === c.end && et <= st) fail_('The end time is before the start time.');
-  if (!isIso_(back)) fail_('Add the date you’ll be back at work.');
-  if (back < c.end) fail_('Your return date is before your leave ends.');
-  return { StartTime: st, EndTime: et, ReturnDate: back };
+  if (!st && (need || req.startTime)) fail_('Add the time your leave starts.');
+  if (!et && (need || req.endTime)) fail_('Add the time your leave ends.');
+  if (st && et && c.start === c.end && et <= st) fail_('The end time is before the start time.');
+  if (back || need) { if (!isIso_(back)) fail_('Add the date you’ll be back at work.'); if (back < c.end) fail_('Your return date is before your leave ends.'); }
+  var o = {}; if (st) o.StartTime = st; if (et) o.EndTime = et; if (back) o.ReturnDate = back; return o;
 }
 function t12_(t) { var m = String(t || '').match(/^(\d{1,2}):(\d{2})/); return m ? ((+m[1] % 12) || 12) + ':' + m[2] + (+m[1] < 12 ? ' AM' : ' PM') : ''; }
 function lvWhenTxt_(r) { return ld_(r.StartDate) + (r.StartTime ? ', ' + t12_(r.StartTime) : '') + ' to ' + ld_(r.EndDate || r.StartDate) + (r.EndTime ? ', ' + t12_(r.EndTime) : '') + (r.ReturnDate ? '<br>Back at work: <b>' + ld_(r.ReturnDate) + '</b>' : ''); }
@@ -3958,11 +3968,13 @@ function fileLeave_(req, user) {
   if (!byLead && id === user.empId && noLogin_(e)) fail_(NO_LOGIN_MSG);
   var c = checkLeave_(e, req, user, id === user.empId, ''), code = c.code, start = c.start, end = c.end, half = c.half, days = c.days, bal = c.bal;
   var when = leaveWhen_(req, c, id === user.empId); ensureCols_('LeaveRequests', LV_COLS_);
+  if (c.late && id !== user.empId) when.LateNotice = 'Y'; // filed by HR inside the notice period
   var row = Object.assign({ ReqID: id_('LV'), EmpID: id, LeaveCode: code, StartDate: start, EndDate: end, HalfDay: half ? 'Y' : 'N', HalfDayPart: c.part,
     Days: days, Reason: String(req.reason).trim().slice(0, 500), Status: 'Pending', FiledAt: now_() }, when);
   if (id !== user.empId) byLead = true; // HR or the coordinator logging it for someone: it's already their decision
   if (byLead) { row.Status = 'Approved'; row.DecidedBy = user.empId; row.DecidedAt = now_(); row.DecisionNote = 'Logged and approved by ' + user.name; }
   append_('LeaveRequests', [row]);
+  if (row.LateNotice === 'Y') row.lateCount = lateFilings_(row.StartDate.slice(0, 4))[id] || 1;
   if (byLead) { var w = finalWarn_(row); if (w) row.warning = w; return row; }
   var msg = name_(e) + ' filed <b>' + row.Days + ' day/s</b> of ' + bal.Name + ':<br>' + lvWhenTxt_(row) + '<br>Reason: ' + row.Reason.replace(/</g, '&lt;');
   // Step 1 is the direct manager. With no manager step, it goes straight to HR for the final approval.
@@ -4558,7 +4570,9 @@ function leaveQueue_(req, user) {
     });
   return {
     pending: out.filter(function (r) { return r.Status === 'Pending'; }).sort(function (a, b) { return a.StartDate < b.StartDate ? -1 : 1; }),
-    recent: out.filter(function (r) { return r.Status !== 'Pending'; }).sort(function (a, b) { return a.DecidedAt < b.DecidedAt ? 1 : -1; })
+    recent: out.filter(function (r) { return r.Status !== 'Pending'; }).sort(function (a, b) { return a.DecidedAt < b.DecidedAt ? 1 : -1; }),
+    late: hr ? (function () { var y = t.slice(0, 4), n = lateFilings_(y), last = {}; rows_('LeaveRequests').forEach(function (r) { if (r.LateNotice === 'Y' && String(r.StartDate).slice(0, 4) === y && (!last[r.EmpID] || r.StartDate > last[r.EmpID])) last[r.EmpID] = r.StartDate; });
+      return { year: y, people: Object.keys(n).map(function (id) { var nm = id; try { nm = name_(emp_(id)); } catch (x) {} return { EmpID: id, Name: nm, Count: n[id], Last: last[id] }; }).sort(function (a, b) { return b.Count - a.Count || (a.Last < b.Last ? 1 : -1); }) }; })() : null
   };
 }
 
@@ -8156,7 +8170,7 @@ function sectionTabs(path) {
 }
 
 /* Bugs on someone's screen go to the Admin health check: code errors only (not messages for the person), at most 5 a visit. */
-const PAGE_CODE_VERSION = '5a894f3d78';
+const PAGE_CODE_VERSION = 'ace6f898ad';
 let BUGS = 0; const BUG_SEEN = new Set();
 function reportBug(e, where) {
   if (!e || e.user || e.net || e.auth || e.server || !/^(TypeError|ReferenceError|SyntaxError|RangeError|URIError)$/.test(e.name || '')) return;
@@ -8259,6 +8273,8 @@ const TL = {
   "Short reason": "Maikling dahilan",
   "Days off and holidays aren’t counted. A one-day leave of half your shift or less counts as a half day.": "Hindi kasama ang day off at holiday. Ang isang araw na leave na kalahati o mas maikli sa shift mo ay half day.",
   "Half your shift or less on one day counts as a half day. Days off and holidays aren’t counted.": "Half day kung kalahati o mas maikli sa shift mo, sa isang araw. Hindi kasama ang day off at holiday.", "What the leave is for": "Para saan ang leave",
+  "Vacation Leave must be filed at least": "Ang Vacation Leave ay dapat i-file nang hindi bababa sa", "days ahead.": "araw bago.", "The earliest start date is": "Ang pinakamaagang simula ay", "This is too soon to file yourself. Ask HR to file it for you. HR keeps a record of late filings.": "Masyadong malapit na para i-file mo. Magpa-file sa HR. May record ang HR ng mga late filing.", "Ask HR to file it for you.": "Magpa-file sa HR.",
+  "Leave without pay taken in": "Leave without pay na nagamit sa", "Not a balance. It counts the unpaid days you’ve taken; each one is deducted from pay.": "Hindi ito balance. Bilang ito ng mga araw na walang bayad na nagamit mo; bawat isa ay ibinabawas sa sahod.",
   "Leave starts": "Simula ng leave", "Leave ends": "Tapos ng leave", "Start date": "Petsa ng simula", "Start time": "Oras ng simula", "End date": "Petsa ng tapos", "End time": "Oras ng tapos",
   "Back at work on": "Babalik sa trabaho sa", "Back at work": "Balik sa trabaho", "The day you’ll report back, so your team expects you.": "Ang araw ng balik mo, para alam ng team kung kailan ka aasahan.",
   "With manager": "Nasa manager", "With HR": "Nasa HR", "Filed. Your manager approves it first, then HR.": "Na-file na. Aaprubahan muna ng manager mo, tapos ng HR.", "Filed. HR will review it.": "Na-file na. Titingnan ito ng HR.",
@@ -8827,6 +8843,13 @@ function taskItem(t, mine) {
 }
 ACT.taskDone = async a => { a.disabled = true; try { await api('updateTask', { taskId: a.dataset.id, status: a.dataset.s || 'Done' }); if ((a.dataset.s || 'Done') === 'Done') burst(a); toast(T('Marked done.')); route(); } finally { a.disabled = false; } };
 
+/* Leave without pay: a count of unpaid days taken this year, kept apart from the balances so it doesn't read as days left. */
+function lwopStrip(bal, mine) {
+  const b = (bal || []).find(x => x.Code === 'LWOP'); if (!b) return '';
+  const n = +b.Used || 0, p = +b.Pending || 0;
+  return `<div class="lw"><div class="lw-n">${num(n)}<small>${T(n === 1 ? 'day' : 'days')}</small></div><div class="grow"><div class="lw-t">${T('Leave without pay taken in')} ${new Date().getFullYear()}</div>
+    <div class="meta">${mine ? T('Not a balance. It counts the unpaid days you’ve taken; each one is deducted from pay.') : 'Not a balance. It counts the unpaid days they’ve taken; each one is deducted from pay.'}${p ? ` · ${num(p)} ${T('pending')}` : ''}</div></div></div>`;
+}
 function balanceTable(bal) {
   return tbl([
     { k: 'Name', l: T('Leave type'), f: (v, r) => `<b>${esc(v)}</b>${r.Paid ? '' : ` <span class="meta">${T('(unpaid)')}</span>`}` },
@@ -8839,17 +8862,27 @@ function balanceTable(bal) {
 }
 /* One set of leave fields for filing, changing and logging. */
 function leaveFields(types, v = {}, rules = {}) {
-  const t = todayISO(), sh = rules.opt ? {} : rules.shift || (LV_CTX && LV_CTX.shift) || {}, rq = rules.opt ? '' : 'required';
+  const t = todayISO(), sh = rules.opt && !rules.log ? {} : rules.shift || (LV_CTX && LV_CTX.shift) || {}, rq = rules.opt ? '' : 'required';
+  const vn = +rules.vlNotice || 0, early = vn ? addDays(t, vn) : '';
   return `<div class="lv-form">
       <label class="field lv-w"><span>${T('Type')}</span><select name="code" required>${types.map(b => `<option value="${esc(b.Code)}" ${b.Code === v.LeaveCode ? 'selected' : ''}>${esc(b.Name)}${b.RequiresBalance ? ` (${num(b.Available)})` : ''}</option>`).join('')}</select></label>
+      ${vn ? `<div class="lv-notice lv-w" data-vln="${early}" data-mode="${rules.log ? 'log' : rules.opt ? 'fix' : 'self'}" hidden><span class="lv-ni" aria-hidden="true">!</span><div>
+        <b>${T('Vacation Leave must be filed at least')} ${vn} ${T('days ahead.')}</b>
+        <span data-vl-ok>${rules.log ? `Starting before ${fd(early)} counts as a late filing and goes on their record.` : `${T('The earliest start date is')} ${fd(early)}.`}</span>
+        <span data-vl-late hidden>${rules.log ? `This is a late filing. It’s saved on their record (HR sees who files late).` : rules.opt ? '' : `${T('This is too soon to file yourself. Ask HR to file it for you. HR keeps a record of late filings.')}`}</span></div></div>` : ''}
       <div class="field"><span>${T('Leave starts')}</span><div class="lv-dt"><input type="date" name="start" required value="${esc(v.StartDate || t)}" aria-label="${esc(T('Start date'))}"><input type="time" name="startTime" ${rq} value="${esc(v.StartTime || sh.start || '')}" aria-label="${esc(T('Start time'))}"></div></div>
       <div class="field" data-end><span>${T('Leave ends')}</span><div class="lv-dt"><input type="date" name="end" required value="${esc(v.EndDate || v.StartDate || t)}" aria-label="${esc(T('End date'))}"><input type="time" name="endTime" ${rq} value="${esc(v.EndTime || sh.end || '')}" aria-label="${esc(T('End time'))}"></div></div>
       <label class="field"><span>${T('Back at work on')}${rules.opt ? ' <i class="lv-opt">(optional)</i>' : ''}</span><input type="date" name="returnDate" ${rq} value="${esc(v.ReturnDate || '')}"></label>
       <p class="lv-tip">${T('Half your shift or less on one day counts as a half day. Days off and holidays aren’t counted.')}</p>
       <label class="field lv-w"><span>${T('Reason')}</span><textarea name="reason" required maxlength="500" rows="4" placeholder="${esc(T('What the leave is for'))}">${esc(v.Reason || '')}</textarea></label></div>
-    ${rules.vlNotice ? `<p class="meta" style="margin:2px 0 0">${T('Vacation Leave: file at least')} ${rules.vlNotice} ${T('days ahead.')}</p>` : ''}`;
+`;
 }
-document.addEventListener('change', e => { const f = e.target.form; if (!f || !f.returnDate || e.target.name !== 'start') return; if (f.end.value < f.start.value) f.end.value = f.start.value; });
+document.addEventListener('change', e => { const f = e.target.form; if (!f || !f.returnDate) return; if (e.target.name === 'start' && f.end.value < f.start.value) f.end.value = f.start.value; vlNotice(f); });
+// Vacation Leave notice: shown when Vacation Leave is picked; turns red when the start date is inside the notice period.
+function vlNotice(f) { const n = f.querySelector('.lv-notice'); if (!n) return; const vl = f.code.value === 'VL', late = vl && f.start.value && f.start.value < n.dataset.vln, self = n.dataset.mode === 'self';
+  n.hidden = !vl; n.classList.toggle('late', !!late); n.querySelector('[data-vl-ok]').hidden = !!late; n.querySelector('[data-vl-late]').hidden = !late;
+  const b = f.querySelector('button.btn:not(.sec)'); if (b && self) { b.disabled = !!late; b.title = late ? T('Ask HR to file it for you.') : ''; } }
+document.addEventListener('input', e => { const f = e.target.form; if (f && f.returnDate && e.target.name === 'start') vlNotice(f); });
 const leavePayload = d => ({ code: d.code, start: d.start, end: d.end, startTime: d.startTime, endTime: d.endTime, returnDate: d.returnDate, reason: d.reason }); // half day comes from the times, on the server
 const t12 = t => { const m = String(t || '').match(/^(\d{1,2}):(\d{2})/); return m ? `${(+m[1] % 12) || 12}:${m[2]} ${+m[1] < 12 ? 'AM' : 'PM'}` : ''; };
 const lvWhen = r => `${fd(r.StartDate)}${r.StartTime ? ', ' + t12(r.StartTime) : ''}${(r.EndDate && r.EndDate !== r.StartDate) || r.EndTime ? ' – ' + (r.EndDate && r.EndDate !== r.StartDate ? fd(r.EndDate) + (r.EndTime ? ', ' : '') : '') + t12(r.EndTime) : ''}`;
@@ -8931,7 +8964,7 @@ function requestTable(reqs, canCancel, canRevoke) {
     { k: 'StartDate', l: T('Dates'), f: (v, r) => lvWhen(r) + partLbl(r) + (r.ReturnDate ? `<div class="meta">${lvBack(r)}</div>` : '') },
     { k: 'Days', l: T('Days'), n: 1, f: v => num(v) },
     { k: 'Reason', l: T('Reason'), h: 1 },
-    { k: 'Status', l: 'Status', f: (v, r) => lvStage(r) + (r.DecisionNote ? `<div class="meta">${esc(r.DecisionNote)}</div>` : '') },
+    { k: 'Status', l: 'Status', f: (v, r) => lvStage(r) + (r.LateNotice === 'Y' ? ' ' + pill('Filed late', 'bad') : '') + (r.DecisionNote ? `<div class="meta">${esc(r.DecisionNote)}</div>` : '') },
     { k: 'ReqID', l: '', f: (v, r) => leaveActions(r, canCancel, canRevoke) }
   ], reqs, { none: nothing(T('No leave requests yet'), canCancel ? T('Use “File a leave”. Your supervisor or HR gets notified right away.') : 'Requests this person files show up here.') });
 }
@@ -8950,6 +8983,7 @@ on(/^leave$/, async () => {
   return `
   <div class="grid g3">${key.map((b, i) => `<div class="card ${i === 0 ? 'lead' : ''} stat"><div class="num">${b.Eligible ? cnt(b.Available) : '—'}<small>${b.Eligible ? T(+b.Available === 1 ? 'day' : 'days') : ''}</small></div><div class="eyebrow">${esc(b.Name)}</div>
     <div class="meta">${b.Eligible ? `${num(b.Used)} ${T('used')}${b.Pending ? ` · ${num(b.Pending)} pending` : ''}${b.Code === 'BL' ? ' · ' + T('in your birthday month') : ''}` : (b.EligibleOn ? T('Starts') + ' ' + fd(b.EligibleOn) : T('Starts after regularization'))}</div></div>`).join('')}</div>
+  ${lwopStrip(lv.balances, true)}
   <div class="card">${cardHead('History', T('My requests'), addBtn(T('File a leave'), 'data-act="fileMine"'))}${requestTable(lv.requests, true)}</div>
   ${(lv.absences || []).length ? `<div class="card">${cardHead(T('Deducted from pay'), T('Absences and undertime'))}
     <p class="meta" style="margin:4px 0 12px">${T('Logged by HR or your supervisor. Each is deducted in the cutoff it falls in. Ask them if something looks wrong.')}</p>${absTable(lv.absences, false)}</div>` : ''}
@@ -8982,8 +9016,8 @@ function personLeave(lv, empId, name, canLog, canRevoke, note = '') {
   ACT.logLeave = () => {
     const types = lv.balances.filter(b => !b.RequiresBalance || b.Eligible);
     formModal(`<div class="eyebrow">For ${esc(name)}</div><h2 class="h2">Log leave</h2><p class="meta" style="margin:4px 0 16px">For when they call or text in. It’s saved as approved, with your name on it.</p>
-      <form id="mForm" class="form">${leaveFields(types, {}, { opt: 1 })}${mFoot('Log leave')}</form>`,
-      async (d, sub) => { const r = await api('fileLeave', Object.assign({ empId }, leavePayload(d))); closeModal(); burst(sub); toast(`${num(r.Days)} day${r.Days == 1 ? '' : 's'} logged and approved.`); if (r.warning) headsUp(r.warning); route(); });
+      <form id="mForm" class="form">${leaveFields(types, {}, Object.assign({}, lv.rules, { opt: 1, log: 1 }))}${mFoot('Log leave')}</form>`,
+      async (d, sub) => { const r = await api('fileLeave', Object.assign({ empId }, leavePayload(d))); closeModal(); burst(sub); toast(`${num(r.Days)} day${r.Days == 1 ? '' : 's'} logged and approved.${r.lateCount ? ` Late filing: ${r.lateCount === 1 ? 'their first' : 'number ' + r.lateCount} this year.` : ''}`); if (r.warning) headsUp(r.warning); route(); });
   };
   ACT.logAbs = () => {
     const t = todayISO();
@@ -9030,8 +9064,8 @@ function personLeave(lv, empId, name, canLog, canRevoke, note = '') {
   };
   ACT.delExtra = async a => { if (!await confirmBox('Remove this entry?', 'It won’t be paid or deducted.', 'Remove', true)) return; await api('deleteExtra', { empId, row: a.dataset.row, date: a.dataset.date }); toast('Removed.'); route(); };
   ACT.delAbs = async a => { if (!await confirmBox('Remove this entry?', 'It won’t be deducted.', 'Remove', true)) return; await api('deleteAbsence', { absId: a.dataset.id }); toast('Removed.'); route(); };
-  return `<div class="card lead">${cardHead(String(new Date().getFullYear()), T('Balances'))}${balanceTable(lv.balances)}${note}</div>
-    <div class="card">${cardHead('History', T('Requests'), canLog ? addBtn('Log leave', 'data-act="logLeave"') : '')}${requestTable(lv.requests, false, canRevoke)}</div>
+  return `<div class="card lead">${cardHead(String(new Date().getFullYear()), T('Balances'))}${balanceTable(lv.balances.filter(b => b.Code !== 'LWOP'))}${lwopStrip(lv.balances, false)}${note}</div>
+    <div class="card">${cardHead('History', T('Requests'), canLog ? addBtn('Log leave', 'data-act="logLeave"') : '')}${canLog && lv.lateThisYear ? `<div class="callout w" style="margin:0 0 12px"><b>${num(lv.lateThisYear)} late Vacation Leave filing${lv.lateThisYear === 1 ? '' : 's'} this year.</b> Marked “Filed late” below.</div>` : ''}${requestTable(lv.requests, false, canRevoke)}</div>
     <div class="card">${cardHead('Deducted from pay', T('Absences, lates and undertime'), canLog ? addBtn('Log absence', 'data-act="logAbs"') + (mgr ? addBtn('Log overtime or extra pay', 'data-act="logExtra"') : '') : '')}${absTable(lv.absences || [], canLog)}
     ${mgr ? `<h3 class="h3 xp-h">Overtime and extra pay</h3>${extraTable(lv.extras || [])}` : ''}</div>`;
 }
@@ -10572,6 +10606,9 @@ on(/^team\/leave$/, async () => {
   return `<div class="card lead"><div class="eyebrow">${mine.length} waiting for you</div><h2 class="h2">To approve</h2>
     ${mine.length ? `<ul class="list">${mine.map(leaveItem).join('')}</ul>` : nothing('All caught up', 'Requests come here once the person’s manager approves them.')}</div>
   ${rest.length ? `<div class="card"><div class="eyebrow">${rest.length} with ${rest.some(r => r.Stage === 'HR') ? 'HR or ' : ''}a manager</div><h2 class="h2">Waiting on someone else</h2><ul class="list">${rest.map(leaveItem).join('')}</ul></div>` : ''}
+  ${q.late ? `<div class="card"><div class="eyebrow">Vacation Leave filed inside the notice period, ${esc(q.late.year)}</div><h2 class="h2">Late filings</h2>
+    ${q.late.people.length ? tbl([{ k: 'Name', l: 'Employee', f: v => `<b>${esc(v)}</b>` }, { k: 'Count', l: 'Late filings', n: 1, f: v => `<b class="${v >= 3 ? 'xp-neg' : ''}">${num(v)}</b>` }, { k: 'Last', l: 'Latest one', f: v => fd(v) }], q.late.people)
+      : nothing('No late filings', 'When HR files Vacation Leave for someone inside the notice period, it’s counted here.')}</div>` : ''}
   <div class="card"><div class="eyebrow">Last 60 days</div><h2 class="h2">Decided</h2>${decidedTable(q.recent)}</div>`;
 });
 const alsoOffLine = list => (list || []).length ? `<div class="also-off"><b>Also off:</b> ${list.map(x => `${esc(x.Name)} ${fdShort(x.StartDate)}${x.EndDate !== x.StartDate ? '–' + fdShort(x.EndDate) : ''}${x.Status === 'Pending' ? ' (pending)' : ''}`).join(', ')}</div>` : '';
@@ -10589,7 +10626,7 @@ function lvStep(r) {
 function decidedTable(rows) {
   return tbl([{ k: 'Name', l: 'Employee', f: v => `<b>${esc(v)}</b>` }, { k: 'TypeName', l: 'Type' },
     { k: 'StartDate', l: 'Dates', f: (v, r) => fdShort(v) + (r.EndDate !== v ? ' – ' + fdShort(r.EndDate) : '') }, { k: 'Days', l: 'Days', n: 1, f: v => num(v) },
-    { k: 'Status', l: 'Status', f: (v, r) => pill(v) + (r.DecisionNote ? `<div class="meta">${esc(r.DecisionNote)}</div>` : '') },
+    { k: 'Status', l: 'Status', f: (v, r) => pill(v) + (r.LateNotice === 'Y' ? ' ' + pill('Filed late', 'bad') : '') + (r.DecisionNote ? `<div class="meta">${esc(r.DecisionNote)}</div>` : '') },
     { k: 'ReqID', l: '', f: (v, r) => leaveActions(r, false, true) }], rows, { empty: 'No decisions in the last 60 days.' });
 }
 ACT.decide = async a => {

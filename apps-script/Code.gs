@@ -93,7 +93,7 @@ var SCHEMA = {
     'EmergencyContact', 'EmergencyPhone', 'DriveFolderURL', 'Notes', 'PasswordHash', 'PasswordSalt', 'MustChangePassword'],
   History: ['EmpID', 'EffectiveDate', 'Position', 'Level', 'Department', 'Location', 'PayType', 'BasicRate', 'Allowance', 'Reason', 'Notes'],
   LeaveTypes: ['Code', 'Name', 'Paid', 'RequiresBalance', 'AccrualPerMonth', 'AnnualGrant', 'EligibleFrom', 'CarryoverMax', 'ForSex', 'Notes'],
-  LeaveRequests: ['ReqID', 'EmpID', 'LeaveCode', 'StartDate', 'EndDate', 'HalfDay', 'Days', 'Reason', 'Status', 'FiledAt', 'DecidedBy', 'DecidedAt', 'DecisionNote', 'HalfDayPart', 'MedCert', 'MedCertFile', 'StartTime', 'EndTime', 'ReturnDate', 'MgrBy', 'MgrAt', 'MgrNote'],
+  LeaveRequests: ['ReqID', 'EmpID', 'LeaveCode', 'StartDate', 'EndDate', 'HalfDay', 'Days', 'Reason', 'Status', 'FiledAt', 'DecidedBy', 'DecidedAt', 'DecisionNote', 'HalfDayPart', 'MedCert', 'MedCertFile', 'StartTime', 'EndTime', 'ReturnDate', 'MgrBy', 'MgrAt', 'MgrNote', 'LateNotice'],
   LeaveAdjustments: ['EmpID', 'LeaveCode', 'Date', 'Days', 'Reason', 'EnteredBy'],
   Holidays: ['Date', 'Name', 'Type', 'Observed'],
   Attendance: ['EmpID', 'Date', 'TimeIn', 'TimeOut', 'LateMins', 'UndertimeMins', 'OTHours', 'Remarks', 'Source'],
@@ -281,7 +281,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = '5a894f3d78';
+var CODE_VERSION = 'ace6f898ad';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -1762,7 +1762,7 @@ function leave_(req, user) {
   var upcoming = Object.keys(hol).filter(function (d) { return d >= t; }).sort().slice(0, 6)
     .map(function (d) { return { Date: d, Name: hol[d].Name, Type: hol[d].Type }; });
   return { balances: balances_(e, t), requests: requests, holidays: upcoming, workDays: e.WorkDays || S_('WorkDays'), absences: absencesOf_(id), extras: can_(user, 'pay') && (id !== user.empId || can_(user, 'setup')) ? extrasOf_(id) : [], adjustments: user.role === 'Admin' ? leaveAdjRows_(id) : [],
-    rules: { vlNotice: num_(S_('VLNoticeDays'), 0), borrow: num_(S_('LeaveBorrowDays'), 0), certTypes: certTypes_() }, shift: { start: normTime_(e.ShiftStart || S_('ShiftStart')), end: normTime_(e.ShiftEnd || S_('ShiftEnd')) } };
+    rules: { vlNotice: num_(S_('VLNoticeDays'), 0), borrow: num_(S_('LeaveBorrowDays'), 0), certTypes: certTypes_() }, lateThisYear: lateFilings_(t.slice(0, 4))[e.EmpID] || 0, shift: { start: normTime_(e.ShiftStart || S_('ShiftStart')), end: normTime_(e.ShiftEnd || S_('ShiftEnd')) } };
 }
 
 /* Absences and undertime logged by HR or the supervisor (until attendance comes from the fingerprint machine).
@@ -2028,8 +2028,10 @@ function checkLeave_(e, req, user, selfFiled, exceptId) {
   if (half && req.halfDayPart && ['AM', 'PM'].indexOf(req.halfDayPart) < 0) fail_('Pick morning or afternoon.');
   if (half && !req.halfDayPart) fail_('Pick which half: morning or afternoon.');
   // Vacation Leave needs notice when the employee files it; HR or a supervisor logging it on their behalf can enter any date.
-  var notice = num_(S_('VLNoticeDays'), 0);
-  if (selfFiled && code === 'VL' && notice > 0 && start < addDays_(t, notice)) fail_('Vacation Leave is filed at least ' + notice + ' days ahead. The earliest you can start is ' + ld_(addDays_(t, notice)) + '. For a sudden need, ask HR or your supervisor.');
+  // Inside the notice period only HR can file it, and it's marked as a late filing on the person's record.
+  var notice = num_(S_('VLNoticeDays'), 0), late = code === 'VL' && notice > 0 && start < addDays_(t, notice);
+  if (late && selfFiled) fail_('Vacation Leave must be filed at least ' + notice + ' days ahead. The earliest you can start is ' + ld_(addDays_(t, notice)) + '. For anything sooner, ask HR to file it for you. HR keeps a record of late filings.');
+  if (late && !exceptId && !can_(user, 'leave')) fail_('Vacation Leave starting before ' + ld_(addDays_(t, notice)) + ' is a late filing. Only HR can file it.');
   if (code === 'BL' && bmd_(e) && (start.slice(5, 7) !== bmd_(e).slice(0, 2) || end.slice(5, 7) !== bmd_(e).slice(0, 2)))
     fail_('Birthday Leave is taken in your birthday month (' + ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][+bmd_(e).slice(0, 2) - 1] + ').');
   var logged = absRows_().filter(function (a) { return a.EmpID === e.EmpID && a.Date >= start && a.Date <= end && (a.Kind === 'Absent' || !half); })[0];
@@ -2047,12 +2049,14 @@ function checkLeave_(e, req, user, selfFiled, exceptId) {
     var avail = r2_(bal.Available + (mine && mine.LeaveCode === code ? num_(mine.Days, 0) : 0)), can = r2_(avail + borrow_(bal));
     if (days > can) fail_('Not enough ' + bal.Name + '. Available: ' + avail + ' day(s)' + (borrow_(bal) ? ' (plus ' + borrow_(bal) + ' you can borrow)' : '') + ', requested: ' + days + '.');
   }
-  return { code: code, start: start, end: end, half: half, days: days, bal: bal, part: half ? req.halfDayPart : '' };
+  return { code: code, start: start, end: end, half: half, days: days, bal: bal, part: half ? req.halfDayPart : '', late: late };
 }
 
 /* Leave goes to the person's direct manager first, then HR gives the final approval.
    A manager who is also HR (or has no one above them on the HR side) decides in one step. */
-var LV_COLS_ = ['StartTime', 'EndTime', 'ReturnDate', 'MgrBy', 'MgrAt', 'MgrNote'];
+var LV_COLS_ = ['StartTime', 'EndTime', 'ReturnDate', 'MgrBy', 'MgrAt', 'MgrNote', 'LateNotice'];
+/** Late Vacation Leave filings (inside the notice period, so HR had to file it), per person, for a year. */
+function lateFilings_(year) { var n = {}; rows_('LeaveRequests').forEach(function (r) { if (r.LateNotice === 'Y' && String(r.StartDate).slice(0, 4) === String(year)) n[r.EmpID] = (n[r.EmpID] || 0) + 1; }); return n; }
 function hrDecides_(user, e) {
   if (e.EmpID === user.empId) return canDecideLeave_(user, e) === 'self';
   return can_(user, 'leave') && (ROLE_RANK[role_(e)] >= ROLE_RANK.Manager ? ROLE_RANK[user.role] >= ROLE_RANK.Manager : true);
@@ -2074,14 +2078,13 @@ function leaveTurn_(user, r, e) {
 function hrDeciders_(e) { var t = today_(); return people_().filter(function (p) { return !p._agency && p.EmpID !== e.EmpID && isActive_(p, t) && p.PortalRole !== 'Disabled' && hrDecides_({ empId: p.EmpID, role: role_(p) }, e); }); }
 /** Times and the return-to-work date, checked the same way for filing and changing. */
 function leaveWhen_(req, c, need) {
+  // need: the employee filing their own. HR or a manager logging for someone may leave any of these blank.
   var st = normTime_(req.startTime), et = normTime_(req.endTime), back = String(req.returnDate || '');
-  if (!need && !req.startTime && !req.endTime && !back) return {}; // HR or a manager logging leave for someone may leave these blank
-  if (!st) fail_('Add the time your leave starts.');
-  if (!et) fail_('Add the time your leave ends.');
-  if (c.start === c.end && et <= st) fail_('The end time is before the start time.');
-  if (!isIso_(back)) fail_('Add the date you’ll be back at work.');
-  if (back < c.end) fail_('Your return date is before your leave ends.');
-  return { StartTime: st, EndTime: et, ReturnDate: back };
+  if (!st && (need || req.startTime)) fail_('Add the time your leave starts.');
+  if (!et && (need || req.endTime)) fail_('Add the time your leave ends.');
+  if (st && et && c.start === c.end && et <= st) fail_('The end time is before the start time.');
+  if (back || need) { if (!isIso_(back)) fail_('Add the date you’ll be back at work.'); if (back < c.end) fail_('Your return date is before your leave ends.'); }
+  var o = {}; if (st) o.StartTime = st; if (et) o.EndTime = et; if (back) o.ReturnDate = back; return o;
 }
 function t12_(t) { var m = String(t || '').match(/^(\d{1,2}):(\d{2})/); return m ? ((+m[1] % 12) || 12) + ':' + m[2] + (+m[1] < 12 ? ' AM' : ' PM') : ''; }
 function lvWhenTxt_(r) { return ld_(r.StartDate) + (r.StartTime ? ', ' + t12_(r.StartTime) : '') + ' to ' + ld_(r.EndDate || r.StartDate) + (r.EndTime ? ', ' + t12_(r.EndTime) : '') + (r.ReturnDate ? '<br>Back at work: <b>' + ld_(r.ReturnDate) + '</b>' : ''); }
@@ -2096,11 +2099,13 @@ function fileLeave_(req, user) {
   if (!byLead && id === user.empId && noLogin_(e)) fail_(NO_LOGIN_MSG);
   var c = checkLeave_(e, req, user, id === user.empId, ''), code = c.code, start = c.start, end = c.end, half = c.half, days = c.days, bal = c.bal;
   var when = leaveWhen_(req, c, id === user.empId); ensureCols_('LeaveRequests', LV_COLS_);
+  if (c.late && id !== user.empId) when.LateNotice = 'Y'; // filed by HR inside the notice period
   var row = Object.assign({ ReqID: id_('LV'), EmpID: id, LeaveCode: code, StartDate: start, EndDate: end, HalfDay: half ? 'Y' : 'N', HalfDayPart: c.part,
     Days: days, Reason: String(req.reason).trim().slice(0, 500), Status: 'Pending', FiledAt: now_() }, when);
   if (id !== user.empId) byLead = true; // HR or the coordinator logging it for someone: it's already their decision
   if (byLead) { row.Status = 'Approved'; row.DecidedBy = user.empId; row.DecidedAt = now_(); row.DecisionNote = 'Logged and approved by ' + user.name; }
   append_('LeaveRequests', [row]);
+  if (row.LateNotice === 'Y') row.lateCount = lateFilings_(row.StartDate.slice(0, 4))[id] || 1;
   if (byLead) { var w = finalWarn_(row); if (w) row.warning = w; return row; }
   var msg = name_(e) + ' filed <b>' + row.Days + ' day/s</b> of ' + bal.Name + ':<br>' + lvWhenTxt_(row) + '<br>Reason: ' + row.Reason.replace(/</g, '&lt;');
   // Step 1 is the direct manager. With no manager step, it goes straight to HR for the final approval.
@@ -2696,7 +2701,9 @@ function leaveQueue_(req, user) {
     });
   return {
     pending: out.filter(function (r) { return r.Status === 'Pending'; }).sort(function (a, b) { return a.StartDate < b.StartDate ? -1 : 1; }),
-    recent: out.filter(function (r) { return r.Status !== 'Pending'; }).sort(function (a, b) { return a.DecidedAt < b.DecidedAt ? 1 : -1; })
+    recent: out.filter(function (r) { return r.Status !== 'Pending'; }).sort(function (a, b) { return a.DecidedAt < b.DecidedAt ? 1 : -1; }),
+    late: hr ? (function () { var y = t.slice(0, 4), n = lateFilings_(y), last = {}; rows_('LeaveRequests').forEach(function (r) { if (r.LateNotice === 'Y' && String(r.StartDate).slice(0, 4) === y && (!last[r.EmpID] || r.StartDate > last[r.EmpID])) last[r.EmpID] = r.StartDate; });
+      return { year: y, people: Object.keys(n).map(function (id) { var nm = id; try { nm = name_(emp_(id)); } catch (x) {} return { EmpID: id, Name: nm, Count: n[id], Last: last[id] }; }).sort(function (a, b) { return b.Count - a.Count || (a.Last < b.Last ? 1 : -1); }) }; })() : null
   };
 }
 
