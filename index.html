@@ -735,6 +735,12 @@ html[data-theme=dark] .wk i.ok{color:#9fdcb3}html[data-theme=dark] .wk i.short{c
 .mx-head b{display:block;font:800 15px/1.35 var(--mont);margin-bottom:2px}.mx-rows{display:flex;flex-direction:column;margin-top:12px}
 .mx-r{display:flex;align-items:center;gap:16px;padding:10px 0;border-top:1px solid var(--silver)}.mx-r>span{flex:1;min-width:0}.mx-r>span b{display:block;font-size:15px}.mx-r>span small{color:var(--muted);font-size:13px}
 .mx-r input{width:84px;height:46px;text-align:center;font:800 18px var(--mont)}.mx-sum{margin-top:10px;font-size:14px}.mx-sum b{font:800 16px var(--mont)}.mx-sum .bad{color:var(--red700);font-weight:700}
+.pfl-list{list-style:none;margin:18px 0 0;padding:0;display:flex;flex-direction:column}
+.pfl{display:flex;gap:16px;padding:16px 0;border-top:1px solid var(--silver)}.pfl:first-child{border-top:0}.pfl>div{flex:1;min-width:0}.pfl>div>b{display:block;font:800 16px var(--mont);margin-bottom:2px}.pfl span b{font-weight:800}.pfl span{color:var(--carbon);font-size:15px;line-height:1.5}
+.pfl-n{flex:none;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font:800 14px var(--mont);background:var(--silver);color:var(--muted)}.pfl-n svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:3}
+.pfl.done .pfl-n{background:var(--g700);color:#fff}.pfl.now .pfl-n{background:var(--blue);color:#fff;box-shadow:0 0 0 5px rgba(29,78,216,.15)}.pfl.todo b,.pfl.todo span{color:var(--muted)}
+.pfl q{display:block;margin-top:8px;padding:10px 14px;border-left:3px solid var(--silver);color:var(--carbon);font-size:14px;quotes:none}.pfl-opts{margin-top:12px;grid-template-columns:repeat(3,1fr)!important}
+@media (max-width:760px){.pfl-opts{grid-template-columns:1fr!important}}
 .lv-notice{display:flex;gap:14px;align-items:flex-start;padding:14px 16px;border-radius:14px;background:var(--y50);box-shadow:inset 0 0 0 1.5px var(--yellow);font-size:14px;line-height:1.45;color:var(--carbon)}
 .lv-notice b{display:block;font:800 15px/1.35 var(--mont);margin-bottom:2px}.lv-notice .lv-ni{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--yellow);color:#3b2a00;font:900 15px var(--mont)}
 .lv-notice.late{background:var(--red50);box-shadow:inset 0 0 0 1.5px var(--red)}.lv-notice.late .lv-ni{background:var(--red);color:#fff}.lv-notice.late b,.lv-notice.late span{color:var(--red700)}
@@ -1994,7 +2000,8 @@ var SCHEMA = {
     'WithholdingTax', 'OtherDeductions', 'NetPay', 'SSS_ER', 'SSS_EC', 'PhilHealth_ER', 'PagIBIG_ER', 'Lines', 'Warnings'],
   EvalCriteria: ['Code', 'Criterion', 'Description', 'Weight', 'Section', 'Types'],
   Evaluations: ['EvalID', 'EmpID', 'Type', 'PeriodFrom', 'PeriodTo', 'Evaluator', 'EvalDate', 'OverallScore', 'Rating',
-    'Strengths', 'Improvements', 'Goals', 'Recommendation', 'Status', 'AcknowledgedAt', 'EmployeeComment', 'EvaluatorID', 'Released', 'ReleasedAt', 'ReleasedBy', 'ExtendTo', 'FollowUp', 'FollowUpAt', 'FollowUpBy'],
+    'Strengths', 'Improvements', 'Goals', 'Recommendation', 'Status', 'AcknowledgedAt', 'EmployeeComment', 'EvaluatorID', 'Released', 'ReleasedAt', 'ReleasedBy', 'ExtendTo', 'FollowUp', 'FollowUpAt', 'FollowUpBy',
+    'HRReviewBy', 'HRReviewAt', 'HRNote', 'DecideBy', 'Decision', 'DecisionAt', 'DecisionBy', 'DecisionNote', 'DecisionExtendTo'],
   EvalScores: ['EvalID', 'Code', 'Score', 'Comment'],
   EvalPeriods: ['PeriodID', 'Name', 'Type', 'Opens', 'Closes', 'Locked', 'Notes', 'UpdatedBy', 'UpdatedAt'],
   PeerReviews: ['PeerID', 'EvalID', 'EmpID', 'ReviewerID', 'Status', 'RequestedAt', 'RequestedBy', 'SubmittedAt', 'Strengths', 'Improvements'],
@@ -2168,7 +2175,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = 'cabd5ae7d4';
+var CODE_VERSION = '574aafa3d3';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -2289,6 +2296,8 @@ var ACTIONS = {
   peerOptions: A_(peerOptions_),
   submitPeer: A_(submitPeer_, { write: true }),
   acknowledgeEval: A_(acknowledgeEval_, { write: true }),
+  endorseEval: A_(endorseEval_, { write: true }),
+  decideProbation: A_(decideProb_, { write: true }),
   evalReport: A_(evalReport_, { role: 'Manager' }),
   yearEnd: A_(yearEnd_, { role: 'Manager' }),
   evalPeriods: A_(evalPeriods_),
@@ -2458,12 +2467,12 @@ function scope_(user) {
       rows_('Evaluations').forEach(function (v) {
         if (!v.EvalID) return;
         var rel = v.Status === 'Final' && v.Released === 'Y';
-        if (direct[v.EmpID]) c.evFull[v.EvalID] = 1;
+        if (direct[v.EmpID] || (v.DecideBy && v.DecideBy === me)) c.evFull[v.EvalID] = 1;
         else if (rel && mine(v.EmpID)) c.evAnon[v.EvalID] = 1;
       });
       rows_('PeerReviews').forEach(function (p) { if (p.PeerID && p.ReviewerID === me) { c.evPeer[p.EvalID] = 1; c.peerRows[p.PeerID] = 1; } });
     }
-    c.sig = [me, rank, Object.keys(down).sort().join(','), Object.keys(direct).sort().join(','), AREAS.map(function (x) { return A[x.key] ? 1 : 0; }).join('')].join('/');
+    c.sig = [me, rank, Object.keys(down).sort().join(','), Object.keys(direct).sort().join(','), Object.keys(c.evFull).length, AREAS.map(function (x) { return A[x.key] ? 1 : 0; }).join('')].join('/');
     return c;
   });
 }
@@ -2516,7 +2525,7 @@ function scopeTab_(name, c) {
         if (A.pay || (id === c.me && runOk(o.RunID))) out.push(o); return;
       case 'Evaluations':
         if (A.evals || c.evFull[o.EvalID] || c.evAnon[o.EvalID]) return out.push(o);
-        if (id === c.me && o.Status === 'Final' && o.Released === 'Y') return out.push(o);
+        if (id === c.me && o.Status === 'Final' && o.Released === 'Y') return out.push(blankCols_(o, EV_FLOW_));
         // HR staff see that an evaluation exists and where it stands (for due dates), never its scores or words.
         if (A.people || A.evalopen) return out.push(keepCols_(o, EV_META));
         if (c.evPeer[o.EvalID]) out.push(keepCols_(o, ['EvalID', 'EmpID', 'Type', 'PeriodFrom', 'PeriodTo', 'Status', 'Released'])); return;
@@ -5213,7 +5222,7 @@ function probNext_(e, evs) {
   var last = mine.filter(function (v) { return v.Status === 'Open' || v.Status === 'Draft'; })[0];
   if (last) return null; // one is being filled in
   var lx = mine[0];
-  if (lx.Status === 'Final' && lx.Recommendation === 'Extend probation' && isIso_(lx.ExtendTo)) return { due: lx.ExtendTo, follow: true };
+  if (lx.Status === 'Final' && lx.Decision === 'Extend probation' && isIso_(lx.DecisionExtendTo)) return { due: lx.DecisionExtendTo, follow: true };
   return null;
 }
 function evalOpenings_(req, user) {
@@ -5259,9 +5268,26 @@ function saveEvalPeriod_(req, user) {
 function managesEval_(user, empId) { return can_(user, 'evals') || supOf_(empId) === user.empId; }
 
 function evals_(req, user) {
-  var id = target_(req, user, 'evals', true), mgr = id !== user.empId && managesEval_(user, id);
-  return rows_('Evaluations').filter(function (v) { return v.EmpID === id && v.EvalID && (mgr || (v.Status === 'Final' && v.Released === 'Y')); })
-    .map(function (v) { return evalFull_(v, mgr ? 'full' : (v.Released === 'Y' ? 'anon' : '')); }).sort(function (a, b) { return a.EvalDate < b.EvalDate ? 1 : -1; });
+  // The person deciding a probation evaluation can read it, even if the employee isn't in their reporting line.
+  var dec = function (v) { return v.DecideBy && v.DecideBy === user.empId && v.EmpID !== user.empId; };
+  var decIds = {}; rows_('Evaluations').forEach(function (v) { if (dec(v)) decIds[String(v.EmpID).toUpperCase()] = v.EmpID; });
+  var id = req.empId && decIds[String(req.empId).toUpperCase()] ? decIds[String(req.empId).toUpperCase()] : target_(req, user, 'evals', true);
+  var mgr = id !== user.empId && managesEval_(user, id), boss = null, reviewer = hrReviewer_(user);
+  return rows_('Evaluations').filter(function (v) { return v.EmpID === id && v.EvalID && (mgr || dec(v) || (v.Status === 'Final' && v.Released === 'Y')); })
+    .map(function (v) {
+      var full = mgr || dec(v), o = evalFull_(v, full ? 'full' : (v.Released === 'Y' ? 'anon' : ''));
+      if (!full) { EV_FLOW_.forEach(function (k) { delete o[k]; }); return o; }
+      var st = probStage_(v); o.Stage = st;
+      if (st) {
+        var nm = function (x) { if (!x) return ''; try { return name_(emp_(x)); } catch (y) { return x; } };
+        o.HRReviewName = nm(v.HRReviewBy); o.DecideName = nm(v.DecideBy); o.DecisionByName = nm(v.DecisionBy);
+        o.CanEndorse = st === 'HR' && reviewer && v.EmpID !== user.empId;
+        if (o.CanEndorse) { boss = boss || probDecider_(user) || false; o.EndorseTo = boss ? name_(boss) : ''; }
+        o.CanDecide = st === 'Decide' && (v.DecideBy === user.empId || user.role === 'Admin') && v.EmpID !== user.empId;
+        o.HireDate = (function () { try { return emp_(v.EmpID).HireDate || ''; } catch (y) { return ''; } })();
+      }
+      return o;
+    }).sort(function (a, b) { return a.EvalDate < b.EvalDate ? 1 : -1; });
 }
 
 function saveEval_(req, user) {
@@ -5312,7 +5338,7 @@ var FOLLOW_KIND = { 'For regularization': 'regular', 'Regularize': 'regular', 'F
 function followUps_(empId) {
   var evs = rows_('Evaluations').filter(function (v) { return v.EvalID; }), out = [];
   evs.forEach(function (v) {
-    var kind = FOLLOW_KIND[v.Recommendation];
+    var kind = FOLLOW_KIND[evKind_(v.Type) === 'probation' ? v.Decision || '' : v.Recommendation]; // probation: only once it's decided
     if (!kind || v.Status !== 'Final' || v.FollowUp || (empId && v.EmpID !== empId)) return;
     var e = people_().filter(function (p) { return p.EmpID === v.EmpID; })[0];
     if (!e || e._agency) return;
@@ -5324,7 +5350,7 @@ function followUps_(empId) {
       : kind === 'end' ? !!e.SeparationDate
       : evs.some(function (x) { return x.EmpID === v.EmpID && x.EvalID !== v.EvalID && evKind_(x.Type) === 'pip' && String(x.EvalDate || x.PeriodFrom || today_()) >= String(v.EvalDate || ''); });
     if (e.SeparationDate && kind !== 'end' && e.SeparationDate <= today_()) done = true; // they've left; nothing to carry out
-    if (!done) out.push({ Src: 'eval', EvalID: v.EvalID, EmpID: v.EmpID, Name: name_(e), Kind: kind, Recommendation: v.Recommendation, Type: v.Type, EvalDate: v.EvalDate, EmploymentStatus: e.EmploymentStatus || '' });
+    if (!done) out.push({ Src: 'eval', EvalID: v.EvalID, EmpID: v.EmpID, Name: name_(e), Kind: kind, Recommendation: evKind_(v.Type) === 'probation' ? v.Decision : v.Recommendation, Type: v.Type, EvalDate: evKind_(v.Type) === 'probation' ? String(v.DecisionAt || v.EvalDate).slice(0, 10) : v.EvalDate, EmploymentStatus: e.EmploymentStatus || '', Decided: evKind_(v.Type) === 'probation' });
   });
   // A case decided as Termination waits for the last day to be recorded (that also starts offboarding).
   rows_('Incidents').forEach(function (c) {
@@ -5358,7 +5384,9 @@ function reopenEval_(req, user) {
   if (!managesEval_(user, v.EmpID)) fail_('Only HR or the direct supervisor can reopen this evaluation.');
   if (v.AcknowledgedAt) fail_('The employee already acknowledged this evaluation. It can’t be reopened.');
   if (v.Status !== 'Final') fail_('This evaluation isn’t finished.');
-  update_('Evaluations', v, { Status: 'Draft', Released: 'N', ReleasedAt: '', ReleasedBy: '' });
+  if (v.Decision) fail_('This probation was already decided (' + v.Decision + '). It can’t be reopened.');
+  var clear = { Status: 'Draft', Released: 'N', ReleasedAt: '', ReleasedBy: '' }; if (v.HRReviewAt) EV_FLOW_.forEach(function (k) { clear[k] = ''; }); // back to the start: HR reviews it again
+  update_('Evaluations', v, clear);
   append_('ChangeLog', [{ ChangedAt: now_(), EmpID: v.EmpID, Field: 'Evaluation reopened', OldValue: v.Type, NewValue: 'Draft', ChangedBy: user.empId }]);
   return { reopened: true, wasReleased: v.Released === 'Y' };
 }
@@ -5372,6 +5400,8 @@ function releaseEval_(req, user) {
   if (v.Released === 'Y') fail_('Already released.');
   update_('Evaluations', v, { Released: 'Y', ReleasedAt: now_(), ReleasedBy: user.empId });
   rows_('PeerReviews').forEach(function (p) { if (p.EvalID === v.EvalID && p.Status === 'Requested') update_('PeerReviews', p, { Status: 'Closed' }); });
+  if (evKind_(v.Type) === 'probation') people_().forEach(function (p) { if (p.EmpID === v.EmpID || p.EmpID === user.empId || !isActive_(p, today_()) || p.PortalRole === 'Disabled' || !hrReviewer_({ empId: p.EmpID, role: role_(p) }) || role_(p) !== 'Manager') return;
+    try { notify_(p, 'Probation evaluation to review: ' + name_(emp_(v.EmpID)), 'Hi ' + p.FirstName + ',<br><br>' + user.name + ' finished and shared <b>' + name_(emp_(v.EmpID)) + '</b>’s new hire probation evaluation (recommendation: <b>' + (v.Recommendation || '—') + '</b>).<br><br>Review it and bring it to your manager for the decision: People Hub → To-do.'); } catch (x) { } });
   var e = emp_(v.EmpID), mail = notify_(e, 'Your ' + v.Type + ' evaluation is ready', 'Hi ' + e.FirstName + ',<br><br>Your <b>' + v.Type + '</b> evaluation is ready to read in People Hub. Please read it and acknowledge it.');
   return { emailed: mail };
 }
@@ -5436,6 +5466,59 @@ function submitPeer_(req, user) {
   return true;
 }
 
+/* New hire probation, after the manager releases it: the HR Manager reviews it and endorses it to their own manager,
+   who decides the next step (regularize, extend probation, or end it). HR then carries the decision out (the follow-up).
+   The employee never sees HR's note or the decision here; HR tells them. */
+var PROB_DECISIONS = ['Regularize', 'Extend probation', 'End/terminate probationary period'];
+var EV_FLOW_ = ['HRReviewBy', 'HRReviewAt', 'HRNote', 'DecideBy', 'Decision', 'DecisionAt', 'DecisionBy', 'DecisionNote', 'DecisionExtendTo'];
+function probStage_(v) { if (evKind_(v.Type) !== 'probation' || v.Status !== 'Final' || v.Released !== 'Y') return ''; return !v.HRReviewAt ? 'HR' : !v.Decision ? 'Decide' : 'Decided'; }
+function hrReviewer_(user) { return user.role === 'Admin' || (user.role === 'Manager' && can_(user, 'evals')); }
+function probDecider_(user) {
+  var me; try { me = emp_(user.empId); } catch (x) { return null; }
+  if (!me.SupervisorID || me.SupervisorID === me.EmpID) return null;
+  try { var s = emp_(me.SupervisorID); return isActive_(s, today_()) && s.PortalRole !== 'Disabled' ? s : null; } catch (x) { return null; }
+}
+function evRow_(id) { var v = rows_('Evaluations').filter(function (x) { return x.EvalID === id; })[0]; if (!v) fail_('Evaluation not found.'); return v; }
+function endorseEval_(req, user) {
+  var v = evRow_(req.evalId), st = probStage_(v);
+  if (!hrReviewer_(user)) fail_('The HR Manager reviews probation evaluations.');
+  if (st !== 'HR') fail_(st ? 'This was already endorsed.' : 'This isn’t a released probation evaluation.');
+  if (v.EmpID === user.empId) fail_('Someone else reviews your own evaluation.');
+  var boss = probDecider_(user); if (boss && boss.EmpID === v.EmpID) boss = null;
+  var note = String(req.note || '').trim().slice(0, 1000), e = emp_(v.EmpID);
+  ensureCols_('Evaluations', EV_FLOW_);
+  update_('Evaluations', v, { HRReviewBy: user.empId, HRReviewAt: now_(), HRNote: note, DecideBy: boss ? boss.EmpID : user.empId });
+  append_('ChangeLog', [{ ChangedAt: now_(), EmpID: v.EmpID, Field: 'Probation evaluation', OldValue: 'With HR', NewValue: 'Endorsed to ' + (boss ? name_(boss) : user.name), ChangedBy: user.empId }]);
+  var mail = '';
+  if (boss) mail = notify_(boss, 'Probation decision needed: ' + name_(e), 'Hi ' + boss.FirstName + ',<br><br>' + user.name + ' reviewed <b>' + name_(e) + '</b>’s new hire probation evaluation and is bringing it to you to decide the next step.' +
+    '<br><br>Manager’s recommendation: <b>' + (v.Recommendation || '—') + '</b>' + (v.Recommendation === 'Extend probation' && v.ExtendTo ? ' (until ' + ld_(v.ExtendTo) + ')' : '') + '<br>Overall: ' + (v.OverallScore || '—') + (v.Rating ? ' · ' + v.Rating : '') +
+    (note ? '<br>' + user.name + '’s note: ' + note.replace(/</g, '&lt;') : '') + '<br><br>Decide in People Hub: open your To-do.');
+  return { endorsedTo: boss ? name_(boss) : user.name, self: !boss, emailed: mail };
+}
+function decideProb_(req, user) {
+  var v = evRow_(req.evalId), st = probStage_(v), e = emp_(v.EmpID);
+  if (st !== 'Decide') fail_(st === 'Decided' ? 'This was already decided.' : st === 'HR' ? 'The HR Manager reviews it first.' : 'This isn’t a probation evaluation waiting for a decision.');
+  if (v.DecideBy !== user.empId && user.role !== 'Admin') { var dn = v.DecideBy; try { dn = name_(emp_(v.DecideBy)); } catch (x) { } fail_(dn + ' decides this one.'); }
+  if (v.EmpID === user.empId) fail_('Someone else decides your own probation.');
+  var d = String(req.decision || ''); if (PROB_DECISIONS.indexOf(d) < 0) fail_('Pick a decision.');
+  var ext = '';
+  if (d === 'Extend probation') {
+    ext = String(req.extendTo || ''); if (!isIso_(ext)) fail_('Pick the date probation is extended to.');
+    var cap = e.HireDate ? addMonths_(e.HireDate, 6) : '';
+    if (cap && ext > cap) fail_('Probation can’t run past 6 months. The latest is ' + ld_(cap) + '.');
+    if (ext <= today_()) fail_('Pick a date after today.');
+  }
+  var note = String(req.note || '').trim().slice(0, 1000);
+  ensureCols_('Evaluations', EV_FLOW_);
+  update_('Evaluations', v, { Decision: d, DecisionAt: now_(), DecisionBy: user.empId, DecisionNote: note, DecisionExtendTo: ext, FollowUp: '', FollowUpAt: '', FollowUpBy: '' });
+  append_('ChangeLog', [{ ChangedAt: now_(), EmpID: v.EmpID, Field: 'Probation decision', OldValue: v.Recommendation || '', NewValue: d + (ext ? ' until ' + ext : ''), ChangedBy: user.empId }]);
+  var next = d === 'Regularize' ? 'Record the regularization date on their profile.' : d === 'Extend probation' ? 'A follow-up probation evaluation comes due on ' + ld_(ext) + '.' : 'Record their last day on their profile. That starts offboarding.';
+  var told = {};
+  [v.HRReviewBy, v.EvaluatorID].forEach(function (id) { if (!id || told[id] || id === user.empId) return; told[id] = 1; try { var p = emp_(id);
+    notify_(p, 'Probation decided: ' + name_(e), 'Hi ' + p.FirstName + ',<br><br>' + user.name + ' decided <b>' + name_(e) + '</b>’s probation: <b>' + d + (ext ? ' until ' + ld_(ext) : '') + '</b>.' + (note ? '<br>Note: ' + note.replace(/</g, '&lt;') : '') +
+      '<br><br>Next: ' + next + (id === v.HRReviewBy ? ' HR lets ' + e.FirstName + ' know.' : '')); } catch (x) { } });
+  return { decision: d, next: next };
+}
 function acknowledgeEval_(req, user) {
   var v = rows_('Evaluations').filter(function (x) { return x.EvalID === req.evalId; })[0];
   if (!v || v.EmpID !== user.empId || v.Status !== 'Final' || v.Released !== 'Y') fail_('Evaluation not found.');
@@ -6262,11 +6345,14 @@ function home_(req, user) {
       .map(function (v) { var n = v.EmpID; try { n = name_(emp_(v.EmpID)); } catch (x) { } return { EvalID: v.EvalID, EmpID: v.EmpID, Name: n, Type: v.Type, Status: v.Status, Direct: supOf_(v.EmpID) === user.empId }; }),
     surveys: surveys_({ mine: true }, user).filter(function (s) { return !s.Answered; }).map(function (s) { return { SurveyID: s.SurveyID, Title: s.Title, Closes: s.Closes }; }),
     memos: memos_({ mine: true }, user).memos.filter(function (m) { return m.Kind === 'Memo' && !m.AckAt; }).map(function (m) { return { MemoID: m.MemoID, Title: m.Title, PostedAt: m.PostedAt }; }),
+    probReview: hrReviewer_(user) ? rows_('Evaluations').filter(function (v) { return v.EvalID && v.EmpID !== user.empId && probStage_(v) === 'HR'; }).map(probItem_) : [],
+    probDecide: rows_('Evaluations').filter(function (v) { return v.EvalID && v.EmpID !== user.empId && probStage_(v) === 'Decide' && v.DecideBy === user.empId; }).map(probItem_),
     toAck: rows_('Evaluations').filter(function (v) { return v.EmpID === user.empId && v.Status === 'Final' && v.Released === 'Y' && !v.AcknowledgedAt; }).map(function (v) { return { EvalID: v.EvalID, Type: v.Type }; }),
     teamPending: userIsSupervisor_(user.empId) ? rows_('LeaveRequests').filter(function (r) { return r.Status === 'Pending' && supOf_(r.EmpID) === user.empId && leaveTurn_(user, r); }).length : null
   };
 }
 
+function probItem_(v) { var n = v.EmpID; try { n = name_(emp_(v.EmpID)); } catch (x) { } return { EvalID: v.EvalID, EmpID: v.EmpID, Name: n, Recommendation: v.Recommendation || '', ReleasedAt: String(v.ReleasedAt || '').slice(0, 10), HRReviewAt: String(v.HRReviewAt || '').slice(0, 10) }; }
 function supOf_(empId) { var p = people_().filter(function (x) { return x.EmpID === empId; })[0]; return p ? p.SupervisorID : ''; }
 function userIsSupervisor_(id) { var t = today_(); return people_().some(function (p) { return p.SupervisorID === id && isActive_(p, t); }); }
 
@@ -6950,7 +7036,7 @@ function inbox_(req, user) {
     if (can_(user, 'pay')) followUps_().forEach(function (x) {
       var who = x.Name, first = who.split(' ')[0], late = days(x.EvalDate || t, t) > 14;
       var title = { regular: 'Regularize ' + who, promote: 'Record ' + who + '’s promotion', raise: 'Record ' + who + '’s salary increase', end: 'Record ' + who + '’s last day', pip: 'Open a PIP for ' + who }[x.Kind];
-      F(late ? 'high' : 'med', 'People', title, (x.Src === 'case' ? 'Termination decided in a case on ' + fmt(x.EvalDate) + '. Recording it starts offboarding. ' : 'Recommended in the ' + x.Type + ' evaluation of ' + fmt(x.EvalDate) + '. ') + 'Clears once it’s in ' + first + '’s record.', '#/team/person/' + x.EmpID, 'Record');
+      F(late ? 'high' : 'med', 'People', title, (x.Src === 'case' ? 'Termination decided in a case on ' + fmt(x.EvalDate) + '. Recording it starts offboarding. ' : x.Decided ? 'Decided on ' + fmt(x.EvalDate) + ' after the probation evaluation. ' : 'Recommended in the ' + x.Type + ' evaluation of ' + fmt(x.EvalDate) + '. ') + 'Clears once it’s in ' + first + '’s record.', '#/team/person/' + x.EmpID, 'Record');
     });
     var peerWait = rows_('PeerReviews').filter(function (p) { return p.Status === 'Requested' && String(p.RequestedAt || '').slice(0, 10) <= addDays_(t, -7) && nm[p.ReviewerID]; });
     if (peerWait.length) F('low', 'People', plural(peerWait.length, 'peer feedback request') + ' waiting over a week', '', '#/team/reviews', 'Open', peerWait.map(function (p) { return nm[p.ReviewerID] + ' → ' + (nm[p.EmpID] || p.EmpID); }));
@@ -8251,7 +8337,7 @@ function sectionTabs(path) {
 }
 
 /* Bugs on someone's screen go to the Admin health check: code errors only (not messages for the person), at most 5 a visit. */
-const PAGE_CODE_VERSION = 'cabd5ae7d4';
+const PAGE_CODE_VERSION = '574aafa3d3';
 let BUGS = 0; const BUG_SEEN = new Set();
 function reportBug(e, where) {
   if (!e || e.user || e.net || e.auth || e.server || !/^(TypeError|ReferenceError|SyntaxError|RangeError|URIError)$/.test(e.name || '')) return;
@@ -9783,6 +9869,42 @@ function peerAnon(ev) {
     ${avg.length ? `<div style="margin-top:12px">${bars(avg.map(x => ({ l: x.Criterion, v: x.Average })), v => blank(v) ? '—' : num(v))}</div>` : ''}
     <div class="rv-said open">${p.map(x => `<div class="rv-quote"><b>${esc(x.Reviewer)}</b>${x.Strengths ? `<p><span>${T('Strengths')}</span>${esc(x.Strengths)}</p>` : ''}${x.Improvements ? `<p><span>${T('To improve')}</span>${esc(x.Improvements)}</p>` : ''}</div>`).join('')}</div></div>`;
 }
+/* New hire probation after it's shared: the HR Manager reviews and endorses it to their manager, who decides; HR carries it out. */
+function probFlow(ev) {
+  if (!ev.Stage) return '';
+  const first = (ev.Name || '').split(' ')[0] || 'the employee', st = ev.Stage;
+  const step = (cls, n, title, body) => `<li class="pfl ${cls}"><span class="pfl-n">${cls === 'done' ? I('<path d="M20 6 9 17l-5-5"/>') : n}</span><div><b>${title}</b>${body}</div></li>`;
+  const recTxt = esc(ev.Recommendation || '—') + (ev.Recommendation === 'Extend probation' && ev.ExtendTo ? ' until ' + fd(ev.ExtendTo) : '');
+  ACT.endorseEval = async btn => { const note = $('#pflNote') ? $('#pflNote').value : ''; btn.disabled = true;
+    try { const r = await api('endorseEval', { evalId: ev.EvalID, note }); burst(btn); toast(r.self ? 'Reviewed. You decide the next step.' : `Endorsed to ${r.endorsedTo}${r.emailed === 'sent' ? ' and emailed' : ''}.`); route(); } catch (x) { btn.disabled = false; toast(x.message, true); } };
+  ACT.decideProb = async btn => { const f = $('#pflDec'), d = (f.querySelector('input[name=pd]:checked') || {}).value; if (!d) return toast('Pick a decision.', true);
+    const ext = d === 'Extend probation' ? (f.querySelector('select[name=ExtendTo]') || {}).value : '';
+    if (!await confirmBox(`Record the decision: ${d}?`, `HR is told and carries it out. ${esc(first)} hears it from HR.`, 'Record decision')) return;
+    btn.disabled = true; try { const r = await api('decideProbation', { evalId: ev.EvalID, decision: d, extendTo: ext, note: f.querySelector('textarea').value }); burst(btn); toast('Decision recorded. ' + r.next); route(); } catch (x) { btn.disabled = false; toast(x.message, true); } };
+  const hrBody = st === 'HR'
+    ? (ev.CanEndorse ? `<span>Review the evaluation, add your note, and bring it to ${ev.EndorseTo ? esc(ev.EndorseTo) : 'the decision'}.</span>
+        <label class="field" style="margin-top:12px"><span>Your note for ${ev.EndorseTo ? esc(ev.EndorseTo) : 'the record'} <i class="lv-opt">(optional)</i></span><textarea id="pflNote" rows="3" placeholder="What you think, and anything they should know"></textarea></label>
+        <div class="row" style="margin-top:12px"><button class="btn" data-act="endorseEval">${ev.EndorseTo ? 'Endorse to ' + esc(ev.EndorseTo) : 'Mark reviewed (you decide)'}</button></div>`
+      : '<span>Waiting for the HR Manager.</span>')
+    : `<span>${esc(ev.HRReviewName || 'HR')} endorsed it ${fd(String(ev.HRReviewAt).slice(0, 10))}.</span>${ev.HRNote ? `<q>${esc(ev.HRNote)}</q>` : ''}`;
+  const opts = [['Regularize', 'They become a regular employee.'], ['Extend probation', 'Give them more time, up to 6 months from hire.'], ['End/terminate probationary period', 'They don’t continue after probation.']];
+  const decBody = st === 'HR' ? `<span>${ev.DecideName ? esc(ev.DecideName) : 'The HR Manager’s manager'} decides after HR’s review.</span>`
+    : st === 'Decide' ? (ev.CanDecide ? `<form id="pflDec" class="pfl-form" onsubmit="return false"><div class="mk-opts pfl-opts">${opts.map(([v, d], k) => `<label class="mk-opt"><input type="radio" name="pd" value="${esc(v)}" ${v === ev.Recommendation || (v === 'Regularize' && ev.Recommendation === 'For regularization') ? 'checked' : ''}><b>${esc(v === 'End/terminate probationary period' ? 'End probation' : v)}</b><small>${d}</small></label>`).join('')}</div>
+        <div id="pflExt" hidden>${extendBlock({ ExtendTo: ev.ExtendTo }, ev.HireDate)}</div>
+        <label class="field" style="margin-top:12px"><span>Note <i class="lv-opt">(optional)</i></span><textarea rows="3" placeholder="Anything HR should know when carrying it out"></textarea></label>
+        <div class="row" style="margin-top:12px"><button class="btn" type="button" data-act="decideProb">Record decision</button></div></form>`
+      : `<span>Waiting for ${esc(ev.DecideName || 'the decision')}.</span>`)
+    : `<span>${esc(ev.DecisionByName || ev.DecideName || '')} decided ${fd(String(ev.DecisionAt).slice(0, 10))}: <b>${esc(ev.Decision)}${ev.DecisionExtendTo ? ' until ' + fd(ev.DecisionExtendTo) : ''}</b>.</span>${ev.DecisionNote ? `<q>${esc(ev.DecisionNote)}</q>` : ''}`;
+  const doTxt = { Regularize: 'Record the regularization date on their profile, then let ' + esc(first) + ' know.', 'Extend probation': 'Let ' + esc(first) + ' know. A follow-up probation evaluation comes due on ' + (ev.DecisionExtendTo ? fd(ev.DecisionExtendTo) : 'the new date') + '.', 'End/terminate probationary period': 'Record their last day on their profile. That starts offboarding.' }[ev.Decision] || 'HR records the decision and tells ' + esc(first) + '.';
+  after(() => { const f = $('#pflDec'); if (!f) return; const sync = () => { const x = $('#pflExt'), c = f.querySelector('input[name=pd]:checked'); if (x) x.hidden = !(c && c.value === 'Extend probation'); }; f.addEventListener('change', sync); sync(); });
+  return `<div class="card pfl-card"><div class="eyebrow">New hire probation</div><h2 class="h2">Next steps</h2><ol class="pfl-list">
+    ${step('done', 1, 'Manager’s evaluation', `<span>${esc(ev.Evaluator || '')} recommends <b>${recTxt}</b>.</span>`)}
+    ${step('done', 2, 'Shared with ' + esc(first), `<span>${ev.AcknowledgedAt ? 'Acknowledged ' + fd(String(ev.AcknowledgedAt).slice(0, 10)) + '.' : 'Not acknowledged yet. That doesn’t hold up the next steps.'}</span>`)}
+    ${step(st === 'HR' ? 'now' : 'done', 3, 'HR Manager review', hrBody)}
+    ${step(st === 'Decide' ? 'now' : st === 'Decided' ? 'done' : 'todo', 4, 'Decision' + (ev.DecideName ? ' by ' + esc(ev.DecideName) : ''), decBody)}
+    ${step(st === 'Decided' ? 'now' : 'todo', 5, 'HR carries it out', `<span>${st === 'Decided' ? doTxt : 'Once it’s decided.'}</span>`)}
+  </ol></div>`;
+}
 function evalDetail(ev) {
   return `<div class="card lead"><div class="row"><div><div class="eyebrow">${esc(ev.Type)}</div><div class="h2">${esc(ev.Name || '')}</div><div class="meta">${esc([ev.Position, ev.Department].filter(Boolean).join(' · '))} · Evaluated by ${esc(ev.Evaluator)} on ${fd(ev.EvalDate)}</div></div><span class="sp"></span>
     <div class="stat" style="text-align:right"><div class="num">${blank(ev.OverallScore) ? '—' : num(ev.OverallScore)}<small>/ ${ev.Scheme === 'sections' ? 10 : 5}</small></div><div class="eyebrow">${esc(ev.Rating || '')}</div></div></div>
@@ -10194,6 +10316,8 @@ function myTodos(h) {
   (h.memos || []).forEach(m => out.push({ t: T('Read and acknowledge the memo') + ': ' + m.Title, d: T('Posted by HR') + ' ' + fd(String(m.PostedAt).slice(0, 10)) + '.', href: '#/announcements/' + m.MemoID, a: T('Read') }));
   (h.surveys || []).forEach(v => out.push({ t: T('Answer the survey') + ': ' + v.Title, d: v.Closes ? T('Closes') + ' ' + fd(v.Closes) + '.' : T('Takes a few minutes.'), href: '#/survey/' + v.SurveyID, a: T('Answer') }));
   (h.toAck || []).forEach(v => out.push({ t: T('Read and acknowledge your evaluation'), d: v.Type, href: '#/reviews', a: T('Read') }));
+  (h.probReview || []).forEach(v => out.push({ t: 'Review ' + v.Name + '’s probation evaluation', d: 'Recommendation: ' + (v.Recommendation || '—') + '. Review it and bring it to your manager for the decision.', href: `#/team/review/edit/${v.EvalID}/${v.EmpID}`, a: 'Review' }));
+  (h.probDecide || []).forEach(v => out.push({ t: 'Decide ' + v.Name + '’s probation', d: 'Endorsed by HR' + (v.HRReviewAt ? ' on ' + fd(v.HRReviewAt) : '') + '. Recommendation: ' + (v.Recommendation || '—') + '.', href: `#/team/review/edit/${v.EvalID}/${v.EmpID}`, a: 'Decide' }));
   (h.toFill || []).forEach(x => out.push({ t: `${x.Name} · ${x.Type}`, d: T('Evaluation opened by HR. Fill it in, then HR releases it.'), href: x.Direct && !can('evals') ? `#/myteam/${x.EmpID}/review/edit/${x.EvalID}` : `#/team/review/edit/${x.EvalID}/${x.EmpID}`, a: T('Fill in') }));
   (h.feedback || []).forEach(x => out.push({ t: T('Feedback on') + ' ' + x.Name, d: T('A colleague’s evaluation. Takes about 3 minutes.'), href: '#/feedback/' + x.PeerID, a: T('Give feedback') }));
   if (h.teamPending) out.push({ t: `${h.teamPending} ${T(h.teamPending === 1 ? 'leave request from your team' : 'leave requests from your team')}`, d: T('Waiting for your approval.'), href: '#/myteam', a: T('Review') });
@@ -11486,12 +11610,13 @@ async function evalEditor(ctx, mode, empId, evalId, presetType) {
   ACT.askPeers = () => peerPicker(ev, peers);
   const canDel = ev.EvalID && (can('evals') || (can('evalopen') && (ev.Status === 'Open' || (ev.Status === 'Draft' && !ev.Released))));
   ACT.delEval = () => delThing(`this ${ev.Type || ''} evaluation`, 'deleteEval', { evalId: ev.EvalID }, () => { location.hash = back; });
-  if (ev.AcknowledgedAt) return `<div class="row">${backBtn(`${back}`, 'Evaluations')}<span class="sp"></span>${canDel ? delBtn('delEval', '', 'Delete evaluation') : ''}</div>${state}${evalDetail(ev)}${peerSection(ev, true)}`;
+  const flow = probFlow(ev);
+  if (ev.AcknowledgedAt) return `<div class="row">${backBtn(`${back}`, 'Evaluations')}<span class="sp"></span>${canDel ? delBtn('delEval', '', 'Delete evaluation') : ''}</div>${state}${evalDetail(ev)}${flow}${peerSection(ev, true)}`;
   // Finished = locked. Reopening puts it back to draft; a released one is hidden from the employee again.
   ACT.reopenEval = async () => {
     if (!await confirmBox('Reopen this evaluation?', ev.Released ? `It goes back to draft and ${esc((ev.Name || '').split(' ')[0])} won’t see it until you release it again.` : 'It goes back to draft so you can change it. Finish it again when you’re done.', 'Reopen')) return;
     await api('reopenEval', { evalId: ev.EvalID }); toast('Reopened as a draft.'); route(); };
-  if (ev.Status === 'Final') return `<div class="row">${backBtn(`${back}`, 'Evaluations')}<span class="sp"></span>${canDel ? delBtn('delEval', '', 'Delete evaluation') : ''}</div>${(state.includes('rv-acts') ? state.replace('<div class="rv-acts">', '<div class="rv-acts"><button class="btn sec" type="button" data-act="reopenEval">Reopen to edit</button>') : state.replace(/<\/div>$/, '<div class="rv-acts"><button class="btn sec" type="button" data-act="reopenEval">Reopen to edit</button></div></div>'))}${evalDetail(ev)}${peerSection(ev, !!ev.Released)}`;
+  if (ev.Status === 'Final') return `<div class="row">${backBtn(`${back}`, 'Evaluations')}<span class="sp"></span>${canDel ? delBtn('delEval', '', 'Delete evaluation') : ''}</div>${(state.includes('rv-acts') ? state.replace('<div class="rv-acts">', '<div class="rv-acts"><button class="btn sec" type="button" data-act="reopenEval">Reopen to edit</button>') : state.replace(/<\/div>$/, '<div class="rv-acts"><button class="btn sec" type="button" data-act="reopenEval">Reopen to edit</button></div></div>'))}${evalDetail(ev)}${flow}${peerSection(ev, !!ev.Released)}`;
   const opt = (arr, v) => arr.map(x => `<option ${x === v ? 'selected' : ''}>${esc(x)}</option>`).join('');
   const choices = lead ? plist : plist.filter(p => p.Active || p.EmpID === ev.EmpID);
   // An opened evaluation keeps its type. A new one: whichever periods are open, plus probation (HR) and PIP (HR managers).

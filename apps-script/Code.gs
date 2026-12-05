@@ -107,7 +107,8 @@ var SCHEMA = {
     'WithholdingTax', 'OtherDeductions', 'NetPay', 'SSS_ER', 'SSS_EC', 'PhilHealth_ER', 'PagIBIG_ER', 'Lines', 'Warnings'],
   EvalCriteria: ['Code', 'Criterion', 'Description', 'Weight', 'Section', 'Types'],
   Evaluations: ['EvalID', 'EmpID', 'Type', 'PeriodFrom', 'PeriodTo', 'Evaluator', 'EvalDate', 'OverallScore', 'Rating',
-    'Strengths', 'Improvements', 'Goals', 'Recommendation', 'Status', 'AcknowledgedAt', 'EmployeeComment', 'EvaluatorID', 'Released', 'ReleasedAt', 'ReleasedBy', 'ExtendTo', 'FollowUp', 'FollowUpAt', 'FollowUpBy'],
+    'Strengths', 'Improvements', 'Goals', 'Recommendation', 'Status', 'AcknowledgedAt', 'EmployeeComment', 'EvaluatorID', 'Released', 'ReleasedAt', 'ReleasedBy', 'ExtendTo', 'FollowUp', 'FollowUpAt', 'FollowUpBy',
+    'HRReviewBy', 'HRReviewAt', 'HRNote', 'DecideBy', 'Decision', 'DecisionAt', 'DecisionBy', 'DecisionNote', 'DecisionExtendTo'],
   EvalScores: ['EvalID', 'Code', 'Score', 'Comment'],
   EvalPeriods: ['PeriodID', 'Name', 'Type', 'Opens', 'Closes', 'Locked', 'Notes', 'UpdatedBy', 'UpdatedAt'],
   PeerReviews: ['PeerID', 'EvalID', 'EmpID', 'ReviewerID', 'Status', 'RequestedAt', 'RequestedBy', 'SubmittedAt', 'Strengths', 'Improvements'],
@@ -281,7 +282,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = 'cabd5ae7d4';
+var CODE_VERSION = '574aafa3d3';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -402,6 +403,8 @@ var ACTIONS = {
   peerOptions: A_(peerOptions_),
   submitPeer: A_(submitPeer_, { write: true }),
   acknowledgeEval: A_(acknowledgeEval_, { write: true }),
+  endorseEval: A_(endorseEval_, { write: true }),
+  decideProbation: A_(decideProb_, { write: true }),
   evalReport: A_(evalReport_, { role: 'Manager' }),
   yearEnd: A_(yearEnd_, { role: 'Manager' }),
   evalPeriods: A_(evalPeriods_),
@@ -571,12 +574,12 @@ function scope_(user) {
       rows_('Evaluations').forEach(function (v) {
         if (!v.EvalID) return;
         var rel = v.Status === 'Final' && v.Released === 'Y';
-        if (direct[v.EmpID]) c.evFull[v.EvalID] = 1;
+        if (direct[v.EmpID] || (v.DecideBy && v.DecideBy === me)) c.evFull[v.EvalID] = 1;
         else if (rel && mine(v.EmpID)) c.evAnon[v.EvalID] = 1;
       });
       rows_('PeerReviews').forEach(function (p) { if (p.PeerID && p.ReviewerID === me) { c.evPeer[p.EvalID] = 1; c.peerRows[p.PeerID] = 1; } });
     }
-    c.sig = [me, rank, Object.keys(down).sort().join(','), Object.keys(direct).sort().join(','), AREAS.map(function (x) { return A[x.key] ? 1 : 0; }).join('')].join('/');
+    c.sig = [me, rank, Object.keys(down).sort().join(','), Object.keys(direct).sort().join(','), Object.keys(c.evFull).length, AREAS.map(function (x) { return A[x.key] ? 1 : 0; }).join('')].join('/');
     return c;
   });
 }
@@ -629,7 +632,7 @@ function scopeTab_(name, c) {
         if (A.pay || (id === c.me && runOk(o.RunID))) out.push(o); return;
       case 'Evaluations':
         if (A.evals || c.evFull[o.EvalID] || c.evAnon[o.EvalID]) return out.push(o);
-        if (id === c.me && o.Status === 'Final' && o.Released === 'Y') return out.push(o);
+        if (id === c.me && o.Status === 'Final' && o.Released === 'Y') return out.push(blankCols_(o, EV_FLOW_));
         // HR staff see that an evaluation exists and where it stands (for due dates), never its scores or words.
         if (A.people || A.evalopen) return out.push(keepCols_(o, EV_META));
         if (c.evPeer[o.EvalID]) out.push(keepCols_(o, ['EvalID', 'EmpID', 'Type', 'PeriodFrom', 'PeriodTo', 'Status', 'Released'])); return;
@@ -3326,7 +3329,7 @@ function probNext_(e, evs) {
   var last = mine.filter(function (v) { return v.Status === 'Open' || v.Status === 'Draft'; })[0];
   if (last) return null; // one is being filled in
   var lx = mine[0];
-  if (lx.Status === 'Final' && lx.Recommendation === 'Extend probation' && isIso_(lx.ExtendTo)) return { due: lx.ExtendTo, follow: true };
+  if (lx.Status === 'Final' && lx.Decision === 'Extend probation' && isIso_(lx.DecisionExtendTo)) return { due: lx.DecisionExtendTo, follow: true };
   return null;
 }
 function evalOpenings_(req, user) {
@@ -3372,9 +3375,26 @@ function saveEvalPeriod_(req, user) {
 function managesEval_(user, empId) { return can_(user, 'evals') || supOf_(empId) === user.empId; }
 
 function evals_(req, user) {
-  var id = target_(req, user, 'evals', true), mgr = id !== user.empId && managesEval_(user, id);
-  return rows_('Evaluations').filter(function (v) { return v.EmpID === id && v.EvalID && (mgr || (v.Status === 'Final' && v.Released === 'Y')); })
-    .map(function (v) { return evalFull_(v, mgr ? 'full' : (v.Released === 'Y' ? 'anon' : '')); }).sort(function (a, b) { return a.EvalDate < b.EvalDate ? 1 : -1; });
+  // The person deciding a probation evaluation can read it, even if the employee isn't in their reporting line.
+  var dec = function (v) { return v.DecideBy && v.DecideBy === user.empId && v.EmpID !== user.empId; };
+  var decIds = {}; rows_('Evaluations').forEach(function (v) { if (dec(v)) decIds[String(v.EmpID).toUpperCase()] = v.EmpID; });
+  var id = req.empId && decIds[String(req.empId).toUpperCase()] ? decIds[String(req.empId).toUpperCase()] : target_(req, user, 'evals', true);
+  var mgr = id !== user.empId && managesEval_(user, id), boss = null, reviewer = hrReviewer_(user);
+  return rows_('Evaluations').filter(function (v) { return v.EmpID === id && v.EvalID && (mgr || dec(v) || (v.Status === 'Final' && v.Released === 'Y')); })
+    .map(function (v) {
+      var full = mgr || dec(v), o = evalFull_(v, full ? 'full' : (v.Released === 'Y' ? 'anon' : ''));
+      if (!full) { EV_FLOW_.forEach(function (k) { delete o[k]; }); return o; }
+      var st = probStage_(v); o.Stage = st;
+      if (st) {
+        var nm = function (x) { if (!x) return ''; try { return name_(emp_(x)); } catch (y) { return x; } };
+        o.HRReviewName = nm(v.HRReviewBy); o.DecideName = nm(v.DecideBy); o.DecisionByName = nm(v.DecisionBy);
+        o.CanEndorse = st === 'HR' && reviewer && v.EmpID !== user.empId;
+        if (o.CanEndorse) { boss = boss || probDecider_(user) || false; o.EndorseTo = boss ? name_(boss) : ''; }
+        o.CanDecide = st === 'Decide' && (v.DecideBy === user.empId || user.role === 'Admin') && v.EmpID !== user.empId;
+        o.HireDate = (function () { try { return emp_(v.EmpID).HireDate || ''; } catch (y) { return ''; } })();
+      }
+      return o;
+    }).sort(function (a, b) { return a.EvalDate < b.EvalDate ? 1 : -1; });
 }
 
 function saveEval_(req, user) {
@@ -3425,7 +3445,7 @@ var FOLLOW_KIND = { 'For regularization': 'regular', 'Regularize': 'regular', 'F
 function followUps_(empId) {
   var evs = rows_('Evaluations').filter(function (v) { return v.EvalID; }), out = [];
   evs.forEach(function (v) {
-    var kind = FOLLOW_KIND[v.Recommendation];
+    var kind = FOLLOW_KIND[evKind_(v.Type) === 'probation' ? v.Decision || '' : v.Recommendation]; // probation: only once it's decided
     if (!kind || v.Status !== 'Final' || v.FollowUp || (empId && v.EmpID !== empId)) return;
     var e = people_().filter(function (p) { return p.EmpID === v.EmpID; })[0];
     if (!e || e._agency) return;
@@ -3437,7 +3457,7 @@ function followUps_(empId) {
       : kind === 'end' ? !!e.SeparationDate
       : evs.some(function (x) { return x.EmpID === v.EmpID && x.EvalID !== v.EvalID && evKind_(x.Type) === 'pip' && String(x.EvalDate || x.PeriodFrom || today_()) >= String(v.EvalDate || ''); });
     if (e.SeparationDate && kind !== 'end' && e.SeparationDate <= today_()) done = true; // they've left; nothing to carry out
-    if (!done) out.push({ Src: 'eval', EvalID: v.EvalID, EmpID: v.EmpID, Name: name_(e), Kind: kind, Recommendation: v.Recommendation, Type: v.Type, EvalDate: v.EvalDate, EmploymentStatus: e.EmploymentStatus || '' });
+    if (!done) out.push({ Src: 'eval', EvalID: v.EvalID, EmpID: v.EmpID, Name: name_(e), Kind: kind, Recommendation: evKind_(v.Type) === 'probation' ? v.Decision : v.Recommendation, Type: v.Type, EvalDate: evKind_(v.Type) === 'probation' ? String(v.DecisionAt || v.EvalDate).slice(0, 10) : v.EvalDate, EmploymentStatus: e.EmploymentStatus || '', Decided: evKind_(v.Type) === 'probation' });
   });
   // A case decided as Termination waits for the last day to be recorded (that also starts offboarding).
   rows_('Incidents').forEach(function (c) {
@@ -3471,7 +3491,9 @@ function reopenEval_(req, user) {
   if (!managesEval_(user, v.EmpID)) fail_('Only HR or the direct supervisor can reopen this evaluation.');
   if (v.AcknowledgedAt) fail_('The employee already acknowledged this evaluation. It can’t be reopened.');
   if (v.Status !== 'Final') fail_('This evaluation isn’t finished.');
-  update_('Evaluations', v, { Status: 'Draft', Released: 'N', ReleasedAt: '', ReleasedBy: '' });
+  if (v.Decision) fail_('This probation was already decided (' + v.Decision + '). It can’t be reopened.');
+  var clear = { Status: 'Draft', Released: 'N', ReleasedAt: '', ReleasedBy: '' }; if (v.HRReviewAt) EV_FLOW_.forEach(function (k) { clear[k] = ''; }); // back to the start: HR reviews it again
+  update_('Evaluations', v, clear);
   append_('ChangeLog', [{ ChangedAt: now_(), EmpID: v.EmpID, Field: 'Evaluation reopened', OldValue: v.Type, NewValue: 'Draft', ChangedBy: user.empId }]);
   return { reopened: true, wasReleased: v.Released === 'Y' };
 }
@@ -3485,6 +3507,8 @@ function releaseEval_(req, user) {
   if (v.Released === 'Y') fail_('Already released.');
   update_('Evaluations', v, { Released: 'Y', ReleasedAt: now_(), ReleasedBy: user.empId });
   rows_('PeerReviews').forEach(function (p) { if (p.EvalID === v.EvalID && p.Status === 'Requested') update_('PeerReviews', p, { Status: 'Closed' }); });
+  if (evKind_(v.Type) === 'probation') people_().forEach(function (p) { if (p.EmpID === v.EmpID || p.EmpID === user.empId || !isActive_(p, today_()) || p.PortalRole === 'Disabled' || !hrReviewer_({ empId: p.EmpID, role: role_(p) }) || role_(p) !== 'Manager') return;
+    try { notify_(p, 'Probation evaluation to review: ' + name_(emp_(v.EmpID)), 'Hi ' + p.FirstName + ',<br><br>' + user.name + ' finished and shared <b>' + name_(emp_(v.EmpID)) + '</b>’s new hire probation evaluation (recommendation: <b>' + (v.Recommendation || '—') + '</b>).<br><br>Review it and bring it to your manager for the decision: People Hub → To-do.'); } catch (x) { } });
   var e = emp_(v.EmpID), mail = notify_(e, 'Your ' + v.Type + ' evaluation is ready', 'Hi ' + e.FirstName + ',<br><br>Your <b>' + v.Type + '</b> evaluation is ready to read in People Hub. Please read it and acknowledge it.');
   return { emailed: mail };
 }
@@ -3549,6 +3573,59 @@ function submitPeer_(req, user) {
   return true;
 }
 
+/* New hire probation, after the manager releases it: the HR Manager reviews it and endorses it to their own manager,
+   who decides the next step (regularize, extend probation, or end it). HR then carries the decision out (the follow-up).
+   The employee never sees HR's note or the decision here; HR tells them. */
+var PROB_DECISIONS = ['Regularize', 'Extend probation', 'End/terminate probationary period'];
+var EV_FLOW_ = ['HRReviewBy', 'HRReviewAt', 'HRNote', 'DecideBy', 'Decision', 'DecisionAt', 'DecisionBy', 'DecisionNote', 'DecisionExtendTo'];
+function probStage_(v) { if (evKind_(v.Type) !== 'probation' || v.Status !== 'Final' || v.Released !== 'Y') return ''; return !v.HRReviewAt ? 'HR' : !v.Decision ? 'Decide' : 'Decided'; }
+function hrReviewer_(user) { return user.role === 'Admin' || (user.role === 'Manager' && can_(user, 'evals')); }
+function probDecider_(user) {
+  var me; try { me = emp_(user.empId); } catch (x) { return null; }
+  if (!me.SupervisorID || me.SupervisorID === me.EmpID) return null;
+  try { var s = emp_(me.SupervisorID); return isActive_(s, today_()) && s.PortalRole !== 'Disabled' ? s : null; } catch (x) { return null; }
+}
+function evRow_(id) { var v = rows_('Evaluations').filter(function (x) { return x.EvalID === id; })[0]; if (!v) fail_('Evaluation not found.'); return v; }
+function endorseEval_(req, user) {
+  var v = evRow_(req.evalId), st = probStage_(v);
+  if (!hrReviewer_(user)) fail_('The HR Manager reviews probation evaluations.');
+  if (st !== 'HR') fail_(st ? 'This was already endorsed.' : 'This isn’t a released probation evaluation.');
+  if (v.EmpID === user.empId) fail_('Someone else reviews your own evaluation.');
+  var boss = probDecider_(user); if (boss && boss.EmpID === v.EmpID) boss = null;
+  var note = String(req.note || '').trim().slice(0, 1000), e = emp_(v.EmpID);
+  ensureCols_('Evaluations', EV_FLOW_);
+  update_('Evaluations', v, { HRReviewBy: user.empId, HRReviewAt: now_(), HRNote: note, DecideBy: boss ? boss.EmpID : user.empId });
+  append_('ChangeLog', [{ ChangedAt: now_(), EmpID: v.EmpID, Field: 'Probation evaluation', OldValue: 'With HR', NewValue: 'Endorsed to ' + (boss ? name_(boss) : user.name), ChangedBy: user.empId }]);
+  var mail = '';
+  if (boss) mail = notify_(boss, 'Probation decision needed: ' + name_(e), 'Hi ' + boss.FirstName + ',<br><br>' + user.name + ' reviewed <b>' + name_(e) + '</b>’s new hire probation evaluation and is bringing it to you to decide the next step.' +
+    '<br><br>Manager’s recommendation: <b>' + (v.Recommendation || '—') + '</b>' + (v.Recommendation === 'Extend probation' && v.ExtendTo ? ' (until ' + ld_(v.ExtendTo) + ')' : '') + '<br>Overall: ' + (v.OverallScore || '—') + (v.Rating ? ' · ' + v.Rating : '') +
+    (note ? '<br>' + user.name + '’s note: ' + note.replace(/</g, '&lt;') : '') + '<br><br>Decide in People Hub: open your To-do.');
+  return { endorsedTo: boss ? name_(boss) : user.name, self: !boss, emailed: mail };
+}
+function decideProb_(req, user) {
+  var v = evRow_(req.evalId), st = probStage_(v), e = emp_(v.EmpID);
+  if (st !== 'Decide') fail_(st === 'Decided' ? 'This was already decided.' : st === 'HR' ? 'The HR Manager reviews it first.' : 'This isn’t a probation evaluation waiting for a decision.');
+  if (v.DecideBy !== user.empId && user.role !== 'Admin') { var dn = v.DecideBy; try { dn = name_(emp_(v.DecideBy)); } catch (x) { } fail_(dn + ' decides this one.'); }
+  if (v.EmpID === user.empId) fail_('Someone else decides your own probation.');
+  var d = String(req.decision || ''); if (PROB_DECISIONS.indexOf(d) < 0) fail_('Pick a decision.');
+  var ext = '';
+  if (d === 'Extend probation') {
+    ext = String(req.extendTo || ''); if (!isIso_(ext)) fail_('Pick the date probation is extended to.');
+    var cap = e.HireDate ? addMonths_(e.HireDate, 6) : '';
+    if (cap && ext > cap) fail_('Probation can’t run past 6 months. The latest is ' + ld_(cap) + '.');
+    if (ext <= today_()) fail_('Pick a date after today.');
+  }
+  var note = String(req.note || '').trim().slice(0, 1000);
+  ensureCols_('Evaluations', EV_FLOW_);
+  update_('Evaluations', v, { Decision: d, DecisionAt: now_(), DecisionBy: user.empId, DecisionNote: note, DecisionExtendTo: ext, FollowUp: '', FollowUpAt: '', FollowUpBy: '' });
+  append_('ChangeLog', [{ ChangedAt: now_(), EmpID: v.EmpID, Field: 'Probation decision', OldValue: v.Recommendation || '', NewValue: d + (ext ? ' until ' + ext : ''), ChangedBy: user.empId }]);
+  var next = d === 'Regularize' ? 'Record the regularization date on their profile.' : d === 'Extend probation' ? 'A follow-up probation evaluation comes due on ' + ld_(ext) + '.' : 'Record their last day on their profile. That starts offboarding.';
+  var told = {};
+  [v.HRReviewBy, v.EvaluatorID].forEach(function (id) { if (!id || told[id] || id === user.empId) return; told[id] = 1; try { var p = emp_(id);
+    notify_(p, 'Probation decided: ' + name_(e), 'Hi ' + p.FirstName + ',<br><br>' + user.name + ' decided <b>' + name_(e) + '</b>’s probation: <b>' + d + (ext ? ' until ' + ld_(ext) : '') + '</b>.' + (note ? '<br>Note: ' + note.replace(/</g, '&lt;') : '') +
+      '<br><br>Next: ' + next + (id === v.HRReviewBy ? ' HR lets ' + e.FirstName + ' know.' : '')); } catch (x) { } });
+  return { decision: d, next: next };
+}
 function acknowledgeEval_(req, user) {
   var v = rows_('Evaluations').filter(function (x) { return x.EvalID === req.evalId; })[0];
   if (!v || v.EmpID !== user.empId || v.Status !== 'Final' || v.Released !== 'Y') fail_('Evaluation not found.');
@@ -4375,11 +4452,14 @@ function home_(req, user) {
       .map(function (v) { var n = v.EmpID; try { n = name_(emp_(v.EmpID)); } catch (x) { } return { EvalID: v.EvalID, EmpID: v.EmpID, Name: n, Type: v.Type, Status: v.Status, Direct: supOf_(v.EmpID) === user.empId }; }),
     surveys: surveys_({ mine: true }, user).filter(function (s) { return !s.Answered; }).map(function (s) { return { SurveyID: s.SurveyID, Title: s.Title, Closes: s.Closes }; }),
     memos: memos_({ mine: true }, user).memos.filter(function (m) { return m.Kind === 'Memo' && !m.AckAt; }).map(function (m) { return { MemoID: m.MemoID, Title: m.Title, PostedAt: m.PostedAt }; }),
+    probReview: hrReviewer_(user) ? rows_('Evaluations').filter(function (v) { return v.EvalID && v.EmpID !== user.empId && probStage_(v) === 'HR'; }).map(probItem_) : [],
+    probDecide: rows_('Evaluations').filter(function (v) { return v.EvalID && v.EmpID !== user.empId && probStage_(v) === 'Decide' && v.DecideBy === user.empId; }).map(probItem_),
     toAck: rows_('Evaluations').filter(function (v) { return v.EmpID === user.empId && v.Status === 'Final' && v.Released === 'Y' && !v.AcknowledgedAt; }).map(function (v) { return { EvalID: v.EvalID, Type: v.Type }; }),
     teamPending: userIsSupervisor_(user.empId) ? rows_('LeaveRequests').filter(function (r) { return r.Status === 'Pending' && supOf_(r.EmpID) === user.empId && leaveTurn_(user, r); }).length : null
   };
 }
 
+function probItem_(v) { var n = v.EmpID; try { n = name_(emp_(v.EmpID)); } catch (x) { } return { EvalID: v.EvalID, EmpID: v.EmpID, Name: n, Recommendation: v.Recommendation || '', ReleasedAt: String(v.ReleasedAt || '').slice(0, 10), HRReviewAt: String(v.HRReviewAt || '').slice(0, 10) }; }
 function supOf_(empId) { var p = people_().filter(function (x) { return x.EmpID === empId; })[0]; return p ? p.SupervisorID : ''; }
 function userIsSupervisor_(id) { var t = today_(); return people_().some(function (p) { return p.SupervisorID === id && isActive_(p, t); }); }
 
@@ -5063,7 +5143,7 @@ function inbox_(req, user) {
     if (can_(user, 'pay')) followUps_().forEach(function (x) {
       var who = x.Name, first = who.split(' ')[0], late = days(x.EvalDate || t, t) > 14;
       var title = { regular: 'Regularize ' + who, promote: 'Record ' + who + '’s promotion', raise: 'Record ' + who + '’s salary increase', end: 'Record ' + who + '’s last day', pip: 'Open a PIP for ' + who }[x.Kind];
-      F(late ? 'high' : 'med', 'People', title, (x.Src === 'case' ? 'Termination decided in a case on ' + fmt(x.EvalDate) + '. Recording it starts offboarding. ' : 'Recommended in the ' + x.Type + ' evaluation of ' + fmt(x.EvalDate) + '. ') + 'Clears once it’s in ' + first + '’s record.', '#/team/person/' + x.EmpID, 'Record');
+      F(late ? 'high' : 'med', 'People', title, (x.Src === 'case' ? 'Termination decided in a case on ' + fmt(x.EvalDate) + '. Recording it starts offboarding. ' : x.Decided ? 'Decided on ' + fmt(x.EvalDate) + ' after the probation evaluation. ' : 'Recommended in the ' + x.Type + ' evaluation of ' + fmt(x.EvalDate) + '. ') + 'Clears once it’s in ' + first + '’s record.', '#/team/person/' + x.EmpID, 'Record');
     });
     var peerWait = rows_('PeerReviews').filter(function (p) { return p.Status === 'Requested' && String(p.RequestedAt || '').slice(0, 10) <= addDays_(t, -7) && nm[p.ReviewerID]; });
     if (peerWait.length) F('low', 'People', plural(peerWait.length, 'peer feedback request') + ' waiting over a week', '', '#/team/reviews', 'Open', peerWait.map(function (p) { return nm[p.ReviewerID] + ' → ' + (nm[p.EmpID] || p.EmpID); }));
