@@ -93,7 +93,7 @@ var SCHEMA = {
     'EmergencyContact', 'EmergencyPhone', 'DriveFolderURL', 'Notes', 'PasswordHash', 'PasswordSalt', 'MustChangePassword'],
   History: ['EmpID', 'EffectiveDate', 'Position', 'Level', 'Department', 'Location', 'PayType', 'BasicRate', 'Allowance', 'Reason', 'Notes'],
   LeaveTypes: ['Code', 'Name', 'Paid', 'RequiresBalance', 'AccrualPerMonth', 'AnnualGrant', 'EligibleFrom', 'CarryoverMax', 'ForSex', 'Notes'],
-  LeaveRequests: ['ReqID', 'EmpID', 'LeaveCode', 'StartDate', 'EndDate', 'HalfDay', 'Days', 'Reason', 'Status', 'FiledAt', 'DecidedBy', 'DecidedAt', 'DecisionNote', 'HalfDayPart', 'MedCert', 'MedCertFile', 'StartTime', 'EndTime', 'ReturnDate', 'MgrBy', 'MgrAt', 'MgrNote', 'LateNotice'],
+  LeaveRequests: ['ReqID', 'EmpID', 'LeaveCode', 'StartDate', 'EndDate', 'HalfDay', 'Days', 'Reason', 'Status', 'FiledAt', 'DecidedBy', 'DecidedAt', 'DecisionNote', 'HalfDayPart', 'MedCert', 'MedCertFile', 'StartTime', 'EndTime', 'ReturnDate', 'MgrBy', 'MgrAt', 'MgrNote', 'LateNotice', 'GroupID'],
   LeaveAdjustments: ['EmpID', 'LeaveCode', 'Date', 'Days', 'Reason', 'EnteredBy'],
   Holidays: ['Date', 'Name', 'Type', 'Observed'],
   Attendance: ['EmpID', 'Date', 'TimeIn', 'TimeOut', 'LateMins', 'UndertimeMins', 'OTHours', 'Remarks', 'Source'],
@@ -281,7 +281,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = 'ace6f898ad';
+var CODE_VERSION = 'dce87791ac';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -303,6 +303,7 @@ var ACTIONS = {
 
   leave: A_(leave_),
   fileLeave: A_(fileLeave_, { write: true }),
+  leaveSpan: A_(leaveSpan_),
   cancelLeave: A_(cancelLeave_, { write: true }),
   leaveQueue: A_(leaveQueue_),
   decideLeave: A_(decideLeave_, { write: true }),
@@ -2009,6 +2010,7 @@ function borrow_(bal) { return bal && bal.Accrual !== null ? num_(S_('LeaveBorro
    (morning if it starts before 12:00, afternoon otherwise). Without times, the old halfDay flag still applies. */
 function mins_(t) { var m = String(t || '').match(/^(\d{2}):(\d{2})$/); return m ? +m[1] * 60 + +m[2] : null; }
 function halfFromTimes_(e, req) {
+  if (req._part) { req.halfDay = false; req.halfDayPart = ''; return; } // a split leave is whole days
   var st = mins_(normTime_(req.startTime)), et = mins_(normTime_(req.endTime));
   if (st === null || et === null) return;
   var a = mins_(normTime_(e.ShiftStart || S_('ShiftStart'))), b = mins_(normTime_(e.ShiftEnd || S_('ShiftEnd'))), len = a !== null && b !== null && b > a ? b - a : 540;
@@ -2054,7 +2056,7 @@ function checkLeave_(e, req, user, selfFiled, exceptId) {
 
 /* Leave goes to the person's direct manager first, then HR gives the final approval.
    A manager who is also HR (or has no one above them on the HR side) decides in one step. */
-var LV_COLS_ = ['StartTime', 'EndTime', 'ReturnDate', 'MgrBy', 'MgrAt', 'MgrNote', 'LateNotice'];
+var LV_COLS_ = ['StartTime', 'EndTime', 'ReturnDate', 'MgrBy', 'MgrAt', 'MgrNote', 'LateNotice', 'GroupID'];
 /** Late Vacation Leave filings (inside the notice period, so HR had to file it), per person, for a year. */
 function lateFilings_(year) { var n = {}; rows_('LeaveRequests').forEach(function (r) { if (r.LateNotice === 'Y' && String(r.StartDate).slice(0, 4) === String(year)) n[r.EmpID] = (n[r.EmpID] || 0) + 1; }); return n; }
 function hrDecides_(user, e) {
@@ -2088,6 +2090,49 @@ function leaveWhen_(req, c, need) {
 }
 function t12_(t) { var m = String(t || '').match(/^(\d{1,2}):(\d{2})/); return m ? ((+m[1] % 12) || 12) + ':' + m[2] + (+m[1] < 12 ? ' AM' : ' PM') : ''; }
 function lvWhenTxt_(r) { return ld_(r.StartDate) + (r.StartTime ? ', ' + t12_(r.StartTime) : '') + ' to ' + ld_(r.EndDate || r.StartDate) + (r.EndTime ? ', ' + t12_(r.EndTime) : '') + (r.ReturnDate ? '<br>Back at work: <b>' + ld_(r.ReturnDate) + '</b>' : ''); }
+/** Working days in a range for this person (days off and holidays skipped): the File a leave form uses it to offer a split. */
+function leaveSpan_(req, user) {
+  var id = req.empId ? target_(req, user, 'leave') : user.empId, e = emp_(id);
+  if (!isIso_(req.start) || !isIso_(req.end || req.start) || (req.end || req.start) < req.start) return { days: 0 };
+  return { days: workDates_(e, req.start, req.end || req.start).length };
+}
+/* A leave paid from more than one bucket (e.g. 2 days Vacation Leave + 2 days Sick Leave). The working days are handed out
+   in order: the first type's days first, then the next. Each part is its own request (so balances and payroll stay per type),
+   tied together by a GroupID: approving, rejecting or cancelling one does the whole leave. */
+function fileSplit_(req, user, id, e, byLead) {
+  var self = id === user.empId, dates = workDates_(e, req.start, req.end || req.start);
+  if (!dates.length) fail_('No working days in that range (days off and holidays don’t count).');
+  var parts = req.split.map(function (p) { return { code: String(p.code || ''), days: Number(p.days) }; }).filter(function (p) { return p.days > 0; });
+  if (parts.some(function (p) { return p.days !== Math.floor(p.days); })) fail_('Split a leave in whole days.');
+  var seen = {}; parts.forEach(function (p) { if (seen[p.code]) fail_('Each leave type once in a split.'); seen[p.code] = 1; });
+  var sum = parts.reduce(function (a, p) { return a + p.days; }, 0);
+  if (sum !== dates.length) fail_('The split adds up to ' + sum + ' day/s, but the leave is ' + dates.length + ' working day/s.');
+  var sh = { s: normTime_(e.ShiftStart || S_('ShiftStart')) || '08:00', e: normTime_(e.ShiftEnd || S_('ShiftEnd')) || '17:00' };
+  var gid = id_('LG'), i = 0, rows = [], at = now_(), reason = String(req.reason || '').trim().slice(0, 500);
+  ensureCols_('LeaveRequests', LV_COLS_);
+  parts.forEach(function (p, k) {
+    var ds = dates.slice(i, i + p.days); i += p.days; var last = k === parts.length - 1;
+    var pr = { code: p.code, start: ds[0], end: ds[ds.length - 1], reason: reason, _part: 1,
+      startTime: k === 0 ? req.startTime : sh.s, endTime: last ? req.endTime : sh.e, returnDate: last ? req.returnDate : '' };
+    var c = checkLeave_(e, pr, user, self, '');
+    if (c.days !== p.days) fail_('Couldn’t split the days evenly. Try different dates.');
+    var when = leaveWhen_(pr, c, self && last); if (!last) delete when.ReturnDate;
+    if (c.late && !self) when.LateNotice = 'Y';
+    rows.push(Object.assign({ ReqID: id_('LV'), EmpID: id, LeaveCode: c.code, StartDate: c.start, EndDate: c.end, HalfDay: 'N', HalfDayPart: '', Days: c.days, Reason: reason,
+      Status: byLead ? 'Approved' : 'Pending', FiledAt: at, GroupID: gid }, when, byLead ? { DecidedBy: user.empId, DecidedAt: at, DecisionNote: 'Logged and approved by ' + user.name } : {}));
+  });
+  append_('LeaveRequests', rows); // all parts checked first, then saved together
+  var names = leaveNames_(), what = rows.map(function (r) { return r.Days + (r.Days === 1 ? ' day ' : ' days ') + (names[r.LeaveCode] || r.LeaveCode); }).join(' + ');
+  var out = Object.assign({}, rows[0], { Days: dates.length, parts: rows, GroupID: gid, What: what, EndDate: rows[rows.length - 1].EndDate, EndTime: rows[rows.length - 1].EndTime, ReturnDate: rows[rows.length - 1].ReturnDate });
+  if (rows.some(function (r) { return r.LateNotice === 'Y'; })) out.lateCount = lateFilings_(rows[0].StartDate.slice(0, 4))[id] || 1;
+  if (byLead) return out;
+  var msg = name_(e) + ' filed <b>' + dates.length + ' day/s</b> of leave, paid from ' + what + ':<br>' + lvWhenTxt_(out) + '<br>Reason: ' + reason.replace(/</g, '&lt;');
+  var mgr = mgrStep_(e);
+  if (mgr) { try { notify_(mgr, name_(e) + ' filed a leave', msg + '<br><br>You approve it first, then HR gives the final approval. Open People Hub → My team.'); } catch (x) {} }
+  else hrDeciders_(e).forEach(function (p) { try { notify_(p, name_(e) + ' filed a leave', msg + '<br><br>Approve or reject it in People Hub → Leave approvals.'); } catch (x) {} });
+  out.Stage = mgr ? 'Manager' : 'HR';
+  return out;
+}
 function fileLeave_(req, user) {
   var byLead = false, id;
   if (req.empId && !can_(user, 'leave') && String(req.empId).toUpperCase() !== user.empId.toUpperCase()) {
@@ -2097,6 +2142,7 @@ function fileLeave_(req, user) {
   } else id = target_(req, user, 'leave');
   var e = emp_(id);
   if (!byLead && id === user.empId && noLogin_(e)) fail_(NO_LOGIN_MSG);
+  if (Array.isArray(req.split) && req.split.filter(function (p) { return Number(p.days) > 0; }).length > 1) return fileSplit_(req, user, id, e, byLead || id !== user.empId);
   var c = checkLeave_(e, req, user, id === user.empId, ''), code = c.code, start = c.start, end = c.end, half = c.half, days = c.days, bal = c.bal;
   var when = leaveWhen_(req, c, id === user.empId); ensureCols_('LeaveRequests', LV_COLS_);
   if (c.late && id !== user.empId) when.LateNotice = 'Y'; // filed by HR inside the notice period
@@ -2120,6 +2166,7 @@ function editLeave_(req, user) {
   var r = rows_('LeaveRequests').filter(function (x) { return x.ReqID === req.reqId; })[0];
   if (!r) fail_('Request not found.');
   var admin = user.role === 'Admin' && r.EmpID !== user.empId;
+  if (r.GroupID && !admin) fail_('This leave is split across leave types. Cancel it and file it again to change it.');
   if (!admin) {
     if (r.EmpID !== user.empId) fail_('You can only change your own requests.');
     if (r.Status !== 'Pending') fail_('Only a pending request can be changed. It’s already ' + String(r.Status).toLowerCase() + '.');
@@ -2604,7 +2651,8 @@ function cancelLeave_(req, user) {
   if (!r) fail_('Request not found.');
   if (r.EmpID !== user.empId && !can_(user, 'leave')) fail_('You can only cancel your own requests.');
   if (r.Status !== 'Pending') fail_('Only pending requests can be cancelled here. Ask HR to cancel an approved one.');
-  update_('LeaveRequests', r, { Status: 'Cancelled', DecidedBy: user.empId, DecidedAt: now_(), DecisionNote: 'Cancelled by ' + user.name });
+  var sib = r.GroupID ? rows_('LeaveRequests').filter(function (x) { return x.GroupID === r.GroupID && x.Status === 'Pending'; }) : [r];
+  sib.forEach(function (x) { update_('LeaveRequests', x, { Status: 'Cancelled', DecidedBy: user.empId, DecidedAt: now_(), DecisionNote: 'Cancelled by ' + user.name }); });
   return true;
 }
 
@@ -2707,7 +2755,18 @@ function leaveQueue_(req, user) {
   };
 }
 
+/** A split leave (GroupID) is decided as one: the other parts get the same decision, quietly. Ticking days only touches the one part. */
 function decideLeave_(req, user) {
+  var r = rows_('LeaveRequests').filter(function (x) { return x.ReqID === req.reqId; })[0];
+  if (!r || !r.GroupID || Array.isArray(req.days)) return decideOne_(req, user);
+  var ok = req.decision === 'Cancelled' ? ['Pending', 'Approved'] : ['Pending'];
+  var sib = rows_('LeaveRequests').filter(function (x) { return x.GroupID === r.GroupID && x.ReqID !== r.ReqID && ok.indexOf(x.Status) >= 0; });
+  var out = decideOne_(req, user);
+  try { QUIET_ = true; sib.forEach(function (x) { decideOne_(Object.assign({}, req, { reqId: x.ReqID }), user); }); } finally { QUIET_ = false; }
+  if (out && typeof out === 'object') out.parts = sib.length + 1;
+  return out;
+}
+function decideOne_(req, user) {
   var r = rows_('LeaveRequests').filter(function (x) { return x.ReqID === req.reqId; })[0];
   if (!r) fail_('Request not found.');
   var d = req.decision;
@@ -4164,7 +4223,9 @@ function mailBlock_(e) {
   } catch (x) { return 'error'; }
 }
 /** Email goes into an outbox that a 1-minute trigger sends, so saving never waits on Gmail. Password emails go right away. */
+var QUIET_ = false; // set while a split leave's other parts are decided, so people get one email, not one per part
 function notify_(e, subject, html, now) {
+  if (QUIET_) return '';
   try {
     var why = mailBlock_(e); if (why) return why;
     var props = PropertiesService.getScriptProperties();
