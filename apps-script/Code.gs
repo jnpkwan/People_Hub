@@ -176,8 +176,8 @@ var DROPDOWNS = {
 var SETTINGS_DEFAULTS = [
   ['CompanyName', 'Acacia Home Builders Corporation', 'Printed on payslips and reports.'],
   ['WorkDays', 'Mon,Tue,Wed,Thu,Fri,Sat', 'The company work week. Leave only counts these days.'],
-  ['ShiftStart', '08:00', 'Shift start (24h). Only used if fingerprint attendance is turned on.'],
-  ['ShiftEnd', '17:00', 'Shift end (24h). Only used if fingerprint attendance is turned on.'],
+  ['ShiftStart', '08:00', 'Shift start (24h). Fills in leave start times and decides what counts as a half-day leave (half the shift or less). Also used by fingerprint attendance.'],
+  ['ShiftEnd', '17:00', 'Shift end (24h). Fills in leave end times and decides what counts as a half-day leave. Also used by fingerprint attendance.'],
   ['GraceMinutes', '0', 'Late within this many minutes counts as on time.'],
   ['HoursPerDay', '8', ''],
   ['DaysPerYear', '313', 'Monthly↔daily factor. 313 = 6-day week, 261 = 5-day week.'],
@@ -281,7 +281,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = 'd8486e2b55';
+var CODE_VERSION = '5a894f3d78';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -2005,7 +2005,19 @@ function deleteAbsence_(req, user) {
 
 /* One set of checks for filing a leave and for changing a pending one. */
 function borrow_(bal) { return bal && bal.Accrual !== null ? num_(S_('LeaveBorrowDays'), 0) : 0; }
+/* Half day comes from the times: a one-day leave covering half the person's shift or less counts as half a day
+   (morning if it starts before 12:00, afternoon otherwise). Without times, the old halfDay flag still applies. */
+function mins_(t) { var m = String(t || '').match(/^(\d{2}):(\d{2})$/); return m ? +m[1] * 60 + +m[2] : null; }
+function halfFromTimes_(e, req) {
+  var st = mins_(normTime_(req.startTime)), et = mins_(normTime_(req.endTime));
+  if (st === null || et === null) return;
+  var a = mins_(normTime_(e.ShiftStart || S_('ShiftStart'))), b = mins_(normTime_(e.ShiftEnd || S_('ShiftEnd'))), len = a !== null && b !== null && b > a ? b - a : 540;
+  var one = (req.end || req.start) === req.start;
+  req.halfDay = one && et > st && (et - st) * 2 <= len;
+  req.halfDayPart = req.halfDay ? (st < 720 ? 'AM' : 'PM') : '';
+}
 function checkLeave_(e, req, user, selfFiled, exceptId) {
+  halfFromTimes_(e, req);
   var code = String(req.code || ''), start = req.start, end = req.end || req.start, half = !!req.halfDay, t = today_();
   var bal = balances_(e, t).filter(function (b) { return b.Code === code; })[0];
   if (!bal) { var lt = leaveTypes_().filter(function (x) { return x.Code === code; })[0]; if (lt && lt.ForSex) fail_(lt.Name + (e.Sex ? ' doesn’t apply to this employee.' : ' needs the employee’s Sex on their profile first.')); }
@@ -2623,7 +2635,7 @@ function requestDates_(req, user) {
   return { dates: yes_(r.HalfDay) ? [r.StartDate] : workDates_(e, r.StartDate, r.EndDate), halfDay: yes_(r.HalfDay), alsoOff: alsoOff_(e, r), warning: fin ? finalWarn_(r) : '', final: fin, stage: leaveStage_(r, e) };
 }
 /** Approve only the ticked days. The request is split: each unbroken run of days becomes its own row, approved or rejected. */
-function approveSome_(r, e, req, user) {
+function approveSome_(r, e, req, user, step1) { // step1: the manager's partial approval; the approved days go on to HR
   var all = workDates_(e, r.StartDate, r.EndDate), pick = {}; req.days.forEach(function (x) { pick[x] = 1; });
   var sel = all.filter(function (x) { return pick[x]; }), note = String(req.note || '').trim();
   if (!sel.length) fail_('Tick at least one day, or reject the request.');
@@ -2633,14 +2645,24 @@ function approveSome_(r, e, req, user) {
   if (b && b.RequiresBalance && sel.length > r2_(b.Balance + borrow_(b))) fail_('Balance is only ' + b.Balance + ' day(s)' + (borrow_(b) ? ' (plus ' + borrow_(b) + ' they can borrow)' : '') + '. Approve fewer days, or add a LeaveAdjustment first.');
   var runs = [];
   all.forEach(function (x) { var on = !!pick[x], last = runs[runs.length - 1]; if (last && last.on === on) last.days.push(x); else runs.push({ on: on, days: [x] }); });
-  var at = now_(), rows = runs.map(function (u) {
-    return { StartDate: u.days[0], EndDate: u.days[u.days.length - 1], Days: u.days.length, Status: u.on ? 'Approved' : 'Rejected', DecidedBy: user.empId, DecidedAt: at,
-      DecisionNote: (u.on ? 'Approved ' + sel.length + ' of ' + all.length + ' days. ' : 'Not approved. ') + note };
+  if (step1) ensureCols_('LeaveRequests', LV_COLS_);
+  var at = now_(), end0 = r.EndDate || r.StartDate, rows = runs.map(function (u) {
+    var last = u.days[u.days.length - 1], o = { StartDate: u.days[0], EndDate: last, Days: u.days.length, ReturnDate: last === end0 ? r.ReturnDate || '' : '' };
+    if (u.on && step1) return Object.assign(o, { Status: 'Pending', MgrBy: user.empId, MgrAt: at, MgrNote: 'Approved ' + sel.length + ' of ' + all.length + ' days. ' + note });
+    return Object.assign(o, { Status: u.on ? 'Approved' : 'Rejected', DecidedBy: user.empId, DecidedAt: at, DecisionNote: (u.on ? 'Approved ' + sel.length + ' of ' + all.length + ' days. ' : 'Not approved. ') + note });
   });
   update_('LeaveRequests', r, rows[0]);
-  append_('LeaveRequests', rows.slice(1).map(function (x) { return Object.assign({ ReqID: id_('LV'), EmpID: r.EmpID, LeaveCode: r.LeaveCode, HalfDay: 'N', Reason: r.Reason, FiledAt: r.FiledAt }, x); }));
+  append_('LeaveRequests', rows.slice(1).map(function (x) { return Object.assign({ ReqID: id_('LV'), EmpID: r.EmpID, LeaveCode: r.LeaveCode, HalfDay: 'N', Reason: r.Reason, FiledAt: r.FiledAt, StartTime: r.StartTime || '', EndTime: r.EndTime || '' }, x); }));
   var tn = {}; leaveTypes_().forEach(function (x) { tn[x.Code] = x.Name; });
   var span = function (u) { return u.days[0] + (u.days.length > 1 ? ' to ' + u.days[u.days.length - 1] : ''); };
+  if (step1) {
+    var ok = runs.filter(function (u) { return u.on; }).map(span).join(', '), no = runs.filter(function (u) { return !u.on; }).map(span).join(', '), what = tn[r.LeaveCode] || 'leave';
+    hrDeciders_(e).forEach(function (p) { try { notify_(p, name_(e) + '’s leave is ready for final approval', user.name + ' approved <b>' + sel.length + ' of ' + all.length + ' days</b> of ' + name_(e) + '’s ' + what + '.<br>Approved by the manager: ' + ok +
+      '<br>Not approved: ' + no + '<br>Manager’s note: ' + note.replace(/</g, '&lt;') + '<br><br>Give the final approval in People Hub → Leave approvals.'); } catch (x) {} });
+    var m1 = notify_(e, 'Your ' + what + ' was partly approved by your manager', 'Hi ' + e.FirstName + ',<br><br>' + user.name + ' approved <b>' + sel.length + ' of ' + all.length + ' days</b> of your ' + what + ' request. HR gives the final approval on those days next.<br>Approved by your manager: ' +
+      ok + '<br>Not approved: ' + no + '<br>Note: ' + note.replace(/</g, '&lt;'));
+    return { forwarded: true, emailed: m1, approved: sel.length, of: all.length };
+  }
   var mail = notify_(e, 'Your ' + (tn[r.LeaveCode] || 'leave') + ' was partly approved',
     'Hi ' + e.FirstName + ',<br><br>' + user.name + ' approved <b>' + sel.length + ' of ' + all.length + ' days</b> of your ' + (tn[r.LeaveCode] || 'leave') + ' request.<br>Approved: ' +
     runs.filter(function (u) { return u.on; }).map(span).join(', ') + '<br>Not approved: ' + runs.filter(function (u) { return !u.on; }).map(span).join(', ') + '<br>Note: ' + note.replace(/</g, '&lt;'));
@@ -2691,6 +2713,7 @@ function decideLeave_(req, user) {
   if (d !== 'Cancelled' && !hr) {
     if (stage === 'HR') fail_(r.MgrBy === user.empId ? 'You already approved this. It’s with HR for the final approval.' : 'This is with HR for the final approval.');
     if (reqEmp.SupervisorID !== user.empId) fail_('Only ' + name_(reqEmp) + '’s direct manager or HR can decide this leave.');
+    if (d === 'Approved' && Array.isArray(req.days) && !yes_(r.HalfDay)) { var p1 = approveSome_(r, reqEmp, req, user, true); if (p1) return p1; }
     if (d === 'Approved') { // the manager's approval: on to HR
       ensureCols_('LeaveRequests', LV_COLS_);
       var mn = String(req.note || '').trim().slice(0, 500);
