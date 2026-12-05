@@ -2168,7 +2168,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = 'dce87791ac';
+var CODE_VERSION = 'cabd5ae7d4';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -3921,12 +3921,14 @@ function checkLeave_(e, req, user, selfFiled, exceptId) {
   var notice = num_(S_('VLNoticeDays'), 0), late = code === 'VL' && notice > 0 && start < addDays_(t, notice);
   if (late && selfFiled) fail_('Vacation Leave must be filed at least ' + notice + ' days ahead. The earliest you can start is ' + ld_(addDays_(t, notice)) + '. For anything sooner, ask HR to file it for you. HR keeps a record of late filings.');
   if (late && !exceptId && !can_(user, 'leave')) fail_('Vacation Leave starting before ' + ld_(addDays_(t, notice)) + ' is a late filing. Only HR can file it.');
+  if (code === 'BL' && !bmd_(e)) fail_(e.EmpID === user.empId ? 'Birthday Leave needs your birthdate on your profile. Ask HR to add it.' : 'Birthday Leave needs ' + name_(e) + '’s birthdate on their profile first.');
   if (code === 'BL' && bmd_(e) && (start.slice(5, 7) !== bmd_(e).slice(0, 2) || end.slice(5, 7) !== bmd_(e).slice(0, 2)))
     fail_('Birthday Leave is taken in your birthday month (' + ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][+bmd_(e).slice(0, 2) - 1] + ').');
   var logged = absRows_().filter(function (a) { return a.EmpID === e.EmpID && a.Date >= start && a.Date <= end && (a.Kind === 'Absent' || !half); })[0];
   if (logged) fail_(e.EmpID === user.empId ? 'You’re logged ' + (logged.Kind === 'Absent' ? 'absent' : 'with undertime') + ' on ' + ld_(logged.Date) + '. Ask HR or your supervisor to remove it if it should be leave.'
     : name_(e) + ' is logged ' + (logged.Kind === 'Absent' ? 'absent' : 'with undertime') + ' on ' + ld_(logged.Date) + '. Remove that entry first if it should be leave instead.');
   var days = leaveDays_(e, start, end, half);
+  if (code === 'BL' && days !== 1) fail_('Birthday Leave is taken as one whole day.');
   if (!days) fail_('No working days in that range (days off and holidays don’t count).');
   var clash = rows_('LeaveRequests').filter(function (r) {
     return r.EmpID === e.EmpID && r.ReqID !== exceptId && (r.Status === 'Pending' || r.Status === 'Approved') && r.StartDate <= end && r.EndDate >= start;
@@ -3991,7 +3993,7 @@ function fileSplit_(req, user, id, e, byLead) {
   if (!dates.length) fail_('No working days in that range (days off and holidays don’t count).');
   var parts = req.split.map(function (p) { return { code: String(p.code || ''), days: Number(p.days) }; }).filter(function (p) { return p.days > 0; });
   if (parts.some(function (p) { return p.days !== Math.floor(p.days); })) fail_('Split a leave in whole days.');
-  var seen = {}; parts.forEach(function (p) { if (seen[p.code]) fail_('Each leave type once in a split.'); seen[p.code] = 1; });
+  var seen = {}; parts.forEach(function (p) { if (p.code === 'BL') fail_('Birthday Leave can’t be part of a split. It’s taken as one whole day on its own.'); if (seen[p.code]) fail_('Each leave type once in a split.'); seen[p.code] = 1; });
   var sum = parts.reduce(function (a, p) { return a + p.days; }, 0);
   if (sum !== dates.length) fail_('The split adds up to ' + sum + ' day/s, but the leave is ' + dates.length + ' working day/s.');
   var sh = { s: normTime_(e.ShiftStart || S_('ShiftStart')) || '08:00', e: normTime_(e.ShiftEnd || S_('ShiftEnd')) || '17:00' };
@@ -8249,7 +8251,7 @@ function sectionTabs(path) {
 }
 
 /* Bugs on someone's screen go to the Admin health check: code errors only (not messages for the person), at most 5 a visit. */
-const PAGE_CODE_VERSION = 'dce87791ac';
+const PAGE_CODE_VERSION = 'cabd5ae7d4';
 let BUGS = 0; const BUG_SEEN = new Set();
 function reportBug(e, where) {
   if (!e || e.user || e.net || e.auth || e.server || !/^(TypeError|ReferenceError|SyntaxError|RangeError|URIError)$/.test(e.name || '')) return;
@@ -8948,7 +8950,7 @@ function leaveFields(types, v = {}, rules = {}) {
       <label class="field lv-w"><span>${T('Type')}</span><select name="code" required>${types.map(b => `<option value="${esc(b.Code)}" ${b.Code === v.LeaveCode ? 'selected' : ''}>${esc(b.Name)}${b.RequiresBalance ? ` (${num(b.Available)})` : ''}</option>`).join('')}</select></label>
       ${rules.noMix ? '' : `<div class="lv-mix lv-w" data-mix data-emp="${esc(rules.empId || '')}" hidden><input type="hidden" name="mixOn" value="">
         <div class="mx-head"><b data-mx-h></b><span class="meta">${T('Take the rest from another leave type. The days are used in this order.')}</span></div>
-        <div class="mx-rows">${types.filter(b => b.Code === 'LWOP' || (b.RequiresBalance && b.Eligible)).sort((a, b) => (a.Code === 'LWOP') - (b.Code === 'LWOP')).map(b => `<label class="mx-r" data-code="${esc(b.Code)}" data-av="${b.RequiresBalance ? Math.max(0, Math.floor(+b.Available || 0)) : 999}">
+        <div class="mx-rows">${types.filter(b => b.Code !== 'BL' && (b.Code === 'LWOP' || (b.RequiresBalance && b.Eligible))).sort((a, b) => (a.Code === 'LWOP') - (b.Code === 'LWOP')).map(b => `<label class="mx-r" data-code="${esc(b.Code)}" data-av="${b.RequiresBalance ? Math.max(0, Math.floor(+b.Available || 0)) : 999}">
           <span><b>${esc(b.Name)}</b><small>${b.RequiresBalance ? `${num(Math.max(0, Math.floor(+b.Available || 0)))} ${T('whole days available')}` : T('Unpaid: deducted from pay')}</small></span>
           <input type="number" name="mx_${esc(b.Code)}" min="0" step="1" inputmode="numeric" value="0" aria-label="${esc(b.Name)} days"></label>`).join('')}</div>
         <div class="mx-sum" data-mx-sum></div></div>`}
@@ -8975,7 +8977,7 @@ async function lvMix(f) {
   const p = f.querySelector('[data-mix]'); if (!p) return;
   const rows = [...p.querySelectorAll('.mx-r')], pick = rows.find(r => r.dataset.code === f.code.value);
   const off = () => { p.hidden = true; f.mixOn.value = ''; mixSum(f); };
-  if (!pick || pick.dataset.code === 'LWOP' || +pick.dataset.av >= 999 || !f.start.value) return off();
+  if (!pick || pick.dataset.code === 'LWOP' || f.code.value === 'BL' || +pick.dataset.av >= 999 || !f.start.value) return off();
   let days = 0; try { days = (await api('leaveSpan', Object.assign({ start: f.start.value, end: f.end.value || f.start.value }, p.dataset.emp ? { empId: p.dataset.emp } : {}))).days; } catch (x) { return off(); }
   const av = +pick.dataset.av; if (!days || days <= av) return off();
   // First the chosen type, then the others in order, then unpaid for what's left. Everything stays editable.

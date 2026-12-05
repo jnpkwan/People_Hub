@@ -281,7 +281,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = 'dce87791ac';
+var CODE_VERSION = 'cabd5ae7d4';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -2034,12 +2034,14 @@ function checkLeave_(e, req, user, selfFiled, exceptId) {
   var notice = num_(S_('VLNoticeDays'), 0), late = code === 'VL' && notice > 0 && start < addDays_(t, notice);
   if (late && selfFiled) fail_('Vacation Leave must be filed at least ' + notice + ' days ahead. The earliest you can start is ' + ld_(addDays_(t, notice)) + '. For anything sooner, ask HR to file it for you. HR keeps a record of late filings.');
   if (late && !exceptId && !can_(user, 'leave')) fail_('Vacation Leave starting before ' + ld_(addDays_(t, notice)) + ' is a late filing. Only HR can file it.');
+  if (code === 'BL' && !bmd_(e)) fail_(e.EmpID === user.empId ? 'Birthday Leave needs your birthdate on your profile. Ask HR to add it.' : 'Birthday Leave needs ' + name_(e) + '’s birthdate on their profile first.');
   if (code === 'BL' && bmd_(e) && (start.slice(5, 7) !== bmd_(e).slice(0, 2) || end.slice(5, 7) !== bmd_(e).slice(0, 2)))
     fail_('Birthday Leave is taken in your birthday month (' + ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][+bmd_(e).slice(0, 2) - 1] + ').');
   var logged = absRows_().filter(function (a) { return a.EmpID === e.EmpID && a.Date >= start && a.Date <= end && (a.Kind === 'Absent' || !half); })[0];
   if (logged) fail_(e.EmpID === user.empId ? 'You’re logged ' + (logged.Kind === 'Absent' ? 'absent' : 'with undertime') + ' on ' + ld_(logged.Date) + '. Ask HR or your supervisor to remove it if it should be leave.'
     : name_(e) + ' is logged ' + (logged.Kind === 'Absent' ? 'absent' : 'with undertime') + ' on ' + ld_(logged.Date) + '. Remove that entry first if it should be leave instead.');
   var days = leaveDays_(e, start, end, half);
+  if (code === 'BL' && days !== 1) fail_('Birthday Leave is taken as one whole day.');
   if (!days) fail_('No working days in that range (days off and holidays don’t count).');
   var clash = rows_('LeaveRequests').filter(function (r) {
     return r.EmpID === e.EmpID && r.ReqID !== exceptId && (r.Status === 'Pending' || r.Status === 'Approved') && r.StartDate <= end && r.EndDate >= start;
@@ -2104,7 +2106,7 @@ function fileSplit_(req, user, id, e, byLead) {
   if (!dates.length) fail_('No working days in that range (days off and holidays don’t count).');
   var parts = req.split.map(function (p) { return { code: String(p.code || ''), days: Number(p.days) }; }).filter(function (p) { return p.days > 0; });
   if (parts.some(function (p) { return p.days !== Math.floor(p.days); })) fail_('Split a leave in whole days.');
-  var seen = {}; parts.forEach(function (p) { if (seen[p.code]) fail_('Each leave type once in a split.'); seen[p.code] = 1; });
+  var seen = {}; parts.forEach(function (p) { if (p.code === 'BL') fail_('Birthday Leave can’t be part of a split. It’s taken as one whole day on its own.'); if (seen[p.code]) fail_('Each leave type once in a split.'); seen[p.code] = 1; });
   var sum = parts.reduce(function (a, p) { return a + p.days; }, 0);
   if (sum !== dates.length) fail_('The split adds up to ' + sum + ' day/s, but the leave is ' + dates.length + ' working day/s.');
   var sh = { s: normTime_(e.ShiftStart || S_('ShiftStart')) || '08:00', e: normTime_(e.ShiftEnd || S_('ShiftEnd')) || '17:00' };
