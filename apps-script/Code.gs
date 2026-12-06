@@ -285,7 +285,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = 'ebbd103783';
+var CODE_VERSION = '35c1265215';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -3587,7 +3587,16 @@ function monitoring_(req, user) {
   var hist = {}; rows_('History').forEach(function (h) { if (isIso_(h.EffectiveDate)) (hist[h.EmpID] = hist[h.EmpID] || []).push(h); });
   var rel = {}; evs.forEach(function (v) { if (v.Status === 'Final' && v.Released === 'Y') rel[v.EvalID] = 1; });
   var reports = {}; staff.forEach(function (e) { if (e.SupervisorID) (reports[e.SupervisorID] = reports[e.SupervisorID] || []).push(e.EmpID); });
-  var hol = holidays_();
+  var hol = holidays_(), probM = SN_('ProbationMonths'), recs = [];
+  try { recs = docRecords_({ expiring: true }, user); } catch (x) { }
+  var caseClock_ = function (c) { var start = String(c.IncidentDate || c.UpdatedAt).slice(0, 10), o = { Open: Math.max(0, days(start, t)), Where: '', Now: false, Since: '' };
+    if (c.Stage === 'Reported') { o.Where = 'No notice to explain served yet'; o.Now = true; o.Since = start; }
+    else if (c.Stage === 'NTE issued') { var late = isIso_(c.ExplanationDue) && c.ExplanationDue < t;
+      o.Where = late ? 'Explanation was due ' + ld_(c.ExplanationDue) + ', none received' : 'Waiting on their explanation' + (isIso_(c.ExplanationDue) ? ', due ' + ld_(c.ExplanationDue) : ''); o.Now = late; o.Since = late ? c.ExplanationDue : String(c.NoticeSentAt || c.NTEDate).slice(0, 10); }
+    else if (c.Stage === 'Explanation received') { var hr = c.HearingRequested === 'Y' && !c.HearingDate, inAt = String(c.ExplanationDate || c.ExplainedAt).slice(0, 10);
+      o.Where = hr ? 'They asked for a hearing; none set yet' : c.HearingDate && c.HearingDate > t ? 'Hearing on ' + ld_(c.HearingDate) : 'Explanation in, no decision yet'; o.Now = !(c.HearingDate && c.HearingDate > t); o.Since = inAt; }
+    else if (c.Stage === 'Decided') { o.Where = 'Decision served (' + (c.Decision || 'decided') + '), case not closed'; o.Since = String(c.DecisionSentAt || c.DecisionDate).slice(0, 10); }
+    o.Waiting = isIso_(o.Since) ? Math.max(0, days(o.Since, t)) : o.Open; return o; };
   var rows = staff.map(function (e) {
     var id = e.EmpID, s = summary_(e, false), o = { EmpID: id, Name: name_(e), Department: s.Department || '', Position: s.Position || '', Manager: e.SupervisorID ? nm(e.SupervisorID) : '' };
     // Peer reviews: what they've been asked to give, and what came in for them.
@@ -3635,6 +3644,17 @@ function monitoring_(req, user) {
     var cs = cases.filter(function (c) { return c.EmpID === id && String(c.IncidentDate || c.UpdatedAt).slice(0, 10) >= d365; });
     o.Cases = cs.length; o.CasesOpen = cs.filter(function (c) { return c.Stage !== 'Closed'; }).length; o.Notices = cs.filter(function (c) { return c.NoticeSentAt || c.NTEDate; }).length;
     o.Decisions = cs.map(function (c) { return c.Decision; }).filter(Boolean).join(', ');
+    // The oldest open case (any age) and where it's stuck.
+    var oc = cases.filter(function (c) { return c.EmpID === id && c.Stage !== 'Closed'; }).map(caseClock_).sort(function (a, b) { return b.Open - a.Open; });
+    o.CaseStage = oc.length ? oc[0].Where : ''; o.CaseDaysOpen = oc.length ? oc[0].Open : '';
+    // Probation: the date they become regular by law (ProbationMonths from hire), until a regularization date is recorded.
+    o.ProbationEnds = ''; o.ProbationDaysLeft = '';
+    if (e.HireDate && /probation/i.test(e.EmploymentStatus || '') && !e.RegularizationDate) { o.ProbationEnds = addMonths_(e.HireDate, probM); o.ProbationDaysLeft = days(t, o.ProbationEnds); }
+    // 201 file and records.
+    var f2 = file201Of_(e, t), miss = f2.Items.filter(function (i) { return i.State === 'Missing'; }).map(function (i) { return i.Item; });
+    o.Missing201 = miss.length; o.Missing201What = miss.join(', ');
+    var rx = recs.filter(function (r) { return r.EmpID === id; });
+    o.RecordsExpired = rx.filter(function (r) { return r.State !== 'Expiring'; }).length; o.RecordsExpiring = rx.filter(function (r) { return r.State === 'Expiring'; }).length;
     // Not acknowledged: memos meant for them, and released evaluations.
     o.MemosUnread = memos.filter(function (m) { return m.Kind === 'Memo' && memoFor_(m, e) && !acks[m.MemoID + '|' + id] && String(m.PostedAt).slice(0, 10) >= (e.HireDate || ''); }).length;
     o.EvalsUnacked = evs.filter(function (v) { return v.EmpID === id && rel[v.EvalID] && !v.AcknowledgedAt; }).length;
@@ -3662,7 +3682,7 @@ function monitoring_(req, user) {
   // What needs someone now (facts, not limits): sorted with the longest-waiting first.
   var items = [], add = function (pri, kind, id, detail, d, date) { var p = ids[id]; if (!p) return; var r = rows.filter(function (x) { return x.EmpID === id; })[0] || {};
     items.push({ Priority: pri, Kind: kind, EmpID: id, Name: r.Name || nm(id), Department: r.Department || '', Detail: detail, Days: d === undefined ? '' : d, Date: date || '' }); };
-  rows.forEach(function (r) { if (+r.Over) add('now', 'Over leave allocation', r.EmpID, r.OverWhat + ': ' + r.Over + ' day/s below zero. Extra days should be unpaid.'); });
+  rows.forEach(function (r) { if (+r.Over) add('now', 'Over leave allocation', r.EmpID, r.OverWhat + ': ' + r.Over + (+r.Over === 1 ? ' day' : ' days') + ' below zero. Extra days should be unpaid.'); });
   var types = leaveNames_();
   leave.filter(function (r) { return r.Status === 'Pending' && ids[r.EmpID]; }).forEach(function (r) {
     var e = ids[r.EmpID], st = leaveStage_(r, e), who = st === 'Manager' ? (e.SupervisorID ? nm(e.SupervisorID) : 'their manager') : 'HR';
@@ -3676,13 +3696,23 @@ function monitoring_(req, user) {
   evs.filter(function (v) { return probStage_(v) === 'HR' || probStage_(v) === 'Decide'; }).forEach(function (v) { if (!ids[v.EmpID]) return;
     add('now', probStage_(v) === 'HR' ? 'Probation to review (HR)' : 'Probation decision needed', v.EmpID, probStage_(v) === 'HR' ? 'Released ' + ld_(String(v.ReleasedAt).slice(0, 10)) + '. HR reviews and endorses it.' : 'Waiting on ' + nm(v.DecideBy) + ' to decide.', days(String(v.HRReviewAt || v.ReleasedAt).slice(0, 10), t)); });
   rows.forEach(function (r) {
-    if (r.PeerOwed) add('next', 'Peer reviews owed', r.EmpID, r.PeerOwed + ' to give, oldest waiting ' + r.PeerOldest + ' day/s', r.PeerOldest);
-    if (r.CasesOpen) add('next', 'Open case', r.EmpID, r.CasesOpen + ' open' + (r.Decisions ? ' · decided so far: ' + r.Decisions : ''));
-    if (r.MemosUnread || r.EvalsUnacked) add('next', 'Not acknowledged', r.EmpID, [r.MemosUnread ? r.MemosUnread + ' memo/s' : '', r.EvalsUnacked ? r.EvalsUnacked + ' evaluation/s' : ''].filter(Boolean).join(' and '));
+    if (r.PeerOwed) add('next', 'Peer reviews owed', r.EmpID, r.PeerOwed + ' to give, oldest asked ' + r.PeerOldest + (r.PeerOldest === 1 ? ' day' : ' days') + ' ago', r.PeerOldest);
+    if (r.Missing201) add('now', '201 file incomplete', r.EmpID, 'Missing: ' + r.Missing201What);
+    if (r.MemosUnread || r.EvalsUnacked) add('next', 'Not acknowledged', r.EmpID, [r.MemosUnread ? r.MemosUnread + (r.MemosUnread === 1 ? ' memo' : ' memos') : '', r.EvalsUnacked ? r.EvalsUnacked + (r.EvalsUnacked === 1 ? ' evaluation' : ' evaluations') : ''].filter(Boolean).join(' and '));
   });
+  cases.filter(function (c) { return ids[c.EmpID] && c.Stage !== 'Closed'; }).forEach(function (c) { var k = caseClock_(c);
+    add(k.Now ? 'now' : 'next', k.Now ? 'Case waiting on HR' : c.Stage === 'Decided' ? 'Case decided, not closed' : 'Case waiting on the employee', c.EmpID,
+      (c.Category || 'Case') + ' · ' + k.Where + ' · open ' + k.Open + ' day' + (k.Open === 1 ? '' : 's'), k.Waiting, c.IncidentDate); });
+  rows.forEach(function (r) { if (r.ProbationEnds === '') return; var left = r.ProbationDaysLeft;
+    add(left <= 45 ? 'now' : 'next', left < 0 ? 'Probation past 6 months' : 'Probation ending', r.EmpID, (left < 0 ? 'Became regular by law on ' : 'Regular by law on ') + ld_(r.ProbationEnds) + ' unless probation is ended before then. Hired ' + ld_(ids[r.EmpID].HireDate) + '.', left, r.ProbationEnds); });
+  recs.forEach(function (x) { if (!ids[x.EmpID]) return; var exp = x.State === 'Expiring';
+    add(exp ? 'next' : 'now', exp ? 'Record expiring' : 'Record expired or missing', x.EmpID, x.DocType + (x.ExpiryDate ? (exp ? ' expires ' : ' expired ') + ld_(x.ExpiryDate) : ' not on file'), x.ExpiryDate ? Math.abs(days(t, x.ExpiryDate)) : '', x.ExpiryDate || ''); });
   PERIOD_KINDS_.forEach(function (k) { var p = w.byType[k]; if (!p) return; var sent = {}; selfRows_().forEach(function (x) { if (x.PeriodID === p.PeriodID && x.Type === k && x.Status === 'Submitted') sent[x.EmpID] = 1; });
     staff.forEach(function (e) { if (!sent[e.EmpID] && selfEligible_(e)) add('next', 'Self review not sent', e.EmpID, k + ' · ' + p.Name + ' closes ' + ld_(p.Closes), days(t, p.Closes), p.Closes); }); });
-  items.sort(function (a, b) { return (a.Priority === b.Priority ? 0 : a.Priority === 'now' ? -1 : 1) || ((+b.Days || 0) - (+a.Days || 0)); });
+  var LEFT = { 'Probation ending': 1, 'Record expiring': 1, 'Self review not sent': 1 };
+  items.forEach(function (x) { if (LEFT[x.Kind]) x.Left = 'Y'; if (x.Kind === 'Probation past 6 months') { x.Days = Math.abs(x.Days); } });
+  var urg = function (x) { return x.Days === '' ? -1 : x.Left ? 100000 - x.Days : +x.Days; };
+  items.sort(function (a, b) { return (a.Priority === b.Priority ? 0 : a.Priority === 'now' ? -1 : 1) || (urg(b) - urg(a)); });
   return { year: y, asOf: t, people: rows, departments: depts.sort(), items: items };
 }
 /* The Monitoring report: the same people, plus one row per record (leave, attendance, overtime, peer reviews, evaluations) so it can be pivoted in Excel. */
@@ -3704,7 +3734,14 @@ function monitoringExport_(req, user) {
   var ev = rows_('Evaluations').filter(function (v) { return v.EvalID && ids[v.EmpID] && v.Status === 'Final'; }).map(function (v) { var sf = selfFor_(v);
     return { Employee: nm(v.EmpID), Department: dep(v.EmpID), Type: v.Type, Date: v.EvalDate, Month: String(v.EvalDate).slice(0, 7), ManagerScore: v.OverallScore === '' ? '' : +v.OverallScore,
       SelfScore: sf && sf.Status === 'Submitted' && sf.OverallScore !== '' ? +sf.OverallScore : '', Rating: v.Rating || '', Recommendation: v.Recommendation || '', Released: v.Released === 'Y' ? 'Yes' : '', Acknowledged: v.AcknowledgedAt ? 'Yes' : '' }; });
-  return Object.assign(m, { leave: leave, attendance: att, overtime: ot, peers: peer, evals: ev, pay: pay });
+  // Cases (no descriptions or notes: those stay in Cases) and records, all open or not, for the people on the page.
+  var cs = can_(user, 'cases') ? rows_('Incidents').filter(function (c) { return c.CaseID && ids[c.EmpID]; }).map(function (c) {
+    var open = c.Stage !== 'Closed', st = String(c.IncidentDate || c.UpdatedAt).slice(0, 10);
+    return { Employee: nm(c.EmpID), Department: dep(c.EmpID), Category: c.Category || '', Stage: c.Stage, Incident: c.IncidentDate || '', Month: String(c.IncidentDate || '').slice(0, 7), NoticeServed: String(c.NoticeSentAt || c.NTEDate || '').slice(0, 10),
+      ExplanationDue: c.ExplanationDue || '', ExplanationIn: String(c.ExplanationDate || c.ExplainedAt || '').slice(0, 10), HearingAsked: c.HearingRequested === 'Y' ? 'Yes' : '', Hearing: c.HearingDate || '', Decision: c.Decision || '',
+      DecisionServed: String(c.DecisionSentAt || '').slice(0, 10), DaysOpen: open && isIso_(st) ? Math.max(0, Math.round((Date.parse(m.asOf) - Date.parse(st)) / 864e5)) : '' }; }) : [];
+  var recs = [], warn = addDays_(m.asOf, SN_('ExpiryWarningDays')); m.people.forEach(function (p) { try { file201Of_(emp_(p.EmpID), m.asOf).Items.forEach(function (i) { recs.push({ Employee: p.Name, Department: p.Department, Item: i.Item, State: i.State === 'On file' && i.Expiry && i.Expiry <= warn ? 'Expiring' : i.State, Expires: i.Expiry || '' }); }); } catch (x) { } });
+  return Object.assign(m, { leave: leave, attendance: att, overtime: ot, peers: peer, evals: ev, cases: cs, records: recs, pay: pay });
 }
 
 function selfEligible_(e) { return !noLogin_(e) && isActive_(e, today_()) && !/probation/i.test(e.EmploymentStatus || '') && e.PortalRole !== 'Disabled'; }
