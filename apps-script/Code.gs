@@ -285,7 +285,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = '35c1265215';
+var CODE_VERSION = '65b3cc09cd';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -3703,8 +3703,8 @@ function monitoring_(req, user) {
   cases.filter(function (c) { return ids[c.EmpID] && c.Stage !== 'Closed'; }).forEach(function (c) { var k = caseClock_(c);
     add(k.Now ? 'now' : 'next', k.Now ? 'Case waiting on HR' : c.Stage === 'Decided' ? 'Case decided, not closed' : 'Case waiting on the employee', c.EmpID,
       (c.Category || 'Case') + ' · ' + k.Where + ' · open ' + k.Open + ' day' + (k.Open === 1 ? '' : 's'), k.Waiting, c.IncidentDate); });
-  rows.forEach(function (r) { if (r.ProbationEnds === '') return; var left = r.ProbationDaysLeft;
-    add(left <= 45 ? 'now' : 'next', left < 0 ? 'Probation past 6 months' : 'Probation ending', r.EmpID, (left < 0 ? 'Became regular by law on ' : 'Regular by law on ') + ld_(r.ProbationEnds) + ' unless probation is ended before then. Hired ' + ld_(ids[r.EmpID].HireDate) + '.', left, r.ProbationEnds); });
+  rows.forEach(function (r) { if (r.ProbationEnds === '' || r.ProbationDaysLeft > 45) return; var left = r.ProbationDaysLeft;
+    add('now', left < 0 ? 'Probation past 6 months' : 'Probation ending', r.EmpID, (left < 0 ? 'Became regular by law on ' : 'Regular by law on ') + ld_(r.ProbationEnds) + ' unless probation is ended before then. Hired ' + ld_(ids[r.EmpID].HireDate) + '.', left, r.ProbationEnds); });
   recs.forEach(function (x) { if (!ids[x.EmpID]) return; var exp = x.State === 'Expiring';
     add(exp ? 'next' : 'now', exp ? 'Record expiring' : 'Record expired or missing', x.EmpID, x.DocType + (x.ExpiryDate ? (exp ? ' expires ' : ' expired ') + ld_(x.ExpiryDate) : ' not on file'), x.ExpiryDate ? Math.abs(days(t, x.ExpiryDate)) : '', x.ExpiryDate || ''); });
   PERIOD_KINDS_.forEach(function (k) { var p = w.byType[k]; if (!p) return; var sent = {}; selfRows_().forEach(function (x) { if (x.PeriodID === p.PeriodID && x.Type === k && x.Status === 'Submitted') sent[x.EmpID] = 1; });

@@ -1797,6 +1797,13 @@ html[data-theme=dark] .pt-c.none{color:#8a8a8a}html[data-theme=dark] .pt-c.part{
 .mon-v{font:800 20px var(--mont);white-space:nowrap;font-variant-numeric:tabular-nums}.mon-v small{font:600 12px var(--sans,inherit);color:var(--muted);margin-left:2px}
 .mon-more summary{cursor:pointer;margin-top:8px;font:700 13px var(--mont);color:var(--blue-ink,var(--blue));list-style:none}.mon-more summary::-webkit-details-marker{display:none}.mon-more[open] summary{margin-bottom:4px}
 @media(max-width:1000px){.mon-gg{grid-template-columns:1fr}}
+/* Clickable rows in lists: a soft tint that reaches past the text on the sides instead of lifting the row (a lifted row hugs its text). */
+.list li.click,.mon-wl li{position:relative;isolation:isolate}
+.list li.click::before,.mon-wl li::before{content:'';position:absolute;inset:0 -14px;border-radius:12px;background:var(--b50);opacity:0;transition:opacity .15s;z-index:-1;pointer-events:none}
+.list li.click:hover,.mon-wl li:hover{transform:none;box-shadow:none;border-bottom-color:transparent}.list li.click:hover::before,.mon-wl li:hover::before{opacity:1}
+.mon-wl li:hover,.mon-wl li:hover+li{border-top-color:transparent}
+.list li.click:hover b,.mon-wl li:hover b{color:var(--blue-ink,var(--blue))}
+html[data-theme=dark] .list li.click::before,html[data-theme=dark] .mon-wl li::before{background:#2a2a2a}
 @media(max-width:760px){.mon-it{flex-wrap:wrap}.mon-it .mon-days{flex-basis:100%;font-size:16px;margin-top:2px}.mon-f{grid-template-columns:1fr}.mon-tiles{grid-template-columns:1fr 1fr}.mon-grid{grid-template-columns:1fr}}
 </style>
 </head>
@@ -2202,7 +2209,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = '35c1265215';
+var CODE_VERSION = '65b3cc09cd';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -5620,8 +5627,8 @@ function monitoring_(req, user) {
   cases.filter(function (c) { return ids[c.EmpID] && c.Stage !== 'Closed'; }).forEach(function (c) { var k = caseClock_(c);
     add(k.Now ? 'now' : 'next', k.Now ? 'Case waiting on HR' : c.Stage === 'Decided' ? 'Case decided, not closed' : 'Case waiting on the employee', c.EmpID,
       (c.Category || 'Case') + ' · ' + k.Where + ' · open ' + k.Open + ' day' + (k.Open === 1 ? '' : 's'), k.Waiting, c.IncidentDate); });
-  rows.forEach(function (r) { if (r.ProbationEnds === '') return; var left = r.ProbationDaysLeft;
-    add(left <= 45 ? 'now' : 'next', left < 0 ? 'Probation past 6 months' : 'Probation ending', r.EmpID, (left < 0 ? 'Became regular by law on ' : 'Regular by law on ') + ld_(r.ProbationEnds) + ' unless probation is ended before then. Hired ' + ld_(ids[r.EmpID].HireDate) + '.', left, r.ProbationEnds); });
+  rows.forEach(function (r) { if (r.ProbationEnds === '' || r.ProbationDaysLeft > 45) return; var left = r.ProbationDaysLeft;
+    add('now', left < 0 ? 'Probation past 6 months' : 'Probation ending', r.EmpID, (left < 0 ? 'Became regular by law on ' : 'Regular by law on ') + ld_(r.ProbationEnds) + ' unless probation is ended before then. Hired ' + ld_(ids[r.EmpID].HireDate) + '.', left, r.ProbationEnds); });
   recs.forEach(function (x) { if (!ids[x.EmpID]) return; var exp = x.State === 'Expiring';
     add(exp ? 'next' : 'now', exp ? 'Record expiring' : 'Record expired or missing', x.EmpID, x.DocType + (x.ExpiryDate ? (exp ? ' expires ' : ' expired ') + ld_(x.ExpiryDate) : ' not on file'), x.ExpiryDate ? Math.abs(days(t, x.ExpiryDate)) : '', x.ExpiryDate || ''); });
   PERIOD_KINDS_.forEach(function (k) { var p = w.byType[k]; if (!p) return; var sent = {}; selfRows_().forEach(function (x) { if (x.PeriodID === p.PeriodID && x.Type === k && x.Status === 'Submitted') sent[x.EmpID] = 1; });
@@ -8618,7 +8625,7 @@ function sectionTabs(path) {
 }
 
 /* Bugs on someone's screen go to the Admin health check: code errors only (not messages for the person), at most 5 a visit. */
-const PAGE_CODE_VERSION = '35c1265215';
+const PAGE_CODE_VERSION = '65b3cc09cd';
 let BUGS = 0; const BUG_SEEN = new Set();
 function reportBug(e, where) {
   if (!e || e.user || e.net || e.auth || e.server || !/^(TypeError|ReferenceError|SyntaxError|RangeError|URIError)$/.test(e.name || '')) return;
