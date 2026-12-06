@@ -1784,9 +1784,19 @@ html[data-theme=dark] .pt-c.none{color:#8a8a8a}html[data-theme=dark] .pt-c.part{
 .mn-x{flex:none;width:32px;height:32px;border:0;border-radius:50%;background:transparent;color:var(--muted);cursor:pointer;display:grid;place-items:center}.mn-x:hover{background:var(--g50)}
 @media(max-width:640px){#mailNote{left:12px;right:12px;bottom:12px;max-width:none}}
 
-.mon-card{margin-top:24px}.mon th{padding:0}.mon-s{all:unset;cursor:pointer;display:block;padding:10px 12px;font:700 11px/1.3 var(--mont);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);white-space:normal}
-.mon th.r .mon-s{text-align:right}.mon-s:hover{color:var(--carbon)}.mon-s.on{color:var(--blue-ink,var(--blue))}.mon-s.on.desc::after{content:' ↓'}.mon-s.on.asc::after{content:' ↑'}.mon-s:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
-.mon td{vertical-align:top}.mon td:first-child{min-width:190px}.mon td b{font-variant-numeric:tabular-nums}.mon-z{color:var(--grey300,#9aa3ad);font-weight:400}.mon-dn{color:var(--red700)}.mon-up{color:var(--green-ink,var(--g700))}
+.mon-tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:24px}.mon-f{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}.mon-tile{font:inherit;text-align:left;cursor:pointer;border:0;display:flex;flex-direction:column;gap:4px;padding:18px 20px;border-radius:18px;background:var(--surface);box-shadow:0 0 0 1px var(--silver);text-decoration:none;color:var(--carbon);border-top:4px solid var(--silver);transition:transform .15s}
+.mon-tile:hover{transform:translateY(-2px)}.mon-tile b{font:800 34px/1 var(--mont);font-variant-numeric:tabular-nums}.mon-tile span{font-size:14px;color:var(--muted)}
+.mon-tile.red{border-top-color:var(--red)}.mon-tile.red b{color:var(--red700)}.mon-tile.amber{border-top-color:var(--yellow)}.mon-tile.amber b{color:var(--amber700,#8a5a00)}.mon-tile.blue{border-top-color:var(--blue)}.mon-tile.blue b{color:var(--blue-ink,var(--blue))}.mon-tile.zero b{color:var(--grey300,#9aa3ad)}
+.mon-now,#monNext{margin-top:24px}.mon-grp{margin-top:16px}.mon-gh{display:flex;align-items:center;gap:10px;cursor:pointer;list-style:none;padding:4px 0}.mon-gh::-webkit-details-marker{display:none}details.mon-grp>summary::after{content:'▾';margin-left:auto;color:var(--muted)}details.mon-grp:not([open])>summary::after{content:'▸'}
+.mon-it .grow{display:flex;flex-direction:column;gap:2px}.mon-days{font:800 20px var(--mont);white-space:nowrap;font-variant-numeric:tabular-nums}.mon-days small{font:600 12px var(--sans,inherit);color:var(--muted)}
+.mon-ok{display:flex;align-items:center;gap:10px;margin:14px 0 0;font-size:15px;color:var(--green-ink,var(--g700))}.mon-ok svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.5}
+.mon-wh{display:flex;align-items:flex-end;gap:24px;margin:40px 0 0;flex-wrap:wrap}.mon-wh .meta{max-width:520px;margin:0}
+.mon-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;margin-top:16px;align-items:start}.mon-w{padding:20px 22px}.mon-wt{font:800 16px/1.3 var(--mont);margin:2px 0 8px;color:var(--carbon)}
+.mon-wl{list-style:none;margin:0;padding:0}.mon-wl li{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--silver);cursor:pointer}.mon-wl li:first-child{border-top:0}.mon-wl .grow{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0}.mon-wl b{font-size:15px}
+.mon-bar{display:block;height:4px;border-radius:4px;margin-top:6px;background:linear-gradient(90deg,var(--green),var(--blue));width:var(--w);opacity:.55}
+.mon-v{font:800 20px var(--mont);white-space:nowrap;font-variant-numeric:tabular-nums}.mon-v small{font:600 12px var(--sans,inherit);color:var(--muted);margin-left:2px}
+.mon-more summary{cursor:pointer;margin-top:8px;font:700 13px var(--mont);color:var(--blue-ink,var(--blue));list-style:none}.mon-more summary::-webkit-details-marker{display:none}.mon-more[open] summary{margin-bottom:4px}
+@media(max-width:760px){.mon-f{grid-template-columns:1fr}.mon-tiles{grid-template-columns:1fr 1fr}.mon-grid{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -1952,7 +1962,7 @@ var AREAS = [
   { key: 'system', label: 'System health', what: 'The health check, activity log and sign-ins.', roles: [] }
 ];
 var AREA_KEYS = {}; AREAS.forEach(function (a) { AREA_KEYS[a.key] = a; });
-var ACTION_AREA = { monitoring: 'monitor', backupStatus: 'system', backupNow: 'system', postMemo: 'memos', deleteMemo: 'memos', employees: 'people', dashboard: 'people', resetPassword: 'records', coe: 'records', file201: 'records', cancelChecklist: 'records', deleteTask: 'records', reminderItems: 'records', sendReminder: 'records', addEmployee: 'records', startChecklist: 'records', saveDocRecord: 'records', uploadRecordFile: 'records', closeFollowUp: 'records', importAttendance: 'attendance', deleteExtra: 'attendance', cutoffSheet: 'attendance', cutoffApply: 'attendance', cutoffClear: 'attendance', saveMerch: 'stores', stores: 'stores', saveStore: 'stores', saveRoster: 'stores', endRoster: 'stores', saveSurvey: 'surveys', deleteSurvey: 'surveys', deleteRequest: 'leave', deleteLeave: 'leave', payrollRuns: 'pay', computePayroll: 'pay', payrollRegister: 'pay', earnings: 'pay', separation: 'pay', deleteRun: 'pay', extraRates: 'pay', logExtra: 'pay', logIncentives: 'pay', runIncentives: 'pay', loans: 'pay', saveLoan: 'pay', deleteLoan: 'pay', remittances: 'pay', saveRemit: 'pay', deleteRemit: 'pay', payRules: 'pay', savePayRules: 'pay', saveTaxTable: 'pay', deleteHistory: 'pay', yearEnd: 'pay', saveYearEnd: 'pay', addHistory: 'pay', ceoReport: 'pay', bir2316: 'pay', finalizePayroll: 'finalize', reopenPayroll: 'finalize', releasePayslips: 'finalize', holidayList: 'holidays', saveHoliday: 'holidays', deleteHoliday: 'holidays', openEval: 'evalopen', evalOpenings: 'evalopen', evalReport: 'evals', cases: 'cases', saveCase: 'cases', uploadCaseFile: 'cases', deleteCase: 'cases', courses: 'training', trainingOverview: 'training', assignTraining: 'training', assignRequired: 'training', updateTraining: 'training', deleteTraining: 'training', productModules: 'training', saveModule: 'training', recordTraining: 'training', deleteTrainingRec: 'training', report: 'reports', activity: 'history', deleteEvalPeriod: 'setup', saveEvalPeriod: 'setup', addBrand: 'setup', deletePerson: 'setup', deletePersonCheck: 'setup', deleteStore: 'setup', editHistory: 'setup', saveLeaveAdj: 'setup', deleteLeaveAdj: 'setup', deleteRoster: 'setup', saveCourse: 'setup', deleteCourse: 'setup', deleteModule: 'setup', health: 'system' };
+var ACTION_AREA = { monitoring: 'monitor', monitoringExport: 'monitor', backupStatus: 'system', backupNow: 'system', postMemo: 'memos', deleteMemo: 'memos', employees: 'people', dashboard: 'people', resetPassword: 'records', coe: 'records', file201: 'records', cancelChecklist: 'records', deleteTask: 'records', reminderItems: 'records', sendReminder: 'records', addEmployee: 'records', startChecklist: 'records', saveDocRecord: 'records', uploadRecordFile: 'records', closeFollowUp: 'records', importAttendance: 'attendance', deleteExtra: 'attendance', cutoffSheet: 'attendance', cutoffApply: 'attendance', cutoffClear: 'attendance', saveMerch: 'stores', stores: 'stores', saveStore: 'stores', saveRoster: 'stores', endRoster: 'stores', saveSurvey: 'surveys', deleteSurvey: 'surveys', deleteRequest: 'leave', deleteLeave: 'leave', payrollRuns: 'pay', computePayroll: 'pay', payrollRegister: 'pay', earnings: 'pay', separation: 'pay', deleteRun: 'pay', extraRates: 'pay', logExtra: 'pay', logIncentives: 'pay', runIncentives: 'pay', loans: 'pay', saveLoan: 'pay', deleteLoan: 'pay', remittances: 'pay', saveRemit: 'pay', deleteRemit: 'pay', payRules: 'pay', savePayRules: 'pay', saveTaxTable: 'pay', deleteHistory: 'pay', yearEnd: 'pay', saveYearEnd: 'pay', addHistory: 'pay', ceoReport: 'pay', bir2316: 'pay', finalizePayroll: 'finalize', reopenPayroll: 'finalize', releasePayslips: 'finalize', holidayList: 'holidays', saveHoliday: 'holidays', deleteHoliday: 'holidays', openEval: 'evalopen', evalOpenings: 'evalopen', evalReport: 'evals', cases: 'cases', saveCase: 'cases', uploadCaseFile: 'cases', deleteCase: 'cases', courses: 'training', trainingOverview: 'training', assignTraining: 'training', assignRequired: 'training', updateTraining: 'training', deleteTraining: 'training', productModules: 'training', saveModule: 'training', recordTraining: 'training', deleteTrainingRec: 'training', report: 'reports', activity: 'history', deleteEvalPeriod: 'setup', saveEvalPeriod: 'setup', addBrand: 'setup', deletePerson: 'setup', deletePersonCheck: 'setup', deleteStore: 'setup', editHistory: 'setup', saveLeaveAdj: 'setup', deleteLeaveAdj: 'setup', deleteRoster: 'setup', saveCourse: 'setup', deleteCourse: 'setup', deleteModule: 'setup', health: 'system' };
 function roleKey_(r) { return r === 'HR' ? 'Associate' : r; }
 function perms_() {
   return memo_('perms', function () {
@@ -2191,7 +2201,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = 'e00535a9be';
+var CODE_VERSION = 'ebbd103783';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -2313,6 +2323,7 @@ var ACTIONS = {
   submitPeer: A_(submitPeer_, { write: true }),
   mySelf: A_(mySelf_),
   monitoring: A_(monitoring_),
+  monitoringExport: A_(monitoringExport_),
   saveSelf: A_(saveSelf_, { write: true }),
   acknowledgeEval: A_(acknowledgeEval_, { write: true }),
   endorseEval: A_(endorseEval_, { write: true }),
@@ -5564,8 +5575,54 @@ function monitoring_(req, user) {
     return o;
   });
   var depts = []; rows.forEach(function (r) { if (r.Department && depts.indexOf(r.Department) < 0) depts.push(r.Department); });
-  return { year: y, asOf: t, people: rows, departments: depts.sort() };
+  // What needs someone now (facts, not limits): sorted with the longest-waiting first.
+  var items = [], add = function (pri, kind, id, detail, d, date) { var p = ids[id]; if (!p) return; var r = rows.filter(function (x) { return x.EmpID === id; })[0] || {};
+    items.push({ Priority: pri, Kind: kind, EmpID: id, Name: r.Name || nm(id), Department: r.Department || '', Detail: detail, Days: d === undefined ? '' : d, Date: date || '' }); };
+  rows.forEach(function (r) { if (+r.Over) add('now', 'Over leave allocation', r.EmpID, r.OverWhat + ': ' + r.Over + ' day/s below zero. Extra days should be unpaid.'); });
+  var types = leaveNames_();
+  leave.filter(function (r) { return r.Status === 'Pending' && ids[r.EmpID]; }).forEach(function (r) {
+    var e = ids[r.EmpID], st = leaveStage_(r, e), who = st === 'Manager' ? (e.SupervisorID ? nm(e.SupervisorID) : 'their manager') : 'HR';
+    add(st === 'HR' ? 'now' : 'next', 'Leave waiting on ' + (st === 'HR' ? 'HR' : 'a manager'), r.EmpID, (types[r.LeaveCode] || r.LeaveCode) + ', ' + ld_(r.StartDate) + (r.EndDate && r.EndDate !== r.StartDate ? ' to ' + ld_(r.EndDate) : '') + ' · waiting on ' + who, Math.max(0, days(r.FiledAt, t)), String(r.StartDate)); });
+  var cn = {}; try { rows_('Courses').forEach(function (c) { cn[c.CourseID] = c.Title; }); } catch (x) { }
+  plan.forEach(function (p) { if (ids[p.EmpID] && isIso_(p.DueDate) && p.DueDate < t && !/complet|done|passed/i.test(p.Status || '') && !p.CompletedDate) add('now', 'Training past due', p.EmpID, (cn[p.CourseID] || 'A course') + ' was due ' + ld_(p.DueDate), days(p.DueDate, t), p.DueDate); });
+  var w = evalWindow_(), closed = function (v) { var k = evKind_(v.Type); return PERIOD_KINDS_.indexOf(k) >= 0 && !w.byType[k]; };
+  evs.filter(function (v) { return ids[v.EmpID] && (v.Status === 'Open' || v.Status === 'Draft'); }).forEach(function (v) {
+    var who = v.EvaluatorID ? nm(v.EvaluatorID) : (ids[v.EmpID].SupervisorID ? nm(ids[v.EmpID].SupervisorID) : 'the manager');
+    add(closed(v) ? 'now' : 'next', 'Evaluation not finished', v.EmpID, v.Type + (v.Status === 'Open' ? ', not started' : ', in draft') + ' · ' + who + (closed(v) ? ' · the period has closed' : ''), isIso_(v.EvalDate) ? days(v.EvalDate, t) : ''); });
+  evs.filter(function (v) { return probStage_(v) === 'HR' || probStage_(v) === 'Decide'; }).forEach(function (v) { if (!ids[v.EmpID]) return;
+    add('now', probStage_(v) === 'HR' ? 'Probation to review (HR)' : 'Probation decision needed', v.EmpID, probStage_(v) === 'HR' ? 'Released ' + ld_(String(v.ReleasedAt).slice(0, 10)) + '. HR reviews and endorses it.' : 'Waiting on ' + nm(v.DecideBy) + ' to decide.', days(String(v.HRReviewAt || v.ReleasedAt).slice(0, 10), t)); });
+  rows.forEach(function (r) {
+    if (r.PeerOwed) add('next', 'Peer reviews owed', r.EmpID, r.PeerOwed + ' to give, oldest waiting ' + r.PeerOldest + ' day/s', r.PeerOldest);
+    if (r.CasesOpen) add('next', 'Open case', r.EmpID, r.CasesOpen + ' open' + (r.Decisions ? ' · decided so far: ' + r.Decisions : ''));
+    if (r.MemosUnread || r.EvalsUnacked) add('next', 'Not acknowledged', r.EmpID, [r.MemosUnread ? r.MemosUnread + ' memo/s' : '', r.EvalsUnacked ? r.EvalsUnacked + ' evaluation/s' : ''].filter(Boolean).join(' and '));
+  });
+  PERIOD_KINDS_.forEach(function (k) { var p = w.byType[k]; if (!p) return; var sent = {}; selfRows_().forEach(function (x) { if (x.PeriodID === p.PeriodID && x.Type === k && x.Status === 'Submitted') sent[x.EmpID] = 1; });
+    staff.forEach(function (e) { if (!sent[e.EmpID] && selfEligible_(e)) add('next', 'Self review not sent', e.EmpID, k + ' · ' + p.Name + ' closes ' + ld_(p.Closes), days(t, p.Closes), p.Closes); }); });
+  items.sort(function (a, b) { return (a.Priority === b.Priority ? 0 : a.Priority === 'now' ? -1 : 1) || ((+b.Days || 0) - (+a.Days || 0)); });
+  return { year: y, asOf: t, people: rows, departments: depts.sort(), items: items };
 }
+/* The Monitoring report: the same people, plus one row per record (leave, attendance, overtime, peer reviews, evaluations) so it can be pivoted in Excel. */
+function monitoringExport_(req, user) {
+  var m = monitoring_(req, user), y = m.year, ids = {}; m.people.forEach(function (p) { ids[p.EmpID] = p; });
+  var nm = function (id) { return (ids[id] || {}).Name || (function () { try { return name_(emp_(id)); } catch (x) { return id || ''; } })(); };
+  var dep = function (id) { return (ids[id] || {}).Department || ''; }, types = leaveNames_(), pay = can_(user, 'pay');
+  var leave = rows_('LeaveRequests').filter(function (r) { return ids[r.EmpID] && String(r.StartDate).slice(0, 4) === y; }).map(function (r) {
+    return { Employee: nm(r.EmpID), Department: dep(r.EmpID), Type: types[r.LeaveCode] || r.LeaveCode, Start: r.StartDate, End: r.EndDate || r.StartDate, Month: String(r.StartDate).slice(0, 7), Days: num_(r.Days, 0), Status: r.Status,
+      Filed: String(r.FiledAt).slice(0, 10), LateFiling: r.LateNotice === 'Y' ? 'Yes' : '', SplitLeave: r.GroupID ? 'Yes' : '', ReturnDate: r.ReturnDate || '' }; });
+  var att = rows_('Absences').filter(function (a) { return ids[a.EmpID] && isIso_(a.Date) && a.Date.slice(0, 4) === y; }).map(function (a) {
+    return { Employee: nm(a.EmpID), Department: dep(a.EmpID), Date: a.Date, Month: a.Date.slice(0, 7), Kind: a.Kind, Minutes: num_(a.Minutes, 0), Notes: a.Notes || '' }; });
+  var lab = { ot: 'Overtime', regular: 'Regular holiday work', special: 'Special day work', rest: 'Day-off work' };
+  var ot = rows_('PayAdjustments').filter(function (a) { return ids[a.EmpID] && isIso_(a.From) && a.From.slice(0, 4) === y && TIMED_.indexOf(a.Type) >= 0; }).map(function (a) {
+    var o = { Employee: nm(a.EmpID), Department: dep(a.EmpID), Date: a.From, Month: a.From.slice(0, 7), Kind: lab[a.Type] || a.Type, Hours: num_(a.Hours, 0) }; if (pay) o.Amount = num_(a.Amount, 0); return o; });
+  var evIdx = {}; rows_('Evaluations').forEach(function (v) { evIdx[v.EvalID] = v; });
+  var peer = rows_('PeerReviews').filter(function (p) { return p.PeerID && (ids[p.ReviewerID] || ids[p.EmpID]) && String(p.RequestedAt).slice(0, 4) === y; }).map(function (p) {
+    return { Reviewer: nm(p.ReviewerID), ReviewerDepartment: dep(p.ReviewerID), For: nm(p.EmpID), Evaluation: (evIdx[p.EvalID] || {}).Type || '', Requested: String(p.RequestedAt).slice(0, 10), Status: p.Status, Submitted: String(p.SubmittedAt || '').slice(0, 10) }; });
+  var ev = rows_('Evaluations').filter(function (v) { return v.EvalID && ids[v.EmpID] && v.Status === 'Final'; }).map(function (v) { var sf = selfFor_(v);
+    return { Employee: nm(v.EmpID), Department: dep(v.EmpID), Type: v.Type, Date: v.EvalDate, Month: String(v.EvalDate).slice(0, 7), ManagerScore: v.OverallScore === '' ? '' : +v.OverallScore,
+      SelfScore: sf && sf.Status === 'Submitted' && sf.OverallScore !== '' ? +sf.OverallScore : '', Rating: v.Rating || '', Recommendation: v.Recommendation || '', Released: v.Released === 'Y' ? 'Yes' : '', Acknowledged: v.AcknowledgedAt ? 'Yes' : '' }; });
+  return Object.assign(m, { leave: leave, attendance: att, overtime: ot, peers: peer, evals: ev, pay: pay });
+}
+
 function selfEligible_(e) { return !noLogin_(e) && isActive_(e, today_()) && !/probation/i.test(e.EmploymentStatus || '') && e.PortalRole !== 'Disabled'; }
 function selfRows_() { try { return rows_('SelfReviews').filter(function (x) { return x.SelfID; }); } catch (x) { return []; } }
 function selfOut_(x, type) {
@@ -8523,7 +8580,7 @@ function sectionTabs(path) {
 }
 
 /* Bugs on someone's screen go to the Admin health check: code errors only (not messages for the person), at most 5 a visit. */
-const PAGE_CODE_VERSION = 'e00535a9be';
+const PAGE_CODE_VERSION = 'ebbd103783';
 let BUGS = 0; const BUG_SEEN = new Set();
 function reportBug(e, where) {
   if (!e || e.user || e.net || e.auth || e.server || !/^(TypeError|ReferenceError|SyntaxError|RangeError|URIError)$/.test(e.name || '')) return;
@@ -11982,67 +12039,90 @@ const REPORTS = [
     ['signins', 'Sign-ins', 'Everyone who can sign in: first and last sign-in, last active, and who never has.', 'system', ''],
     ['activity', 'Activity log', 'Every change in the period: who made it, what, and about whom.', 'Admin', 'range']]]];
 const DL = I('<path d="M12 4v11M7 10l5 5 5-5"/><path d="M5 20h14"/>');
-/* ----- Monitoring (Admin and HR Manager): the office staff side by side. Counts only, ranked; click a column to sort. ----- */
-const MONI = { sort: {}, dept: '', q: '', d: null };
+/* ----- Monitoring (Admin and HR Manager): a dashboard. What needs someone now comes first, then what to follow up,
+   then a watch list (top three of each, with "See all"). The full detail is a download, ready to pivot in Excel. ----- */
+const MONI = { dept: '', q: '', d: null };
 on(/^team\/monitoring$/, async () => {
   if (!can('monitor')) throw new Error('Monitoring is for Admins and the HR Manager.');
-  hero('Reports', 'Monitoring', 'Office staff, side by side');
+  hero('Reports', 'Monitoring', 'Office staff: what needs attention, and who to watch');
   MONI.d = await api('monitoring');
-  ACT.monSort = b => { const id = b.dataset.t, k = b.dataset.k, cur = MONI.sort[id]; MONI.sort[id] = { k, d: cur && cur.k === k && cur.d === 'desc' ? 'asc' : 'desc' }; monPaint(); };
+  ACT.monExport = monExport; ACT.monGo = b => { const t = $('#' + b.dataset.to); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
   after(() => { const f = $('#monDept'), q = $('#monQ'); if (f) f.onchange = () => { MONI.dept = f.value; monPaint(); }; if (q) q.oninput = () => { MONI.q = q.value.trim().toLowerCase(); monPaint(); }; });
-  return `<div class="card mon-top"><div class="row" style="gap:12px;flex-wrap:wrap"><div><div class="eyebrow">${esc(MONI.d.year)} so far · as of ${fd(MONI.d.asOf)}</div><h2 class="h2">${MONI.d.people.length} office staff</h2></div><span class="sp"></span>
-    <input class="input" id="monQ" placeholder="Find a person" value="${esc(MONI.q)}" style="max-width:240px">
-    <select class="input" id="monDept" style="max-width:220px"><option value="">All departments</option>${MONI.d.departments.map(x => `<option ${x === MONI.dept ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></div>
-    <p class="meta" style="margin:12px 0 0">Click a column to rank by it. Click a name to open the person. Counts only: no limits or verdicts. Merchandisers aren’t included.</p></div>
+  return `<div class="card mon-top"><div class="row" style="gap:12px;flex-wrap:wrap;align-items:center"><div><div class="eyebrow">${esc(MONI.d.year)} so far · as of ${fd(MONI.d.asOf)}</div><h2 class="h2">${MONI.d.people.length} office staff</h2></div><span class="sp"></span>
+    <button class="btn" data-act="monExport">${I('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>')}Download report</button></div>
+    <div class="mon-f"><input class="input" id="monQ" placeholder="Find a person" value="${esc(MONI.q)}">
+    <select class="input" id="monDept"><option value="">All departments</option>${MONI.d.departments.map(x => `<option ${x === MONI.dept ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></div></div>
   <div id="monBody">${monBody()}</div>`;
 });
 function monPaint() { const b = $('#monBody'); if (b) b.innerHTML = monBody(); }
-function monTable(id, cols, rows, def) {
-  const st = MONI.sort[id] || def, c0 = cols.find(c => c.k === st.k) || cols[1];
-  const val = r => { const v = c0.v ? c0.v(r) : r[c0.k]; return blank(v) ? null : v; };
-  const list = rows.slice().sort((a, b) => { const x = val(a), y = val(b); if (x === null && y === null) return a.Name < b.Name ? -1 : 1; if (x === null) return 1; if (y === null) return -1;
-    const d = typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y)); return (st.d === 'asc' ? d : -d) || (a.Name < b.Name ? -1 : 1); });
-  if (!list.length) return nothing('Nobody here', 'Try another department.');
-  return `<div class="tw"><table class="mon"><thead><tr>${cols.map(c => `<th class="${c.n ? 'r' : ''}"><button type="button" class="mon-s ${st.k === c.k ? 'on ' + st.d : ''}" data-act="monSort" data-t="${id}" data-k="${c.k}">${esc(c.l)}</button></th>`).join('')}</tr></thead>
-    <tbody>${list.map(r => `<tr class="click" data-href="#/team/person/${esc(r.EmpID)}">${cols.map(c => `<td class="${c.n ? 'r' : ''}">${c.f ? c.f(r[c.k], r) : c.n ? monN(r[c.k]) : esc(r[c.k] || '—')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
-}
-const monN = (v, unit = '') => blank(v) ? '<span class="mon-z">—</span>' : +v === 0 ? '<span class="mon-z">0</span>' : `<b>${num(v)}</b>${unit}`;
-const monName = { k: 'Name', l: 'Name', f: (v, r) => `<b>${esc(v)}</b><div class="meta">${esc(r.Position || r.Department || '')}</div>` };
+const monIn = r => (!MONI.dept || r.Department === MONI.dept) && (!MONI.q || String(r.Name).toLowerCase().includes(MONI.q));
+const dys = n => `${num(n)}<small> ${+n === 1 ? 'day' : 'days'}</small>`;
+const MON_WATCH = [
+  { t: 'Lowest latest scores', v: r => r.Score, dir: 1, show: r => `${num(r.Score)}<small> / ${r.Max}</small>`, sub: r => r.Rating },
+  { t: 'Biggest drop since their last evaluation', v: r => +r.Change < 0 ? +r.Change : null, dir: 1, show: r => `▼ ${num(-r.Change)}`, sub: r => `now ${num(r.Score)}` },
+  { t: 'Rate themselves higher than their manager', v: r => !blank(r.SelfScore) && !blank(r.Score) && r.SelfScore > r.Score ? Math.round((r.SelfScore - r.Score) * 100) / 100 : null, dir: -1, show: r => `+${num(Math.round((r.SelfScore - r.Score) * 100) / 100)}`, sub: r => `self ${num(r.SelfScore)} · manager ${num(r.Score)}` },
+  { t: 'Most absences, last 90 days', v: r => r.Absent90 || null, dir: -1, show: r => num(r.Absent90), sub: r => `${num(r.Absent)} this year` },
+  { t: 'Most lates, last 90 days', v: r => r.Late90 || null, dir: -1, show: r => num(r.Late90), sub: r => `${num(r.LateMin)} minutes this year` },
+  { t: 'Most undertime, last 90 days', v: r => r.Under90 || null, dir: -1, show: r => num(r.Under90), sub: r => `${num(r.UnderMin)} minutes this year` },
+  { t: 'Sick Leave next to a day off or holiday', v: r => r.SLNear || null, dir: -1, show: r => dys(r.SLNear), sub: r => `${num(r.SLUsed)} Sick Leave days this year` },
+  { t: 'Most Leave Without Pay', v: r => r.LWOP || null, dir: -1, show: r => dys(r.LWOP), sub: () => 'this year' },
+  { t: 'Most overtime, last 90 days', v: r => r.OT90 || null, dir: -1, show: r => `${num(r.OT90)}<small> hrs</small>`, sub: r => `${num(r.OTHours)} hours this year` },
+  { t: 'Most peer reviews still owed', v: r => r.PeerOwed || null, dir: -1, show: r => num(r.PeerOwed), sub: r => `oldest ${num(r.PeerOldest)} days · ${num(r.PeerAssigned)} assigned this year` },
+  { t: 'Slowest to act on their team’s leave', v: r => blank(r.AvgDaysToAct) ? null : r.AvgDaysToAct, dir: -1, show: r => dys(r.AvgDaysToAct), sub: r => `${num(r.LeaveActed)} acted on · ${num(r.LeaveWaiting)} waiting now` },
+  { t: 'Longest without a raise or role change', v: r => blank(r.MonthsSince) ? null : r.MonthsSince, dir: -1, show: r => `${num(r.MonthsSince)}<small> mo</small>`, sub: r => blank(r.Score) ? r.LastMoveWhat : `latest score ${num(r.Score)} / ${r.Max}` },
+  { t: 'Most leave not taken (VL + SL)', v: r => r.Unused || null, dir: -1, show: r => dys(r.Unused), sub: () => 'still available' }];
 function monBody() {
-  const d = MONI.d; let p = d.people.filter(r => (!MONI.dept || r.Department === MONI.dept) && (!MONI.q || r.Name.toLowerCase().includes(MONI.q)));
-  const card = (eyebrow, title, note, html) => `<div class="card mon-card"><div class="eyebrow">${eyebrow}</div><h2 class="h2">${title}</h2>${note ? `<p class="meta" style="margin:6px 0 14px">${note}</p>` : ''}${html}</div>`;
-  const idle = p.filter(r => !r.PeerAssigned).map(r => esc(r.Name.split(' ')[0] + ' ' + r.Name.split(' ').slice(-1)[0]));
-  const mgrs = p.filter(r => r.Team);
-  const gap = r => blank(r.Score) || blank(r.SelfScore) ? null : Math.round((r.Score - r.SelfScore) * 100) / 100;
-  return [
-    card('Workload', 'Peer reviews', `Asked of each person this year, and how many came in for their latest evaluation.${idle.length ? ` <b>Nothing assigned:</b> ${idle.join(', ')}.` : ''}`, monTable('peer', [monName,
-      { k: 'PeerAssigned', l: 'Assigned', n: 1 }, { k: 'PeerDone', l: 'Done', n: 1 }, { k: 'PeerOwed', l: 'Still owe', n: 1 }, { k: 'PeerOldest', l: 'Oldest waiting', n: 1, f: v => monN(v, ' days') },
-      { k: 'PeerIn', l: 'For them: in / asked', n: 1, f: (v, r) => blank(r.PeerAsked) ? '<span class="mon-z">—</span>' : `<b>${num(r.PeerIn)}</b> / ${num(r.PeerAsked)}` }], p, { k: 'PeerOwed', d: 'desc' })),
-    card('Performance', 'Scores', 'Latest finished evaluation. Gap is the manager’s score minus the self review.', monTable('score', [monName,
-      { k: 'EvalDate', l: 'Latest evaluation', f: (v, r) => v ? `${esc(r.EvalType)}<div class="meta">${fd(v)}</div>` : '<span class="mon-z">None yet</span>' },
-      { k: 'Score', l: 'Manager', n: 1, f: (v, r) => blank(v) ? '<span class="mon-z">—</span>' : `<b>${num(v)}</b><span class="mon-z"> / ${r.Max}</span>` },
-      { k: 'SelfScore', l: 'Self', n: 1 }, { k: 'Gap', l: 'Gap', n: 1, v: gap, f: (v, r) => { const g = gap(r); return g === null ? '<span class="mon-z">—</span>' : `<b>${g > 0 ? '+' : ''}${num(g)}</b>`; } },
-      { k: 'Change', l: 'Since last', n: 1, f: v => blank(v) ? '<span class="mon-z">—</span>' : `<b class="${+v < 0 ? 'mon-dn' : +v > 0 ? 'mon-up' : ''}">${+v > 0 ? '▲ +' : +v < 0 ? '▼ ' : ''}${num(v)}</b>` }, { k: 'Rating', l: 'Rating' }], p, { k: 'Score', d: 'asc' })),
-    card('This year', 'Leave', 'Days. Over allocation is how far below zero a balance has gone. “Next to a day off” counts Sick Leave days right before or after a day off or a holiday.', monTable('leave', [monName,
-      { k: 'VLUsed', l: 'Vacation', n: 1 }, { k: 'SLUsed', l: 'Sick', n: 1 }, { k: 'OtherUsed', l: 'Other', n: 1 }, { k: 'LWOP', l: 'Without pay', n: 1 }, { k: 'Pending', l: 'Pending', n: 1 },
-      { k: 'Over', l: 'Over allocation', n: 1, f: (v, r) => +v ? `<b class="mon-dn">${num(v)}</b><div class="meta">${esc(r.OverWhat)}</div>` : '<span class="mon-z">0</span>' },
-      { k: 'SLNear', l: 'Sick next to a day off', n: 1 }, { k: 'LateFiled', l: 'Late filings', n: 1 }, { k: 'Unused', l: 'Not taken (VL+SL)', n: 1 }], p, { k: 'Over', d: 'desc' })),
-    card('This year', 'Attendance', 'Times logged, with the last 90 days beside it.', monTable('att', [monName,
-      { k: 'Absent', l: 'Absences', n: 1, f: (v, r) => monN(v) + ` <span class="mon-z">· ${num(r.Absent90)} in 90 days</span>` },
-      { k: 'Late', l: 'Lates', n: 1, f: (v, r) => monN(v) + ` <span class="mon-z">· ${num(r.Late90)} in 90 days</span>` }, { k: 'LateMin', l: 'Late minutes', n: 1 },
-      { k: 'Under', l: 'Undertime', n: 1, f: (v, r) => monN(v) + ` <span class="mon-z">· ${num(r.Under90)} in 90 days</span>` }, { k: 'UnderMin', l: 'Undertime minutes', n: 1 }], p, { k: 'Absent', d: 'desc' })),
-    card('This year', 'Overtime', 'Hours logged. Holiday and day-off work is counted separately.', monTable('ot', [monName,
-      { k: 'OTHours', l: 'Overtime hours', n: 1 }, { k: 'OT90', l: 'Last 90 days', n: 1 }].concat(can('pay') ? [{ k: 'OTPay', l: 'Overtime pay', n: 1, f: v => +v ? `<b>${money(v)}</b>` : '<span class="mon-z">0</span>' }] : []).concat([{ k: 'OffDayHours', l: 'Holiday & day-off hours', n: 1 }]), p, { k: 'OTHours', d: 'desc' })),
-    can('cases') ? card('Last 12 months', 'Cases', '', monTable('cases', [monName, { k: 'Cases', l: 'Cases', n: 1 }, { k: 'CasesOpen', l: 'Open', n: 1 }, { k: 'Notices', l: 'Notices served', n: 1 }, { k: 'Decisions', l: 'Decisions', f: v => v ? esc(v) : '<span class="mon-z">—</span>' }], p, { k: 'Cases', d: 'desc' })) : '',
-    mgrs.length ? card('Managers', 'Follow-through', 'How long they take to act on their team’s leave this year, what’s waiting on them now, and evaluations they haven’t finished.', monTable('mgr', [monName,
-      { k: 'Team', l: 'Team', n: 1 }, { k: 'LeaveActed', l: 'Leave acted on', n: 1 }, { k: 'AvgDaysToAct', l: 'Average days to act', n: 1 }, { k: 'LeaveWaiting', l: 'Waiting on them', n: 1 }, { k: 'EvalsUnfinished', l: 'Evaluations unfinished', n: 1 }], mgrs, { k: 'AvgDaysToAct', d: 'desc' })) : '',
-    card('Engagement', 'Not acknowledged or overdue', 'Memos and released evaluations they haven’t acknowledged, and assigned training past its due date.', monTable('eng', [monName,
-      { k: 'MemosUnread', l: 'Memos', n: 1 }, { k: 'EvalsUnacked', l: 'Evaluations', n: 1 }, { k: 'TrainingOverdue', l: 'Training overdue', n: 1 },
-      { k: 'EngTotal', l: 'Total', n: 1, v: r => (r.MemosUnread || 0) + (r.EvalsUnacked || 0) + (r.TrainingOverdue || 0), f: (v, r) => monN((r.MemosUnread || 0) + (r.EvalsUnacked || 0) + (r.TrainingOverdue || 0)) }], p, { k: 'EngTotal', d: 'desc' })),
-    card('Career', 'Time since last raise or role change', 'People scoring well who haven’t moved in a long time are the ones who quietly leave.', monTable('move', [monName,
-      { k: 'MonthsSince', l: 'Months', n: 1, f: v => monN(v) }, { k: 'LastMove', l: 'Last change', f: (v, r) => v ? `${esc(r.LastMoveWhat)}<div class="meta">${fd(v)}</div>` : `<span class="mon-z">${esc(r.LastMoveWhat)}</span>` },
-      { k: 'Score', l: 'Latest score', n: 1, f: (v, r) => blank(v) ? '<span class="mon-z">—</span>' : `<b>${num(v)}</b><span class="mon-z"> / ${r.Max}</span>` }, { k: 'Rating', l: 'Rating' }], p, { k: 'MonthsSince', d: 'desc' }))
-  ].join('');
+  const d = MONI.d, p = d.people.filter(monIn), its = (d.items || []).filter(monIn), now = its.filter(x => x.Priority === 'now'), next = its.filter(x => x.Priority !== 'now');
+  const group = list => { const g = {}; list.forEach(x => (g[x.Kind] = g[x.Kind] || []).push(x)); return Object.entries(g); };
+  const item = x => `<li class="click mon-it" data-href="#/team/person/${esc(x.EmpID)}"><div class="grow"><b>${esc(x.Name)}</b><span class="meta">${esc(x.Detail)}</span></div>${blank(x.Days) || x.Days === '' ? '' : `<span class="mon-days">${num(x.Days)}<small> ${+x.Days === 1 ? 'day' : 'days'}${x.Kind === 'Self review not sent' ? ' left' : ''}</small></span>`}</li>`;
+  const tile = (n, l, tone, to) => `<button type="button" class="mon-tile ${tone}${n ? '' : ' zero'}" data-act="monGo" data-to="${to}"><b>${n}</b><span>${l}</span></button>`;
+  const overN = p.filter(r => +r.Over).length, caseN = p.filter(r => r.CasesOpen).length;
+  const idle = p.filter(r => !r.PeerAssigned).map(r => esc(r.Name));
+  const watch = MON_WATCH.map(w => { const l = p.map(r => ({ r, v: w.v(r) })).filter(x => x.v !== null && x.v !== undefined && !Number.isNaN(x.v)).sort((a, b) => (a.v - b.v) * w.dir || (a.r.Name < b.r.Name ? -1 : 1)); return { w, l }; });
+  const has = watch.filter(x => x.l.length), empty = watch.filter(x => !x.l.length);
+  const row = (w, x, max) => `<li class="click" data-href="#/team/person/${esc(x.r.EmpID)}"><div class="grow"><b>${esc(x.r.Name)}</b><span class="meta">${esc(w.sub(x.r) || '')}</span><i class="mon-bar" style="--w:${Math.max(6, Math.round(Math.abs(x.v) / max * 100))}%"></i></div><span class="mon-v">${w.show(x.r)}</span></li>`;
+  const wcard = ({ w, l }) => { const max = Math.max(...l.map(x => Math.abs(x.v))) || 1;
+    return `<div class="card mon-w"><div class="eyebrow">Watch</div><h3 class="mon-wt">${esc(w.t)}</h3><ul class="mon-wl">${l.slice(0, 3).map(x => row(w, x, max)).join('')}</ul>
+      ${l.length > 3 ? `<details class="mon-more"><summary>See all ${l.length}</summary><ul class="mon-wl">${l.slice(3).map(x => row(w, x, max)).join('')}</ul></details>` : ''}</div>`; };
+  return `<div class="mon-tiles">${tile(now.length, 'Act now', 'red', 'monNow')}${tile(next.length, 'To follow up', 'amber', 'monNext')}${tile(overN, overN === 1 ? 'Person over their leave' : 'People over their leave', 'red', 'monNow')}${tile(caseN, caseN === 1 ? 'Person with an open case' : 'People with an open case', 'blue', 'monNext')}</div>
+  <div class="card lead mon-now" id="monNow"><div class="eyebrow">Needs someone now</div><h2 class="h2">Act now</h2>
+    ${now.length ? group(now).map(([k, l]) => `<div class="mon-grp"><div class="mon-gh"><span class="pill bad">${esc(k)}</span><span class="meta">${l.length}</span></div><ul class="list">${l.map(item).join('')}</ul></div>`).join('') : `<p class="mon-ok">${I('<path d="M20 6 9 17l-5-5"/>')} Nothing urgent right now.</p>`}</div>
+  <div class="card" id="monNext"><div class="eyebrow">Keep an eye on</div><h2 class="h2">To follow up</h2>
+    ${next.length ? group(next).map(([k, l], i) => `<details class="mon-grp" ${i < 2 ? 'open' : ''}><summary class="mon-gh"><span class="pill warn">${esc(k)}</span><span class="meta">${l.length} ${l.length === 1 ? 'person' : 'people'}</span></summary><ul class="list">${l.map(item).join('')}</ul></details>`).join('') : `<p class="mon-ok">${I('<path d="M20 6 9 17l-5-5"/>')} Nothing to follow up.</p>`}
+    ${idle.length && idle.length < p.length ? `<p class="meta" style="margin:14px 0 0"><b>No peer reviews assigned this year:</b> ${idle.join(', ')}.</p>` : ''}</div>
+  <div class="mon-wh"><div><div class="eyebrow">Ranked, top three</div><h2 class="h2">Watch list</h2></div><p class="meta">Counts only, no limits: the people at the top of each list are worth a look. Click a name to open their page.</p></div>
+  <div class="mon-grid">${has.map(wcard).join('')}</div>
+  ${empty.length ? `<p class="meta" style="margin:16px 0 0">Nothing to rank yet: ${empty.map(x => x.w.t).join('; ')}.</p>` : ''}
+  <div class="callout" style="margin-top:24px"><b>Need the detail?</b> Download the report: one row per person with every number, plus every leave, attendance, overtime, peer review and evaluation record this year, ready to filter and pivot in Excel.</div>`;
+}
+async function monExport(btn) {
+  btn.disabled = true;
+  try {
+    const d = await api('monitoringExport'), keep = r => !MONI.dept || r.Department === MONI.dept, n = 'num';
+    const people = d.people.filter(keep).map(r => Object.assign({}, r, { Gap: blank(r.Score) || blank(r.SelfScore) ? '' : Math.round((r.Score - r.SelfScore) * 100) / 100 }));
+    const C = (k, l, t) => ({ k, l, t });
+    const pc = [C('Name', 'Employee'), C('Department', 'Department'), C('Position', 'Position'), C('Manager', 'Manager'),
+      C('PeerAssigned', 'Peer reviews assigned', n), C('PeerDone', 'Peer reviews done', n), C('PeerOwed', 'Peer reviews owed', n), C('PeerOldest', 'Oldest owed (days)', n), C('PeerAsked', 'Peer reviews asked for them', n), C('PeerIn', 'Peer reviews received', n),
+      C('EvalType', 'Latest evaluation'), C('EvalDate', 'Evaluation date'), C('Score', 'Manager score', n), C('SelfScore', 'Self score', n), C('Gap', 'Manager minus self', n), C('Change', 'Change since last', n), C('Rating', 'Rating'),
+      C('VLUsed', 'Vacation Leave used', n), C('SLUsed', 'Sick Leave used', n), C('OtherUsed', 'Other leave used', n), C('LWOP', 'Leave without pay', n), C('Pending', 'Leave pending', n), C('Over', 'Over allocation (days)', n), C('OverWhat', 'Over on'),
+      C('SLNear', 'Sick Leave next to a day off', n), C('LateFiled', 'Late filings', n), C('Unused', 'VL + SL not taken', n),
+      C('Absent', 'Absences', n), C('Absent90', 'Absences, 90 days', n), C('Late', 'Lates', n), C('Late90', 'Lates, 90 days', n), C('LateMin', 'Late minutes', n), C('Under', 'Undertime', n), C('Under90', 'Undertime, 90 days', n), C('UnderMin', 'Undertime minutes', n),
+      C('OTHours', 'Overtime hours', n), C('OT90', 'Overtime hours, 90 days', n)].concat(d.pay ? [C('OTPay', 'Overtime pay', 'money')] : []).concat([C('OffDayHours', 'Holiday & day-off hours', n),
+      C('Cases', 'Cases, 12 months', n), C('CasesOpen', 'Open cases', n), C('Notices', 'Notices served', n), C('Decisions', 'Case decisions'),
+      C('Team', 'Team size', n), C('LeaveActed', 'Leave acted on', n), C('AvgDaysToAct', 'Average days to act', n), C('LeaveWaiting', 'Leave waiting on them', n), C('EvalsUnfinished', 'Evaluations unfinished', n),
+      C('MemosUnread', 'Memos not acknowledged', n), C('EvalsUnacked', 'Evaluations not acknowledged', n), C('TrainingOverdue', 'Training past due', n),
+      C('MonthsSince', 'Months since last raise or role change', n), C('LastMoveWhat', 'Last change'), C('LastMove', 'Last change date')]);
+    const items = d.items.filter(keep).map(x => Object.assign({}, x, { Priority: x.Priority === 'now' ? 'Act now' : 'Follow up' }));
+    const more = [
+      { title: 'Needs attention', columns: [C('Priority', 'Priority'), C('Kind', 'What'), C('Name', 'Employee'), C('Department', 'Department'), C('Detail', 'Detail'), C('Days', 'Days', n), C('Date', 'Date')], rows: items, opts: true },
+      { title: 'Leave', columns: [C('Employee', 'Employee'), C('Department', 'Department'), C('Type', 'Type'), C('Start', 'Start'), C('End', 'End'), C('Month', 'Month'), C('Days', 'Days', n), C('Status', 'Status'), C('Filed', 'Filed'), C('LateFiling', 'Late filing'), C('SplitLeave', 'Split leave'), C('ReturnDate', 'Back at work')], rows: d.leave.filter(keep), opts: true },
+      { title: 'Attendance', columns: [C('Employee', 'Employee'), C('Department', 'Department'), C('Date', 'Date'), C('Month', 'Month'), C('Kind', 'Kind'), C('Minutes', 'Minutes', n), C('Notes', 'Notes')], rows: d.attendance.filter(keep), opts: true },
+      { title: 'Overtime', columns: [C('Employee', 'Employee'), C('Department', 'Department'), C('Date', 'Date'), C('Month', 'Month'), C('Kind', 'Kind'), C('Hours', 'Hours', n)].concat(d.pay ? [C('Amount', 'Amount', 'money')] : []), rows: d.overtime.filter(keep), opts: true },
+      { title: 'Peer reviews', columns: [C('Reviewer', 'Reviewer'), C('ReviewerDepartment', 'Reviewer department'), C('For', 'For'), C('Evaluation', 'Evaluation'), C('Requested', 'Requested'), C('Status', 'Status'), C('Submitted', 'Submitted')], rows: d.peers.filter(r => !MONI.dept || r.ReviewerDepartment === MONI.dept), opts: true },
+      { title: 'Evaluations', columns: [C('Employee', 'Employee'), C('Department', 'Department'), C('Type', 'Type'), C('Date', 'Date'), C('Month', 'Month'), C('ManagerScore', 'Manager score', n), C('SelfScore', 'Self score', n), C('Rating', 'Rating'), C('Recommendation', 'Recommendation'), C('Released', 'Released'), C('Acknowledged', 'Acknowledged')], rows: d.evals.filter(keep), opts: true }];
+    xlsx(`Monitoring ${MONI.dept ? MONI.dept + ' ' : ''}${d.asOf}.xlsx`, 'People', pc, people, { plain: true, more });
+    burst(btn); toast('Report downloaded.');
+  } catch (x) { toast(x.message, true); } finally { btn.disabled = false; }
 }
 on(/^team\/reports$/, async () => {
   hero('Team', 'Reports', 'Every report downloads as an Excel file.');
