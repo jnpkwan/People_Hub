@@ -741,6 +741,7 @@ html[data-theme=dark] .wk i.ok{color:#9fdcb3}html[data-theme=dark] .wk i.short{c
 .pfl.done .pfl-n{background:var(--g700);color:#fff}.pfl.now .pfl-n{background:var(--blue);color:#fff;box-shadow:0 0 0 5px rgba(29,78,216,.15)}.pfl.todo b,.pfl.todo span{color:var(--muted)}
 .pfl q{display:block;margin-top:8px;padding:10px 14px;border-left:3px solid var(--silver);color:var(--carbon);font-size:14px;quotes:none}.pfl-opts{margin-top:12px;grid-template-columns:repeat(3,1fr)!important}
 @media (max-width:760px){.pfl-opts{grid-template-columns:1fr!important}}
+.rv-self{color:var(--green-ink,var(--g700))}.rv-selfcard .num{color:var(--carbon)}
 .lv-notice{display:flex;gap:14px;align-items:flex-start;padding:14px 16px;border-radius:14px;background:var(--y50);box-shadow:inset 0 0 0 1.5px var(--yellow);font-size:14px;line-height:1.45;color:var(--carbon)}
 .lv-notice b{display:block;font:800 15px/1.35 var(--mont);margin-bottom:2px}.lv-notice .lv-ni{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--yellow);color:#3b2a00;font:900 15px var(--mont)}
 .lv-notice.late{background:var(--red50);box-shadow:inset 0 0 0 1.5px var(--red)}.lv-notice.late .lv-ni{background:var(--red);color:#fff}.lv-notice.late b,.lv-notice.late span{color:var(--red700)}
@@ -1782,6 +1783,10 @@ html[data-theme=dark] .pt-c.none{color:#8a8a8a}html[data-theme=dark] .pt-c.part{
 .mn-b{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.mn-b b{font:800 15px/1.3 var(--mont);color:var(--carbon)}.mn-b b.mn-no{color:var(--red700);margin-top:4px}.mn-b b:first-child{margin-top:0}.mn-b span{font-size:14px;line-height:1.45;color:var(--carbon)}.mn-b .mn-q{color:var(--muted);font-size:13px;margin-top:4px}
 .mn-x{flex:none;width:32px;height:32px;border:0;border-radius:50%;background:transparent;color:var(--muted);cursor:pointer;display:grid;place-items:center}.mn-x:hover{background:var(--g50)}
 @media(max-width:640px){#mailNote{left:12px;right:12px;bottom:12px;max-width:none}}
+
+.mon-card{margin-top:24px}.mon th{padding:0}.mon-s{all:unset;cursor:pointer;display:block;padding:10px 12px;font:700 11px/1.3 var(--mont);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);white-space:normal}
+.mon th.r .mon-s{text-align:right}.mon-s:hover{color:var(--carbon)}.mon-s.on{color:var(--blue-ink,var(--blue))}.mon-s.on.desc::after{content:' ↓'}.mon-s.on.asc::after{content:' ↑'}.mon-s:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
+.mon td{vertical-align:top}.mon td:first-child{min-width:190px}.mon td b{font-variant-numeric:tabular-nums}.mon-z{color:var(--grey300,#9aa3ad);font-weight:400}.mon-dn{color:var(--red700)}.mon-up{color:var(--green-ink,var(--g700))}
 </style>
 </head>
 <body>
@@ -1938,6 +1943,7 @@ var AREAS = [
   { key: 'evals', label: 'Evaluations', what: 'Read and manage everyone’s evaluations, and the evaluation report.', roles: ['Manager'] },
   { key: 'cases', label: 'Cases & discipline', what: 'Incident reports, notices to explain and decisions.', roles: ['Manager'] },
   { key: 'training', label: 'Training', what: 'Courses, product training scores and modules.', roles: ['Training', 'Associate', 'Manager'] },
+  { key: 'monitor', label: 'Monitoring', what: 'The people monitoring page: workloads, scores, leave, attendance, overtime and follow-through for the office staff.', roles: ['Manager'] },
   { key: 'reports', label: 'Reports', what: 'Download reports. Pay, evaluation and case reports also need those areas.', roles: ['Training', 'Associate', 'Manager'] },
   { key: 'surveys', label: 'Surveys', what: 'Create surveys and see who answered.', roles: ['Associate', 'Manager'] },
   { key: 'memos', label: 'Memos & announcements', what: 'Post memos and announcements to the office staff (emailed to them), see who acknowledged, and delete posts.', roles: ['Manager'] },
@@ -1946,7 +1952,7 @@ var AREAS = [
   { key: 'system', label: 'System health', what: 'The health check, activity log and sign-ins.', roles: [] }
 ];
 var AREA_KEYS = {}; AREAS.forEach(function (a) { AREA_KEYS[a.key] = a; });
-var ACTION_AREA = { backupStatus: 'system', backupNow: 'system', postMemo: 'memos', deleteMemo: 'memos', employees: 'people', dashboard: 'people', resetPassword: 'records', coe: 'records', file201: 'records', cancelChecklist: 'records', deleteTask: 'records', reminderItems: 'records', sendReminder: 'records', addEmployee: 'records', startChecklist: 'records', saveDocRecord: 'records', uploadRecordFile: 'records', closeFollowUp: 'records', importAttendance: 'attendance', deleteExtra: 'attendance', cutoffSheet: 'attendance', cutoffApply: 'attendance', cutoffClear: 'attendance', saveMerch: 'stores', stores: 'stores', saveStore: 'stores', saveRoster: 'stores', endRoster: 'stores', saveSurvey: 'surveys', deleteSurvey: 'surveys', deleteRequest: 'leave', deleteLeave: 'leave', payrollRuns: 'pay', computePayroll: 'pay', payrollRegister: 'pay', earnings: 'pay', separation: 'pay', deleteRun: 'pay', extraRates: 'pay', logExtra: 'pay', logIncentives: 'pay', runIncentives: 'pay', loans: 'pay', saveLoan: 'pay', deleteLoan: 'pay', remittances: 'pay', saveRemit: 'pay', deleteRemit: 'pay', payRules: 'pay', savePayRules: 'pay', saveTaxTable: 'pay', deleteHistory: 'pay', yearEnd: 'pay', saveYearEnd: 'pay', addHistory: 'pay', ceoReport: 'pay', bir2316: 'pay', finalizePayroll: 'finalize', reopenPayroll: 'finalize', releasePayslips: 'finalize', holidayList: 'holidays', saveHoliday: 'holidays', deleteHoliday: 'holidays', openEval: 'evalopen', evalOpenings: 'evalopen', evalReport: 'evals', cases: 'cases', saveCase: 'cases', uploadCaseFile: 'cases', deleteCase: 'cases', courses: 'training', trainingOverview: 'training', assignTraining: 'training', assignRequired: 'training', updateTraining: 'training', deleteTraining: 'training', productModules: 'training', saveModule: 'training', recordTraining: 'training', deleteTrainingRec: 'training', report: 'reports', activity: 'history', deleteEvalPeriod: 'setup', saveEvalPeriod: 'setup', addBrand: 'setup', deletePerson: 'setup', deletePersonCheck: 'setup', deleteStore: 'setup', editHistory: 'setup', saveLeaveAdj: 'setup', deleteLeaveAdj: 'setup', deleteRoster: 'setup', saveCourse: 'setup', deleteCourse: 'setup', deleteModule: 'setup', health: 'system' };
+var ACTION_AREA = { monitoring: 'monitor', backupStatus: 'system', backupNow: 'system', postMemo: 'memos', deleteMemo: 'memos', employees: 'people', dashboard: 'people', resetPassword: 'records', coe: 'records', file201: 'records', cancelChecklist: 'records', deleteTask: 'records', reminderItems: 'records', sendReminder: 'records', addEmployee: 'records', startChecklist: 'records', saveDocRecord: 'records', uploadRecordFile: 'records', closeFollowUp: 'records', importAttendance: 'attendance', deleteExtra: 'attendance', cutoffSheet: 'attendance', cutoffApply: 'attendance', cutoffClear: 'attendance', saveMerch: 'stores', stores: 'stores', saveStore: 'stores', saveRoster: 'stores', endRoster: 'stores', saveSurvey: 'surveys', deleteSurvey: 'surveys', deleteRequest: 'leave', deleteLeave: 'leave', payrollRuns: 'pay', computePayroll: 'pay', payrollRegister: 'pay', earnings: 'pay', separation: 'pay', deleteRun: 'pay', extraRates: 'pay', logExtra: 'pay', logIncentives: 'pay', runIncentives: 'pay', loans: 'pay', saveLoan: 'pay', deleteLoan: 'pay', remittances: 'pay', saveRemit: 'pay', deleteRemit: 'pay', payRules: 'pay', savePayRules: 'pay', saveTaxTable: 'pay', deleteHistory: 'pay', yearEnd: 'pay', saveYearEnd: 'pay', addHistory: 'pay', ceoReport: 'pay', bir2316: 'pay', finalizePayroll: 'finalize', reopenPayroll: 'finalize', releasePayslips: 'finalize', holidayList: 'holidays', saveHoliday: 'holidays', deleteHoliday: 'holidays', openEval: 'evalopen', evalOpenings: 'evalopen', evalReport: 'evals', cases: 'cases', saveCase: 'cases', uploadCaseFile: 'cases', deleteCase: 'cases', courses: 'training', trainingOverview: 'training', assignTraining: 'training', assignRequired: 'training', updateTraining: 'training', deleteTraining: 'training', productModules: 'training', saveModule: 'training', recordTraining: 'training', deleteTrainingRec: 'training', report: 'reports', activity: 'history', deleteEvalPeriod: 'setup', saveEvalPeriod: 'setup', addBrand: 'setup', deletePerson: 'setup', deletePersonCheck: 'setup', deleteStore: 'setup', editHistory: 'setup', saveLeaveAdj: 'setup', deleteLeaveAdj: 'setup', deleteRoster: 'setup', saveCourse: 'setup', deleteCourse: 'setup', deleteModule: 'setup', health: 'system' };
 function roleKey_(r) { return r === 'HR' ? 'Associate' : r; }
 function perms_() {
   return memo_('perms', function () {
@@ -2012,6 +2018,7 @@ var SCHEMA = {
     'HRReviewBy', 'HRReviewAt', 'HRNote', 'DecideBy', 'Decision', 'DecisionAt', 'DecisionBy', 'DecisionNote', 'DecisionExtendTo'],
   EvalScores: ['EvalID', 'Code', 'Score', 'Comment'],
   EvalPeriods: ['PeriodID', 'Name', 'Type', 'Opens', 'Closes', 'Locked', 'Notes', 'UpdatedBy', 'UpdatedAt'],
+  SelfReviews: ['SelfID', 'PeriodID', 'Type', 'EmpID', 'Status', 'SubmittedAt', 'UpdatedAt', 'OverallScore', 'Rating', 'Scores', 'Strengths', 'Improvements', 'Goals'],
   PeerReviews: ['PeerID', 'EvalID', 'EmpID', 'ReviewerID', 'Status', 'RequestedAt', 'RequestedBy', 'SubmittedAt', 'Strengths', 'Improvements'],
   Courses: ['CourseID', 'Title', 'Category', 'Provider', 'DurationHours', 'DefaultDueDays', 'RequiredFor', 'Notes'],
   TrainingPlan: ['ItemID', 'EmpID', 'CourseID', 'AssignedDate', 'DueDate', 'Status', 'CompletedDate', 'Score', 'CertificateURL', 'Notes', 'AssignedBy'],
@@ -2060,12 +2067,12 @@ var DROPDOWNS = {
   Absences: { Kind: ['Absent', 'Late', 'Undertime'] },
   Loans: { Kind: ['SSS salary loan', 'SSS calamity loan', 'Pag-IBIG multi-purpose loan', 'Pag-IBIG calamity loan', 'Cash advance', 'Company loan', 'Other'], Status: ['Active', 'Stopped'] },
   Remittances: { Agency: ['SSS', 'PhilHealth', 'Pag-IBIG', 'BIR 1601-C'] },
-  Evaluations: { Status: ['Open', 'Draft', 'Final'], Type: ['New hire probation', 'PIP', 'Quarterly', 'Annual'] }, EvalPeriods: { Type: ['Quarterly', 'Annual'] },
+  Evaluations: { Status: ['Open', 'Draft', 'Final'], Type: ['New Hire Probation', 'PIP', 'Quarterly', 'Semi-Annual', 'Annual'] }, EvalPeriods: { Type: ['Quarterly', 'Semi-Annual', 'Annual'] },
   TrainingPlan: { Status: ['Assigned', 'In Progress', 'Completed', 'Waived'] },
   TaxTable: { Frequency: ['SemiMonthly', 'Monthly', 'Annual'] },
   Stores: { Active: ['Y', 'N'] },
   ChecklistItems: { Type: ['Onboarding', 'Offboarding'], Owner: ['HR', 'Supervisor', 'Employee', 'Accounting', 'IT'] },
-  PeerReviews: { Status: ['Requested', 'Submitted', 'Declined', 'Closed'] },
+  PeerReviews: { Status: ['Requested', 'Submitted', 'Declined', 'Closed'] }, SelfReviews: { Status: ['Draft', 'Submitted'] },
   Tasks: { Status: ['Open', 'Done', 'N/A'], Type: ['Onboarding', 'Offboarding'] },
   DocRecords: { DocType: ['Employment contract', 'NBI clearance', 'Police clearance', 'Barangay clearance', 'Medical certificate', 'Health card', 'Birth certificate (PSA)', 'Resume', 'Diploma or transcript', '2x2 ID photo', 'Store ID / gate pass', 'Driver’s license', 'Training certificate', 'Other'] },
   Requests: { Status: ['Open', 'Done', 'Rejected', 'Cancelled'], Type: ['Certificate of employment', 'Payslip copy', 'BIR 2316', 'Company ID replacement', 'Other'] },
@@ -2184,7 +2191,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = '2b38058bb9';
+var CODE_VERSION = 'e00535a9be';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -2304,6 +2311,9 @@ var ACTIONS = {
   myFeedback: A_(myFeedback_),
   peerOptions: A_(peerOptions_),
   submitPeer: A_(submitPeer_, { write: true }),
+  mySelf: A_(mySelf_),
+  monitoring: A_(monitoring_),
+  saveSelf: A_(saveSelf_, { write: true }),
   acknowledgeEval: A_(acknowledgeEval_, { write: true }),
   endorseEval: A_(endorseEval_, { write: true }),
   decideProbation: A_(decideProb_, { write: true }),
@@ -2542,6 +2552,8 @@ function scopeTab_(name, c) {
         if (A.evals || c.evFull[o.EvalID] || c.peerRows[o.PeerID]) return out.push(o);
         var own = id === c.me && evRel_(o.EvalID);
         if ((own || c.evAnon[o.EvalID]) && o.Status === 'Submitted') out.push(blankCols_(o, ['ReviewerID', 'RequestedBy'])); return;
+      case 'SelfReviews': // the employee's own; HR; and their managers once it's submitted
+        if (A.evals || id === c.me || (c.down[id] && o.Status === 'Submitted')) out.push(o); return;
       case 'EvalScores':
         if (A.evals || c.evFull[o.EvalID] || c.evAnon[o.EvalID] || c.peerRows[o.EvalID] || scoreVisible_(o.EvalID, c)) out.push(o); return;
       case 'PayAdjustments': case 'Loans': case 'Remittances':
@@ -2628,6 +2640,7 @@ function rows_(name) { return tbl_(name).rows; }
 function norm_(h, v) {
   if (v === null || v === undefined) return '';
   if (TIME_COLS[h]) { var s = String(v).trim(); return normTime_(s) || s; }
+  if (h === 'Type' && typeof v === 'string' && /^\s*new hire probation\s*$/i.test(v)) return 'New Hire Probation'; // older rows were saved in lower case
   if (v instanceof Date) return /At$/.test(h) ? Utilities.formatDate(v, TZ, 'yyyy-MM-dd HH:mm') : Utilities.formatDate(v, TZ, 'yyyy-MM-dd');
   if (TEXT_COLS[h]) return String(v).trim();
   if (typeof v === 'string') return v.trim();
@@ -5112,7 +5125,7 @@ function payslip_(req, user) {
 // ===========================================================================
 
 /* Criteria per evaluation type: rows whose Types column lists the type; a type with none of its own uses the rows with Types blank.
-   A type whose criteria have Sections (New hire probation) is scored the company's way: the average of each section, added up, out of 10. */
+   A type whose criteria have Sections (New Hire Probation) is scored the company's way: the average of each section, added up, out of 10. */
 function criteria_(type) {
   var all = rows_('EvalCriteria').filter(function (c) { return c.Code; }), t = String(type || '').trim().toLowerCase();
   var own = t ? all.filter(function (c) { return String(c.Types || '').split(',').map(function (x) { return x.trim().toLowerCase(); }).indexOf(t) >= 0; }) : [];
@@ -5157,6 +5170,7 @@ function evalFull_(ev, peers) {
   o.Scores = scoresFor_(ev.EvalID, ev.Type); o.Scheme = scheme_(criteria_(ev.Type));
   o.Released = ev.Released === 'Y';
   try { var e = emp_(ev.EmpID), s2 = summary_(e, false); o.Name = s2.Name; o.Position = s2.Position; o.Level = s2.Level; o.Department = s2.Department; } catch (x) { o.Name = ev.EmpID; }
+  if (peers === 'full') { var sf = selfFor_(ev); if (sf) o.Self = sf; }
   if (peers === 'full' || peers === 'anon') {
     var list = rows_('PeerReviews').filter(function (p) { return p.EvalID === ev.EvalID && p.PeerID; });
     if (peers === 'anon') list = list.filter(function (p) { return p.Status === 'Submitted'; });
@@ -5177,18 +5191,20 @@ function evalFull_(ev, peers) {
 function periodRows_() { try { return rows_('EvalPeriods').filter(function (p) { return p.PeriodID; }); } catch (x) { return []; } }
 function periodState_(p, t) { return p.Locked === 'Y' ? 'Locked' : t < p.Opens ? 'Upcoming' : t > p.Closes ? 'Closed' : 'Open'; }
 /* Evaluation types and who opens them:
-   New hire probation: HR opens it when the person reaches 90 days (the To-do drawer warns two weeks ahead).
+   New Hire Probation: HR opens it when the person reaches 90 days (the To-do drawer warns two weeks ahead).
    PIP: HR (a Manager) opens it from a case.
-   Quarterly and Annual: an Admin opens a period; while it's open, managers and supervisors write them. */
-var EVAL_TYPES = ['New hire probation', 'PIP', 'Quarterly', 'Annual'];
-function evKind_(type) { var x = String(type || ''); return /probation/i.test(x) ? 'probation' : /^pip\b|improvement/i.test(x) ? 'pip' : /quarter/i.test(x) ? 'Quarterly' : 'Annual'; }
+   Quarterly, Semi-Annual and Annual: an Admin opens a period; while it's open, managers and supervisors write them. */
+var EVAL_TYPES = ['New Hire Probation', 'PIP', 'Quarterly', 'Semi-Annual', 'Annual'];
+var PERIOD_KINDS_ = ['Quarterly', 'Semi-Annual', 'Annual'];
+function evKind_(type) { var x = String(type || ''); return /probation/i.test(x) ? 'probation' : /^pip\b|improvement/i.test(x) ? 'pip' : /quarter/i.test(x) ? 'Quarterly' : /semi/i.test(x) ? 'Semi-Annual' : 'Annual'; }
 function evalWindow_() {
   var t = today_(), ps = periodRows_().filter(function (p) { return isIso_(p.Opens) && isIso_(p.Closes); });
   var pick = function (p) { return p && { PeriodID: p.PeriodID, Name: p.Name, Type: p.Type || '', Opens: p.Opens, Closes: p.Closes }; };
   var openFor = function (k) { return pick(ps.filter(function (p) { return periodState_(p, t) === 'Open' && (!p.Type || p.Type === k); })[0] || null); };
   var nextFor = function (k) { return pick(ps.filter(function (p) { return periodState_(p, t) === 'Upcoming' && (!p.Type || p.Type === k); }).sort(function (a, b) { return a.Opens < b.Opens ? -1 : 1; })[0] || null); };
-  var byType = { Quarterly: openFor('Quarterly'), Annual: openFor('Annual') }, next = { Quarterly: nextFor('Quarterly'), Annual: nextFor('Annual') };
-  return { byType: byType, nextByType: next, open: byType.Quarterly || byType.Annual, next: next.Quarterly || next.Annual };
+  var byType = {}, next = {}; PERIOD_KINDS_.forEach(function (k) { byType[k] = openFor(k); next[k] = nextFor(k); });
+  var first = function (m) { return PERIOD_KINDS_.map(function (k) { return m[k]; }).filter(Boolean)[0] || null; };
+  return { byType: byType, nextByType: next, open: first(byType), next: first(next) };
 }
 function alwaysOpen_(type) { var k = evKind_(type); return k === 'probation' || k === 'pip'; }
 function hasCase_(empId) { return rows_('Incidents').some(function (c) { return c.CaseID && c.EmpID === empId && c.Stage !== 'Closed'; }); }
@@ -5207,7 +5223,7 @@ function needOpen_(type, user, empId, existing) {
 }
 /** HR opens a probation or PIP evaluation; it lands with the person's supervisor (or a manager) to fill in. */
 function openEval_(req, user) {
-  var e = emp_(req.empId), type = req.type === 'PIP' ? 'PIP' : 'New hire probation', k = evKind_(type), t = today_();
+  var e = emp_(req.empId), type = req.type === 'PIP' ? 'PIP' : 'New Hire Probation', k = evKind_(type), t = today_();
   if (e._agency) fail_('Agency merchandisers are evaluated by their agency.');
   needOpen_(type, user, e.EmpID, false);
   var open = rows_('Evaluations').filter(function (v) { return v.EmpID === e.EmpID && evKind_(v.Type) === k && (v.Status === 'Open' || v.Status === 'Draft'); })[0];
@@ -5267,8 +5283,8 @@ function saveEvalPeriod_(req, user) {
   if (x.Opens > x.Closes) fail_('The closing date is before the opening date.');
   var clash = all.filter(function (p) { return p.PeriodID !== x.PeriodID && (!p.Type || p.Type === x.Type) && p.Opens <= x.Closes && p.Closes >= x.Opens; })[0];
   if (clash) fail_('Overlaps ' + clash.Name + ' (' + ld_(clash.Opens) + ' to ' + ld_(clash.Closes) + ').');
-  var type = x.Type === 'Quarterly' ? 'Quarterly' : x.Type === 'Annual' ? 'Annual' : '';
-  if (!type) fail_('Pick whether this period is for Quarterly or Annual evaluations.');
+  var type = PERIOD_KINDS_.indexOf(x.Type) >= 0 ? x.Type : '';
+  if (!type) fail_('Pick whether this period is for Quarterly, Semi-Annual or Annual evaluations.');
   var row = { Name: name, Type: type, Opens: x.Opens, Closes: x.Closes, Notes: String(x.Notes || '').slice(0, 300), UpdatedBy: user.empId, UpdatedAt: now_() };
   if (cur) update_('EvalPeriods', cur, row);
   else { row.PeriodID = id_('EP'); row.Locked = 'N'; append_('EvalPeriods', [row]); }
@@ -5460,6 +5476,143 @@ function myFeedback_(req, user) {
   }).sort(function (a, b) { return (a.Status === 'Requested' ? 0 : 1) - (b.Status === 'Requested' ? 0 : 1) || (a.RequestedAt < b.RequestedAt ? 1 : -1); });
 }
 
+/* Self review (Quarterly, Semi-Annual and Annual): while a period is open, each office employee scores themselves on the same criteria
+   their manager uses. Once submitted it's locked, and their manager and HR see it beside the manager's own scores. */
+/* Monitoring (Admin and HR Manager): the office staff side by side, so it's easy to see who carries the most, who has nothing,
+   who's slipping and who's doing well. Counts only, ranked; no limits or verdicts. Merchandisers aren't included. */
+function monitoring_(req, user) {
+  var t = today_(), y = t.slice(0, 4), d90 = addDays_(t, -90), d365 = addDays_(t, -365);
+  var staff = people_().filter(function (e) { return !e._agency && isActive_(e, t) && !noLogin_(e); });
+  var ids = {}; staff.forEach(function (e) { ids[e.EmpID] = e; });
+  var nm = function (id) { try { return name_(emp_(id)); } catch (x) { return id || ''; } };
+  var days = function (a, b) { return Math.round((Date.parse(String(b).slice(0, 10)) - Date.parse(String(a).slice(0, 10))) / 864e5); };
+  var leave = rows_('LeaveRequests'), abs = rows_('Absences'), adj = rows_('PayAdjustments'), peers = rows_('PeerReviews'), evs = rows_('Evaluations').filter(function (v) { return v.EvalID; });
+  var cases = rows_('Incidents').filter(function (c) { return c.CaseID; }), plan = []; try { plan = rows_('TrainingPlan'); } catch (x) { }
+  var memos = [], acks = {}; try { memos = rows_('Memos').filter(function (m) { return m.MemoID; }); rows_('MemoAcks').forEach(function (a) { acks[a.MemoID + '|' + a.EmpID] = 1; }); } catch (x) { }
+  var hist = {}; rows_('History').forEach(function (h) { if (isIso_(h.EffectiveDate)) (hist[h.EmpID] = hist[h.EmpID] || []).push(h); });
+  var rel = {}; evs.forEach(function (v) { if (v.Status === 'Final' && v.Released === 'Y') rel[v.EvalID] = 1; });
+  var reports = {}; staff.forEach(function (e) { if (e.SupervisorID) (reports[e.SupervisorID] = reports[e.SupervisorID] || []).push(e.EmpID); });
+  var hol = holidays_();
+  var rows = staff.map(function (e) {
+    var id = e.EmpID, s = summary_(e, false), o = { EmpID: id, Name: name_(e), Department: s.Department || '', Position: s.Position || '', Manager: e.SupervisorID ? nm(e.SupervisorID) : '' };
+    // Peer reviews: what they've been asked to give, and what came in for them.
+    var mine = peers.filter(function (p) { return p.PeerID && p.ReviewerID === id && String(p.RequestedAt).slice(0, 4) === y; });
+    var owed = mine.filter(function (p) { return p.Status === 'Requested' && !rel[p.EvalID]; });
+    o.PeerAssigned = mine.length; o.PeerDone = mine.filter(function (p) { return p.Status === 'Submitted'; }).length; o.PeerOwed = owed.length;
+    o.PeerOldest = owed.length ? Math.max.apply(null, owed.map(function (p) { return days(p.RequestedAt, t); })) : '';
+    // Scores: the latest finished evaluation, the one before it, and the self review that goes with it.
+    var fin = evs.filter(function (v) { return v.EmpID === id && v.Status === 'Final' && v.OverallScore !== '' && isIso_(v.EvalDate); }).sort(function (a, b) { return a.EvalDate < b.EvalDate ? 1 : -1; });
+    var last = fin[0];
+    if (last) {
+      o.EvalType = last.Type; o.EvalDate = last.EvalDate; o.Score = +last.OverallScore; o.Rating = last.Rating || ''; o.Max = scheme_(criteria_(last.Type)) === 'sections' ? 10 : 5;
+      o.Change = fin[1] && fin[1].OverallScore !== '' && (scheme_(criteria_(fin[1].Type)) === 'sections') === (o.Max === 10) ? r2_(o.Score - +fin[1].OverallScore) : '';
+      var sf = selfFor_(last); o.SelfScore = sf && sf.Status === 'Submitted' && sf.OverallScore !== '' ? +sf.OverallScore : '';
+      var pr = peers.filter(function (p) { return p.EvalID === last.EvalID; });
+      o.PeerAsked = pr.length; o.PeerIn = pr.filter(function (p) { return p.Status === 'Submitted'; }).length;
+    }
+    // Leave this year.
+    var lv = leave.filter(function (r) { return r.EmpID === id && String(r.StartDate).slice(0, 4) === y; }), ap = lv.filter(function (r) { return r.Status === 'Approved'; });
+    var used = function (c) { return r2_(sum_(ap.filter(function (r) { return r.LeaveCode === c; }), function (r) { return num_(r.Days, 0); })); };
+    o.VLUsed = used('VL'); o.SLUsed = used('SL'); o.LWOP = used('LWOP');
+    o.OtherUsed = r2_(sum_(ap.filter(function (r) { return ['VL', 'SL', 'LWOP'].indexOf(r.LeaveCode) < 0; }), function (r) { return num_(r.Days, 0); }));
+    o.Pending = r2_(sum_(lv.filter(function (r) { return r.Status === 'Pending'; }), function (r) { return num_(r.Days, 0); }));
+    o.LateFiled = lv.filter(function (r) { return r.LateNotice === 'Y'; }).length;
+    var bal = []; try { bal = balances_(e, t); } catch (x) { }
+    var over = bal.filter(function (b) { return b.RequiresBalance && num_(b.Available, 0) < 0; });
+    o.Over = over.length ? r2_(sum_(over, function (b) { return -num_(b.Available, 0); })) : 0; o.OverWhat = over.map(function (b) { return b.Name; }).join(', ');
+    o.Unused = r2_(sum_(bal.filter(function (b) { return b.Code === 'VL' || b.Code === 'SL'; }), function (b) { return Math.max(0, num_(b.Available, 0)); }));
+    // Sick Leave days right before or after a day off or a holiday.
+    var near = 0; ap.filter(function (r) { return r.LeaveCode === 'SL'; }).forEach(function (r) { workDates_(e, r.StartDate, r.EndDate || r.StartDate).forEach(function (d) {
+      var pv = addDays_(d, -1), nx = addDays_(d, 1); if (!workDates_(e, pv, pv).length || !workDates_(e, nx, nx).length) near++; }); });
+    o.SLNear = near;
+    // Attendance: this year and the last 90 days.
+    var ab = abs.filter(function (a) { return a.EmpID === id && isIso_(a.Date) && a.Date.slice(0, 4) === y; });
+    var k = function (kind, from) { var l = ab.filter(function (a) { return a.Kind === kind && (!from || a.Date >= from); }); return { n: l.length, m: sum_(l, function (a) { return num_(a.Minutes, 0); }) }; };
+    var A = k('Absent'), L = k('Late'), U = k('Undertime'), A9 = k('Absent', d90), L9 = k('Late', d90), U9 = k('Undertime', d90);
+    o.Absent = A.n; o.Late = L.n; o.LateMin = L.m; o.Under = U.n; o.UnderMin = U.m; o.Absent90 = A9.n; o.Late90 = L9.n; o.Under90 = U9.n;
+    // Overtime and work on holidays or days off (hours).
+    var ot = adj.filter(function (a) { return a.EmpID === id && isIso_(a.From) && a.From.slice(0, 4) === y && TIMED_.indexOf(a.Type) >= 0; });
+    var hrs = function (l) { return r2_(sum_(l, function (a) { return num_(a.Hours, 0); })); };
+    o.OTHours = hrs(ot.filter(function (a) { return a.Type === 'ot'; })); o.OT90 = hrs(ot.filter(function (a) { return a.Type === 'ot' && a.From >= d90; }));
+    o.OTPay = r2_(sum_(ot.filter(function (a) { return a.Type === 'ot'; }), function (a) { return num_(a.Amount, 0); }));
+    o.OffDayHours = hrs(ot.filter(function (a) { return a.Type !== 'ot'; }));
+    // Cases in the last 12 months.
+    var cs = cases.filter(function (c) { return c.EmpID === id && String(c.IncidentDate || c.UpdatedAt).slice(0, 10) >= d365; });
+    o.Cases = cs.length; o.CasesOpen = cs.filter(function (c) { return c.Stage !== 'Closed'; }).length; o.Notices = cs.filter(function (c) { return c.NoticeSentAt || c.NTEDate; }).length;
+    o.Decisions = cs.map(function (c) { return c.Decision; }).filter(Boolean).join(', ');
+    // Not acknowledged: memos meant for them, and released evaluations.
+    o.MemosUnread = memos.filter(function (m) { return m.Kind === 'Memo' && memoFor_(m, e) && !acks[m.MemoID + '|' + id] && String(m.PostedAt).slice(0, 10) >= (e.HireDate || ''); }).length;
+    o.EvalsUnacked = evs.filter(function (v) { return v.EmpID === id && rel[v.EvalID] && !v.AcknowledgedAt; }).length;
+    // Training past its due date.
+    o.TrainingOverdue = plan.filter(function (p) { return p.EmpID === id && isIso_(p.DueDate) && p.DueDate < t && !/complet|done|passed/i.test(p.Status || '') && !p.CompletedDate; }).length;
+    // Time since the last raise or role change.
+    var h = (hist[id] || []).sort(function (a, b) { return a.EffectiveDate < b.EffectiveDate ? -1 : 1; }), lastCh = '', what = '';
+    for (var i = 1; i < h.length; i++) { var a0 = h[i - 1], b0 = h[i];
+      if (num_(b0.BasicRate, 0) > num_(a0.BasicRate, 0)) { lastCh = b0.EffectiveDate; what = 'Raise'; }
+      else if (b0.Position !== a0.Position || b0.Level !== a0.Level) { lastCh = b0.EffectiveDate; what = 'Role change'; } }
+    var since = lastCh || e.HireDate || (h[0] || {}).EffectiveDate || '';
+    o.LastMove = lastCh; o.LastMoveWhat = lastCh ? what : 'None since hire'; o.MonthsSince = since ? Math.max(0, Math.floor(days(since, t) / 30.44)) : '';
+    // Managers: how quickly they act on their team's leave, what's waiting on them, and evaluations they haven't finished.
+    var team = reports[id] || [];
+    if (team.length) {
+      var acted = leave.filter(function (r) { return team.indexOf(r.EmpID) >= 0 && String(r.FiledAt).slice(0, 4) === y && ((r.MgrBy === id && r.MgrAt) || (r.DecidedBy === id && r.DecidedAt && !r.MgrAt)); });
+      var waits = acted.map(function (r) { return Math.max(0, days(r.FiledAt, r.MgrBy === id ? r.MgrAt : r.DecidedAt)); });
+      o.Team = team.length; o.LeaveActed = acted.length; o.AvgDaysToAct = waits.length ? r2_(sum_(waits, function (x) { return x; }) / waits.length) : '';
+      o.LeaveWaiting = leave.filter(function (r) { return team.indexOf(r.EmpID) >= 0 && r.Status === 'Pending' && leaveTurn_({ empId: id, role: role_(e) }, r); }).length;
+      o.EvalsUnfinished = evs.filter(function (v) { return team.indexOf(v.EmpID) >= 0 && (v.Status === 'Open' || v.Status === 'Draft') && (v.EvaluatorID === id || !v.EvaluatorID); }).length;
+    }
+    return o;
+  });
+  var depts = []; rows.forEach(function (r) { if (r.Department && depts.indexOf(r.Department) < 0) depts.push(r.Department); });
+  return { year: y, asOf: t, people: rows, departments: depts.sort() };
+}
+function selfEligible_(e) { return !noLogin_(e) && isActive_(e, today_()) && !/probation/i.test(e.EmploymentStatus || '') && e.PortalRole !== 'Disabled'; }
+function selfRows_() { try { return rows_('SelfReviews').filter(function (x) { return x.SelfID; }); } catch (x) { return []; } }
+function selfOut_(x, type) {
+  var crit = criteria_(type || x.Type), sc = {}; try { sc = JSON.parse(x.Scores || '{}'); } catch (y) { }
+  return { SelfID: x.SelfID || '', PeriodID: x.PeriodID, Type: x.Type || type, Status: x.Status || '', SubmittedAt: x.SubmittedAt || '', OverallScore: x.OverallScore === undefined ? '' : x.OverallScore, Rating: x.Rating || '',
+    Strengths: x.Strengths || '', Improvements: x.Improvements || '', Goals: x.Goals || '',
+    Scores: crit.map(function (c) { var v = sc[c.Code] || {}; return { Code: c.Code, Criterion: c.Criterion, Score: v.s === undefined ? '' : v.s, Comment: v.c || '' }; }) };
+}
+function mySelf_(req, user) {
+  var e = emp_(user.empId), w = evalWindow_(), mine = selfRows_().filter(function (x) { return x.EmpID === e.EmpID; }), open = [];
+  if (selfEligible_(e)) PERIOD_KINDS_.forEach(function (k) { var p = w.byType[k]; if (!p) return;
+    var x = mine.filter(function (r) { return r.PeriodID === p.PeriodID && r.Type === k; })[0];
+    open.push(Object.assign(selfOut_(x || { PeriodID: p.PeriodID, Type: k }, k), { PeriodName: p.Name, Opens: p.Opens, Closes: p.Closes })); });
+  var openIds = open.map(function (o) { return o.PeriodID + k_(o.Type); });
+  var past = mine.filter(function (x) { return x.Status === 'Submitted' && openIds.indexOf(x.PeriodID + k_(x.Type)) < 0; }).map(function (x) { var p = periodRows_().filter(function (q) { return q.PeriodID === x.PeriodID; })[0] || {}; return Object.assign(selfOut_(x), { PeriodName: p.Name || '' }); })
+    .sort(function (a, b) { return a.SubmittedAt < b.SubmittedAt ? 1 : -1; });
+  return { open: open, past: past, eligible: selfEligible_(e) };
+}
+function k_(t) { return '|' + t; }
+function saveSelf_(req, user) {
+  var e = emp_(user.empId), type = PERIOD_KINDS_.indexOf(req.type) >= 0 ? req.type : '';
+  if (!type) fail_('Pick the review.');
+  if (!selfEligible_(e)) fail_('Self reviews are for regular office staff.');
+  var p = evalWindow_().byType[type]; if (!p || p.PeriodID !== req.periodId) fail_(type + ' reviews are closed right now.');
+  var x = selfRows_().filter(function (r) { return r.EmpID === e.EmpID && r.PeriodID === p.PeriodID && r.Type === type; })[0];
+  if (x && x.Status === 'Submitted') fail_('You already submitted this self review. It’s locked.');
+  var crit = criteria_(type), scores = req.scores || {}, flat = {}, keep = {};
+  crit.forEach(function (c) { var v = scores[c.Code] || {}, sv = v.score === undefined ? v : v.score;
+    if (sv === '' || sv === null || sv === undefined || (typeof sv === 'object')) { if (req.submit) fail_('Score every criterion before submitting (' + c.Criterion + ').'); return; }
+    sv = +sv; if (!(sv >= 1 && sv <= 5)) fail_('Scores must be 1–5.'); flat[c.Code] = sv; keep[c.Code] = { s: sv, c: String(v.comment || '').slice(0, 500) }; });
+  if (req.submit && !String(req.strengths || '').trim()) fail_('Add at least one strength.');
+  var sc = scoreEval_(crit, flat);
+  var row = { PeriodID: p.PeriodID, Type: type, EmpID: e.EmpID, Status: req.submit ? 'Submitted' : 'Draft', SubmittedAt: req.submit ? now_() : '', UpdatedAt: now_(),
+    OverallScore: Object.keys(flat).length ? sc.overall : '', Rating: Object.keys(flat).length === crit.length ? sc.rating : '', Scores: JSON.stringify(keep),
+    Strengths: String(req.strengths || '').slice(0, 1500), Improvements: String(req.improvements || '').slice(0, 1500), Goals: String(req.goals || '').slice(0, 1500) };
+  if (x) update_('SelfReviews', x, row); else { row.SelfID = id_('SR'); append_('SelfReviews', [row]); }
+  if (req.submit && e.SupervisorID) { try { var sup = emp_(e.SupervisorID); notify_(sup, name_(e) + ' sent their self review', 'Hi ' + sup.FirstName + ',<br><br>' + name_(e) + ' submitted their ' + type + ' self review (' + p.Name + '). You’ll see their scores beside yours when you write their evaluation.'); } catch (y) { } }
+  return { status: row.Status, SelfID: row.SelfID || x.SelfID };
+}
+/** The self review that goes with a manager's evaluation: same person and type, from the period the evaluation falls in (or the open one). */
+function selfFor_(ev) {
+  var k = evKind_(ev.Type); if (PERIOD_KINDS_.indexOf(k) < 0) return null;
+  var when = isIso_(ev.EvalDate) ? ev.EvalDate : today_(), ps = periodRows_().filter(function (p) { return isIso_(p.Opens) && isIso_(p.Closes) && when >= p.Opens && when <= p.Closes; }).map(function (p) { return p.PeriodID; });
+  var list = selfRows_().filter(function (x) { return x.EmpID === ev.EmpID && x.Type === k && x.Status === 'Submitted'; });
+  var x = list.filter(function (r) { return ps.indexOf(r.PeriodID) >= 0; })[0];
+  return x ? selfOut_(x, k) : { Status: 'Missing' };
+}
 function submitPeer_(req, user) {
   var p = rows_('PeerReviews').filter(function (x) { return x.PeerID === req.peerId; })[0];
   if (!p || p.ReviewerID !== user.empId) fail_('Feedback request not found.');
@@ -5475,7 +5628,7 @@ function submitPeer_(req, user) {
   return true;
 }
 
-/* New hire probation, after the manager releases it: the HR Manager reviews it and endorses it to their own manager,
+/* New Hire Probation, after the manager releases it: the HR Manager reviews it and endorses it to their own manager,
    who decides the next step (regularize, extend probation, or end it). HR then carries the decision out (the follow-up).
    The employee never sees HR's note or the decision here; HR tells them. */
 var PROB_DECISIONS = ['Regularize', 'Extend probation', 'End/terminate probationary period'];
@@ -5681,7 +5834,7 @@ function dashboard_(req, user) {
     var due = addMonths_(e.HireDate, probMonths);
     if (due <= soon) regularization.push({ EmpID: e.EmpID, Name: name_(e), Due: due, Overdue: due < t });
     var d = addDays_(e.HireDate, 90), done = evals.some(function (v) { return v.EmpID === e.EmpID && evKind_(v.Type) === 'probation'; });
-    if (!done && d <= addDays_(t, 14)) evalsDue.push({ EmpID: e.EmpID, Name: name_(e), Type: 'New hire probation', Due: d });
+    if (!done && d <= addDays_(t, 14)) evalsDue.push({ EmpID: e.EmpID, Name: name_(e), Type: 'New Hire Probation', Due: d });
   });
   var lq = rows_('LeaveRequests');
   var onLeave = lq.filter(function (r) { return r.Status === 'Approved' && r.StartDate <= t && r.EndDate >= t; }).map(function (r) {
@@ -6359,6 +6512,7 @@ function home_(req, user) {
       .map(function (v) { var n = v.EmpID; try { n = name_(emp_(v.EmpID)); } catch (x) { } return { EvalID: v.EvalID, EmpID: v.EmpID, Name: n, Type: v.Type, Status: v.Status, Direct: supOf_(v.EmpID) === user.empId }; }),
     surveys: surveys_({ mine: true }, user).filter(function (s) { return !s.Answered; }).map(function (s) { return { SurveyID: s.SurveyID, Title: s.Title, Closes: s.Closes }; }),
     memos: memos_({ mine: true }, user).memos.filter(function (m) { return m.Kind === 'Memo' && !m.AckAt; }).map(function (m) { return { MemoID: m.MemoID, Title: m.Title, PostedAt: m.PostedAt }; }),
+    selfTodo: (function () { try { return mySelf_({}, user).open.filter(function (x) { return x.Status !== 'Submitted'; }).map(function (x) { return { Type: x.Type, PeriodName: x.PeriodName, Closes: x.Closes, PeriodID: x.PeriodID, Started: x.Status === 'Draft' }; }); } catch (y) { return []; } })(),
     probReview: hrReviewer_(user) ? rows_('Evaluations').filter(function (v) { return v.EvalID && v.EmpID !== user.empId && probStage_(v) === 'HR'; }).map(probItem_) : [],
     probDecide: rows_('Evaluations').filter(function (v) { return v.EvalID && v.EmpID !== user.empId && probStage_(v) === 'Decide' && v.DecideBy === user.empId; }).map(probItem_),
     toAck: rows_('Evaluations').filter(function (v) { return v.EmpID === user.empId && v.Status === 'Final' && v.Released === 'Y' && !v.AcknowledgedAt; }).map(function (v) { return { EvalID: v.EvalID, Type: v.Type }; }),
@@ -7025,7 +7179,7 @@ function inbox_(req, user) {
       var due = addMonths_(e.HireDate, probMonths);
       if (due <= addDays_(t, 30) && !decided[e.EmpID]) reg.push(nm[e.EmpID] + ' · ' + (due < t ? 'was due ' : 'due ') + fmt(due));
       C(due, 'Regularization', nm[e.EmpID] + ' reaches ' + probMonths + ' months', 'Decide: regularize or not, before this date', '#/team/person/' + e.EmpID);
-      // New hire probation evaluation: HR opens it at 90 days; the To-do drawer warns two weeks ahead.
+      // New Hire Probation evaluation: HR opens it at 90 days; the To-do drawer warns two weeks ahead.
       var nx = probNext_(e, evals.filter(function (v) { return v.EvalID; }));
       if (nx && nx.due <= addDays_(t, 14)) (nx.due <= t ? evDue : evSoon).push(nm[e.EmpID] + (nx.follow ? ' · follow-up ' : ' · 90 days ') + (nx.due === t ? 'today' : (nx.due < t ? 'was ' : '') + fmt(nx.due)));
       if (nx) C(nx.due, 'Evaluation', nm[e.EmpID] + (nx.follow ? ' · probation follow-up' : ' reaches 90 days'), 'Open the new hire probation evaluation', '#/team/openeval');
@@ -7413,7 +7567,7 @@ function seedDefaults_() {
     ['PB-HON', 'Honesty & Adherence to Office Rules & Regulation', 'Respects and abides by company policies and regulations; discloses possible conflicts of interests; admits own mistakes and reports irregularities committed by others in order to protect the interests of the company.', 'II. Character traits and company values'],
     ['PB-TEAM', 'Team Work & Interpersonal Relations', 'Cooperative and willing to work in harmony for and with others; encourages open communication among peers and superiors; gives and accepts criticisms.', 'II. Character traits and company values'],
     ['PB-COND', 'Conduct, Attendance & Punctuality', 'Develops goodwill and gains respect from colleagues, practices professionalism in all undertaking; regular in attendance and comes to work on time.', 'II. Character traits and company values']
-  ].map(function (r) { return { Code: r[0], Criterion: r[1], Description: r[2], Weight: 1, Section: r[3], Types: 'New hire probation' }; }));
+  ].map(function (r) { return { Code: r[0], Criterion: r[1], Description: r[2], Weight: 1, Section: r[3], Types: 'New Hire Probation' }; }));
   if (!rows_('EvalCriteria').some(function (c) { return !String(c.Types || '').trim(); })) append_('EvalCriteria', [
     ['JOB', 'Job Knowledge', 'Knows the products, processes and tools the role needs.', 1],
     ['QUAL', 'Quality of Work', 'Accurate, complete, to standard the first time.', 1.5],
@@ -8344,7 +8498,7 @@ const SECTIONS = [
   [['team/cutoff', 'Attendance', 'attendance'], ['team/payroll', 'Payroll runs', 'pay'], ['team/govt', 'Government & tax', 'pay'], ['team/payrules', 'Pay rules', 'pay'], ['team/holidays', 'Holidays', 'holidays']],
   [['team/product', 'Product training', 'training'], ['team/product/modules', 'Modules', 'training'], ['team/training', 'Courses', 'training']],
   [['team/reviews', 'Evaluations', 'evals'], ['team/openeval', 'Open evaluations', 'evalopen'], ['team/evalreport', 'Report', 'evals']],
-  [['team/reports', 'Reports', 'reports'], ['team/surveys', 'Surveys', 'surveys']],
+  [['team/reports', 'Reports', 'reports'], ['team/surveys', 'Surveys', 'surveys'], ['team/monitoring', 'Monitoring', 'monitor']],
   [['team/health', 'Health check', 'system'], ['team/activity', 'Activity', 'system'], ['team/signins', 'Sign-ins', 'system']],
   [['team/permissions', 'Permissions', 'setup']]];
 const BADGE = {};
@@ -8357,7 +8511,7 @@ const navHref = k => { const sec = sectionOf(k); if (!sec) return '#/' + k; cons
 function navLists() {
   const sup = S.user && S.user.isSupervisor;
   /* Every role gets the same personal pages in the same order; roles only add Work pages below. */
-  const work = staffNav() ? WORK.filter(t => { const sec = sectionOf(t[0]); return sec ? sec.some(canSee) : can(t[2]); }).map(t => [t[0], t[0] === 'team/reports' ? (can('surveys') ? (can('reports') ? 'Reports & Surveys' : 'Surveys') : 'Reports') : t[0] === 'team/payroll' && !can('pay') && !can('holidays') ? 'Attendance' : t[1], t[3]]) : [];
+  const work = staffNav() ? WORK.filter(t => { const sec = sectionOf(t[0]); return sec ? sec.some(canSee) : can(t[2]); }).map(t => [t[0], t[0] === 'team/reports' ? (can('reports') && can('surveys') ? 'Reports & Surveys' : can('reports') ? 'Reports' : can('surveys') ? 'Surveys' : 'Monitoring') : t[0] === 'team/payroll' && !can('pay') && !can('holidays') ? 'Attendance' : t[1], t[3]]) : [];
   return { work, me: [['home', T('Home'), 'home'], ['announcements', T('Announcements'), 'memo'], ['profile', T('My profile'), 'me'], ['leave', T(attOn() ? 'My leaves & attendance' : 'My leaves'), 'leave'],
     ['payslips', T('My payslips'), 'pay'], ['training', T('My training'), 'grow'], ['reviews', T('My evaluations'), 'perf'], ['cases', T('My cases'), 'case']].concat(sup ? [['myteam', T('My team'), 'team']] : []) };
 }
@@ -8369,7 +8523,7 @@ function sectionTabs(path) {
 }
 
 /* Bugs on someone's screen go to the Admin health check: code errors only (not messages for the person), at most 5 a visit. */
-const PAGE_CODE_VERSION = '2b38058bb9';
+const PAGE_CODE_VERSION = 'e00535a9be';
 let BUGS = 0; const BUG_SEEN = new Set();
 function reportBug(e, where) {
   if (!e || e.user || e.net || e.auth || e.server || !/^(TypeError|ReferenceError|SyntaxError|RangeError|URIError)$/.test(e.name || '')) return;
@@ -8475,6 +8629,7 @@ const TL = {
   "Vacation Leave must be filed at least": "Ang Vacation Leave ay dapat i-file nang hindi bababa sa", "days ahead.": "araw bago.", "The earliest start date is": "Ang pinakamaagang simula ay", "This is too soon to file yourself. Ask HR to file it for you. HR keeps a record of late filings.": "Masyadong malapit na para i-file mo. Magpa-file sa HR. May record ang HR ng mga late filing.", "Ask HR to file it for you.": "Magpa-file sa HR.",
   "Leave without pay taken in": "Leave without pay na nagamit sa", "Not a balance. It counts the unpaid days you’ve taken; each one is deducted from pay.": "Hindi ito balance. Bilang ito ng mga araw na walang bayad na nagamit mo; bawat isa ay ibinabawas sa sahod.",
   "Take the rest from another leave type. The days are used in this order.": "Kunin ang kulang sa ibang leave. Ganitong pagkakasunod ang paggamit ng mga araw.", "whole days available": "buong araw na available", "Unpaid: deducted from pay": "Walang bayad: ibabawas sa sahod", "This leave is": "Ang leave na ito ay", "working days": "araw ng trabaho", "You have": "Mayroon kang", "whole days of": "buong araw ng", "More than the balance for": "Lampas sa balance ng", "days covered": "araw ang sakop", "to go": "kulang pa", "too many": "sobra", "Part of a split leave": "Bahagi ng hinating leave",
+  "Self review": "Sariling review", "self review": "sariling review", "Your view of your own work": "Ang tingin mo sa sarili mong trabaho", "How did you do?": "Kumusta ang naging trabaho mo?", "What you did well": "Ano ang nagawa mo nang maayos", "What you want to get better at": "Saan mo gustong gumaling pa", "Your goals": "Ang mga layunin mo", "Your review": "Ang review mo", "Save for later": "I-save muna", "Send self review": "Ipadala ang self review", "Do your self review": "Gawin ang self review mo", "Finish your self review": "Tapusin ang self review mo", "Self review sent.": "Naipadala na ang self review.", "Send your self review?": "Ipadala na ang self review mo?", "After this it’s locked. Your manager and HR will see it.": "Pagkatapos nito, hindi na mababago. Makikita ito ng manager mo at ng HR.", "Score yourself honestly on the same points your manager uses. Only your manager and HR see it.": "Bigyan ng tapat na marka ang sarili mo sa parehong mga punto na ginagamit ng manager mo. Ang manager mo at HR lang ang makakakita.", "Sent. Your manager and HR see it beside their own scores. It can’t be changed now.": "Naipadala na. Makikita ito ng manager mo at HR katabi ng kanilang marka. Hindi na ito mababago.", "Saved. You can finish it later.": "Na-save. Puwede mo itong tapusin mamaya.",
   "Leave starts": "Simula ng leave", "Leave ends": "Tapos ng leave", "Start date": "Petsa ng simula", "Start time": "Oras ng simula", "End date": "Petsa ng tapos", "End time": "Oras ng tapos",
   "Back at work on": "Babalik sa trabaho sa", "Back at work": "Balik sa trabaho", "The day you’ll report back, so your team expects you.": "Ang araw ng balik mo, para alam ng team kung kailan ka aasahan.",
   "With manager": "Nasa manager", "With HR": "Nasa HR", "Filed. Your manager approves it first, then HR.": "Na-file na. Aaprubahan muna ng manager mo, tapos ng HR.", "Filed. HR will review it.": "Na-file na. Titingnan ito ng HR.",
@@ -9874,8 +10029,12 @@ ACT.trStatus = async sel => { try { await api('updateTraining', { itemId: sel.da
 
 on(/^reviews$/, async () => {
   hero('My HR', 'My evaluations');
-  const [ev, fb] = await Promise.all([api('evals'), api('myFeedback')]), todo = fb.filter(r => r.Status === 'Requested' && !r.Locked);
-  return `${todo.length ? `<div class="card lead"><div class="eyebrow">${T('Your answers are shared without your name')}</div><h2 class="h2">${T('Feedback you’ve been asked to give')}</h2>
+  const [ev, fb, sr] = await Promise.all([api('evals'), api('myFeedback'), api('mySelf').catch(() => ({ open: [], past: [] }))]), todo = fb.filter(r => r.Status === 'Requested' && !r.Locked);
+  const selfList = sr.open.concat(sr.past);
+  return `${selfList.length ? `<div class="card lead"><div class="eyebrow">${T('Your view of your own work')}</div><h2 class="h2">${T('Self review')}</h2>
+    <ul class="list">${selfList.map(x => `<li class="click" data-href="#/self/${esc(x.Type)}/${esc(x.PeriodID)}"><div class="grow"><b>${esc(x.Type)} ${T('self review')}</b><span class="meta">${esc(x.PeriodName || '')}${x.Status === 'Submitted' ? ' · ' + T('sent') + ' ' + fd(String(x.SubmittedAt).slice(0, 10)) : x.Closes ? ' · ' + T('due') + ' ' + fd(x.Closes) : ''}</span></div>
+      ${x.Status === 'Submitted' ? pill(T('Sent'), 'ok') : x.Status === 'Draft' ? pill(T('Started'), 'warn') : pill(T('To do'), 'info')}</li>`).join('')}</ul></div>` : ''}
+  ${todo.length ? `<div class="card lead"><div class="eyebrow">${T('Your answers are shared without your name')}</div><h2 class="h2">${T('Feedback you’ve been asked to give')}</h2>
     <ul class="list">${todo.map(r => `<li class="click" data-href="#/feedback/${esc(r.PeerID)}"><div class="grow"><b>${esc(r.Name)}</b><span class="meta">${esc([r.Position, r.Type].filter(Boolean).join(' · '))} · ${T('asked')} ${fd(r.RequestedAt)}</span></div><a class="btn sm" href="#/feedback/${esc(r.PeerID)}">${T('Give feedback')}</a></li>`).join('')}</ul></div>` : ''}
   <div class="card ${todo.length ? '' : 'lead'}"><div class="eyebrow">${T('Released evaluations')}</div><h2 class="h2">${T('My evaluations')}</h2>${evalTable(ev, r => '#/review/' + r.EvalID, nothing(T('No evaluations yet'), T('Your probation and yearly evaluations show up here once your supervisor releases them.')))}</div>
   ${fb.length > todo.length ? `<p class="meta">${T('Feedback you’ve already sent:')} ${fb.filter(r => !todo.includes(r)).map(r => `<a href="#/feedback/${esc(r.PeerID)}">${esc(r.Name)}</a>`).join(', ')}</p>` : ''}`;
@@ -9901,7 +10060,7 @@ function peerAnon(ev) {
     ${avg.length ? `<div style="margin-top:12px">${bars(avg.map(x => ({ l: x.Criterion, v: x.Average })), v => blank(v) ? '—' : num(v))}</div>` : ''}
     <div class="rv-said open">${p.map(x => `<div class="rv-quote"><b>${esc(x.Reviewer)}</b>${x.Strengths ? `<p><span>${T('Strengths')}</span>${esc(x.Strengths)}</p>` : ''}${x.Improvements ? `<p><span>${T('To improve')}</span>${esc(x.Improvements)}</p>` : ''}</div>`).join('')}</div></div>`;
 }
-/* New hire probation after it's shared: the HR Manager reviews and endorses it to their manager, who decides; HR carries it out. */
+/* New Hire Probation after it's shared: the HR Manager reviews and endorses it to their manager, who decides; HR carries it out. */
 function probFlow(ev) {
   if (!ev.Stage) return '';
   const first = (ev.Name || '').split(' ')[0] || 'the employee', st = ev.Stage;
@@ -9929,7 +10088,7 @@ function probFlow(ev) {
     : `<span>${esc(ev.DecisionByName || ev.DecideName || '')} decided ${fd(String(ev.DecisionAt).slice(0, 10))}: <b>${esc(ev.Decision)}${ev.DecisionExtendTo ? ' until ' + fd(ev.DecisionExtendTo) : ''}</b>.</span>${ev.DecisionNote ? `<q>${esc(ev.DecisionNote)}</q>` : ''}`;
   const doTxt = { Regularize: 'Record the regularization date on their profile, then let ' + esc(first) + ' know.', 'Extend probation': 'Let ' + esc(first) + ' know. A follow-up probation evaluation comes due on ' + (ev.DecisionExtendTo ? fd(ev.DecisionExtendTo) : 'the new date') + '.', 'End/terminate probationary period': 'Record their last day on their profile. That starts offboarding.' }[ev.Decision] || 'HR records the decision and tells ' + esc(first) + '.';
   after(() => { const f = $('#pflDec'); if (!f) return; const sync = () => { const x = $('#pflExt'), c = f.querySelector('input[name=pd]:checked'); if (x) x.hidden = !(c && c.value === 'Extend probation'); }; f.addEventListener('change', sync); sync(); });
-  return `<div class="card pfl-card"><div class="eyebrow">New hire probation</div><h2 class="h2">Next steps</h2><ol class="pfl-list">
+  return `<div class="card pfl-card"><div class="eyebrow">New Hire Probation</div><h2 class="h2">Next steps</h2><ol class="pfl-list">
     ${step('done', 1, 'Manager’s evaluation', `<span>${esc(ev.Evaluator || '')} recommends <b>${recTxt}</b>.</span>`)}
     ${step('done', 2, 'Shared with ' + esc(first), `<span>${ev.AcknowledgedAt ? 'Acknowledged ' + fd(String(ev.AcknowledgedAt).slice(0, 10)) + '.' : 'Not acknowledged yet. That doesn’t hold up the next steps.'}</span>`)}
     ${step(st === 'HR' ? 'now' : 'done', 3, 'HR Manager review', hrBody)}
@@ -10348,6 +10507,7 @@ function myTodos(h) {
   (h.memos || []).forEach(m => out.push({ t: T('Read and acknowledge the memo') + ': ' + m.Title, d: T('Posted by HR') + ' ' + fd(String(m.PostedAt).slice(0, 10)) + '.', href: '#/announcements/' + m.MemoID, a: T('Read') }));
   (h.surveys || []).forEach(v => out.push({ t: T('Answer the survey') + ': ' + v.Title, d: v.Closes ? T('Closes') + ' ' + fd(v.Closes) + '.' : T('Takes a few minutes.'), href: '#/survey/' + v.SurveyID, a: T('Answer') }));
   (h.toAck || []).forEach(v => out.push({ t: T('Read and acknowledge your evaluation'), d: v.Type, href: '#/reviews', a: T('Read') }));
+  (h.selfTodo || []).forEach(v => out.push({ t: T(v.Started ? 'Finish your self review' : 'Do your self review'), d: `${T(v.Type)} · ${esc(v.PeriodName || '')}${v.Closes ? ' · ' + T('due') + ' ' + fd(v.Closes) : ''}`, href: `#/self/${v.Type}/${v.PeriodID}`, a: T(v.Started ? 'Continue' : 'Start') }));
   (h.probReview || []).forEach(v => out.push({ t: 'Review ' + v.Name + '’s probation evaluation', d: 'Recommendation: ' + (v.Recommendation || '—') + '. Review it and bring it to your manager for the decision.', href: `#/team/review/edit/${v.EvalID}/${v.EmpID}`, a: 'Review' }));
   (h.probDecide || []).forEach(v => out.push({ t: 'Decide ' + v.Name + '’s probation', d: 'Endorsed by HR' + (v.HRReviewAt ? ' on ' + fd(v.HRReviewAt) : '') + '. Recommendation: ' + (v.Recommendation || '—') + '.', href: `#/team/review/edit/${v.EvalID}/${v.EmpID}`, a: 'Decide' }));
   (h.toFill || []).forEach(x => out.push({ t: `${x.Name} · ${x.Type}`, d: T('Evaluation opened by HR. Fill it in, then HR releases it.'), href: x.Direct && !can('evals') ? `#/myteam/${x.EmpID}/review/edit/${x.EvalID}` : `#/team/review/edit/${x.EvalID}/${x.EmpID}`, a: T('Fill in') }));
@@ -11479,7 +11639,7 @@ on(/^team\/yearend$/, async () => {
 });
 /* ----- Opening evaluations: new hire probation at 90 days, PIP from a case (HR) ----- */
 on(/^team\/openeval$/, async () => {
-  hero('Evaluations', 'Open evaluations', 'New hire probation and PIP evaluations start here. The supervisor fills them in.');
+  hero('Evaluations', 'Open evaluations', 'New Hire Probation and PIP evaluations start here. The supervisor fills them in.');
   const d = await api('evalOpenings'), mgr = can('evals');
   const STATE = { Due: pill('90 days reached', 'bad'), Soon: pill('Within 2 weeks', 'warn'), Later: pill('Later', ''), Open: pill('Opened · not started', 'info'), Draft: pill('In progress', 'info'), Final: pill('Done', 'ok'), None: pill('No PIP yet', '') };
   ACT.openEval = async b => {
@@ -11491,10 +11651,10 @@ on(/^team\/openeval$/, async () => {
   const toOpen = d.probation.filter(p => ['Due', 'Soon', 'Later'].includes(p.State)), pipToOpen = d.cases.filter(p => p.State !== 'Open' && p.State !== 'Draft');
   const btn = (p, type) => `<button class="btn sm${p.State === 'Due' || type === 'PIP' ? '' : ' sec'}" type="button" data-act="openEval" data-type="${type}" data-id="${esc(p.EmpID)}">${p.State === 'Due' || type === 'PIP' ? 'Open' : 'Open early'}</button>`;
   return `
-  <div class="card lead"><div class="eyebrow">Reached or nearing 90 days</div><h2 class="h2">New hire probation</h2>
+  <div class="card lead"><div class="eyebrow">Reached or nearing 90 days</div><h2 class="h2">New Hire Probation</h2>
     ${toOpen.length ? tbl([{ k: 'Name', l: 'Person', f: (v, r) => `<b>${esc(v)}</b><div class="meta">${r.Supervisor ? 'Supervisor: ' + esc(r.Supervisor) : 'No supervisor on file'}</div>` },
       { k: 'HireDate', l: 'Hired', f: fd }, { k: 'Day90', l: 'Due', f: (v, r) => fd(v) + (r.FollowUp ? '<div class="meta">Follow-up after an extension</div>' : '') }, { k: 'State', l: 'Status', f: v => STATE[v] || pill(v, '') },
-      { k: 'EmpID', l: '', f: (v, r) => btn(r, 'New hire probation') }], toOpen)
+      { k: 'EmpID', l: '', f: (v, r) => btn(r, 'New Hire Probation') }], toOpen)
       : nothing(d.probation.length ? 'Nothing to open' : 'No one on probation', d.probation.length ? 'Every probation evaluation that’s due is already open. Those still being filled in are under In progress.' : 'New hires show here with their 90-day date. The To-do drawer reminds you two weeks before.')}</div>
   ${mgr ? `<div class="card"><div class="eyebrow">People with an open performance case</div><h2 class="h2">Performance improvement (PIP)</h2>
     ${pipToOpen.length ? tbl([{ k: 'Name', l: 'Person', f: v => `<b>${esc(v)}</b>` }, { k: 'State', l: 'PIP evaluation', f: v => STATE[v] || pill(v, '') },
@@ -11515,7 +11675,7 @@ on(/^team\/reviews$/, async () => {
     ${tbl([{ k: 'Name', l: 'Employee', f: (v, r) => `<b>${esc(v)}</b><div class="meta">${esc([r.Position, r.Department].filter(Boolean).join(' · '))}</div>` },
       { k: 'Type', l: 'Type' }, { k: 'EvalDate', l: 'Date', f: fd }, { k: 'OverallScore', l: 'Score', n: 1, f: (v, r) => blank(v) ? '—' : `<b>${num(v)}</b> / ${r.Scheme === 'sections' ? 10 : 5}` }, { k: 'Rating', l: 'Rating' },
       { k: 'Status', l: 'Status', f: (v, r) => r.AcknowledgedAt ? pill('Acknowledged', 'ok') : r.Released ? pill('Released', 'info') : v === 'Final' ? pill('Finished · hidden', 'warn') : v === 'Open' ? pill('Not started', 'info') : pill('Draft', '') }],
-      rows, { href: r => `#/team/review/edit/${r.EvalID}/${r.EmpID}`, none: nothing('No evaluations yet', 'Probation evaluations start from Open evaluations. Quarterly and Annual ones open with a period.') })}</div>`;
+      rows, { href: r => `#/team/review/edit/${r.EvalID}/${r.EmpID}`, none: nothing('No evaluations yet', 'Probation evaluations start from Open evaluations. Quarterly, Semi-Annual and Annual ones open with a period.') })}</div>`;
 });
 on(/^team\/evalreport$/, async () => {
   hero('Evaluations', 'Evaluation report');
@@ -11536,12 +11696,12 @@ on(/^team\/evalreport$/, async () => {
 });
 /* Evaluation periods: Admins open and lock them; everyone else sees whether evaluations are open. */
 const PSTATE = { Open: 'ok', Upcoming: 'info', Closed: '', Locked: 'bad' };
-const evKind = t => /probation/i.test(t || '') ? 'probation' : /^pip\b|improvement/i.test(t || '') ? 'pip' : /quarter/i.test(t || '') ? 'Quarterly' : 'Annual';
-const PERIOD_KINDS = ['Quarterly', 'Annual'];
+const evKind = t => /probation/i.test(t || '') ? 'probation' : /^pip\b|improvement/i.test(t || '') ? 'pip' : /quarter/i.test(t || '') ? 'Quarterly' : /semi/i.test(t || '') ? 'Semi-Annual' : 'Annual';
+const PERIOD_KINDS = ['Quarterly', 'Semi-Annual', 'Annual'];
 const windowNote = W => {
   const by = W.byType || {}, nx = W.nextByType || {}, any = PERIOD_KINDS.some(k => by[k]);
   const part = k => by[k] ? `<b>${k}</b> open until ${fd(by[k].Closes)}` : `<b>${k}</b> closed${nx[k] ? `, opens ${fd(nx[k].Opens)}` : ''}`;
-  return `<div class="callout ${any ? 'ep-open' : 'w'}">${PERIOD_KINDS.map(part).join(' · ')}. New hire probation and PIP evaluations are opened by HR, one person at a time.</div>`;
+  return `<div class="callout ${any ? 'ep-open' : 'w'}">${PERIOD_KINDS.map(part).join(' · ')}. New Hire Probation and PIP evaluations are opened by HR, one person at a time.</div>`;
 };
 function periodsCard(W) {
   if (!W.canEdit) return windowNote(W);
@@ -11560,7 +11720,7 @@ function periodsCard(W) {
     await api('saveEvalPeriod', { period: { PeriodID: p.PeriodID }, lock }); burst(a); toast(lock ? 'Locked.' : 'Reopened.'); route(); };
   return `<div class="card"><div class="row"><div><div class="eyebrow">Only Admins change these</div><h2 class="h2">Evaluation periods</h2></div><span class="sp"></span>${addBtn('Open a period', 'data-act="epNew"')}</div>
     ${windowNote(W)}
-    ${W.periods.length ? tbl([{ k: 'Name', l: 'Period', f: (v, r) => `<b>${esc(v)}</b>${r.Notes ? `<div class="meta">${esc(r.Notes)}</div>` : ''}` }, { k: 'Type', l: 'For', f: v => esc(v || 'Quarterly and Annual') }, { k: 'Opens', l: 'Opens', f: fd }, { k: 'Closes', l: 'Closes', f: fd },
+    ${W.periods.length ? tbl([{ k: 'Name', l: 'Period', f: (v, r) => `<b>${esc(v)}</b>${r.Notes ? `<div class="meta">${esc(r.Notes)}</div>` : ''}` }, { k: 'Type', l: 'For', f: v => esc(v || 'Quarterly, Semi-Annual and Annual') }, { k: 'Opens', l: 'Opens', f: fd }, { k: 'Closes', l: 'Closes', f: fd },
       { k: 'State', l: 'Status', f: v => pill(v, PSTATE[v]) },
       { k: 'PeriodID', l: '', f: (v, r) => `<button class="link" data-act="epEdit" data-id="${esc(v)}">Edit</button><button class="link" data-act="epLock" data-id="${esc(v)}">${r.Locked === 'Y' ? 'Reopen' : 'Lock'}</button> · ${delBtn('epDel', `data-id="${esc(v)}"`)}` }], W.periods) : ''}</div>`;
 }
@@ -11574,10 +11734,10 @@ const addMonthsISO = (s, n) => { const [y, m, d] = s.split('-').map(Number), t =
 const scaleLbl = scheme => scheme === 'sections' ? ['Poor', 'Fair', 'Good', 'Very good', 'Excellent'] : ['Unsatisfactory', 'Needs improvement', 'Meets', 'Exceeds', 'Outstanding'];
 const scaleLegend = scheme => scaleLbl(scheme).map((l, i) => `${i + 1} ${l.toLowerCase()}`).join(' · ');
 /* Criteria rows, grouped by section when the type has sections. sc: saved {Code: {Score, Comment}}; pa: peer averages; ro: read only. */
-function critBlock(cr, sc = {}, pa = {}, ro = false, notes = true) {
+function critBlock(cr, sc = {}, pa = {}, ro = false, notes = true, me = {}) {
   const lbl = scaleLbl(cr.scheme), secs = [...new Set(cr.criteria.map(c => c.Section || ''))];
   const row = c => `<div class="rv-crit"><div class="rv-crit-t"><b>${esc(c.Criterion)}</b>${+c.Weight !== 1 && cr.scheme !== 'sections' ? ` <span class="meta">×${c.Weight}</span>` : ''}<p>${esc(c.Description)}</p>
-      ${pa[c.Code] && pa[c.Code].Count ? `<div class="rv-peeravg">Peers: <b>${num(pa[c.Code].Average)}</b> avg from ${pa[c.Code].Count}</div>` : ''}</div>
+      ${!blank((me[c.Code] || {}).Score) ? `<div class="rv-peeravg rv-self">Self review: <b>${num(me[c.Code].Score)}</b>${me[c.Code].Comment ? ` · “${esc(me[c.Code].Comment)}”` : ''}</div>` : ''}${pa[c.Code] && pa[c.Code].Count ? `<div class="rv-peeravg">Peers: <b>${num(pa[c.Code].Average)}</b> avg from ${pa[c.Code].Count}</div>` : ''}</div>
     <div class="scale lbl">${[1, 2, 3, 4, 5].map(n => `<label title="${lbl[n - 1]}"><input type="radio" name="s_${esc(c.Code)}" value="${n}" ${+((sc[c.Code] || {}).Score ?? sc[c.Code]) === n ? 'checked' : ''} ${ro ? 'disabled' : ''}><span><b>${n}</b><small>${lbl[n - 1]}</small></span></label>`).join('')}</div>
     ${notes ? `<textarea class="rv-note" rows="1" name="c_${esc(c.Code)}" placeholder="Remarks (optional)" ${ro ? 'disabled' : ''}>${esc((sc[c.Code] || {}).Comment || '')}</textarea>` : ''}</div>`;
   return secs.map(n => `<section class="rv-sec">${n ? `<div class="rv-sec-h"><h3>${esc(n)}</h3><span class="rv-sec-avg" data-sec="${esc(n)}"></span></div>` : ''}${cr.criteria.filter(c => (c.Section || '') === n).map(row).join('')}</section>`).join('');
@@ -11630,6 +11790,7 @@ async function evalEditor(ctx, mode, empId, evalId, presetType) {
   const hireOf = id => (plist.find(p => p.EmpID === id) || {}).HireDate || '';
   const sc = {}; (ev.Scores || []).forEach(x => sc[x.Code] = x);
   const pa = {}; (ev.PeerAvg || []).forEach(x => pa[x.Code] = x);
+  const me = {}; ((ev.Self || {}).Scores || []).forEach(x => me[x.Code] = x);
   const back = lead ? (empId ? `#/myteam/${empId}/reviews` : '#/myteam') : '#/team/reviews';
   hero('Performance evaluation', mode === 'new' ? 'New evaluation' : (ev.Name || 'Evaluation'), mode === 'edit' ? ev.Type : '');
   const peers = ev.Peers || [], subm = peers.filter(x => x.Status === 'Submitted');
@@ -11643,16 +11804,16 @@ async function evalEditor(ctx, mode, empId, evalId, presetType) {
   const canDel = ev.EvalID && (can('evals') || (can('evalopen') && (ev.Status === 'Open' || (ev.Status === 'Draft' && !ev.Released))));
   ACT.delEval = () => delThing(`this ${ev.Type || ''} evaluation`, 'deleteEval', { evalId: ev.EvalID }, () => { location.hash = back; });
   const flow = probFlow(ev);
-  if (ev.AcknowledgedAt) return `<div class="row">${backBtn(`${back}`, 'Evaluations')}<span class="sp"></span>${canDel ? delBtn('delEval', '', 'Delete evaluation') : ''}</div>${state}${evalDetail(ev)}${flow}${peerSection(ev, true)}`;
+  if (ev.AcknowledgedAt) return `<div class="row">${backBtn(`${back}`, 'Evaluations')}<span class="sp"></span>${canDel ? delBtn('delEval', '', 'Delete evaluation') : ''}</div>${state}${evalDetail(ev)}${selfCard(ev)}${flow}${peerSection(ev, true)}`;
   // Finished = locked. Reopening puts it back to draft; a released one is hidden from the employee again.
   ACT.reopenEval = async () => {
     if (!await confirmBox('Reopen this evaluation?', ev.Released ? `It goes back to draft and ${esc((ev.Name || '').split(' ')[0])} won’t see it until you release it again.` : 'It goes back to draft so you can change it. Finish it again when you’re done.', 'Reopen')) return;
     await api('reopenEval', { evalId: ev.EvalID }); toast('Reopened as a draft.'); route(); };
-  if (ev.Status === 'Final') return `<div class="row">${backBtn(`${back}`, 'Evaluations')}<span class="sp"></span>${canDel ? delBtn('delEval', '', 'Delete evaluation') : ''}</div>${(state.includes('rv-acts') ? state.replace('<div class="rv-acts">', '<div class="rv-acts"><button class="btn sec" type="button" data-act="reopenEval">Reopen to edit</button>') : state.replace(/<\/div>$/, '<div class="rv-acts"><button class="btn sec" type="button" data-act="reopenEval">Reopen to edit</button></div></div>'))}${evalDetail(ev)}${flow}${peerSection(ev, !!ev.Released)}`;
+  if (ev.Status === 'Final') return `<div class="row">${backBtn(`${back}`, 'Evaluations')}<span class="sp"></span>${canDel ? delBtn('delEval', '', 'Delete evaluation') : ''}</div>${(state.includes('rv-acts') ? state.replace('<div class="rv-acts">', '<div class="rv-acts"><button class="btn sec" type="button" data-act="reopenEval">Reopen to edit</button>') : state.replace(/<\/div>$/, '<div class="rv-acts"><button class="btn sec" type="button" data-act="reopenEval">Reopen to edit</button></div></div>'))}${evalDetail(ev)}${selfCard(ev)}${flow}${peerSection(ev, !!ev.Released)}`;
   const opt = (arr, v) => arr.map(x => `<option ${x === v ? 'selected' : ''}>${esc(x)}</option>`).join('');
   const choices = lead ? plist : plist.filter(p => p.Active || p.EmpID === ev.EmpID);
   // An opened evaluation keeps its type. A new one: whichever periods are open, plus probation (HR) and PIP (HR managers).
-  const types = ev.EvalID ? [ev.Type] : PERIOD_KINDS.filter(k => (W.byType || {})[k]).concat(can('evalopen') && !lead ? ['New hire probation'] : [], can('cases') && !lead ? ['PIP'] : []);
+  const types = ev.EvalID ? [ev.Type] : PERIOD_KINDS.filter(k => (W.byType || {})[k]).concat(can('evalopen') && !lead ? ['New Hire Probation'] : [], can('cases') && !lead ? ['PIP'] : []);
   if (!ev.EvalDate) ev.EvalDate = todayISO();
   after(() => {
     const f = $('form[data-form=saveEval]'); if (!f) return;
@@ -11669,7 +11830,7 @@ async function evalEditor(ctx, mode, empId, evalId, presetType) {
       if (e.target.name === 'EmpID' && evKind(ty()) === 'probation') { const keep = { Strengths: f.Strengths.value, Improvements: f.Improvements.value, Goals: f.Goals.value }; $('#rvNarr').innerHTML = narrBlock(ty(), keep, hireOf(e.target.value)); }
     });
   });
-  if (!ev.EvalID && !types.length) return `<div class="row">${backBtn(`${back}`, 'Evaluations')}</div>${windowNote(W)}<div class="card lead">${nothing('Nothing to write right now', 'Quarterly and Annual evaluations open when an Admin opens a period. New hire probation and PIP evaluations are opened by HR; once one is open for your team, it shows on your Home.')}</div>`;
+  if (!ev.EvalID && !types.length) return `<div class="row">${backBtn(`${back}`, 'Evaluations')}</div>${windowNote(W)}<div class="card lead">${nothing('Nothing to write right now', 'Quarterly, Semi-Annual and Annual evaluations open when an Admin opens a period. New Hire Probation and PIP evaluations are opened by HR; once one is open for your team, it shows on your Home.')}</div>`;
   return `<div class="row">${backBtn(`${back}`, 'Evaluations')}</div>
   ${PERIOD_KINDS.includes(evKind(ev.Type)) || !ev.EvalID ? windowNote(W) : ''}
   ${state}
@@ -11681,12 +11842,24 @@ async function evalEditor(ctx, mode, empId, evalId, presetType) {
     <label class="field"><span>Period from</span><input type="date" name="PeriodFrom" value="${esc(ev.PeriodFrom || '')}"></label>
     <label class="field"><span>Period to</span><input type="date" name="PeriodTo" value="${esc(ev.PeriodTo || '')}"></label>
     <label class="field"><span>Evaluation date</span><input type="date" name="EvalDate" value="${esc(ev.EvalDate)}" required></label></div></div>
+  ${selfCard(ev)}
   ${ev.EvalID ? peerSection(ev, false) : `<div class="callout">Save a draft first, then you can ask peers for feedback.</div>`}
-  <div class="card rv-scores"><div id="rvLegend">${cardHead(scaleLegend(cr.scheme), 'Your scores')}</div><div id="rvCrit">${critBlock(cr, sc, pa)}</div></div>
+  <div class="card rv-scores"><div id="rvLegend">${cardHead(scaleLegend(cr.scheme), 'Your scores')}</div><div id="rvCrit">${critBlock(cr, sc, pa, false, true, me)}</div></div>
   <div class="rv-score" id="rvScore" aria-live="polite"></div>
   <div class="card rv-narr">${cardHead('In your words', 'Narrative')}<div id="rvNarr">${narrBlock(ev.Type, ev, hireOf(ev.EmpID))}</div></div>
   <div class="row">${canDel ? delBtn('delEval', '', 'Delete evaluation') + '<span style="width:16px"></span>' : ''}<span class="meta">${ev.Released ? 'The employee already sees this evaluation. Changes show right away.' : 'Saving never shows it to the employee. You release it separately.'}</span><span class="sp"></span>${ev.Released ? '' : '<button class="btn sec" name="Status" value="Draft">Save draft</button>'}<button class="btn" name="Status" value="Final">${ev.Released ? 'Save changes' : 'Finish evaluation'}</button></div>
   </form>`;
+}
+/* The employee's own self review, beside the manager's evaluation (managers and HR only). */
+function selfCard(ev) {
+  const x = ev.Self; if (!x) return '';
+  const first = esc((ev.Name || '').split(' ')[0] || 'They');
+  if (x.Status !== 'Submitted') return `<div class="callout">${first} hasn’t sent a self review for this period${ev.Status === 'Final' ? '' : ' yet. Their scores will show beside yours when they do'}.</div>`;
+  const max = ev.Scheme === 'sections' ? 10 : 5, gap = !blank(x.OverallScore) && !blank(ev.OverallScore) ? Math.round((+ev.OverallScore - +x.OverallScore) * 100) / 100 : null;
+  return `<div class="card rv-selfcard"><div class="row" style="align-items:flex-start"><div><div class="eyebrow">Sent ${fd(String(x.SubmittedAt).slice(0, 10))}</div><h2 class="h2">${first}’s self review</h2></div><span class="sp"></span>
+    <div class="stat" style="text-align:right"><div class="num">${blank(x.OverallScore) ? '—' : num(x.OverallScore)}<small>/ ${max}</small></div><div class="eyebrow">${esc(x.Rating || '')}</div>${gap !== null ? `<div class="meta">${gap === 0 ? 'Same as your score' : `Your score is ${num(Math.abs(gap))} ${gap > 0 ? 'higher' : 'lower'}`}</div>` : ''}</div></div>
+    <div class="grid g3" style="margin-top:16px">${[['Strengths', x.Strengths], ['To improve', x.Improvements], ['Goals', x.Goals]].map(y => `<div><div class="eyebrow">${y[0]}</div><p style="margin:6px 0 0;white-space:pre-line">${esc(y[1] || '—')}</p></div>`).join('')}</div>
+    <p class="meta" style="margin:14px 0 0">Their score for each criterion shows under it in your scores.</p></div>`;
 }
 function peerSection(ev, readOnly) {
   const peers = ev.Peers || [], subm = peers.filter(x => x.Status === 'Submitted');
@@ -11730,6 +11903,36 @@ FORM.saveEval = async (f, d, sub) => {
 const FU_KIND = { 'For regularization': 'regular', 'Regularize': 'regular', 'For promotion': 'promote', 'Promotion': 'promote', 'For salary increase': 'raise', 'Merit increase': 'raise', 'End/terminate probationary period': 'end', 'End employment': 'end', 'Performance improvement plan': 'pip' };
 /* Peer feedback: requests for me, and the form. */
 on(/^feedback$/, async () => { location.replace('#/reviews'); return ''; });
+on(/^self\/([^/]+)\/([^/]+)$/, async (type, pid) => {
+  const sr = await api('mySelf'), x = sr.open.concat(sr.past).find(r => r.Type === type && r.PeriodID === pid);
+  if (!x) throw new Error(T('This self review isn’t open.'));
+  const cr = await api('evalCriteria', { type }), done = x.Status === 'Submitted', sc = {};
+  x.Scores.forEach(s => sc[s.Code] = { Score: s.Score, Comment: s.Comment });
+  hero(T('Self review'), `${T(type)} ${T('self review')}`, x.PeriodName || '');
+  const q = (name, title, hint, val) => `<div class="rv-q"><div class="rv-q-h"><b>${title}</b><span>${hint}</span></div><textarea class="rv-ta" name="${name}" rows="4" ${done ? 'disabled' : ''} placeholder="${esc(T('Write here'))}">${esc(val || '')}</textarea></div>`;
+  after(() => { const f = $('#selfForm'); if (f && !done) { const go = () => runningScore(f, type); f.addEventListener('change', go); go(); } });
+  return `<div class="row">${backBtn('#/reviews', T('My evaluations'))}</div>
+  <div class="callout">${done ? T('Sent. Your manager and HR see it beside their own scores. It can’t be changed now.') : `${T('Score yourself honestly on the same points your manager uses. Only your manager and HR see it.')} ${x.Closes ? T('Due') + ' ' + fd(x.Closes) + '.' : ''}`}</div>
+  <form class="stack" id="selfForm" data-form="selfSave" data-type="${esc(type)}" data-pid="${esc(pid)}">
+  <div class="card lead rv-scores">${cardHead(scaleLegend(cr.scheme), T('How did you do?'))}${critBlock(cr, sc, {}, done, true)}</div>
+  ${done ? '' : '<div class="rv-score" id="rvScore" aria-live="polite"></div>'}
+  <div class="card rv-narr">${cardHead(T('In your words'), T('Your review'))}
+    ${q('strengths', T('What you did well'), T('A specific example says more than an adjective.'), x.Strengths)}
+    ${q('improvements', T('What you want to get better at'), T('Optional.'), x.Improvements)}
+    ${q('goals', T('Your goals'), T('What you’ll aim for by the next review. Optional.'), x.Goals)}</div>
+  ${done ? '' : `<div class="row"><span class="sp"></span><button type="button" class="btn sec" data-act="selfDraft">${T('Save for later')}</button><button class="btn">${T('Send self review')}</button></div>`}
+  </form>`;
+});
+async function selfSend(f, submit, btn) {
+  const d = Object.fromEntries(new FormData(f)), scores = {};
+  Object.keys(d).forEach(k => { if (k.startsWith('s_')) scores[k.slice(2)] = { score: +d[k], comment: d['c_' + k.slice(2)] || '' }; });
+  Object.keys(d).forEach(k => { if (k.startsWith('c_') && !scores[k.slice(2)] && d[k]) scores[k.slice(2)] = { score: '', comment: d[k] }; });
+  await api('saveSelf', { type: f.dataset.type, periodId: f.dataset.pid, scores, strengths: d.strengths, improvements: d.improvements, goals: d.goals, submit });
+  if (btn) burst(btn); toast(submit ? T('Self review sent.') : T('Saved. You can finish it later.'));
+  if (submit) location.hash = '#/reviews';
+}
+FORM.selfSave = async (f, d, sub) => { if (!await confirmBox(T('Send your self review?'), T('After this it’s locked. Your manager and HR will see it.'), T('Send'))) return; await selfSend(f, true, sub); };
+ACT.selfDraft = async b => selfSend($('#selfForm'), false, b);
 on(/^feedback\/([^/]+)$/, async id => {
   const list = await api('myFeedback'), x = list.find(r => r.PeerID === id);
   if (!x) throw new Error('Request not found.');
@@ -11779,6 +11982,68 @@ const REPORTS = [
     ['signins', 'Sign-ins', 'Everyone who can sign in: first and last sign-in, last active, and who never has.', 'system', ''],
     ['activity', 'Activity log', 'Every change in the period: who made it, what, and about whom.', 'Admin', 'range']]]];
 const DL = I('<path d="M12 4v11M7 10l5 5 5-5"/><path d="M5 20h14"/>');
+/* ----- Monitoring (Admin and HR Manager): the office staff side by side. Counts only, ranked; click a column to sort. ----- */
+const MONI = { sort: {}, dept: '', q: '', d: null };
+on(/^team\/monitoring$/, async () => {
+  if (!can('monitor')) throw new Error('Monitoring is for Admins and the HR Manager.');
+  hero('Reports', 'Monitoring', 'Office staff, side by side');
+  MONI.d = await api('monitoring');
+  ACT.monSort = b => { const id = b.dataset.t, k = b.dataset.k, cur = MONI.sort[id]; MONI.sort[id] = { k, d: cur && cur.k === k && cur.d === 'desc' ? 'asc' : 'desc' }; monPaint(); };
+  after(() => { const f = $('#monDept'), q = $('#monQ'); if (f) f.onchange = () => { MONI.dept = f.value; monPaint(); }; if (q) q.oninput = () => { MONI.q = q.value.trim().toLowerCase(); monPaint(); }; });
+  return `<div class="card mon-top"><div class="row" style="gap:12px;flex-wrap:wrap"><div><div class="eyebrow">${esc(MONI.d.year)} so far · as of ${fd(MONI.d.asOf)}</div><h2 class="h2">${MONI.d.people.length} office staff</h2></div><span class="sp"></span>
+    <input class="input" id="monQ" placeholder="Find a person" value="${esc(MONI.q)}" style="max-width:240px">
+    <select class="input" id="monDept" style="max-width:220px"><option value="">All departments</option>${MONI.d.departments.map(x => `<option ${x === MONI.dept ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></div>
+    <p class="meta" style="margin:12px 0 0">Click a column to rank by it. Click a name to open the person. Counts only: no limits or verdicts. Merchandisers aren’t included.</p></div>
+  <div id="monBody">${monBody()}</div>`;
+});
+function monPaint() { const b = $('#monBody'); if (b) b.innerHTML = monBody(); }
+function monTable(id, cols, rows, def) {
+  const st = MONI.sort[id] || def, c0 = cols.find(c => c.k === st.k) || cols[1];
+  const val = r => { const v = c0.v ? c0.v(r) : r[c0.k]; return blank(v) ? null : v; };
+  const list = rows.slice().sort((a, b) => { const x = val(a), y = val(b); if (x === null && y === null) return a.Name < b.Name ? -1 : 1; if (x === null) return 1; if (y === null) return -1;
+    const d = typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y)); return (st.d === 'asc' ? d : -d) || (a.Name < b.Name ? -1 : 1); });
+  if (!list.length) return nothing('Nobody here', 'Try another department.');
+  return `<div class="tw"><table class="mon"><thead><tr>${cols.map(c => `<th class="${c.n ? 'r' : ''}"><button type="button" class="mon-s ${st.k === c.k ? 'on ' + st.d : ''}" data-act="monSort" data-t="${id}" data-k="${c.k}">${esc(c.l)}</button></th>`).join('')}</tr></thead>
+    <tbody>${list.map(r => `<tr class="click" data-href="#/team/person/${esc(r.EmpID)}">${cols.map(c => `<td class="${c.n ? 'r' : ''}">${c.f ? c.f(r[c.k], r) : c.n ? monN(r[c.k]) : esc(r[c.k] || '—')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+}
+const monN = (v, unit = '') => blank(v) ? '<span class="mon-z">—</span>' : +v === 0 ? '<span class="mon-z">0</span>' : `<b>${num(v)}</b>${unit}`;
+const monName = { k: 'Name', l: 'Name', f: (v, r) => `<b>${esc(v)}</b><div class="meta">${esc(r.Position || r.Department || '')}</div>` };
+function monBody() {
+  const d = MONI.d; let p = d.people.filter(r => (!MONI.dept || r.Department === MONI.dept) && (!MONI.q || r.Name.toLowerCase().includes(MONI.q)));
+  const card = (eyebrow, title, note, html) => `<div class="card mon-card"><div class="eyebrow">${eyebrow}</div><h2 class="h2">${title}</h2>${note ? `<p class="meta" style="margin:6px 0 14px">${note}</p>` : ''}${html}</div>`;
+  const idle = p.filter(r => !r.PeerAssigned).map(r => esc(r.Name.split(' ')[0] + ' ' + r.Name.split(' ').slice(-1)[0]));
+  const mgrs = p.filter(r => r.Team);
+  const gap = r => blank(r.Score) || blank(r.SelfScore) ? null : Math.round((r.Score - r.SelfScore) * 100) / 100;
+  return [
+    card('Workload', 'Peer reviews', `Asked of each person this year, and how many came in for their latest evaluation.${idle.length ? ` <b>Nothing assigned:</b> ${idle.join(', ')}.` : ''}`, monTable('peer', [monName,
+      { k: 'PeerAssigned', l: 'Assigned', n: 1 }, { k: 'PeerDone', l: 'Done', n: 1 }, { k: 'PeerOwed', l: 'Still owe', n: 1 }, { k: 'PeerOldest', l: 'Oldest waiting', n: 1, f: v => monN(v, ' days') },
+      { k: 'PeerIn', l: 'For them: in / asked', n: 1, f: (v, r) => blank(r.PeerAsked) ? '<span class="mon-z">—</span>' : `<b>${num(r.PeerIn)}</b> / ${num(r.PeerAsked)}` }], p, { k: 'PeerOwed', d: 'desc' })),
+    card('Performance', 'Scores', 'Latest finished evaluation. Gap is the manager’s score minus the self review.', monTable('score', [monName,
+      { k: 'EvalDate', l: 'Latest evaluation', f: (v, r) => v ? `${esc(r.EvalType)}<div class="meta">${fd(v)}</div>` : '<span class="mon-z">None yet</span>' },
+      { k: 'Score', l: 'Manager', n: 1, f: (v, r) => blank(v) ? '<span class="mon-z">—</span>' : `<b>${num(v)}</b><span class="mon-z"> / ${r.Max}</span>` },
+      { k: 'SelfScore', l: 'Self', n: 1 }, { k: 'Gap', l: 'Gap', n: 1, v: gap, f: (v, r) => { const g = gap(r); return g === null ? '<span class="mon-z">—</span>' : `<b>${g > 0 ? '+' : ''}${num(g)}</b>`; } },
+      { k: 'Change', l: 'Since last', n: 1, f: v => blank(v) ? '<span class="mon-z">—</span>' : `<b class="${+v < 0 ? 'mon-dn' : +v > 0 ? 'mon-up' : ''}">${+v > 0 ? '▲ +' : +v < 0 ? '▼ ' : ''}${num(v)}</b>` }, { k: 'Rating', l: 'Rating' }], p, { k: 'Score', d: 'asc' })),
+    card('This year', 'Leave', 'Days. Over allocation is how far below zero a balance has gone. “Next to a day off” counts Sick Leave days right before or after a day off or a holiday.', monTable('leave', [monName,
+      { k: 'VLUsed', l: 'Vacation', n: 1 }, { k: 'SLUsed', l: 'Sick', n: 1 }, { k: 'OtherUsed', l: 'Other', n: 1 }, { k: 'LWOP', l: 'Without pay', n: 1 }, { k: 'Pending', l: 'Pending', n: 1 },
+      { k: 'Over', l: 'Over allocation', n: 1, f: (v, r) => +v ? `<b class="mon-dn">${num(v)}</b><div class="meta">${esc(r.OverWhat)}</div>` : '<span class="mon-z">0</span>' },
+      { k: 'SLNear', l: 'Sick next to a day off', n: 1 }, { k: 'LateFiled', l: 'Late filings', n: 1 }, { k: 'Unused', l: 'Not taken (VL+SL)', n: 1 }], p, { k: 'Over', d: 'desc' })),
+    card('This year', 'Attendance', 'Times logged, with the last 90 days beside it.', monTable('att', [monName,
+      { k: 'Absent', l: 'Absences', n: 1, f: (v, r) => monN(v) + ` <span class="mon-z">· ${num(r.Absent90)} in 90 days</span>` },
+      { k: 'Late', l: 'Lates', n: 1, f: (v, r) => monN(v) + ` <span class="mon-z">· ${num(r.Late90)} in 90 days</span>` }, { k: 'LateMin', l: 'Late minutes', n: 1 },
+      { k: 'Under', l: 'Undertime', n: 1, f: (v, r) => monN(v) + ` <span class="mon-z">· ${num(r.Under90)} in 90 days</span>` }, { k: 'UnderMin', l: 'Undertime minutes', n: 1 }], p, { k: 'Absent', d: 'desc' })),
+    card('This year', 'Overtime', 'Hours logged. Holiday and day-off work is counted separately.', monTable('ot', [monName,
+      { k: 'OTHours', l: 'Overtime hours', n: 1 }, { k: 'OT90', l: 'Last 90 days', n: 1 }].concat(can('pay') ? [{ k: 'OTPay', l: 'Overtime pay', n: 1, f: v => +v ? `<b>${money(v)}</b>` : '<span class="mon-z">0</span>' }] : []).concat([{ k: 'OffDayHours', l: 'Holiday & day-off hours', n: 1 }]), p, { k: 'OTHours', d: 'desc' })),
+    can('cases') ? card('Last 12 months', 'Cases', '', monTable('cases', [monName, { k: 'Cases', l: 'Cases', n: 1 }, { k: 'CasesOpen', l: 'Open', n: 1 }, { k: 'Notices', l: 'Notices served', n: 1 }, { k: 'Decisions', l: 'Decisions', f: v => v ? esc(v) : '<span class="mon-z">—</span>' }], p, { k: 'Cases', d: 'desc' })) : '',
+    mgrs.length ? card('Managers', 'Follow-through', 'How long they take to act on their team’s leave this year, what’s waiting on them now, and evaluations they haven’t finished.', monTable('mgr', [monName,
+      { k: 'Team', l: 'Team', n: 1 }, { k: 'LeaveActed', l: 'Leave acted on', n: 1 }, { k: 'AvgDaysToAct', l: 'Average days to act', n: 1 }, { k: 'LeaveWaiting', l: 'Waiting on them', n: 1 }, { k: 'EvalsUnfinished', l: 'Evaluations unfinished', n: 1 }], mgrs, { k: 'AvgDaysToAct', d: 'desc' })) : '',
+    card('Engagement', 'Not acknowledged or overdue', 'Memos and released evaluations they haven’t acknowledged, and assigned training past its due date.', monTable('eng', [monName,
+      { k: 'MemosUnread', l: 'Memos', n: 1 }, { k: 'EvalsUnacked', l: 'Evaluations', n: 1 }, { k: 'TrainingOverdue', l: 'Training overdue', n: 1 },
+      { k: 'EngTotal', l: 'Total', n: 1, v: r => (r.MemosUnread || 0) + (r.EvalsUnacked || 0) + (r.TrainingOverdue || 0), f: (v, r) => monN((r.MemosUnread || 0) + (r.EvalsUnacked || 0) + (r.TrainingOverdue || 0)) }], p, { k: 'EngTotal', d: 'desc' })),
+    card('Career', 'Time since last raise or role change', 'People scoring well who haven’t moved in a long time are the ones who quietly leave.', monTable('move', [monName,
+      { k: 'MonthsSince', l: 'Months', n: 1, f: v => monN(v) }, { k: 'LastMove', l: 'Last change', f: (v, r) => v ? `${esc(r.LastMoveWhat)}<div class="meta">${fd(v)}</div>` : `<span class="mon-z">${esc(r.LastMoveWhat)}</span>` },
+      { k: 'Score', l: 'Latest score', n: 1, f: (v, r) => blank(v) ? '<span class="mon-z">—</span>' : `<b>${num(v)}</b><span class="mon-z"> / ${r.Max}</span>` }, { k: 'Rating', l: 'Rating' }], p, { k: 'MonthsSince', d: 'desc' }))
+  ].join('');
+}
 on(/^team\/reports$/, async () => {
   hero('Team', 'Reports', 'Every report downloads as an Excel file.');
   const t = todayISO(), y = t.slice(0, 4), m = +t.slice(5, 7);
