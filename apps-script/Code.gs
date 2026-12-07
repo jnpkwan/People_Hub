@@ -93,7 +93,7 @@ var SCHEMA = {
     'PortalRole', 'TIN', 'SSS', 'PhilHealth', 'PagIBIG',
     'EmergencyContact', 'EmergencyPhone', 'DriveFolderURL', 'Notes', 'PasswordHash', 'PasswordSalt', 'MustChangePassword'],
   History: ['EmpID', 'EffectiveDate', 'Position', 'Level', 'Department', 'Location', 'PayType', 'BasicRate', 'Allowance', 'Reason', 'Notes'],
-  LeaveTypes: ['Code', 'Name', 'Paid', 'RequiresBalance', 'AccrualPerMonth', 'AnnualGrant', 'EligibleFrom', 'CarryoverMax', 'ForSex', 'Notes'],
+  LeaveTypes: ['Code', 'Name', 'Paid', 'RequiresBalance', 'AccrualPerMonth', 'AnnualGrant', 'EligibleFrom', 'CarryoverMax', 'ForSex', 'Notes', 'Counting'],
   LeaveRequests: ['ReqID', 'EmpID', 'LeaveCode', 'StartDate', 'EndDate', 'HalfDay', 'Days', 'Reason', 'Status', 'FiledAt', 'DecidedBy', 'DecidedAt', 'DecisionNote', 'HalfDayPart', 'MedCert', 'MedCertFile', 'StartTime', 'EndTime', 'ReturnDate', 'MgrBy', 'MgrAt', 'MgrNote', 'LateNotice', 'GroupID'],
   LeaveAdjustments: ['EmpID', 'LeaveCode', 'Date', 'Days', 'Reason', 'EnteredBy'],
   Holidays: ['Date', 'Name', 'Type', 'Observed'],
@@ -152,7 +152,7 @@ var DROPDOWNS = {
   Employees: { Sex: ['F', 'M'], EmploymentStatus: ['Probationary', 'Regular', 'Contractual', 'Project', 'Resigned', 'Terminated', 'End of Contract'],
     PortalRole: ['Employee', 'Training', 'HR Associate', 'HR Manager', 'Admin', 'Disabled'], MustChangePassword: ['Y', 'N'] },
   History: { Level: LEVELS, PayType: ['Monthly', 'Daily'], Reason: ['Hire', 'Regularization', 'Promotion', 'Merit Increase', 'Transfer', 'Adjustment', 'Demotion'] },
-  LeaveTypes: { Paid: ['Y', 'N'], RequiresBalance: ['Y', 'N'], ForSex: ['F', 'M'] },
+  LeaveTypes: { Paid: ['Y', 'N'], RequiresBalance: ['Y', 'N'], ForSex: ['F', 'M'], Counting: ['Working', 'Calendar'] },
   LeaveRequests: { Status: ['Pending', 'Approved', 'Rejected', 'Cancelled'], HalfDay: ['Y', 'N'] },
   Holidays: { Type: ['Regular', 'Special', 'Closed'], Observed: ['Y', 'N'] },
   ProductModules: { Active: ['Y', 'N'] }, ProductTraining: { Result: ['Passed', 'Not yet', 'Attended'] },
@@ -235,7 +235,8 @@ var SETTINGS_DEFAULTS = [
   ['LeaveLowDays', '1', 'The To-do drawer flags people with this many leave days left or fewer (and anyone over their allocation).'],
   ['RemittanceDueDay', '10', 'Day of the month the To-do drawer reminds you to remit SSS, PhilHealth, Pag-IBIG and file 1601-C for the month before. Match it to your actual due dates.'],
   ['CalendarId', '', 'Optional. Google Calendar IDs, comma-separated (Calendar settings → Integrate calendar → Calendar ID). Calendars from other Google accounts work once shared with the account that owns this Sheet (See all event details). The next 30 days show under Coming up on Home.'],
-  ['HiddenLeaveTypes', 'SPL,PAT,MAT', 'Leave type codes hidden everywhere (comma-separated). None = show every type in the LeaveTypes tab.'],
+  ['PrivateLeaveTypes', 'VAWC,SLBW', 'Leave types kept private: they skip the manager and go straight to HR, and only the employee and HR see the type and reason (others see “Leave”).'],
+  ['HiddenLeaveTypes', 'None', 'Leave type codes hidden everywhere (comma-separated). None = show every type in the LeaveTypes tab.'],
   ['UseAttendance', 'N', 'N = no attendance yet: payroll pays every scheduled workday, minus unpaid leave. Put OT and holiday work in PayAdjustments. Y = payroll uses uploaded fingerprint attendance (absences, lates, OT) and the portal shows attendance pages.'],
   ['NoLoginLevels', 'Merchandiser,Roving Merchandiser', 'Job levels that never log in (comma-separated; None = everyone can). Their records are kept by HR and their coordinator (supervisor), who can log their leave.'],
   ['NoEmailLevels', 'Merchandiser,Roving Merchandiser', 'Job levels that never get People Hub emails (comma-separated; None = no exceptions).'],
@@ -285,7 +286,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = '65b3cc09cd';
+var CODE_VERSION = 'f8cce67e9c';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -618,7 +619,10 @@ function scopeTab_(name, c) {
         if (id !== c.me) o.Photo = '';
         return out.push(o);
       case 'LeaveRequests': case 'LeaveAdjustments': case 'Attendance': case 'Absences':
-        if (A.people || A.leave || A.attendance || c.mine(id)) out.push(o); return;
+        if (!(A.people || A.leave || A.attendance || c.mine(id))) return;
+        if (name === 'LeaveRequests' && !A.leave && id !== c.me && privLv_(o.LeaveCode)) { o.LeaveCode = 'Leave'; o.Reason = ''; o.DecisionNote = ''; o.MgrNote = ''; }
+        if (name === 'LeaveAdjustments' && !A.leave && id !== c.me && privLv_(o.LeaveCode)) return;
+        out.push(o); return;
       case 'TrainingPlan': case 'Roster':
         if (A.people || A.training || A.stores || c.mine(id)) out.push(o); return;
       case 'Merchandisers':
@@ -1609,7 +1613,8 @@ function leaveTypes_() {
       Code: t.Code, Name: t.Name || t.Code, Paid: t.Paid === '' ? true : yes_(t.Paid),
       RequiresBalance: t.RequiresBalance === '' ? (t.Paid === '' || yes_(t.Paid)) : yes_(t.RequiresBalance),
       Accrual: num_(t.AccrualPerMonth, null), Grant: num_(t.AnnualGrant, null),
-      EligibleFrom: String(t.EligibleFrom || 'Hire'), Carry: num_(t.CarryoverMax, null), ForSex: String(t.ForSex || '').trim().toUpperCase().charAt(0), Notes: t.Notes
+      EligibleFrom: String(t.EligibleFrom || 'Hire'), Carry: num_(t.CarryoverMax, null), ForSex: String(t.ForSex || '').trim().toUpperCase().charAt(0), Notes: t.Notes,
+      Calendar: /^cal/i.test(String(t.Counting || '')), Private: privLv_(t.Code)
     };
   });
 }
@@ -1649,7 +1654,12 @@ function earned_(t, elig, y, until) {
   return 0;
 }
 
-function leaveDays_(e, start, end, half) {
+/** Leave types counted in calendar days (Maternity, Paternity, Special Leave Benefit for Women): every day in the range counts. */
+function calLv_(code) { return !!code && leaveTypes_().some(function (t) { return t.Code === code && t.Calendar; }); }
+/** Private leave types (Settings → PrivateLeaveTypes): HR only, the type and reason hidden from everyone else. */
+function privLv_(code) { return !!code && String(S_('PrivateLeaveTypes') === '' || S_('PrivateLeaveTypes') == null ? 'VAWC,SLBW' : S_('PrivateLeaveTypes')).toUpperCase().split(/[,\s]+/).indexOf(String(code).toUpperCase()) >= 0; }
+function leaveDays_(e, start, end, half, code) {
+  if (calLv_(code)) { if (half) fail_('This leave is counted in whole calendar days.'); return dayList_(start, end).length; }
   var wd = workdays_(e), hol = holidays_(), n = 0;
   dayList_(start, end).forEach(function (d) { if (wd[dow_(d)] && !hol[d]) n++; });
   if (half) { if (start !== end) fail_('A half-day leave must start and end on the same day.'); return n ? 0.5 : 0; }
@@ -1681,7 +1691,7 @@ function balances_(e, asOf) {
     }
     var pending = sum_(mine.filter(function (r) { return r.Status === 'Pending'; }), function (r) { return num_(r.Days, 0); });
     return {
-      Code: t.Code, Name: t.Name, Paid: t.Paid, RequiresBalance: t.RequiresBalance,
+      Code: t.Code, Name: t.Name, Paid: t.Paid, RequiresBalance: t.RequiresBalance, Calendar: t.Calendar, Private: t.Private,
       Accrual: t.Accrual, Grant: t.Grant, EligibleOn: elig, Eligible: !!elig && elig <= asOf,
       EligibleFrom: t.EligibleFrom,
       Opening: r2_(last.opening), Earned: r2_(last.earned), Adjustments: r2_(last.adjustments), Used: r2_(last.used),
@@ -2032,7 +2042,7 @@ function halfFromTimes_(e, req) {
   req.halfDayPart = req.halfDay ? (st < 720 ? 'AM' : 'PM') : '';
 }
 function checkLeave_(e, req, user, selfFiled, exceptId) {
-  halfFromTimes_(e, req);
+  halfFromTimes_(e, req); if (calLv_(String(req.code || ''))) { req.halfDay = false; req.halfDayPart = ''; }
   var code = String(req.code || ''), start = req.start, end = req.end || req.start, half = !!req.halfDay, t = today_();
   var bal = balances_(e, t).filter(function (b) { return b.Code === code; })[0];
   if (!bal) { var lt = leaveTypes_().filter(function (x) { return x.Code === code; })[0]; if (lt && lt.ForSex) fail_(lt.Name + (e.Sex ? ' doesn’t apply to this employee.' : ' needs the employee’s Sex on their profile first.')); }
@@ -2053,7 +2063,7 @@ function checkLeave_(e, req, user, selfFiled, exceptId) {
   var logged = absRows_().filter(function (a) { return a.EmpID === e.EmpID && a.Date >= start && a.Date <= end && (a.Kind === 'Absent' || !half); })[0];
   if (logged) fail_(e.EmpID === user.empId ? 'You’re logged ' + (logged.Kind === 'Absent' ? 'absent' : 'with undertime') + ' on ' + ld_(logged.Date) + '. Ask HR or your supervisor to remove it if it should be leave.'
     : name_(e) + ' is logged ' + (logged.Kind === 'Absent' ? 'absent' : 'with undertime') + ' on ' + ld_(logged.Date) + '. Remove that entry first if it should be leave instead.');
-  var days = leaveDays_(e, start, end, half);
+  var days = leaveDays_(e, start, end, half, code);
   if (code === 'BL' && days !== 1) fail_('Birthday Leave is taken as one whole day.');
   if (!days) fail_('No working days in that range (days off and holidays don’t count).');
   var clash = rows_('LeaveRequests').filter(function (r) {
@@ -2085,7 +2095,7 @@ function mgrStep_(e) {
   return hrDecides_({ empId: s.EmpID, role: role_(s), name: name_(s) }, e) ? null : s;
 }
 /** '' when decided; 'Manager' while it waits for the direct manager; 'HR' while it waits for HR's final approval. */
-function leaveStage_(r, e) { if (r.Status !== 'Pending') return ''; try { e = e || emp_(r.EmpID); } catch (x) { return 'HR'; } return !r.MgrAt && mgrStep_(e) ? 'Manager' : 'HR'; }
+function leaveStage_(r, e) { if (r.Status !== 'Pending') return ''; if (privLv_(r.LeaveCode)) return 'HR'; try { e = e || emp_(r.EmpID); } catch (x) { return 'HR'; } return !r.MgrAt && mgrStep_(e) ? 'Manager' : 'HR'; }
 /** Is this pending request waiting on this user right now? */
 function leaveTurn_(user, r, e) {
   if (r.Status !== 'Pending') return false;
@@ -2109,7 +2119,7 @@ function lvWhenTxt_(r) { return ld_(r.StartDate) + (r.StartTime ? ', ' + t12_(r.
 function leaveSpan_(req, user) {
   var id = req.empId ? target_(req, user, 'leave') : user.empId, e = emp_(id);
   if (!isIso_(req.start) || !isIso_(req.end || req.start) || (req.end || req.start) < req.start) return { days: 0 };
-  return { days: workDates_(e, req.start, req.end || req.start).length };
+  return { days: calLv_(req.code) ? dayList_(req.start, req.end || req.start).length : workDates_(e, req.start, req.end || req.start).length };
 }
 /* A leave paid from more than one bucket (e.g. 2 days Vacation Leave + 2 days Sick Leave). The working days are handed out
    in order: the first type's days first, then the next. Each part is its own request (so balances and payroll stay per type),
@@ -2119,7 +2129,9 @@ function fileSplit_(req, user, id, e, byLead) {
   if (!dates.length) fail_('No working days in that range (days off and holidays don’t count).');
   var parts = req.split.map(function (p) { return { code: String(p.code || ''), days: Number(p.days) }; }).filter(function (p) { return p.days > 0; });
   if (parts.some(function (p) { return p.days !== Math.floor(p.days); })) fail_('Split a leave in whole days.');
-  var seen = {}; parts.forEach(function (p) { if (p.code === 'BL') fail_('Birthday Leave can’t be part of a split. It’s taken as one whole day on its own.'); if (seen[p.code]) fail_('Each leave type once in a split.'); seen[p.code] = 1; });
+  var acc = {}; leaveTypes_().forEach(function (t) { if (t.Accrual !== null || t.Code === 'LWOP') acc[t.Code] = 1; });
+  var seen = {}; parts.forEach(function (p) { if (p.code === 'BL') fail_('Birthday Leave can’t be part of a split. It’s taken as one whole day on its own.');
+    if (!acc[p.code]) fail_((leaveNames_()[p.code] || p.code) + ' can’t be part of a split. It’s filed on its own.'); if (seen[p.code]) fail_('Each leave type once in a split.'); seen[p.code] = 1; });
   var sum = parts.reduce(function (a, p) { return a + p.days; }, 0);
   if (sum !== dates.length) fail_('The split adds up to ' + sum + ' day/s, but the leave is ' + dates.length + ' working day/s.');
   var sh = { s: normTime_(e.ShiftStart || S_('ShiftStart')) || '08:00', e: normTime_(e.ShiftEnd || S_('ShiftEnd')) || '17:00' };
@@ -2159,6 +2171,7 @@ function fileLeave_(req, user) {
   if (!byLead && id === user.empId && noLogin_(e)) fail_(NO_LOGIN_MSG);
   if (Array.isArray(req.split) && req.split.filter(function (p) { return Number(p.days) > 0; }).length > 1) return fileSplit_(req, user, id, e, byLead || id !== user.empId);
   var c = checkLeave_(e, req, user, id === user.empId, ''), code = c.code, start = c.start, end = c.end, half = c.half, days = c.days, bal = c.bal;
+  if (byLead && privLv_(code)) fail_(bal.Name + ' is filed by the employee or by HR, not by their supervisor.');
   var when = leaveWhen_(req, c, id === user.empId); ensureCols_('LeaveRequests', LV_COLS_);
   if (c.late && id !== user.empId) when.LateNotice = 'Y'; // filed by HR inside the notice period
   var row = Object.assign({ ReqID: id_('LV'), EmpID: id, LeaveCode: code, StartDate: start, EndDate: end, HalfDay: half ? 'Y' : 'N', HalfDayPart: c.part,
@@ -2169,8 +2182,8 @@ function fileLeave_(req, user) {
   if (row.LateNotice === 'Y') row.lateCount = lateFilings_(row.StartDate.slice(0, 4))[id] || 1;
   if (byLead) { var w = finalWarn_(row); if (w) row.warning = w; return row; }
   var msg = name_(e) + ' filed <b>' + row.Days + ' day/s</b> of ' + bal.Name + ':<br>' + lvWhenTxt_(row) + '<br>Reason: ' + row.Reason.replace(/</g, '&lt;');
-  // Step 1 is the direct manager. With no manager step, it goes straight to HR for the final approval.
-  var mgr = mgrStep_(e);
+  // Step 1 is the direct manager. With no manager step (or a private type), it goes straight to HR for the final approval.
+  var mgr = privLv_(code) ? null : mgrStep_(e);
   if (mgr) { try { notify_(mgr, name_(e) + ' filed a leave', msg + '<br><br>You approve it first, then HR gives the final approval. Open People Hub → My team.'); } catch (x) {} }
   else hrDeciders_(e).forEach(function (p) { try { notify_(p, name_(e) + ' filed a leave', msg + '<br><br>Approve or reject it in People Hub → Leave approvals.'); } catch (x) {} });
   row.Stage = mgr ? 'Manager' : 'HR';
@@ -2611,7 +2624,7 @@ function shortenLeave_(req, user) {
   if (r.Status !== 'Approved') fail_('Only approved leave can be shortened.');
   var end = String(req.end || '');
   if (!isIso_(end) || end < r.StartDate || end >= (r.EndDate || r.StartDate)) fail_('Pick a last day between ' + ld_(r.StartDate) + ' and the day before ' + ld_(r.EndDate || r.StartDate) + '.');
-  var days = leaveDays_(e, r.StartDate, end, false);
+  var days = leaveDays_(e, r.StartDate, end, false, r.LeaveCode);
   if (!days) fail_('There are no working days up to ' + ld_(end) + '. Cancel the leave instead.');
   var was = r.EndDate, paid = dayList_(addDays_(end, 1), was).filter(paidPeriod_);
   update_('LeaveRequests', r, { EndDate: end, Days: days, DecisionNote: (r.DecisionNote ? r.DecisionNote + ' ' : '') + 'Back early: shortened from ' + ld_(was) + ' to ' + ld_(end) + ' by ' + user.name + '.' });
@@ -2700,11 +2713,11 @@ function requestDates_(req, user) {
   var e = emp_(r.EmpID);
   if (!canDecideLeave_(user, e)) fail_('You don’t have access to that.');
   var fin = hrDecides_(user, e) || leaveStage_(r, e) !== 'Manager';
-  return { dates: yes_(r.HalfDay) ? [r.StartDate] : workDates_(e, r.StartDate, r.EndDate), halfDay: yes_(r.HalfDay), alsoOff: alsoOff_(e, r), warning: fin ? finalWarn_(r) : '', final: fin, stage: leaveStage_(r, e) };
+  return { dates: yes_(r.HalfDay) ? [r.StartDate] : calLv_(r.LeaveCode) ? dayList_(r.StartDate, r.EndDate || r.StartDate) : workDates_(e, r.StartDate, r.EndDate), halfDay: yes_(r.HalfDay), alsoOff: alsoOff_(e, r), warning: fin ? finalWarn_(r) : '', final: fin, stage: leaveStage_(r, e) };
 }
 /** Approve only the ticked days. The request is split: each unbroken run of days becomes its own row, approved or rejected. */
 function approveSome_(r, e, req, user, step1) { // step1: the manager's partial approval; the approved days go on to HR
-  var all = workDates_(e, r.StartDate, r.EndDate), pick = {}; req.days.forEach(function (x) { pick[x] = 1; });
+  var all = calLv_(r.LeaveCode) ? dayList_(r.StartDate, r.EndDate || r.StartDate) : workDates_(e, r.StartDate, r.EndDate), pick = {}; req.days.forEach(function (x) { pick[x] = 1; });
   var sel = all.filter(function (x) { return pick[x]; }), note = String(req.note || '').trim();
   if (!sel.length) fail_('Tick at least one day, or reject the request.');
   if (sel.length === all.length) return null; // every day ticked: a plain approval
@@ -5674,6 +5687,14 @@ function setup__() {
   try { SpreadsheetApp.getUi().alert('HR tabs are ready. Next: add employees, then HR System → Set an employee’s password.'); } catch (x) {}
 }
 
+/** Leave the law grants on an event (not earned monthly). Counted in calendar or working days as the law says; adjust per case on Leave → Adjust. */
+var LEGAL_LEAVE_ = {
+  MAT: { Code: 'MAT', Name: 'Maternity Leave', Paid: 'Y', RequiresBalance: 'Y', AnnualGrant: 105, EligibleFrom: 'Hire', CarryoverMax: 0, ForSex: 'F', Counting: 'Calendar', Notes: 'RA 11210 (Expanded Maternity Leave). 105 calendar days for a live birth (add 15 for a solo parent; 60 for a miscarriage or emergency termination: adjust the balance). Paid through SSS plus the salary differential.' },
+  PAT: { Code: 'PAT', Name: 'Paternity Leave', Paid: 'Y', RequiresBalance: 'Y', AnnualGrant: 7, EligibleFrom: 'Hire', CarryoverMax: 0, ForSex: 'M', Counting: 'Calendar', Notes: 'RA 8187. 7 calendar days per delivery of his legitimate spouse, first 4 deliveries.' },
+  SPL: { Code: 'SPL', Name: 'Solo Parent Leave', Paid: 'Y', RequiresBalance: 'Y', AnnualGrant: 7, EligibleFrom: '6', CarryoverMax: 0, Counting: 'Working', Notes: 'RA 8972 as amended by RA 11861 (Expanded Solo Parents Welfare Act). 7 working days a year after 6 months of service. Needs a Solo Parent ID.' },
+  SLBW: { Code: 'SLBW', Name: 'Special Leave Benefit for Women', Paid: 'Y', RequiresBalance: 'Y', AnnualGrant: 60, EligibleFrom: '6', CarryoverMax: 0, ForSex: 'F', Counting: 'Calendar', Notes: 'RA 9710 (Magna Carta of Women). Up to 2 months (60 calendar days) with full pay after surgery for a gynecological disorder. Needs 6 months of service in the last 12 months and a medical certificate. Private.' },
+  VAWC: { Code: 'VAWC', Name: 'VAWC Leave', Paid: 'Y', RequiresBalance: 'Y', AnnualGrant: 10, EligibleFrom: 'Hire', CarryoverMax: 0, ForSex: 'F', Counting: 'Working', Notes: 'RA 9262. Up to 10 working days with full pay for a woman who is a victim of violence (or whose child is). Needs a barangay, police, prosecutor or court certification. Private: goes straight to HR.' }
+};
 function seedDefaults_() {
   MEMO = {}; FAST = false; dropAllTabs_();
   var have = {}; rows_('Settings').forEach(function (r) { have[r.Key] = 1; });
@@ -5682,13 +5703,14 @@ function seedDefaults_() {
   if (!rows_('LeaveTypes').length) append_('LeaveTypes', [
     { Code: 'VL', Name: 'Vacation Leave', Paid: 'Y', RequiresBalance: 'Y', AccrualPerMonth: 0.416667, EligibleFrom: 'Regularization', CarryoverMax: '', Notes: '5 days/yr, earned monthly (5 ÷ 12). Covers the 5-day Service Incentive Leave.' },
     { Code: 'SL', Name: 'Sick Leave', Paid: 'Y', RequiresBalance: 'Y', AccrualPerMonth: 0.416667, EligibleFrom: 'Regularization', CarryoverMax: '', Notes: '5 days/yr, earned monthly (5 ÷ 12).' },
-    { Code: 'SPL', Name: 'Solo Parent Leave', Paid: 'Y', RequiresBalance: 'Y', AnnualGrant: 7, EligibleFrom: '6', CarryoverMax: 0, Notes: 'RA 11861. Needs Solo Parent ID on file.' },
-    { Code: 'PAT', Name: 'Paternity Leave', Paid: 'Y', RequiresBalance: 'Y', AnnualGrant: 7, EligibleFrom: 'Hire', CarryoverMax: 0, ForSex: 'M', Notes: 'RA 8187. Per delivery, first 4 deliveries.' },
-    { Code: 'MAT', Name: 'Maternity Leave', Paid: 'Y', RequiresBalance: 'Y', AnnualGrant: 105, EligibleFrom: 'Hire', CarryoverMax: 0, ForSex: 'F', Notes: 'RA 11210. SSS benefit; adjust per case.' },
+    LEGAL_LEAVE_.SPL, LEGAL_LEAVE_.PAT, LEGAL_LEAVE_.MAT, LEGAL_LEAVE_.SLBW, LEGAL_LEAVE_.VAWC,
     BIRTHDAY_LEAVE,
     { Code: 'LWOP', Name: 'Leave Without Pay', Paid: 'N', RequiresBalance: 'N', EligibleFrom: 'Hire', Notes: 'Deducted in payroll.' }
   ]);
-  else if (!rows_('LeaveTypes').some(function (t) { return t.Code === 'BL'; })) append_('LeaveTypes', [BIRTHDAY_LEAVE]);
+  else { var lt0 = {}; rows_('LeaveTypes').forEach(function (t) { lt0[t.Code] = t; });
+    if (!lt0.BL) append_('LeaveTypes', [BIRTHDAY_LEAVE]);
+    var add = Object.keys(LEGAL_LEAVE_).filter(function (k) { return !lt0[k]; }).map(function (k) { return LEGAL_LEAVE_[k]; }); if (add.length) { ensureCols_('LeaveTypes', ['Counting']); append_('LeaveTypes', add); }
+    Object.keys(LEGAL_LEAVE_).forEach(function (k) { if (lt0[k] && !lt0[k].Counting) { ensureCols_('LeaveTypes', ['Counting']); update_('LeaveTypes', lt0[k], { Counting: LEGAL_LEAVE_[k].Counting }); } }); }
   rows_('Employees').forEach(function (e) { var r = { HR: 'HR Associate', Associate: 'HR Associate', Manager: 'HR Manager' }[e.PortalRole]; if (e.EmpID && r) update_('Employees', e, { PortalRole: r }); }); // the sheet spells out HR Associate and HR Manager
   rows_('LeaveTypes').forEach(function (t) { var f = { MAT: 'F', PAT: 'M' }[t.Code]; if (f && !t.ForSex) update_('LeaveTypes', t, { ForSex: f }); });
   // Reviews finalized before release existed were already visible: mark them released (new reviews always get Y or N).
