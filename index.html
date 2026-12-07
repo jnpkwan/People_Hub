@@ -2018,7 +2018,7 @@ var SCHEMA = {
     'PortalRole', 'TIN', 'SSS', 'PhilHealth', 'PagIBIG',
     'EmergencyContact', 'EmergencyPhone', 'DriveFolderURL', 'Notes', 'PasswordHash', 'PasswordSalt', 'MustChangePassword'],
   History: ['EmpID', 'EffectiveDate', 'Position', 'Level', 'Department', 'Location', 'PayType', 'BasicRate', 'Allowance', 'Reason', 'Notes'],
-  LeaveTypes: ['Code', 'Name', 'Paid', 'RequiresBalance', 'AccrualPerMonth', 'AnnualGrant', 'EligibleFrom', 'CarryoverMax', 'ForSex', 'Notes', 'Counting'],
+  LeaveTypes: ['Code', 'Name', 'Paid', 'RequiresBalance', 'AccrualPerMonth', 'AnnualGrant', 'EligibleFrom', 'CarryoverMax', 'ForSex', 'Notes', 'Counting', 'NoticeDays'],
   LeaveRequests: ['ReqID', 'EmpID', 'LeaveCode', 'StartDate', 'EndDate', 'HalfDay', 'Days', 'Reason', 'Status', 'FiledAt', 'DecidedBy', 'DecidedAt', 'DecisionNote', 'HalfDayPart', 'MedCert', 'MedCertFile', 'StartTime', 'EndTime', 'ReturnDate', 'MgrBy', 'MgrAt', 'MgrNote', 'LateNotice', 'GroupID'],
   LeaveAdjustments: ['EmpID', 'LeaveCode', 'Date', 'Days', 'Reason', 'EnteredBy'],
   Holidays: ['Date', 'Name', 'Type', 'Observed'],
@@ -2152,7 +2152,7 @@ var SETTINGS_DEFAULTS = [
   ['MemoFolderId', '', 'Drive folder for files attached to memos and announcements. Made on the first upload.'],
   ['LastFileBackup', '', 'Written by the nightly backup: the Drive files mirror.'],
   ['BackupProblem', '', 'Written by the nightly backup when something didn’t copy. Blank means the last backup was complete.'],
-  ['VLNoticeDays', '3', 'Vacation Leave must be filed at least this many days before it starts (when the employee files it).'],
+  ['VLNoticeDays', '3', 'Vacation Leave notice when LeaveTypes → NoticeDays is blank for VL. Each type’s NoticeDays (LeaveTypes tab) decides how many days ahead it must be filed.'],
   ['LeaveBorrowDays', '2', 'Vacation and Sick Leave can go this many days below zero; the borrowed days come out of what they earn next.'],
   ['MedCertTypes', 'SL', 'Leave types that need a medical certificate uploaded once the person is back. Comma-separated codes.'],
   ['LeaveEscalateDays', '2', 'The To-do drawer flags leave still waiting on a supervisor after this many days (or starting within 2 days).'],
@@ -2211,7 +2211,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = 'f8cce67e9c';
+var CODE_VERSION = 'dbb8946c15';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -3529,7 +3529,7 @@ function addNextYearHolidays__() {
   return rows.length;
 }
 
-var BIRTHDAY_LEAVE = { Code: 'BL', Name: 'Birthday Leave', Paid: 'Y', RequiresBalance: 'Y', AnnualGrant: 1, EligibleFrom: 'Regularization', CarryoverMax: 0, Notes: '1 day a year, taken in the birthday month (checked when a birthdate is on file). Doesn’t carry over.' };
+var BIRTHDAY_LEAVE = { Code: 'BL', Name: 'Birthday Leave', Paid: 'Y', RequiresBalance: 'Y', AnnualGrant: 1, EligibleFrom: 'Regularization', CarryoverMax: 0, NoticeDays: 3, Notes: '1 day a year, taken in the birthday month (checked when a birthdate is on file). Doesn’t carry over.' };
 function leaveNames_() { var m = { OFF: AGENCY_OFF.Name }; rows_('LeaveTypes').forEach(function (t) { if (t.Code) m[t.Code] = t.Name; }); return m; }
 function leaveTypes_() {
   var hide = String(S_('HiddenLeaveTypes') || '').trim(), hidden = /^(none|-)$/i.test(hide) ? [] : hide.toUpperCase().split(/[,\s]+/);
@@ -3539,7 +3539,8 @@ function leaveTypes_() {
       RequiresBalance: t.RequiresBalance === '' ? (t.Paid === '' || yes_(t.Paid)) : yes_(t.RequiresBalance),
       Accrual: num_(t.AccrualPerMonth, null), Grant: num_(t.AnnualGrant, null),
       EligibleFrom: String(t.EligibleFrom || 'Hire'), Carry: num_(t.CarryoverMax, null), ForSex: String(t.ForSex || '').trim().toUpperCase().charAt(0), Notes: t.Notes,
-      Calendar: /^cal/i.test(String(t.Counting || '')), Private: privLv_(t.Code)
+      Calendar: /^cal/i.test(String(t.Counting || '')), Private: privLv_(t.Code),
+      Notice: t.NoticeDays === '' || t.NoticeDays == null ? (t.Code === 'VL' ? num_(S_('VLNoticeDays'), 0) : 0) : num_(t.NoticeDays, 0)
     };
   });
 }
@@ -3616,7 +3617,7 @@ function balances_(e, asOf) {
     }
     var pending = sum_(mine.filter(function (r) { return r.Status === 'Pending'; }), function (r) { return num_(r.Days, 0); });
     return {
-      Code: t.Code, Name: t.Name, Paid: t.Paid, RequiresBalance: t.RequiresBalance, Calendar: t.Calendar, Private: t.Private,
+      Code: t.Code, Name: t.Name, Paid: t.Paid, RequiresBalance: t.RequiresBalance, Calendar: t.Calendar, Private: t.Private, Notice: t.Notice,
       Accrual: t.Accrual, Grant: t.Grant, EligibleOn: elig, Eligible: !!elig && elig <= asOf,
       EligibleFrom: t.EligibleFrom,
       Opening: r2_(last.opening), Earned: r2_(last.earned), Adjustments: r2_(last.adjustments), Used: r2_(last.used),
@@ -3979,9 +3980,9 @@ function checkLeave_(e, req, user, selfFiled, exceptId) {
   if (half && !req.halfDayPart) fail_('Pick which half: morning or afternoon.');
   // Vacation Leave needs notice when the employee files it; HR or a supervisor logging it on their behalf can enter any date.
   // Inside the notice period only HR can file it, and it's marked as a late filing on the person's record.
-  var notice = num_(S_('VLNoticeDays'), 0), late = code === 'VL' && notice > 0 && start < addDays_(t, notice);
-  if (late && selfFiled) fail_('Vacation Leave must be filed at least ' + notice + ' days ahead. The earliest you can start is ' + ld_(addDays_(t, notice)) + '. For anything sooner, ask HR to file it for you. HR keeps a record of late filings.');
-  if (late && !exceptId && !can_(user, 'leave')) fail_('Vacation Leave starting before ' + ld_(addDays_(t, notice)) + ' is a late filing. Only HR can file it.');
+  var notice = bal.Notice || 0, late = notice > 0 && start < addDays_(t, notice);
+  if (late && selfFiled) fail_(bal.Name + ' must be filed at least ' + notice + ' days ahead. The earliest you can start is ' + ld_(addDays_(t, notice)) + '. For anything sooner, ask HR to file it for you. HR keeps a record of late filings.');
+  if (late && !exceptId && !can_(user, 'leave')) fail_(bal.Name + ' starting before ' + ld_(addDays_(t, notice)) + ' is a late filing. Only HR can file it.');
   if (code === 'BL' && !bmd_(e)) fail_(e.EmpID === user.empId ? 'Birthday Leave needs your birthdate on your profile. Ask HR to add it.' : 'Birthday Leave needs ' + name_(e) + '’s birthdate on their profile first.');
   if (code === 'BL' && bmd_(e) && (start.slice(5, 7) !== bmd_(e).slice(0, 2) || end.slice(5, 7) !== bmd_(e).slice(0, 2)))
     fail_('Birthday Leave is taken in your birthday month (' + ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][+bmd_(e).slice(0, 2) - 1] + ').');
@@ -4007,7 +4008,7 @@ function checkLeave_(e, req, user, selfFiled, exceptId) {
 /* Leave goes to the person's direct manager first, then HR gives the final approval.
    A manager who is also HR (or has no one above them on the HR side) decides in one step. */
 var LV_COLS_ = ['StartTime', 'EndTime', 'ReturnDate', 'MgrBy', 'MgrAt', 'MgrNote', 'LateNotice', 'GroupID'];
-/** Late Vacation Leave filings (inside the notice period, so HR had to file it), per person, for a year. */
+/** Late filings (leave filed inside its type's notice period, so HR had to file it), per person, for a year. */
 function lateFilings_(year) { var n = {}; rows_('LeaveRequests').forEach(function (r) { if (r.LateNotice === 'Y' && String(r.StartDate).slice(0, 4) === String(year)) n[r.EmpID] = (n[r.EmpID] || 0) + 1; }); return n; }
 function hrDecides_(user, e) {
   if (e.EmpID === user.empId) return canDecideLeave_(user, e) === 'self';
@@ -7614,7 +7615,7 @@ function setup__() {
 
 /** Leave the law grants on an event (not earned monthly). Counted in calendar or working days as the law says; adjust per case on Leave → Adjust. */
 var LEGAL_LEAVE_ = {
-  MAT: { Code: 'MAT', Name: 'Maternity Leave', Paid: 'Y', RequiresBalance: 'Y', AnnualGrant: 105, EligibleFrom: 'Hire', CarryoverMax: 0, ForSex: 'F', Counting: 'Calendar', Notes: 'RA 11210 (Expanded Maternity Leave). 105 calendar days for a live birth (add 15 for a solo parent; 60 for a miscarriage or emergency termination: adjust the balance). Paid through SSS plus the salary differential.' },
+  MAT: { Code: 'MAT', Name: 'Maternity Leave', Paid: 'Y', RequiresBalance: 'Y', AnnualGrant: 105, EligibleFrom: 'Hire', CarryoverMax: 0, ForSex: 'F', Counting: 'Calendar', NoticeDays: 30, Notes: 'RA 11210 (Expanded Maternity Leave). 105 calendar days for a live birth (add 15 for a solo parent; 60 for a miscarriage or emergency termination: adjust the balance). Paid through SSS plus the salary differential.' },
   PAT: { Code: 'PAT', Name: 'Paternity Leave', Paid: 'Y', RequiresBalance: 'Y', AnnualGrant: 7, EligibleFrom: 'Hire', CarryoverMax: 0, ForSex: 'M', Counting: 'Calendar', Notes: 'RA 8187. 7 calendar days per delivery of his legitimate spouse, first 4 deliveries.' },
   SPL: { Code: 'SPL', Name: 'Solo Parent Leave', Paid: 'Y', RequiresBalance: 'Y', AnnualGrant: 7, EligibleFrom: '6', CarryoverMax: 0, Counting: 'Working', Notes: 'RA 8972 as amended by RA 11861 (Expanded Solo Parents Welfare Act). 7 working days a year after 6 months of service. Needs a Solo Parent ID.' },
   SLBW: { Code: 'SLBW', Name: 'Special Leave Benefit for Women', Paid: 'Y', RequiresBalance: 'Y', AnnualGrant: 60, EligibleFrom: '6', CarryoverMax: 0, ForSex: 'F', Counting: 'Calendar', Notes: 'RA 9710 (Magna Carta of Women). Up to 2 months (60 calendar days) with full pay after surgery for a gynecological disorder. Needs 6 months of service in the last 12 months and a medical certificate. Private.' },
@@ -7626,7 +7627,7 @@ function seedDefaults_() {
   // A leading + or = would make the Sheet read it as a formula (a phone number became #ERROR!): store it as text.
   append_('Settings', SETTINGS_DEFAULTS.filter(function (d) { return !have[d[0]]; }).map(function (d) { var v = String(d[1]); return { Key: d[0], Value: /^[+=]/.test(v) ? "'" + v : v, Notes: d[2] }; }));
   if (!rows_('LeaveTypes').length) append_('LeaveTypes', [
-    { Code: 'VL', Name: 'Vacation Leave', Paid: 'Y', RequiresBalance: 'Y', AccrualPerMonth: 0.416667, EligibleFrom: 'Regularization', CarryoverMax: '', Notes: '5 days/yr, earned monthly (5 ÷ 12). Covers the 5-day Service Incentive Leave.' },
+    { Code: 'VL', Name: 'Vacation Leave', Paid: 'Y', RequiresBalance: 'Y', AccrualPerMonth: 0.416667, EligibleFrom: 'Regularization', CarryoverMax: '', NoticeDays: 3, Notes: '5 days/yr, earned monthly (5 ÷ 12). Covers the 5-day Service Incentive Leave.' },
     { Code: 'SL', Name: 'Sick Leave', Paid: 'Y', RequiresBalance: 'Y', AccrualPerMonth: 0.416667, EligibleFrom: 'Regularization', CarryoverMax: '', Notes: '5 days/yr, earned monthly (5 ÷ 12).' },
     LEGAL_LEAVE_.SPL, LEGAL_LEAVE_.PAT, LEGAL_LEAVE_.MAT, LEGAL_LEAVE_.SLBW, LEGAL_LEAVE_.VAWC,
     BIRTHDAY_LEAVE,
@@ -8648,7 +8649,7 @@ function sectionTabs(path) {
 }
 
 /* Bugs on someone's screen go to the Admin health check: code errors only (not messages for the person), at most 5 a visit. */
-const PAGE_CODE_VERSION = 'f8cce67e9c';
+const PAGE_CODE_VERSION = 'dbb8946c15';
 let BUGS = 0; const BUG_SEEN = new Set();
 function reportBug(e, where) {
   if (!e || e.user || e.net || e.auth || e.server || !/^(TypeError|ReferenceError|SyntaxError|RangeError|URIError)$/.test(e.name || '')) return;
@@ -8754,7 +8755,7 @@ const TL = {
   "Short reason": "Maikling dahilan",
   "Days off and holidays aren’t counted. A one-day leave of half your shift or less counts as a half day.": "Hindi kasama ang day off at holiday. Ang isang araw na leave na kalahati o mas maikli sa shift mo ay half day.",
   "Half your shift or less on one day counts as a half day. Days off and holidays aren’t counted.": "Half day kung kalahati o mas maikli sa shift mo, sa isang araw. Hindi kasama ang day off at holiday.", "What the leave is for": "Para saan ang leave",
-  "Vacation Leave must be filed at least": "Ang Vacation Leave ay dapat i-file nang hindi bababa sa", "days ahead.": "araw bago.", "The earliest start date is": "Ang pinakamaagang simula ay", "This is too soon to file yourself. Ask HR to file it for you. HR keeps a record of late filings.": "Masyadong malapit na para i-file mo. Magpa-file sa HR. May record ang HR ng mga late filing.", "Ask HR to file it for you.": "Magpa-file sa HR.",
+  "must be filed at least": "ay dapat i-file nang hindi bababa sa", "days ahead.": "araw bago.", "The earliest start date is": "Ang pinakamaagang simula ay", "This is too soon to file yourself. Ask HR to file it for you. HR keeps a record of late filings.": "Masyadong malapit na para i-file mo. Magpa-file sa HR. May record ang HR ng mga late filing.", "Ask HR to file it for you.": "Magpa-file sa HR.",
   "Leave without pay taken in": "Leave without pay na nagamit sa", "Not a balance. It counts the unpaid days you’ve taken; each one is deducted from pay.": "Hindi ito balance. Bilang ito ng mga araw na walang bayad na nagamit mo; bawat isa ay ibinabawas sa sahod.",
   "Take the rest from another leave type. The days are used in this order.": "Kunin ang kulang sa ibang leave. Ganitong pagkakasunod ang paggamit ng mga araw.", "whole days available": "buong araw na available", "Unpaid: deducted from pay": "Walang bayad: ibabawas sa sahod", "This leave is": "Ang leave na ito ay", "working days": "araw ng trabaho", "You have": "Mayroon kang", "whole days of": "buong araw ng", "More than the balance for": "Lampas sa balance ng", "days covered": "araw ang sakop", "to go": "kulang pa", "too many": "sobra", "Part of a split leave": "Bahagi ng hinating leave",
   "Self review": "Sariling review", "self review": "sariling review", "Your view of your own work": "Ang tingin mo sa sarili mong trabaho", "How did you do?": "Kumusta ang naging trabaho mo?", "What you did well": "Ano ang nagawa mo nang maayos", "What you want to get better at": "Saan mo gustong gumaling pa", "Your goals": "Ang mga layunin mo", "Your review": "Ang review mo", "Save for later": "I-save muna", "Send self review": "Ipadala ang self review", "Do your self review": "Gawin ang self review mo", "Finish your self review": "Tapusin ang self review mo", "Self review sent.": "Naipadala na ang self review.", "Send your self review?": "Ipadala na ang self review mo?", "After this it’s locked. Your manager and HR will see it.": "Pagkatapos nito, hindi na mababago. Makikita ito ng manager mo at ng HR.", "Score yourself honestly on the same points your manager uses. Only your manager and HR see it.": "Bigyan ng tapat na marka ang sarili mo sa parehong mga punto na ginagamit ng manager mo. Ang manager mo at HR lang ang makakakita.", "Sent. Your manager and HR see it beside their own scores. It can’t be changed now.": "Naipadala na. Makikita ito ng manager mo at HR katabi ng kanilang marka. Hindi na ito mababago.", "Saved. You can finish it later.": "Na-save. Puwede mo itong tapusin mamaya.",
@@ -9346,18 +9347,18 @@ function balanceTable(bal) {
 /* One set of leave fields for filing, changing and logging. */
 function leaveFields(types, v = {}, rules = {}) {
   const t = todayISO(), sh = rules.opt && !rules.log ? {} : rules.shift || (LV_CTX && LV_CTX.shift) || {}, rq = rules.opt ? '' : 'required';
-  const vn = +rules.vlNotice || 0, early = vn ? addDays(t, vn) : '';
+  const vn = types.some(b => +b.Notice > 0);
   return `<div class="lv-form">
-      <label class="field lv-w"><span>${T('Type')}</span><select name="code" required>${types.map(b => `<option value="${esc(b.Code)}" ${b.Calendar ? 'data-cal="1"' : ''} ${b.Private ? 'data-priv="1"' : ''} ${b.Code === v.LeaveCode ? 'selected' : ''}>${esc(b.Name)}${b.RequiresBalance ? ` (${num(b.Available)})` : ''}</option>`).join('')}</select></label>
+      <label class="field lv-w"><span>${T('Type')}</span><select name="code" required>${types.map(b => `<option value="${esc(b.Code)}" ${b.Calendar ? 'data-cal="1"' : ''} ${+b.Notice > 0 ? `data-notice="${+b.Notice}"` : ''} ${b.Private ? 'data-priv="1"' : ''} ${b.Code === v.LeaveCode ? 'selected' : ''}>${esc(b.Name)}${b.RequiresBalance ? ` (${num(b.Available)})` : ''}</option>`).join('')}</select></label>
       ${rules.noMix ? '' : `<div class="lv-mix lv-w" data-mix data-emp="${esc(rules.empId || '')}" hidden><input type="hidden" name="mixOn" value="">
         <div class="mx-head"><b data-mx-h></b><span class="meta">${T('Take the rest from another leave type. The days are used in this order.')}</span></div>
         <div class="mx-rows">${types.filter(b => b.Code === 'LWOP' || (b.RequiresBalance && b.Eligible && b.Accrual !== null)).sort((a, b) => (a.Code === 'LWOP') - (b.Code === 'LWOP')).map(b => `<label class="mx-r" data-code="${esc(b.Code)}" data-av="${b.RequiresBalance ? Math.max(0, Math.floor(+b.Available || 0)) : 999}">
           <span><b>${esc(b.Name)}</b><small>${b.RequiresBalance ? `${num(Math.max(0, Math.floor(+b.Available || 0)))} ${T('whole days available')}` : T('Unpaid: deducted from pay')}</small></span>
           <input type="number" name="mx_${esc(b.Code)}" min="0" step="1" inputmode="numeric" value="0" aria-label="${esc(b.Name)} days"></label>`).join('')}</div>
         <div class="mx-sum" data-mx-sum></div></div>`}
-      ${vn ? `<div class="lv-notice lv-w" data-vln="${early}" data-mode="${rules.log ? 'log' : rules.opt ? 'fix' : 'self'}" hidden><span class="lv-ni" aria-hidden="true">!</span><div>
-        <b>${T('Vacation Leave must be filed at least')} ${vn} ${T('days ahead.')}</b>
-        <span data-vl-ok>${rules.log ? `Starting before ${fd(early)} counts as a late filing and goes on their record.` : `${T('The earliest start date is')} ${fd(early)}.`}</span>
+      ${vn ? `<div class="lv-notice lv-w" data-mode="${rules.log ? 'log' : rules.opt ? 'fix' : 'self'}" hidden><span class="lv-ni" aria-hidden="true">!</span><div>
+        <b><span data-nt></span> ${T('must be filed at least')} <span data-nd></span> ${T('days ahead.')}</b>
+        <span data-vl-ok>${rules.log ? `Starting before <span data-ne></span> counts as a late filing and goes on their record.` : `${T('The earliest start date is')} <span data-ne></span>.`}</span>
         <span data-vl-late hidden>${rules.log ? `This is a late filing. It’s saved on their record (HR sees who files late).` : rules.opt ? '' : `${T('This is too soon to file yourself. Ask HR to file it for you. HR keeps a record of late filings.')}`}</span></div></div>` : ''}
       <div class="field"><span>${T('Leave starts')}</span><div class="lv-dt"><input type="date" name="start" required value="${esc(v.StartDate || t)}" aria-label="${esc(T('Start date'))}"><input type="time" name="startTime" ${rq} value="${esc(v.StartTime || sh.start || '')}" aria-label="${esc(T('Start time'))}"></div></div>
       <div class="field" data-end><span>${T('Leave ends')}</span><div class="lv-dt"><input type="date" name="end" required value="${esc(v.EndDate || v.StartDate || t)}" aria-label="${esc(T('End date'))}"><input type="time" name="endTime" ${rq} value="${esc(v.EndTime || sh.end || '')}" aria-label="${esc(T('End time'))}"></div></div>
@@ -9368,10 +9369,12 @@ function leaveFields(types, v = {}, rules = {}) {
 `;
 }
 document.addEventListener('change', e => { const f = e.target.form; if (!f || !f.returnDate) return; if (e.target.name === 'start' && f.end.value < f.start.value) f.end.value = f.start.value; vlNotice(f); });
-// Vacation Leave notice: shown when Vacation Leave is picked; turns red when the start date is inside the notice period.
+// Notice: shown when the picked type has a notice period (LeaveTypes → NoticeDays); turns red when the start date is inside it.
 function lvKind(f) { const o = f.code && f.code.selectedOptions[0]; if (!o || !f.querySelector('.lv-tip')) return; const cal = !!o.dataset.cal, pv = f.querySelector('.lv-priv');
   f.querySelector('[data-tip-work]').hidden = cal; f.querySelector('[data-tip-cal]').hidden = !cal; if (pv) pv.hidden = !o.dataset.priv; }
-function vlNotice(f) { lvKind(f); const n = f.querySelector('.lv-notice'); if (!n) return; const vl = f.code.value === 'VL', late = vl && f.start.value && f.start.value < n.dataset.vln, self = n.dataset.mode === 'self';
+function vlNotice(f) { lvKind(f); const n = f.querySelector('.lv-notice'); if (!n) return; const o = f.code.selectedOptions[0], nd = o ? +o.dataset.notice || 0 : 0, vl = nd > 0;
+  const early = vl ? addDays(todayISO(), nd) : '', late = vl && f.start.value && f.start.value < early, self = n.dataset.mode === 'self';
+  if (vl) { n.querySelector('[data-nt]').textContent = o.textContent.replace(/\s*\([^)]*\)\s*$/, ''); n.querySelector('[data-nd]').textContent = nd; $$('[data-ne]', n).forEach(x => x.textContent = fd(early)); }
   n.hidden = !vl; n.classList.toggle('late', !!late); n.querySelector('[data-vl-ok]').hidden = !!late; n.querySelector('[data-vl-late]').hidden = !late;
   const b = f.querySelector('button.btn:not(.sec)'); if (b && self) { b.disabled = !!late; b.title = late ? T('Ask HR to file it for you.') : ''; } }
 document.addEventListener('input', e => { const f = e.target.form; if (f && f.returnDate && e.target.name === 'start') vlNotice(f); if (f && f.mixOn && /^mx_/.test(e.target.name)) mixSum(f); });
@@ -9583,7 +9586,7 @@ function personLeave(lv, empId, name, canLog, canRevoke, note = '') {
   ACT.delExtra = async a => { if (!await confirmBox('Remove this entry?', 'It won’t be paid or deducted.', 'Remove', true)) return; await api('deleteExtra', { empId, row: a.dataset.row, date: a.dataset.date }); toast('Removed.'); route(); };
   ACT.delAbs = async a => { if (!await confirmBox('Remove this entry?', 'It won’t be deducted.', 'Remove', true)) return; await api('deleteAbsence', { absId: a.dataset.id }); toast('Removed.'); route(); };
   return `<div class="card lead">${cardHead(String(new Date().getFullYear()), T('Balances'))}${balanceTable(lv.balances.filter(b => b.Code !== 'LWOP'))}${lwopStrip(lv.balances, false)}${note}</div>
-    <div class="card">${cardHead('History', T('Requests'), canLog ? addBtn('Log leave', 'data-act="logLeave"') : '')}${canLog && lv.lateThisYear ? `<div class="callout w" style="margin:0 0 12px"><b>${num(lv.lateThisYear)} late Vacation Leave filing${lv.lateThisYear === 1 ? '' : 's'} this year.</b> Marked “Filed late” below.</div>` : ''}${requestTable(lv.requests, false, canRevoke)}</div>
+    <div class="card">${cardHead('History', T('Requests'), canLog ? addBtn('Log leave', 'data-act="logLeave"') : '')}${canLog && lv.lateThisYear ? `<div class="callout w" style="margin:0 0 12px"><b>${num(lv.lateThisYear)} late filing${lv.lateThisYear === 1 ? '' : 's'} this year.</b> Marked “Filed late” below.</div>` : ''}${requestTable(lv.requests, false, canRevoke)}</div>
     <div class="card">${cardHead('Deducted from pay', T('Absences, lates and undertime'), canLog ? addBtn('Log absence', 'data-act="logAbs"') + (mgr ? addBtn('Log overtime or extra pay', 'data-act="logExtra"') : '') : '')}${absTable(lv.absences || [], canLog)}
     ${mgr ? `<h3 class="h3 xp-h">Overtime and extra pay</h3>${extraTable(lv.extras || [])}` : ''}</div>`;
 }
@@ -11166,9 +11169,9 @@ on(/^team\/leave$/, async () => {
   return `<div class="card lead"><div class="eyebrow">${mine.length} waiting for you</div><h2 class="h2">To approve</h2>
     ${mine.length ? `<ul class="list">${mine.map(leaveItem).join('')}</ul>` : nothing('All caught up', 'Requests come here once the person’s manager approves them.')}</div>
   ${rest.length ? `<div class="card"><div class="eyebrow">${rest.length} with ${rest.some(r => r.Stage === 'HR') ? 'HR or ' : ''}a manager</div><h2 class="h2">Waiting on someone else</h2><ul class="list">${rest.map(leaveItem).join('')}</ul></div>` : ''}
-  ${q.late ? `<div class="card"><div class="eyebrow">Vacation Leave filed inside the notice period, ${esc(q.late.year)}</div><h2 class="h2">Late filings</h2>
+  ${q.late ? `<div class="card"><div class="eyebrow">Leave filed inside its notice period, ${esc(q.late.year)}</div><h2 class="h2">Late filings</h2>
     ${q.late.people.length ? tbl([{ k: 'Name', l: 'Employee', f: v => `<b>${esc(v)}</b>` }, { k: 'Count', l: 'Late filings', n: 1, f: v => `<b class="${v >= 3 ? 'xp-neg' : ''}">${num(v)}</b>` }, { k: 'Last', l: 'Latest one', f: v => fd(v) }], q.late.people)
-      : nothing('No late filings', 'When HR files Vacation Leave for someone inside the notice period, it’s counted here.')}</div>` : ''}
+      : nothing('No late filings', 'When HR files leave for someone inside its notice period (Vacation, Birthday or Maternity Leave), it’s counted here.')}</div>` : ''}
   <div class="card"><div class="eyebrow">Last 60 days</div><h2 class="h2">Decided</h2>${decidedTable(q.recent)}</div>`;
 });
 const alsoOffLine = list => (list || []).length ? `<div class="also-off"><b>Also off:</b> ${list.map(x => `${esc(x.Name)} ${fdShort(x.StartDate)}${x.EndDate !== x.StartDate ? '–' + fdShort(x.EndDate) : ''}${x.Status === 'Pending' ? ' (pending)' : ''}`).join(', ')}</div>` : '';

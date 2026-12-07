@@ -93,7 +93,7 @@ var SCHEMA = {
     'PortalRole', 'TIN', 'SSS', 'PhilHealth', 'PagIBIG',
     'EmergencyContact', 'EmergencyPhone', 'DriveFolderURL', 'Notes', 'PasswordHash', 'PasswordSalt', 'MustChangePassword'],
   History: ['EmpID', 'EffectiveDate', 'Position', 'Level', 'Department', 'Location', 'PayType', 'BasicRate', 'Allowance', 'Reason', 'Notes'],
-  LeaveTypes: ['Code', 'Name', 'Paid', 'RequiresBalance', 'AccrualPerMonth', 'AnnualGrant', 'EligibleFrom', 'CarryoverMax', 'ForSex', 'Notes', 'Counting'],
+  LeaveTypes: ['Code', 'Name', 'Paid', 'RequiresBalance', 'AccrualPerMonth', 'AnnualGrant', 'EligibleFrom', 'CarryoverMax', 'ForSex', 'Notes', 'Counting', 'NoticeDays'],
   LeaveRequests: ['ReqID', 'EmpID', 'LeaveCode', 'StartDate', 'EndDate', 'HalfDay', 'Days', 'Reason', 'Status', 'FiledAt', 'DecidedBy', 'DecidedAt', 'DecisionNote', 'HalfDayPart', 'MedCert', 'MedCertFile', 'StartTime', 'EndTime', 'ReturnDate', 'MgrBy', 'MgrAt', 'MgrNote', 'LateNotice', 'GroupID'],
   LeaveAdjustments: ['EmpID', 'LeaveCode', 'Date', 'Days', 'Reason', 'EnteredBy'],
   Holidays: ['Date', 'Name', 'Type', 'Observed'],
@@ -227,7 +227,7 @@ var SETTINGS_DEFAULTS = [
   ['MemoFolderId', '', 'Drive folder for files attached to memos and announcements. Made on the first upload.'],
   ['LastFileBackup', '', 'Written by the nightly backup: the Drive files mirror.'],
   ['BackupProblem', '', 'Written by the nightly backup when something didn’t copy. Blank means the last backup was complete.'],
-  ['VLNoticeDays', '3', 'Vacation Leave must be filed at least this many days before it starts (when the employee files it).'],
+  ['VLNoticeDays', '3', 'Vacation Leave notice when LeaveTypes → NoticeDays is blank for VL. Each type’s NoticeDays (LeaveTypes tab) decides how many days ahead it must be filed.'],
   ['LeaveBorrowDays', '2', 'Vacation and Sick Leave can go this many days below zero; the borrowed days come out of what they earn next.'],
   ['MedCertTypes', 'SL', 'Leave types that need a medical certificate uploaded once the person is back. Comma-separated codes.'],
   ['LeaveEscalateDays', '2', 'The To-do drawer flags leave still waiting on a supervisor after this many days (or starting within 2 days).'],
@@ -286,7 +286,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = 'f8cce67e9c';
+var CODE_VERSION = 'dbb8946c15';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -1604,7 +1604,7 @@ function addNextYearHolidays__() {
   return rows.length;
 }
 
-var BIRTHDAY_LEAVE = { Code: 'BL', Name: 'Birthday Leave', Paid: 'Y', RequiresBalance: 'Y', AnnualGrant: 1, EligibleFrom: 'Regularization', CarryoverMax: 0, Notes: '1 day a year, taken in the birthday month (checked when a birthdate is on file). Doesn’t carry over.' };
+var BIRTHDAY_LEAVE = { Code: 'BL', Name: 'Birthday Leave', Paid: 'Y', RequiresBalance: 'Y', AnnualGrant: 1, EligibleFrom: 'Regularization', CarryoverMax: 0, NoticeDays: 3, Notes: '1 day a year, taken in the birthday month (checked when a birthdate is on file). Doesn’t carry over.' };
 function leaveNames_() { var m = { OFF: AGENCY_OFF.Name }; rows_('LeaveTypes').forEach(function (t) { if (t.Code) m[t.Code] = t.Name; }); return m; }
 function leaveTypes_() {
   var hide = String(S_('HiddenLeaveTypes') || '').trim(), hidden = /^(none|-)$/i.test(hide) ? [] : hide.toUpperCase().split(/[,\s]+/);
@@ -1614,7 +1614,8 @@ function leaveTypes_() {
       RequiresBalance: t.RequiresBalance === '' ? (t.Paid === '' || yes_(t.Paid)) : yes_(t.RequiresBalance),
       Accrual: num_(t.AccrualPerMonth, null), Grant: num_(t.AnnualGrant, null),
       EligibleFrom: String(t.EligibleFrom || 'Hire'), Carry: num_(t.CarryoverMax, null), ForSex: String(t.ForSex || '').trim().toUpperCase().charAt(0), Notes: t.Notes,
-      Calendar: /^cal/i.test(String(t.Counting || '')), Private: privLv_(t.Code)
+      Calendar: /^cal/i.test(String(t.Counting || '')), Private: privLv_(t.Code),
+      Notice: t.NoticeDays === '' || t.NoticeDays == null ? (t.Code === 'VL' ? num_(S_('VLNoticeDays'), 0) : 0) : num_(t.NoticeDays, 0)
     };
   });
 }
@@ -1691,7 +1692,7 @@ function balances_(e, asOf) {
     }
     var pending = sum_(mine.filter(function (r) { return r.Status === 'Pending'; }), function (r) { return num_(r.Days, 0); });
     return {
-      Code: t.Code, Name: t.Name, Paid: t.Paid, RequiresBalance: t.RequiresBalance, Calendar: t.Calendar, Private: t.Private,
+      Code: t.Code, Name: t.Name, Paid: t.Paid, RequiresBalance: t.RequiresBalance, Calendar: t.Calendar, Private: t.Private, Notice: t.Notice,
       Accrual: t.Accrual, Grant: t.Grant, EligibleOn: elig, Eligible: !!elig && elig <= asOf,
       EligibleFrom: t.EligibleFrom,
       Opening: r2_(last.opening), Earned: r2_(last.earned), Adjustments: r2_(last.adjustments), Used: r2_(last.used),
@@ -2054,9 +2055,9 @@ function checkLeave_(e, req, user, selfFiled, exceptId) {
   if (half && !req.halfDayPart) fail_('Pick which half: morning or afternoon.');
   // Vacation Leave needs notice when the employee files it; HR or a supervisor logging it on their behalf can enter any date.
   // Inside the notice period only HR can file it, and it's marked as a late filing on the person's record.
-  var notice = num_(S_('VLNoticeDays'), 0), late = code === 'VL' && notice > 0 && start < addDays_(t, notice);
-  if (late && selfFiled) fail_('Vacation Leave must be filed at least ' + notice + ' days ahead. The earliest you can start is ' + ld_(addDays_(t, notice)) + '. For anything sooner, ask HR to file it for you. HR keeps a record of late filings.');
-  if (late && !exceptId && !can_(user, 'leave')) fail_('Vacation Leave starting before ' + ld_(addDays_(t, notice)) + ' is a late filing. Only HR can file it.');
+  var notice = bal.Notice || 0, late = notice > 0 && start < addDays_(t, notice);
+  if (late && selfFiled) fail_(bal.Name + ' must be filed at least ' + notice + ' days ahead. The earliest you can start is ' + ld_(addDays_(t, notice)) + '. For anything sooner, ask HR to file it for you. HR keeps a record of late filings.');
+  if (late && !exceptId && !can_(user, 'leave')) fail_(bal.Name + ' starting before ' + ld_(addDays_(t, notice)) + ' is a late filing. Only HR can file it.');
   if (code === 'BL' && !bmd_(e)) fail_(e.EmpID === user.empId ? 'Birthday Leave needs your birthdate on your profile. Ask HR to add it.' : 'Birthday Leave needs ' + name_(e) + '’s birthdate on their profile first.');
   if (code === 'BL' && bmd_(e) && (start.slice(5, 7) !== bmd_(e).slice(0, 2) || end.slice(5, 7) !== bmd_(e).slice(0, 2)))
     fail_('Birthday Leave is taken in your birthday month (' + ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][+bmd_(e).slice(0, 2) - 1] + ').');
@@ -2082,7 +2083,7 @@ function checkLeave_(e, req, user, selfFiled, exceptId) {
 /* Leave goes to the person's direct manager first, then HR gives the final approval.
    A manager who is also HR (or has no one above them on the HR side) decides in one step. */
 var LV_COLS_ = ['StartTime', 'EndTime', 'ReturnDate', 'MgrBy', 'MgrAt', 'MgrNote', 'LateNotice', 'GroupID'];
-/** Late Vacation Leave filings (inside the notice period, so HR had to file it), per person, for a year. */
+/** Late filings (leave filed inside its type's notice period, so HR had to file it), per person, for a year. */
 function lateFilings_(year) { var n = {}; rows_('LeaveRequests').forEach(function (r) { if (r.LateNotice === 'Y' && String(r.StartDate).slice(0, 4) === String(year)) n[r.EmpID] = (n[r.EmpID] || 0) + 1; }); return n; }
 function hrDecides_(user, e) {
   if (e.EmpID === user.empId) return canDecideLeave_(user, e) === 'self';
@@ -5689,7 +5690,7 @@ function setup__() {
 
 /** Leave the law grants on an event (not earned monthly). Counted in calendar or working days as the law says; adjust per case on Leave → Adjust. */
 var LEGAL_LEAVE_ = {
-  MAT: { Code: 'MAT', Name: 'Maternity Leave', Paid: 'Y', RequiresBalance: 'Y', AnnualGrant: 105, EligibleFrom: 'Hire', CarryoverMax: 0, ForSex: 'F', Counting: 'Calendar', Notes: 'RA 11210 (Expanded Maternity Leave). 105 calendar days for a live birth (add 15 for a solo parent; 60 for a miscarriage or emergency termination: adjust the balance). Paid through SSS plus the salary differential.' },
+  MAT: { Code: 'MAT', Name: 'Maternity Leave', Paid: 'Y', RequiresBalance: 'Y', AnnualGrant: 105, EligibleFrom: 'Hire', CarryoverMax: 0, ForSex: 'F', Counting: 'Calendar', NoticeDays: 30, Notes: 'RA 11210 (Expanded Maternity Leave). 105 calendar days for a live birth (add 15 for a solo parent; 60 for a miscarriage or emergency termination: adjust the balance). Paid through SSS plus the salary differential.' },
   PAT: { Code: 'PAT', Name: 'Paternity Leave', Paid: 'Y', RequiresBalance: 'Y', AnnualGrant: 7, EligibleFrom: 'Hire', CarryoverMax: 0, ForSex: 'M', Counting: 'Calendar', Notes: 'RA 8187. 7 calendar days per delivery of his legitimate spouse, first 4 deliveries.' },
   SPL: { Code: 'SPL', Name: 'Solo Parent Leave', Paid: 'Y', RequiresBalance: 'Y', AnnualGrant: 7, EligibleFrom: '6', CarryoverMax: 0, Counting: 'Working', Notes: 'RA 8972 as amended by RA 11861 (Expanded Solo Parents Welfare Act). 7 working days a year after 6 months of service. Needs a Solo Parent ID.' },
   SLBW: { Code: 'SLBW', Name: 'Special Leave Benefit for Women', Paid: 'Y', RequiresBalance: 'Y', AnnualGrant: 60, EligibleFrom: '6', CarryoverMax: 0, ForSex: 'F', Counting: 'Calendar', Notes: 'RA 9710 (Magna Carta of Women). Up to 2 months (60 calendar days) with full pay after surgery for a gynecological disorder. Needs 6 months of service in the last 12 months and a medical certificate. Private.' },
@@ -5701,7 +5702,7 @@ function seedDefaults_() {
   // A leading + or = would make the Sheet read it as a formula (a phone number became #ERROR!): store it as text.
   append_('Settings', SETTINGS_DEFAULTS.filter(function (d) { return !have[d[0]]; }).map(function (d) { var v = String(d[1]); return { Key: d[0], Value: /^[+=]/.test(v) ? "'" + v : v, Notes: d[2] }; }));
   if (!rows_('LeaveTypes').length) append_('LeaveTypes', [
-    { Code: 'VL', Name: 'Vacation Leave', Paid: 'Y', RequiresBalance: 'Y', AccrualPerMonth: 0.416667, EligibleFrom: 'Regularization', CarryoverMax: '', Notes: '5 days/yr, earned monthly (5 ÷ 12). Covers the 5-day Service Incentive Leave.' },
+    { Code: 'VL', Name: 'Vacation Leave', Paid: 'Y', RequiresBalance: 'Y', AccrualPerMonth: 0.416667, EligibleFrom: 'Regularization', CarryoverMax: '', NoticeDays: 3, Notes: '5 days/yr, earned monthly (5 ÷ 12). Covers the 5-day Service Incentive Leave.' },
     { Code: 'SL', Name: 'Sick Leave', Paid: 'Y', RequiresBalance: 'Y', AccrualPerMonth: 0.416667, EligibleFrom: 'Regularization', CarryoverMax: '', Notes: '5 days/yr, earned monthly (5 ÷ 12).' },
     LEGAL_LEAVE_.SPL, LEGAL_LEAVE_.PAT, LEGAL_LEAVE_.MAT, LEGAL_LEAVE_.SLBW, LEGAL_LEAVE_.VAWC,
     BIRTHDAY_LEAVE,
