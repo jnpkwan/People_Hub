@@ -46,7 +46,7 @@ var AREAS = [
   { key: 'system', label: 'System health', what: 'The health check, activity log and sign-ins.', roles: [] }
 ];
 var AREA_KEYS = {}; AREAS.forEach(function (a) { AREA_KEYS[a.key] = a; });
-var ACTION_AREA = { monitoring: 'monitor', monitoringExport: 'monitor', backupStatus: 'system', backupNow: 'system', postMemo: 'memos', deleteMemo: 'memos', employees: 'people', dashboard: 'people', resetPassword: 'records', coe: 'records', file201: 'records', cancelChecklist: 'records', deleteTask: 'records', reminderItems: 'records', sendReminder: 'records', addEmployee: 'records', startChecklist: 'records', saveDocRecord: 'records', uploadRecordFile: 'records', closeFollowUp: 'records', importAttendance: 'attendance', deleteExtra: 'attendance', cutoffSheet: 'attendance', cutoffApply: 'attendance', cutoffClear: 'attendance', saveMerch: 'stores', stores: 'stores', saveStore: 'stores', saveRoster: 'stores', endRoster: 'stores', saveSurvey: 'surveys', deleteSurvey: 'surveys', deleteRequest: 'leave', deleteLeave: 'leave', payrollRuns: 'pay', computePayroll: 'pay', payrollRegister: 'pay', earnings: 'pay', separation: 'pay', deleteRun: 'pay', extraRates: 'pay', logExtra: 'pay', logIncentives: 'pay', runIncentives: 'pay', loans: 'pay', saveLoan: 'pay', deleteLoan: 'pay', remittances: 'pay', saveRemit: 'pay', deleteRemit: 'pay', payRules: 'pay', savePayRules: 'pay', saveTaxTable: 'pay', deleteHistory: 'pay', yearEnd: 'pay', saveYearEnd: 'pay', addHistory: 'pay', ceoReport: 'pay', bir2316: 'pay', finalizePayroll: 'finalize', reopenPayroll: 'finalize', releasePayslips: 'finalize', holidayList: 'holidays', saveHoliday: 'holidays', deleteHoliday: 'holidays', openEval: 'evalopen', evalOpenings: 'evalopen', evalReport: 'evals', cases: 'cases', saveCase: 'cases', uploadCaseFile: 'cases', deleteCase: 'cases', courses: 'training', trainingOverview: 'training', assignTraining: 'training', assignRequired: 'training', updateTraining: 'training', deleteTraining: 'training', productModules: 'training', saveModule: 'training', recordTraining: 'training', deleteTrainingRec: 'training', report: 'reports', activity: 'history', deleteEvalPeriod: 'setup', saveEvalPeriod: 'setup', addBrand: 'setup', deletePerson: 'setup', deletePersonCheck: 'setup', deleteStore: 'setup', editHistory: 'setup', saveLeaveAdj: 'setup', deleteLeaveAdj: 'setup', deleteRoster: 'setup', saveCourse: 'setup', deleteCourse: 'setup', deleteModule: 'setup', health: 'system' };
+var ACTION_AREA = { matCalc: 'pay', saveMatPay: 'pay', monitoring: 'monitor', monitoringExport: 'monitor', backupStatus: 'system', backupNow: 'system', postMemo: 'memos', deleteMemo: 'memos', employees: 'people', dashboard: 'people', resetPassword: 'records', coe: 'records', file201: 'records', cancelChecklist: 'records', deleteTask: 'records', reminderItems: 'records', sendReminder: 'records', addEmployee: 'records', startChecklist: 'records', saveDocRecord: 'records', uploadRecordFile: 'records', closeFollowUp: 'records', importAttendance: 'attendance', deleteExtra: 'attendance', cutoffSheet: 'attendance', cutoffApply: 'attendance', cutoffClear: 'attendance', saveMerch: 'stores', stores: 'stores', saveStore: 'stores', saveRoster: 'stores', endRoster: 'stores', saveSurvey: 'surveys', deleteSurvey: 'surveys', deleteRequest: 'leave', deleteLeave: 'leave', payrollRuns: 'pay', computePayroll: 'pay', payrollRegister: 'pay', earnings: 'pay', separation: 'pay', deleteRun: 'pay', extraRates: 'pay', logExtra: 'pay', logIncentives: 'pay', runIncentives: 'pay', loans: 'pay', saveLoan: 'pay', deleteLoan: 'pay', remittances: 'pay', saveRemit: 'pay', deleteRemit: 'pay', payRules: 'pay', savePayRules: 'pay', saveTaxTable: 'pay', deleteHistory: 'pay', yearEnd: 'pay', saveYearEnd: 'pay', addHistory: 'pay', ceoReport: 'pay', bir2316: 'pay', finalizePayroll: 'finalize', reopenPayroll: 'finalize', releasePayslips: 'finalize', holidayList: 'holidays', saveHoliday: 'holidays', deleteHoliday: 'holidays', openEval: 'evalopen', evalOpenings: 'evalopen', evalReport: 'evals', cases: 'cases', saveCase: 'cases', uploadCaseFile: 'cases', deleteCase: 'cases', courses: 'training', trainingOverview: 'training', assignTraining: 'training', assignRequired: 'training', updateTraining: 'training', deleteTraining: 'training', productModules: 'training', saveModule: 'training', recordTraining: 'training', deleteTrainingRec: 'training', report: 'reports', activity: 'history', deleteEvalPeriod: 'setup', saveEvalPeriod: 'setup', addBrand: 'setup', deletePerson: 'setup', deletePersonCheck: 'setup', deleteStore: 'setup', editHistory: 'setup', saveLeaveAdj: 'setup', deleteLeaveAdj: 'setup', deleteRoster: 'setup', saveCourse: 'setup', deleteCourse: 'setup', deleteModule: 'setup', health: 'system' };
 function roleKey_(r) { return r === 'HR' ? 'Associate' : r; }
 function perms_() {
   return memo_('perms', function () {
@@ -206,6 +206,7 @@ var SETTINGS_DEFAULTS = [
   ['PagIBIG_ER_Rate', '0.02', ''],
   ['PagIBIG_MaxFundSalary', '10000', ''],
   ['ThirteenthMonthExempt', '90000', 'Tax-exempt ceiling for 13th month and other benefits.'],
+  ['MatDiffExempt', 'N', 'Y only if DOLE approved the company’s exemption from paying the maternity salary differential (RA 11210). The SSS benefit is still advanced.'],
   ['ProbationMonths', '6', 'Drives regularization reminders.'],
   ['LeaveGoLive', '2026-01-01', 'Leave is accrued from this date. Enter balances carried in from before it as LeaveAdjustments dated on this date.'],
   ['DriveRootFolderId', '', 'Folder holding one subfolder per employee. Left blank, People Hub makes “People Hub – Employee files” next to this Sheet.'],
@@ -286,7 +287,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = 'dbb8946c15';
+var CODE_VERSION = '5af8765838';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -409,6 +410,8 @@ var ACTIONS = {
   mySelf: A_(mySelf_),
   monitoring: A_(monitoring_),
   monitoringExport: A_(monitoringExport_),
+  matCalc: A_(matCalc0_, { role: 'Manager' }),
+  saveMatPay: A_(saveMatPay_, { role: 'Manager', write: true }),
   saveSelf: A_(saveSelf_, { write: true }),
   acknowledgeEval: A_(acknowledgeEval_, { write: true }),
   endorseEval: A_(endorseEval_, { write: true }),
@@ -1977,7 +1980,7 @@ function cutoffApply_(req, user) {
       var ds = by[id].filter(function (d, i, a) { return a.indexOf(d) === i; }).sort(), runs = [];
       ds.forEach(function (d) { var last = runs[runs.length - 1]; if (last && addDays_(last.to, 1) === d) last.to = d; else runs.push({ from: d, to: d }); });
       runs.forEach(function (r) {
-        try { var x = fileLeave_({ empId: id, code: req.code, start: r.from, end: r.to, halfDay: !!req.halfDay && r.from === r.to, halfDayPart: req.halfDayPart || 'AM', reason: String(req.reason || '').trim() || 'Logged from the payroll cutoff sheet' }, user); done += num_(x.Days, 0); }
+        try { var x = fileLeave_({ empId: id, code: req.code, start: r.from, end: r.to, halfDay: !!req.halfDay && r.from === r.to, halfDayPart: req.halfDayPart || 'AM', reason: String(req.reason || '').trim() || 'Logged from the payroll cutoff sheet' }, user, { sheet: true }); done += num_(x.Days, 0); }
         catch (x) { why({ empId: id, date: r.from }, x); }
       });
     });
@@ -2161,7 +2164,7 @@ function fileSplit_(req, user, id, e, byLead) {
   out.Stage = mgr ? 'Manager' : 'HR';
   return out;
 }
-function fileLeave_(req, user) {
+function fileLeave_(req, user, opt) { // opt.sheet: marked from the payroll cutoff sheet (bookkeeping: never a late filing)
   var byLead = false, id;
   if (req.empId && !can_(user, 'leave') && String(req.empId).toUpperCase() !== user.empId.toUpperCase()) {
     var t0 = emp_(req.empId);
@@ -2174,7 +2177,7 @@ function fileLeave_(req, user) {
   var c = checkLeave_(e, req, user, id === user.empId, ''), code = c.code, start = c.start, end = c.end, half = c.half, days = c.days, bal = c.bal;
   if (byLead && privLv_(code)) fail_(bal.Name + ' is filed by the employee or by HR, not by their supervisor.');
   var when = leaveWhen_(req, c, id === user.empId); ensureCols_('LeaveRequests', LV_COLS_);
-  if (c.late && id !== user.empId) when.LateNotice = 'Y'; // filed by HR inside the notice period
+  if (c.late && id !== user.empId && !(opt && opt.sheet)) when.LateNotice = 'Y'; // filed by HR inside the notice period
   var row = Object.assign({ ReqID: id_('LV'), EmpID: id, LeaveCode: code, StartDate: start, EndDate: end, HalfDay: half ? 'Y' : 'N', HalfDayPart: c.part,
     Days: days, Reason: String(req.reason).trim().slice(0, 500), Status: 'Pending', FiledAt: now_() }, when);
   if (id !== user.empId) byLead = true; // HR or the coordinator logging it for someone: it's already their decision
@@ -2967,7 +2970,69 @@ function payrollCtx_(start, end) {
     return { EmpID: p.EmpID, PeriodStart: runs[p.RunID].PeriodStart, PeriodEnd: runs[p.RunID].PeriodEnd,
       basic: num_(p.BasicPay, 0) - num_(p.AbsenceDeduction, 0) - num_(p.TardinessDeduction, 0) };
   }), 'EmpID');
-  return { att: att, adj: adj, finals: finals, hol: allHolidays_() };
+  return { att: att, adj: adj, finals: finals, hol: allHolidays_(), matPaid: matPaid_() };
+}
+/** Maternity pay already in a finalized regular run: request ID → run ID. */
+function matPaid_() {
+  var fin = {}, out = {}; rows_('PayrollRuns').forEach(function (r) { if (r.Status === 'Final' && r.Type === 'Regular') fin[r.RunID] = 1; });
+  rows_('Payslips').forEach(function (p) { if (!fin[p.RunID] || String(p.Lines || '').indexOf('"mat"') < 0) return;
+    try { JSON.parse(p.Lines).forEach(function (l) { if (l.mat) out[l.mat] = p.RunID; }); } catch (x) { } });
+  return out;
+}
+/* Maternity Leave pay (RA 11210, DOLE Advisory 01-2019, BIR RMC 105-2019). Her salary stops for the leave days. Instead, in one payroll
+   (the first after she files, within the 30 days the law gives) she gets: the SSS maternity benefit, advanced by the company (SSS
+   reimburses it), and the salary differential = full pay for the leave − SSS benefit − her own SSS/PhilHealth/Pag-IBIG share for the
+   leave. Full pay = (monthly basic + allowance) × leave days ÷ 30; daily rates use DaysPerYear ÷ 12. Both are tax-exempt.
+   Contributions keep going every cutoff of the leave; her share for those days is already netted out of the differential. */
+function matCuts_(r) { // each cutoff the leave touches: the share of its calendar days, and how much of a month's contributions it takes
+  var by = {}, second = /^second/i.test(S_('ContributionTiming'));
+  dayList_(r.StartDate, r.EndDate || r.StartDate).forEach(function (d) { var h = +d.slice(8, 10) <= 15 ? 1 : 2, k = d.slice(0, 7) + '-' + h; (by[k] = by[k] || { n: 0, h: h, ym: d.slice(0, 7) }).n++; });
+  return Object.keys(by).map(function (k) { var x = by[k], y = +x.ym.slice(0, 4), m = +x.ym.slice(5, 7), len = x.h === 1 ? 15 : dayList_(x.ym + '-16', monthEnd_(y, m)).length;
+    return { frac: x.n / len, factor: second ? (x.h === 2 ? 1 : 0) : 0.5 }; });
+}
+function matCalc_(r, sssOverride) {
+  var e = emp_(r.EmpID), c = compAsOf_(e, r.StartDate) || compAsOf_(e, today_());
+  var days = dayList_(r.StartDate, r.EndDate || r.StartDate).length, o = { ReqID: r.ReqID, EmpID: r.EmpID, Name: name_(e), Start: r.StartDate, End: r.EndDate || r.StartDate, Days: days,
+    Filed: String(r.FiledAt || r.StartDate).slice(0, 10), Exempt: yes_(S_('MatDiffExempt')) };
+  o.AdvanceBy = addDays_(o.Filed, 30);
+  if (!c || !(num_(c.BasicRate, 0) > 0)) { o.problem = 'No pay rate on file for ' + o.Name + '.'; return o; }
+  var monthly = monthlyBase_(c), alw = num_(c.Allowance, 0), alwM = c.PayType === 'Daily' ? alw * SN_('DaysPerYear') / 12 : alw;
+  var st = statutory_(monthly), eeM = st.SSS_EE + st.PhilHealth_EE + st.PagIBIG_EE;
+  o.Monthly = r2_(monthly + alwM); o.FullPay = r2_((monthly + alwM) * days / 30);
+  o.Premiums = r2_(matCuts_(r).reduce(function (a, k) { return a + eeM * k.factor * k.frac; }, 0));
+  var sss = sssOverride !== undefined && sssOverride !== '' && sssOverride !== null ? num_(sssOverride, null) : num_(r.SSSBenefit, null);
+  o.SSS = sss;
+  if (sss === null) return o;
+  var gap = o.FullPay - sss;
+  o.Differential = o.Exempt ? 0 : r2_(Math.max(0, gap - o.Premiums));
+  o.PremiumDeduction = r2_(o.Premiums - (o.Exempt ? 0 : Math.min(o.Premiums, Math.max(0, gap))));
+  o.Net = r2_(sss + o.Differential - o.PremiumDeduction);
+  return o;
+}
+function matCalc0_(req, user) {
+  var r = rows_('LeaveRequests').filter(function (x) { return x.ReqID === req.reqId && x.LeaveCode === 'MAT'; })[0];
+  if (!r) fail_('Maternity Leave request not found.');
+  return matCalc_(r, req.sss);
+}
+function saveMatPay_(req, user) {
+  var r = rows_('LeaveRequests').filter(function (x) { return x.ReqID === req.reqId && x.LeaveCode === 'MAT'; })[0];
+  if (!r) fail_('Maternity Leave request not found.');
+  var v = num_(req.sss, NaN); if (isNaN(v) || v < 0) fail_('Enter the SSS maternity benefit amount.');
+  var paid = matPaid_()[r.ReqID];
+  if (paid) fail_('Already paid in payroll ' + paid + '. An Admin has to reopen that run to change it.');
+  ensureCols_('LeaveRequests', ['SSSBenefit']); r = rows_('LeaveRequests').filter(function (x) { return x.ReqID === req.reqId; })[0];
+  update_('LeaveRequests', r, { SSSBenefit: r2_(v) });
+  return matCalc_(rows_('LeaveRequests').filter(function (x) { return x.ReqID === req.reqId; })[0]);
+}
+/** Maternity Leave that touches a run: leave days inside its cutoff, or a lump sum paid in it. */
+function runMaternity_(run, slips) {
+  if (run.Type === '13th Month') return [];
+  var inRun = {}; slips.forEach(function (s) { (s.Lines || []).forEach(function (l) { if (l.mat) inRun[l.mat] = 1; }); });
+  var paid = matPaid_(), here = {}; slips.forEach(function (s) { here[s.EmpID] = 1; });
+  return rows_('LeaveRequests').filter(function (r) { return r.LeaveCode === 'MAT' && r.Status === 'Approved' && here[r.EmpID] &&
+    (inRun[r.ReqID] || (r.StartDate <= run.PeriodEnd && (r.EndDate || r.StartDate) >= run.PeriodStart) // leave days in this cutoff
+      || (!paid[r.ReqID] && minS_(String(r.FiledAt || r.StartDate).slice(0, 10), r.StartDate) <= run.PeriodEnd)); }).map(function (r) { // or the lump sum is due here
+    var o = matCalc_(r); o.PaidHere = !!inRun[r.ReqID]; o.PaidIn = paid[r.ReqID] && paid[r.ReqID] !== run.RunID ? paid[r.ReqID] : ''; return o; });
 }
 
 function slipRegular_(e, start, end, ctx) {
@@ -2985,7 +3050,13 @@ function slipRegular_(e, start, end, ctx) {
   absRows_().forEach(function (x) { if (x.EmpID === e.EmpID && x.Date >= ws && x.Date <= we) { if (x.Kind === 'Undertime') logMins += num_(x.Minutes, 0); else if (x.Kind === 'Late') logLate += num_(x.Minutes, 0); else logAbs++; } });
   var k = { sched: 0, schedFull: 0, worked: 0, paidLeave: 0, unpaid: 0, absent: 0, regWorked: 0, regOff: 0, specWorked: 0, restWorked: 0, late: 0, ut: 0, ot: 0 };
   dayList_(start, end).forEach(function (d) { if (wd[dow_(d)]) k.schedFull++; });
+  // Maternity Leave days: no salary (she's paid through the SSS benefit and the differential instead).
+  var matR = rows_('LeaveRequests').filter(function (r) { return r.EmpID === e.EmpID && r.Status === 'Approved' && r.LeaveCode === 'MAT' && isIso_(r.StartDate); }), mat = {}, matCal = 0;
+  matR.forEach(function (r) { if (r.StartDate > we || (r.EndDate || r.StartDate) < ws) return; dayList_(maxS_(r.StartDate, ws), minS_(r.EndDate || r.StartDate, we)).forEach(function (d) { if (!mat[d]) { mat[d] = 1; matCal++; } });
+    W.push('Maternity Leave ' + ld_(maxS_(r.StartDate, start)) + ' to ' + ld_(minS_(r.EndDate || r.StartDate, end)) + ': no salary for these days; paid through the SSS benefit and the salary differential'); });
+  var cutCal = dayList_(start, end).length, matFrac = matCal / cutCal;
   dayList_(ws, we).forEach(function (d) {
+    if (mat[d]) return;
     var a = att[d], h = hol[d], l = lv[d];
     // No attendance: assume they worked every scheduled, non-holiday day they weren't on full-day leave.
     var present = useA ? !!(a && a.TimeIn) : (!!wd[dow_(d)] && (!h || !h.Observed) && !(l && l.frac >= 1));
@@ -3013,7 +3084,7 @@ function slipRegular_(e, start, end, ctx) {
     holidayPay = k.regOff * daily + k.regWorked * daily * (1 + RP) + k.specWorked * daily * (1 + SP);
     if (useA && !hasAtt) W.push('No attendance in period: daily pay is zero');
   } else {
-    basic = full ? rate / 2 : daily * k.sched;
+    basic = full ? rate / 2 * (1 - matFrac) : daily * k.sched;
     absence = (hasAtt ? k.absent : 0) * daily + k.unpaid * daily + logAbs * daily;
     holidayPay = k.regWorked * daily * RP + k.specWorked * daily * SP;
     if (useA && !hasAtt) W.push('No attendance in period: no absence or tardiness deductions applied');
@@ -3024,7 +3095,7 @@ function slipRegular_(e, start, end, ctx) {
   var restPay = k.restWorked * daily * (1 + RDP);
   var alw = num_(c.Allowance, 0);
   var allowance = c.PayType === 'Daily' ? alw * (k.worked + k.regWorked + k.specWorked + k.restWorked)
-    : alw / 2 * (full ? 1 : (k.schedFull ? k.sched / k.schedFull : 0));
+    : alw / 2 * (full ? 1 - matFrac : (k.schedFull ? k.sched / k.schedFull : 0));
 
   // Leave still waiting for a decision is paid as a worked day: say so before anyone finalizes.
   rows_('LeaveRequests').filter(function (r) { return r.EmpID === e.EmpID && r.Status === 'Pending' && r.StartDate <= we && (r.EndDate || r.StartDate) >= ws; })
@@ -3042,15 +3113,29 @@ function slipRegular_(e, start, end, ctx) {
     lines.push({ kind: kind, taxable: taxable, description: p.Description || kind, amount: r2_(amt) });
     if (kind === 'Deduction') ded += amt; else if (taxable) earnT += amt; else earnN += amt;
   });
+  // Maternity pay: once, in the first payroll after she files (the law gives the company 30 days to advance it).
+  matR.forEach(function (r) {
+    if (ctx.matPaid && ctx.matPaid[r.ReqID]) return;
+    if (minS_(String(r.FiledAt || r.StartDate).slice(0, 10), r.StartDate) > end) return;
+    var m = matCalc_(r);
+    if (m.problem) { W.push('Maternity pay: ' + m.problem); return; }
+    if (m.SSS === null) { W.push('Maternity pay: enter ' + m.Name + '’s SSS maternity benefit (on this run, Maternity Leave). The company advances it by ' + ld_(m.AdvanceBy) + '.'); return; }
+    lines.push({ kind: 'Earning', taxable: false, description: 'SSS maternity benefit, advanced by the company (' + m.Days + ' days)', amount: r2_(m.SSS), mat: r.ReqID }); earnN += m.SSS;
+    if (m.Differential > 0) { lines.push({ kind: 'Earning', taxable: false, description: 'Maternity salary differential (RA 11210)', amount: m.Differential, mat: r.ReqID }); earnN += m.Differential; }
+    if (m.PremiumDeduction > 0) { lines.push({ kind: 'Deduction', taxable: false, description: 'Your SSS, PhilHealth and Pag-IBIG share for the maternity leave', amount: m.PremiumDeduction, mat: r.ReqID }); ded += m.PremiumDeduction; }
+  });
 
   var cutoff = +end.slice(8, 10) <= 15 ? 1 : 2;
   var factor = /^second/i.test(S_('ContributionTiming')) ? (cutoff === 2 ? 1 : 0) : 0.5;
   var gross = basic - absence - tardy + otPay + holidayPay + restPay + allowance + earnT + earnN;
   var st = statutory_(monthlyBase_(c));
   Object.keys(st).forEach(function (x) { st[x] = r2_(st[x] * factor); });
-  if (gross <= 0) { Object.keys(st).forEach(function (x) { st[x] = 0; }); W.push('No pay this period: contributions not deducted'); }
+  if (gross <= 0 && !matCal) { Object.keys(st).forEach(function (x) { st[x] = 0; }); W.push('No pay this period: contributions not deducted'); }
   var eeTotal = st.SSS_EE + st.PhilHealth_EE + st.PagIBIG_EE;
-  var taxable = Math.max(0, basic - absence - tardy + otPay + holidayPay + restPay + earnT - eeTotal);
+  // Contributions continue through Maternity Leave; her share for the leave days was already taken out of the maternity pay.
+  var cover = matCal ? r2_(eeTotal * matFrac) : 0;
+  if (cover > 0) { lines.push({ kind: 'Earning', taxable: false, description: 'Contributions during maternity leave (your share is settled in the maternity pay)', amount: cover }); earnN += cover; gross += cover; }
+  var taxable = Math.max(0, basic - absence - tardy + otPay + holidayPay + restPay + earnT - (eeTotal - cover));
   var tax = wtax_(taxable, 'SemiMonthly');
   var net = gross - eeTotal - tax - ded;
   if (net < 0) W.push('Net pay is negative: check deductions');
@@ -3161,7 +3246,7 @@ function payrollRegister_(req) {
   var cols = ['BasicPay', 'AbsenceDeduction', 'TardinessDeduction', 'OvertimePay', 'HolidayPay', 'RestDayPay', 'Allowance', 'OtherEarnings',
     'GrossPay', 'SSS_EE', 'PhilHealth_EE', 'PagIBIG_EE', 'WithholdingTax', 'OtherDeductions', 'NetPay', 'SSS_ER', 'SSS_EC', 'PhilHealth_ER', 'PagIBIG_ER'];
   var totals = {}; cols.forEach(function (c) { totals[c] = r2_(sum_(slips, function (s) { return num_(s[c], 0); })); });
-  return { run: clean_(run), slips: slips, totals: totals, company: S_('CompanyName'), lh: lh_(),
+  return { run: clean_(run), slips: slips, totals: totals, company: S_('CompanyName'), lh: lh_(), maternity: runMaternity_(run, slips),
     skipped: run.Notes && /^Skipped: /.test(run.Notes) ? run.Notes.replace(/^Skipped: /, '').split(' | ') : [] };
 }
 
@@ -3172,6 +3257,8 @@ function finalizePayroll_(req, user) {
   if (!run) fail_('Payroll run not found.');
   if (run.Status === 'Final') fail_('Already final.');
   if (run.Type === 'Test') fail_('A test run can’t be finalized. Delete it when you’re done.');
+  var mt = runMaternity_(run, rows_('Payslips').filter(function (p) { return p.RunID === run.RunID; }).map(unpackSlip_));
+  if (mt.length && !req.matOk) fail_('This run has Maternity Leave pay (' + mt.map(function (m) { return m.Name; }).join(', ') + '). Check it and tick the box to finalize.');
   ensureCols_('PayrollRuns', ['Release', 'ReleasedBy', 'ReleasedAt']); run = rows_('PayrollRuns').filter(function (r) { return r.RunID === req.runId; })[0];
   update_('PayrollRuns', run, { Status: 'Final', FinalizedBy: user.empId, FinalizedAt: now_(), Release: 'Held', ReleasedBy: '', ReleasedAt: '' });
   return { held: true };
