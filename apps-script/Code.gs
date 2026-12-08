@@ -46,7 +46,7 @@ var AREAS = [
   { key: 'system', label: 'System health', what: 'The health check, activity log and sign-ins.', roles: [] }
 ];
 var AREA_KEYS = {}; AREAS.forEach(function (a) { AREA_KEYS[a.key] = a; });
-var ACTION_AREA = { matCalc: 'pay', saveMatPay: 'pay', monitoring: 'monitor', monitoringExport: 'monitor', backupStatus: 'system', backupNow: 'system', postMemo: 'memos', deleteMemo: 'memos', employees: 'people', dashboard: 'people', resetPassword: 'records', coe: 'records', file201: 'records', cancelChecklist: 'records', deleteTask: 'records', reminderItems: 'records', sendReminder: 'records', addEmployee: 'records', startChecklist: 'records', saveDocRecord: 'records', uploadRecordFile: 'records', closeFollowUp: 'records', importAttendance: 'attendance', deleteExtra: 'attendance', cutoffSheet: 'attendance', cutoffApply: 'attendance', cutoffClear: 'attendance', saveMerch: 'stores', stores: 'stores', saveStore: 'stores', saveRoster: 'stores', endRoster: 'stores', saveSurvey: 'surveys', deleteSurvey: 'surveys', deleteRequest: 'leave', deleteLeave: 'leave', payrollRuns: 'pay', computePayroll: 'pay', payrollRegister: 'pay', earnings: 'pay', separation: 'pay', deleteRun: 'pay', extraRates: 'pay', logExtra: 'pay', logIncentives: 'pay', runIncentives: 'pay', loans: 'pay', saveLoan: 'pay', deleteLoan: 'pay', remittances: 'pay', saveRemit: 'pay', deleteRemit: 'pay', payRules: 'pay', savePayRules: 'pay', saveTaxTable: 'pay', deleteHistory: 'pay', yearEnd: 'pay', saveYearEnd: 'pay', addHistory: 'pay', ceoReport: 'pay', bir2316: 'pay', finalizePayroll: 'finalize', reopenPayroll: 'finalize', releasePayslips: 'finalize', holidayList: 'holidays', saveHoliday: 'holidays', deleteHoliday: 'holidays', openEval: 'evalopen', evalOpenings: 'evalopen', evalReport: 'evals', cases: 'cases', saveCase: 'cases', uploadCaseFile: 'cases', deleteCase: 'cases', courses: 'training', trainingOverview: 'training', assignTraining: 'training', assignRequired: 'training', updateTraining: 'training', deleteTraining: 'training', productModules: 'training', saveModule: 'training', recordTraining: 'training', deleteTrainingRec: 'training', report: 'reports', activity: 'history', deleteEvalPeriod: 'setup', saveEvalPeriod: 'setup', addBrand: 'setup', deletePerson: 'setup', deletePersonCheck: 'setup', deleteStore: 'setup', editHistory: 'setup', saveLeaveAdj: 'setup', deleteLeaveAdj: 'setup', deleteRoster: 'setup', saveCourse: 'setup', deleteCourse: 'setup', deleteModule: 'setup', health: 'system' };
+var ACTION_AREA = { punchLog: 'attendance', fixPunch: 'attendance', saveSite: 'attendance', matCalc: 'pay', saveMatPay: 'pay', monitoring: 'monitor', monitoringExport: 'monitor', backupStatus: 'system', backupNow: 'system', postMemo: 'memos', deleteMemo: 'memos', employees: 'people', dashboard: 'people', resetPassword: 'records', coe: 'records', file201: 'records', cancelChecklist: 'records', deleteTask: 'records', reminderItems: 'records', sendReminder: 'records', addEmployee: 'records', startChecklist: 'records', saveDocRecord: 'records', uploadRecordFile: 'records', closeFollowUp: 'records', importAttendance: 'attendance', deleteExtra: 'attendance', cutoffSheet: 'attendance', cutoffApply: 'attendance', cutoffClear: 'attendance', saveMerch: 'stores', stores: 'stores', saveStore: 'stores', saveRoster: 'stores', endRoster: 'stores', saveSurvey: 'surveys', deleteSurvey: 'surveys', deleteRequest: 'leave', deleteLeave: 'leave', payrollRuns: 'pay', computePayroll: 'pay', payrollRegister: 'pay', earnings: 'pay', separation: 'pay', deleteRun: 'pay', extraRates: 'pay', logExtra: 'pay', logIncentives: 'pay', runIncentives: 'pay', loans: 'pay', saveLoan: 'pay', deleteLoan: 'pay', remittances: 'pay', saveRemit: 'pay', deleteRemit: 'pay', payRules: 'pay', savePayRules: 'pay', saveTaxTable: 'pay', deleteHistory: 'pay', yearEnd: 'pay', saveYearEnd: 'pay', addHistory: 'pay', ceoReport: 'pay', bir2316: 'pay', finalizePayroll: 'finalize', reopenPayroll: 'finalize', releasePayslips: 'finalize', holidayList: 'holidays', saveHoliday: 'holidays', deleteHoliday: 'holidays', openEval: 'evalopen', evalOpenings: 'evalopen', evalReport: 'evals', cases: 'cases', saveCase: 'cases', uploadCaseFile: 'cases', deleteCase: 'cases', courses: 'training', trainingOverview: 'training', assignTraining: 'training', assignRequired: 'training', updateTraining: 'training', deleteTraining: 'training', productModules: 'training', saveModule: 'training', recordTraining: 'training', deleteTrainingRec: 'training', report: 'reports', activity: 'history', deleteEvalPeriod: 'setup', saveEvalPeriod: 'setup', addBrand: 'setup', deletePerson: 'setup', deletePersonCheck: 'setup', deleteStore: 'setup', editHistory: 'setup', saveLeaveAdj: 'setup', deleteLeaveAdj: 'setup', deleteRoster: 'setup', saveCourse: 'setup', deleteCourse: 'setup', deleteModule: 'setup', health: 'system' };
 function roleKey_(r) { return r === 'HR' ? 'Associate' : r; }
 function perms_() {
   return memo_('perms', function () {
@@ -98,6 +98,8 @@ var SCHEMA = {
   LeaveAdjustments: ['EmpID', 'LeaveCode', 'Date', 'Days', 'Reason', 'EnteredBy'],
   Holidays: ['Date', 'Name', 'Type', 'Observed'],
   Attendance: ['EmpID', 'Date', 'TimeIn', 'TimeOut', 'LateMins', 'UndertimeMins', 'OTHours', 'Remarks', 'Source'],
+  Sites: ['Site', 'Latitude', 'Longitude', 'RadiusM', 'Active'],
+  Punches: ['PunchID', 'EmpID', 'At', 'Date', 'Action', 'Status', 'Reason', 'Site', 'Latitude', 'Longitude', 'AccuracyM', 'DistanceM', 'Device'],
   PayAdjustments: ['EmpID', 'Kind', 'Taxable', 'Amount', 'Description', 'From', 'To', 'EnteredBy', 'Type', 'Hours', 'PaidRun', 'Reversed', 'ReversedBy', 'ReversedAt'],
   Absences: ['AbsID', 'EmpID', 'Date', 'Kind', 'Minutes', 'Notes', 'EnteredBy', 'EnteredAt', 'PaidRun', 'Reversed', 'ReversedBy', 'ReversedAt'],
   LeaveYearEnd: ['Year', 'EmpID', 'LeaveCode', 'Balance', 'CarryOver', 'PayOut', 'Forfeit', 'PayDate', 'Amount', 'DecidedBy', 'DecidedAt'],
@@ -144,7 +146,7 @@ var SCHEMA = {
 };
 
 // Columns kept as plain text so Sheets never turns "0012" into 12, an SSS number into 1.2E+10, or "08:00" into a time.
-var TEXT_COLS = { RepID: 1, Month: 1, RequestID: 1, SurveyID: 1, ModuleID: 1, ParentID: 1, RecID: 1, PersonID: 1, TrainerID: 1, MerchID: 1, CoordinatorID: 1, StoreCode: 1, RosterID: 1, TaskID: 1, DocID: 1, CaseID: 1, Days: 1, Number: 1, EmpID: 1, ReqID: 1, RunID: 1, EvalID: 1, ItemID: 1, CourseID: 1, Code: 1, LeaveCode: 1, SupervisorID: 1,
+var TEXT_COLS = { RepID: 1, Month: 1, PunchID: 1, At: 1, RequestID: 1, SurveyID: 1, ModuleID: 1, ParentID: 1, RecID: 1, PersonID: 1, TrainerID: 1, MerchID: 1, CoordinatorID: 1, StoreCode: 1, RosterID: 1, TaskID: 1, DocID: 1, CaseID: 1, Days: 1, Number: 1, EmpID: 1, ReqID: 1, RunID: 1, EvalID: 1, ItemID: 1, CourseID: 1, Code: 1, LeaveCode: 1, SupervisorID: 1,
   TIN: 1, SSS: 1, PhilHealth: 1, PagIBIG: 1, Mobile: 1, EmergencyPhone: 1, TimeIn: 1, TimeOut: 1,
   ShiftStart: 1, ShiftEnd: 1, WorkDays: 1, PasswordHash: 1, PasswordSalt: 1, Lines: 1, Thumb: 1, Photo: 1 };
 var TIME_COLS = { TimeIn: 1, TimeOut: 1, ShiftStart: 1, ShiftEnd: 1, StartTime: 1, EndTime: 1 };
@@ -242,6 +244,8 @@ var SETTINGS_DEFAULTS = [
   ['CalendarId', '', 'Optional. Google Calendar IDs, comma-separated (Calendar settings → Integrate calendar → Calendar ID). Calendars from other Google accounts work once shared with the account that owns this Sheet (See all event details). The next 30 days show under Coming up on Home.'],
   ['PrivateLeaveTypes', 'VAWC,SLBW', 'Leave types kept private: they skip the manager and go straight to HR, and only the employee and HR see the type and reason (others see “Leave”).'],
   ['HiddenLeaveTypes', 'None', 'Leave type codes hidden everywhere (comma-separated). None = show every type in the LeaveTypes tab.'],
+  ['PunchMaxAccuracyM', '100', 'Time in / out: rejects a punch when the phone’s GPS accuracy is worse than this many meters.'],
+  ['PunchMaxShiftHours', '16', 'Time in / out: a time-in older than this with no time-out counts as a missed time-out.'],
   ['UseAttendance', 'N', 'N = no attendance yet: payroll pays every scheduled workday, minus unpaid leave. Put OT and holiday work in PayAdjustments. Y = payroll uses uploaded fingerprint attendance (absences, lates, OT) and the portal shows attendance pages.'],
   ['NoLoginLevels', 'Merchandiser,Roving Merchandiser', 'Job levels that never log in (comma-separated; None = everyone can). Their records are kept by HR and their coordinator (supervisor), who can log their leave.'],
   ['NoEmailLevels', 'Merchandiser,Roving Merchandiser', 'Job levels that never get People Hub emails (comma-separated; None = no exceptions).'],
@@ -291,7 +295,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = '7e781dd05e';
+var CODE_VERSION = '1f239db8ff';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -320,6 +324,11 @@ var ACTIONS = {
 
   attendance: A_(attendance_),
   importAttendance: A_(importAttendance_, { role: 'HR', write: true }),
+  punch: A_(punch_, { write: true }),
+  punchStatus: A_(punchStatus_),
+  punchLog: A_(punchLog_, { role: 'HR' }),
+  saveSite: A_(saveSite_, { role: 'HR', write: true }),
+  fixPunch: A_(fixPunch_, { role: 'HR', write: true }),
 
   payslips: A_(payslips_),
   payslip: A_(payslip_),
@@ -605,7 +614,7 @@ function scope_(user) {
 var EV_META = ['EvalID', 'EmpID', 'Type', 'PeriodFrom', 'PeriodTo', 'EvalDate', 'Status', 'Released', 'ReleasedAt', 'AcknowledgedAt', 'EvaluatorID'];
 var DIR_COLS = ['EmpID', 'FirstName', 'MiddleName', 'LastName', 'SupervisorID', 'PortalRole', 'EmploymentStatus', 'HireDate', 'SeparationDate'];
 var TEAM_HIDE = ['TIN', 'SSS', 'PhilHealth', 'PagIBIG', 'BankName', 'BankAccount', 'Address', 'EmergencyContact', 'EmergencyPhone', 'Notes'];
-var EVERYONE_TABS = { RequiredDocs: 1, LeaveTypes: 1, Holidays: 1, EvalCriteria: 1, EvalPeriods: 1, TaxTable: 1, Settings: 1, Courses: 1, ChecklistItems: 1, Stores: 1, ProductModules: 1 };
+var EVERYONE_TABS = { Sites: 1, RequiredDocs: 1, LeaveTypes: 1, Holidays: 1, EvalCriteria: 1, EvalPeriods: 1, TaxTable: 1, Settings: 1, Courses: 1, ChecklistItems: 1, Stores: 1, ProductModules: 1 };
 function blankCols_(o, cols) { cols.forEach(function (k) { if (k in o) o[k] = ''; }); return o; }
 function keepCols_(o, cols) { var x = { _row: o._row }; cols.forEach(function (k) { if (k in o) x[k] = o[k]; }); return x; }
 /** One tab, cut down to what this person may see. Rows keep their sheet row number (_row) so saves can patch them. */
@@ -629,6 +638,8 @@ function scopeTab_(name, c) {
       case 'Photos':
         if (id !== c.me) o.Photo = '';
         return out.push(o);
+      case 'Punches':
+        if (A.attendance || A.people || id === c.me) out.push(o); return;
       case 'LeaveRequests': case 'LeaveAdjustments': case 'Attendance': case 'Absences':
         if (!(A.people || A.leave || A.attendance || c.mine(id))) return;
         if (name === 'LeaveRequests' && !A.leave && id !== c.me && privLv_(o.LeaveCode)) { o.LeaveCode = 'Leave'; o.Reason = ''; o.DecisionNote = ''; o.MgrNote = ''; }
@@ -2901,6 +2912,125 @@ function leaveDates_(e, from, to) {
   return out;
 }
 
+/* ----- Time in / Time out (office staff, from their phone). The server checks the phone's GPS against the approved sites
+   (Sites tab) and uses its own clock. Every attempt is logged (Punches); accepted ones fill that day's row in the attendance
+   log (Attendance: first time-in, last time-out, late and undertime minutes). Payroll reads the log only when UseAttendance = Y. ----- */
+function sites_() { try { return rows_('Sites').filter(function (x) { return x.Site && yes_(x.Active) && isFinite(parseFloat(x.Latitude)) && isFinite(parseFloat(x.Longitude)); }); } catch (x) { return []; } }
+function geoDist_(a, b, c, d) { var R = 6371000, r = Math.PI / 180, x = Math.sin((c - a) * r / 2), y = Math.sin((d - b) * r / 2), h = x * x + Math.cos(a * r) * Math.cos(c * r) * y * y; return 2 * R * Math.asin(Math.sqrt(h)); }
+function canPunch_(e) { var s = summary_(e, false); return !e._agency && !noLogin_(e) && !isFieldStaff_(s) && isActive_(e, today_()); }
+function punchRows_(id) { try { return rows_('Punches').filter(function (p) { return p.EmpID === id && p.Status === 'ACCEPTED' && (p.Action === 'IN' || p.Action === 'OUT'); }).sort(function (a, b) { return a.At < b.At ? -1 : 1; }); } catch (x) { return []; } }
+function hrsBetween_(a, b) { var p = function (t) { return Date.UTC(+t.slice(0, 4), +t.slice(5, 7) - 1, +t.slice(8, 10), +t.slice(11, 13), +t.slice(14, 16)); }; return (p(b) - p(a)) / 36e5; }
+/** Where someone stands right now: open time-in (and since when), or out. */
+function punchState_(id) {
+  var L = punchRows_(id), last = L[L.length - 1], max = SN_('PunchMaxShiftHours') || 16, at = now_();
+  var open = last && last.Action === 'IN' && hrsBetween_(last.At, at) <= max ? last : null;
+  var today = L.filter(function (p) { return p.Date === at.slice(0, 10); });
+  return { open: open ? { At: open.At, Site: open.Site, Date: open.Date } : null, today: today.map(function (p) { return { Action: p.Action, At: p.At, Site: p.Site }; }),
+    stale: last && last.Action === 'IN' && !open ? { At: last.At, Site: last.Site } : null };
+}
+function punchStatus_(req, user) {
+  var e = emp_(user.empId), ok = canPunch_(e), S = sites_();
+  return { can: ok && S.length > 0, sites: S.map(function (x) { return x.Site; }), consented: ok ? rows_('Punches').some(function (p) { return p.EmpID === user.empId && p.Action === 'CONSENT'; }) : false,
+    state: ok ? punchState_(user.empId) : null };
+}
+/** Fill the attendance log for one person and day from their accepted punches: first in, last out. */
+function attFromPunches_(e, date, src) {
+  var L = punchRows_(e.EmpID).filter(function (p) { return p.Date === date; }), ins = L.filter(function (p) { return p.Action === 'IN'; }), outs = L.filter(function (p) { return p.Action === 'OUT'; });
+  var tin = ins.length ? ins[0].At.slice(11, 16) : '', tout = outs.length ? outs[outs.length - 1].At.slice(11, 16) : '';
+  var ss = normTime_(e.ShiftStart || S_('ShiftStart')) || '08:00', se = normTime_(e.ShiftEnd || S_('ShiftEnd')) || '17:00', grace = SN_('GraceMinutes') || 0;
+  var late = tin ? Math.max(0, mins_(tin) - mins_(ss)) : ''; if (late !== '' && late <= grace) late = 0;
+  var ut = tout ? Math.max(0, mins_(se) - mins_(tout)) : '';
+  var old = rows_('Attendance').filter(function (a) { return a.EmpID === e.EmpID && a.Date === date; })[0];
+  var row = { EmpID: e.EmpID, Date: date, TimeIn: tin, TimeOut: tout, LateMins: late, UndertimeMins: ut, OTHours: old ? old.OTHours : '',
+    Remarks: tin && !tout ? 'No time-out yet' : (old && old.Remarks && !/^No time-out/.test(old.Remarks) ? old.Remarks : ''), Source: src || 'Time in / out' };
+  rewrite_('Attendance', function (a) { return !(a.EmpID === e.EmpID && a.Date === date); }, [row]);
+  return row;
+}
+function punch_(req, user) {
+  var e = emp_(user.empId), at = now_(), date = at.slice(0, 10), act = req.kind === 'OUT' ? 'OUT' : 'IN';
+  if (!canPunch_(e)) fail_('Time in / out is for office staff.');
+  var S = sites_(); if (!S.length) fail_('No work sites are set up yet. Ask HR.');
+  ensureCols_('Punches', ['PunchID', 'EmpID', 'At', 'Date', 'Action', 'Status', 'Reason', 'Site', 'Latitude', 'Longitude', 'AccuracyM', 'DistanceM', 'Device']);
+  var log = function (status, reason, site, dist) {
+    append_('Punches', [{ PunchID: 'P' + at.replace(/\D/g, '') + '-' + e.EmpID + '-' + Math.floor(Math.random() * 1e4), EmpID: e.EmpID, At: at, Date: date, Action: act, Status: status, Reason: reason || '',
+      Site: site || '', Latitude: isFinite(lat) ? r6_(lat) : '', Longitude: isFinite(lng) ? r6_(lng) : '', AccuracyM: isFinite(acc) ? Math.round(acc) : '', DistanceM: dist === '' || dist == null ? '' : Math.round(dist), Device: String(req.device || '').slice(0, 120) }]);
+  };
+  var lat = parseFloat(req.lat), lng = parseFloat(req.lng), acc = parseFloat(req.acc);
+  var consented = rows_('Punches').some(function (p) { return p.EmpID === e.EmpID && p.Action === 'CONSENT'; });
+  if (!consented) { if (!req.consent) fail_('Please confirm you understand that your location is recorded with every time in and out.');
+    append_('Punches', [{ PunchID: 'C-' + e.EmpID, EmpID: e.EmpID, At: at, Date: date, Action: 'CONSENT', Status: 'ACCEPTED', Reason: 'Agreed that location is recorded with every punch', Device: String(req.device || '').slice(0, 120) }]); }
+  var reject = function (why, site, dist) { log('REJECTED', why, site, dist); return { ok: false, reason: why, at: at, distance: dist === undefined ? '' : Math.round(dist), site: site || '' }; };
+  if (!isFinite(lat) || !isFinite(lng)) return reject('No location from the phone');
+  var maxAcc = SN_('PunchMaxAccuracyM') || 100;
+  if (isFinite(acc) && acc > maxAcc) return reject('Location too rough (±' + Math.round(acc) + ' m). Turn on Precise Location and try again near a window.');
+  var best = null; S.forEach(function (x) { var d = geoDist_(lat, lng, parseFloat(x.Latitude), parseFloat(x.Longitude)), r = num_(x.RadiusM, 100) || 100; if (!best || d - r < best.d - best.r) best = { site: x.Site, d: d, r: r }; });
+  if (best.d > best.r) return reject('You’re ' + (best.d >= 1000 ? (best.d / 1000).toFixed(1) + ' km' : Math.round(best.d) + ' m') + ' from ' + best.site + '.', best.site, best.d);
+  var st = punchState_(e.EmpID), note = '';
+  if (act === 'IN' && st.open) return reject('You’re already timed in (since ' + st.open.At.slice(11, 16) + ').', best.site, best.d);
+  if (act === 'OUT' && !st.open) return reject(st.stale ? 'Your time-in on ' + ld_(st.stale.At.slice(0, 10)) + ' is too old to close. Ask HR to fix it, then time in again.' : 'You haven’t timed in.', best.site, best.d);
+  if (act === 'IN' && st.stale) note = 'Missed time-out on ' + ld_(st.stale.At.slice(0, 10));
+  var day = act === 'OUT' ? st.open.Date : date;
+  log('ACCEPTED', note, best.site, best.d);
+  MEMO = {}; var row = attFromPunches_(e, day);
+  return { ok: true, action: act, at: at, site: best.site, distance: Math.round(best.d), note: note, late: row.LateMins || 0, undertime: act === 'OUT' ? row.UndertimeMins || 0 : 0 };
+}
+function r6_(x) { return Math.round(x * 1e6) / 1e6; }
+/** HR: a day's punches (who's in, who's out, rejected attempts) and patterns worth a look. */
+function punchLog_(req, user) {
+  var t = today_(), from = isIso_(req.from) ? req.from : t, to = isIso_(req.to) ? req.to : from, nm = {};
+  var staff = people_().filter(function (e) { return canPunch_(e); }); staff.forEach(function (e) { nm[e.EmpID] = name_(e); });
+  var P = []; try { P = rows_('Punches').filter(function (p) { return p.Date >= from && p.Date <= to && p.Action !== 'CONSENT'; }); } catch (x) { }
+  var att = {}; rows_('Attendance').forEach(function (a) { if (a.Date >= from && a.Date <= to) att[a.EmpID + '|' + a.Date] = a; });
+  var days = dayList_(from, to), rows = [];
+  staff.forEach(function (e) { days.forEach(function (d) { var a = att[e.EmpID + '|' + d], mine = P.filter(function (p) { return p.EmpID === e.EmpID && p.Date === d; });
+    rows.push({ EmpID: e.EmpID, Name: nm[e.EmpID], Date: d, TimeIn: a ? a.TimeIn : '', TimeOut: a ? a.TimeOut : '', LateMins: a ? a.LateMins : '', UndertimeMins: a ? a.UndertimeMins : '', Remarks: a ? a.Remarks : '',
+      Source: a ? a.Source : '', Site: (mine.filter(function (p) { return p.Status === 'ACCEPTED'; })[0] || {}).Site || '', Rejected: mine.filter(function (p) { return p.Status === 'REJECTED'; }).length }); }); });
+  // Patterns: the same exact point again and again, GPS accuracy that never changes, a new device, rejected then accepted soon after.
+  var since = addDays_(to, -30), recent = []; try { recent = rows_('Punches').filter(function (p) { return p.Date >= since && p.Date <= to && (p.Action === 'IN' || p.Action === 'OUT'); }); } catch (x) { }
+  var by = groupBy_(recent, 'EmpID'), watch = [];
+  Object.keys(by).forEach(function (id) { var L = by[id].filter(function (p) { return p.Status === 'ACCEPTED'; }), pts = {}, accs = {}, devs = {};
+    L.forEach(function (p) { pts[p.Latitude + ',' + p.Longitude] = (pts[p.Latitude + ',' + p.Longitude] || 0) + 1; accs[p.AccuracyM] = (accs[p.AccuracyM] || 0) + 1; if (p.Device) devs[p.Device] = 1; });
+    var top = Object.keys(pts).sort(function (a, b) { return pts[b] - pts[a]; })[0];
+    if (L.length >= 5 && pts[top] >= Math.max(5, L.length * 0.6)) watch.push({ EmpID: id, Name: nm[id] || id, What: 'Same exact location on ' + pts[top] + ' of ' + L.length + ' punches (real GPS drifts)' });
+    if (L.length >= 5 && Object.keys(accs).length === 1) watch.push({ EmpID: id, Name: nm[id] || id, What: 'GPS accuracy exactly ' + Object.keys(accs)[0] + ' m on every punch' });
+    if (Object.keys(devs).length > 1) watch.push({ EmpID: id, Name: nm[id] || id, What: Object.keys(devs).length + ' different phones in 30 days' });
+    var sorted = by[id].slice().sort(function (a, b) { return a.At < b.At ? -1 : 1; });
+    sorted.forEach(function (p, i) { var n = sorted[i + 1]; if (p.Status === 'REJECTED' && /from /.test(p.Reason) && n && n.Status === 'ACCEPTED' && n.Action === p.Action && hrsBetween_(p.At, n.At) <= 0.25)
+      watch.push({ EmpID: id, Name: nm[id] || id, What: 'Rejected ' + (p.DistanceM ? Math.round(p.DistanceM) + ' m away' : '') + ', then accepted ' + Math.round(hrsBetween_(p.At, n.At) * 60) + ' min later (' + ld_(p.Date) + ')' }); });
+  });
+  return { from: from, to: to, rows: rows, punches: P.map(function (p) { var o = clean_(p); o.Name = nm[p.EmpID] || p.EmpID; return o; }).sort(function (a, b) { return a.At < b.At ? 1 : -1; }),
+    watch: watch, sites: (function () { try { return rows_('Sites').map(clean_); } catch (x) { return []; } })(), use: useAtt_() };
+}
+/** HR fixes a missed or wrong punch: sets that day's time in / out, with a reason. Logged as a MANUAL punch. */
+function fixPunch_(req, user) {
+  var e = emp_(req.empId), d = String(req.date || ''), why = String(req.reason || '').trim();
+  if (!isIso_(d) || d > today_()) fail_('Pick a date up to today.');
+  if (!why) fail_('Add the reason (who approved it).');
+  var tin = req.timeIn ? normTime_(req.timeIn) : '', tout = req.timeOut ? normTime_(req.timeOut) : '';
+  if ((req.timeIn && !tin) || (req.timeOut && !tout)) fail_('Times must be like 08:00.');
+  if (!tin && !tout) fail_('Enter a time in, a time out, or both.');
+  if (tin && tout && mins_(tout) <= mins_(tin)) fail_('Time out has to be after time in.');
+  ensureCols_('Punches', ['PunchID', 'EmpID', 'At', 'Date', 'Action', 'Status', 'Reason', 'Site', 'Latitude', 'Longitude', 'AccuracyM', 'DistanceM', 'Device']);
+  var add = []; [['IN', tin], ['OUT', tout]].forEach(function (x) { if (!x[1]) return;
+    add.push({ PunchID: 'M' + d.replace(/-/g, '') + x[1].replace(':', '') + '-' + e.EmpID + '-' + x[0], EmpID: e.EmpID, At: d + ' ' + x[1], Date: d, Action: x[0], Status: 'ACCEPTED', Reason: 'Manual by ' + user.empId + ': ' + why.slice(0, 200), Site: 'Manual' }); });
+  // A manual time replaces that day's punches of the same kind (they stay on record, marked replaced).
+  var kinds = {}, repl = []; add.forEach(function (a) { kinds[a.Action] = 1; });
+  rows_('Punches').forEach(function (p) { if (p.EmpID === e.EmpID && p.Date === d && kinds[p.Action] && p.Status === 'ACCEPTED') repl.push(p); });
+  repl.forEach(function (p) { update_('Punches', p, { Status: 'REPLACED', Reason: (p.Reason ? p.Reason + ' · ' : '') + 'replaced by HR' }); });
+  append_('Punches', add); MEMO = {};
+  return attFromPunches_(e, d, 'Fixed by HR');
+}
+function saveSite_(req, user) {
+  var name = String(req.site || '').trim(), lat = parseFloat(req.lat), lng = parseFloat(req.lng), r = num_(req.radius, 100);
+  if (!name) fail_('Name the site.');
+  if (!isFinite(lat) || !isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) fail_('Latitude and longitude must be numbers (e.g. 7.0731, 125.6128).');
+  if (r < 50) fail_('Use at least 50 m: phone GPS indoors drifts 20–50 m.');
+  if (r > 1000) fail_('That’s over 1 km. Use a tighter radius.');
+  ensureCols_('Sites', ['Site', 'Latitude', 'Longitude', 'RadiusM', 'Active']);
+  var old = rows_('Sites').filter(function (x) { return x.Site === (req.was || name); })[0], row = { Site: name, Latitude: r6_(lat), Longitude: r6_(lng), RadiusM: Math.round(r), Active: req.active === false || req.active === 'N' ? 'N' : 'Y' };
+  if (old) update_('Sites', old, row); else append_('Sites', [row]);
+  return row;
+}
 function importAttendance_(req, user) {
   var input = req.rows;
   if (!Array.isArray(input) || !input.length) fail_('No rows to import.');
