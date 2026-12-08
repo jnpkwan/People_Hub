@@ -127,6 +127,7 @@ var SCHEMA = {
   Roster: ['RosterID', 'EmpID', 'StoreCode', 'Days', 'From', 'To', 'Notes'],
   ProductModules: ['ModuleID', 'Brand', 'Code', 'Title', 'ParentID', 'PassScore', 'Active', 'Notes'],
   ProductTraining: ['RecID', 'PersonID', 'ModuleID', 'Date', 'Score', 'Result', 'TrainerID', 'Notes', 'RecordedAt'],
+  MerchReports: ['RepID', 'EmpID', 'Month', 'Report', 'Status', 'Notes', 'RecordedBy', 'RecordedAt', 'HRDoneBy', 'HRDoneAt', 'HRNote'],
   Merchandisers: ['MerchID', 'FirstName', 'MiddleName', 'LastName', 'Agency', 'StoreCode', 'CoordinatorID', 'Mobile', 'Birthdate', 'StartDate', 'EndDate', 'Notes'],
   ChecklistItems: ['Type', 'Item', 'Owner', 'DueDays', 'AppliesTo', 'Order'],
   Tasks: ['TaskID', 'EmpID', 'Type', 'Item', 'Owner', 'DueDate', 'Status', 'DoneDate', 'DoneBy', 'Notes'],
@@ -143,7 +144,7 @@ var SCHEMA = {
 };
 
 // Columns kept as plain text so Sheets never turns "0012" into 12, an SSS number into 1.2E+10, or "08:00" into a time.
-var TEXT_COLS = { RequestID: 1, SurveyID: 1, ModuleID: 1, ParentID: 1, RecID: 1, PersonID: 1, TrainerID: 1, MerchID: 1, CoordinatorID: 1, StoreCode: 1, RosterID: 1, TaskID: 1, DocID: 1, CaseID: 1, Days: 1, Number: 1, EmpID: 1, ReqID: 1, RunID: 1, EvalID: 1, ItemID: 1, CourseID: 1, Code: 1, LeaveCode: 1, SupervisorID: 1,
+var TEXT_COLS = { RepID: 1, Month: 1, RequestID: 1, SurveyID: 1, ModuleID: 1, ParentID: 1, RecID: 1, PersonID: 1, TrainerID: 1, MerchID: 1, CoordinatorID: 1, StoreCode: 1, RosterID: 1, TaskID: 1, DocID: 1, CaseID: 1, Days: 1, Number: 1, EmpID: 1, ReqID: 1, RunID: 1, EvalID: 1, ItemID: 1, CourseID: 1, Code: 1, LeaveCode: 1, SupervisorID: 1,
   TIN: 1, SSS: 1, PhilHealth: 1, PagIBIG: 1, Mobile: 1, EmergencyPhone: 1, TimeIn: 1, TimeOut: 1,
   ShiftStart: 1, ShiftEnd: 1, WorkDays: 1, PasswordHash: 1, PasswordSalt: 1, Lines: 1, Thumb: 1, Photo: 1 };
 var TIME_COLS = { TimeIn: 1, TimeOut: 1, ShiftStart: 1, ShiftEnd: 1, StartTime: 1, EndTime: 1 };
@@ -206,6 +207,8 @@ var SETTINGS_DEFAULTS = [
   ['PagIBIG_ER_Rate', '0.02', ''],
   ['PagIBIG_MaxFundSalary', '10000', ''],
   ['ThirteenthMonthExempt', '90000', 'Tax-exempt ceiling for 13th month and other benefits.'],
+  ['MerchMonthlyReports', 'Inventory count', 'Reports each merchandiser sends every month (comma-separated). Coordinators record them on Merchandiser reports.'],
+  ['MerchReportDueDay', '5', 'A month’s reports are due by this day of the next month.'],
   ['PayCatchUpFrom', '', 'Catch-ups only reach back to cutoffs starting on or after this date (e.g. 2027-01-01, so test-year payrolls are never caught up). Blank: all.'],
   ['MatDiffExempt', 'N', 'Y only if DOLE approved the company’s exemption from paying the maternity salary differential (RA 11210). The SSS benefit is still advanced.'],
   ['ProbationMonths', '6', 'Drives regularization reminders.'],
@@ -288,7 +291,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = '466a6c860a';
+var CODE_VERSION = '08aaced09d';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -412,6 +415,9 @@ var ACTIONS = {
   monitoring: A_(monitoring_),
   monitoringExport: A_(monitoringExport_),
   matCalc: A_(matCalc0_, { role: 'Manager' }),
+  merchReports: A_(merchReports_),
+  saveMerchReports: A_(saveMerchReports_, { write: true }),
+  merchFlagDone: A_(merchFlagDone_, { write: true }),
   reversePay: A_(reversePay_, { write: true }),
   saveMatPay: A_(saveMatPay_, { role: 'Manager', write: true }),
   saveSelf: A_(saveSelf_, { write: true }),
@@ -632,6 +638,8 @@ function scopeTab_(name, c) {
         if (A.people || A.training || A.stores || c.mine(id)) out.push(o); return;
       case 'Merchandisers':
         if (A.people || A.stores || c.mine(o.MerchID)) out.push(o); return;
+      case 'MerchReports':
+        if (A.people || A.stores || c.mine(o.EmpID)) out.push(o); return;
       case 'ProductTraining':
         if (A.people || A.training || c.mine(o.PersonID)) out.push(o); return;
       case 'Tasks':
@@ -5015,6 +5023,84 @@ function myStores_(e, date) {
   return rosterRows_().filter(function (r) { return r.EmpID === e.EmpID && rosterActive_(r, date); })
     .map(function (r) { var st = sm[r.StoreCode] || {}; return { StoreCode: r.StoreCode, StoreName: st.StoreName || r.StoreCode, Region: st.Region || st.Area || '', Days: Object.keys(daySet_(r.Days)).join(', ') }; });
 }
+/* ----- Merchandiser monthly reports (Inventory count first). Coordinators record each month: On time, Late or Missing.
+   Dings: Missing 1, Late ½. Flagged for HR: any Missing, or Late two months in a row. A flag stays until HR marks it handled. ----- */
+var MR_DING_ = { 'On time': 0, 'Late': 0.5, 'Missing': 1 };
+function mrTypes_() { return String(S_('MerchMonthlyReports') || 'Inventory count').split(',').map(function (x) { return x.trim(); }).filter(Boolean); }
+function mrDue_(month) { var y = +month.slice(0, 4), m = +month.slice(5, 7), n = m === 12 ? (y + 1) + '-01' : y + '-' + ('0' + (m + 1)).slice(-2), d = Math.max(1, Math.min(28, SN_('MerchReportDueDay') || 5)); return n + '-' + ('0' + d).slice(-2); }
+function mrPrev_(month) { var y = +month.slice(0, 4), m = +month.slice(5, 7); return m === 1 ? (y - 1) + '-12' : y + '-' + ('0' + (m - 1)).slice(-2); }
+function mrLbl_(month) { var M = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']; return M[+month.slice(5, 7) - 1] + ' ' + month.slice(0, 4); }
+/** Who the user may record for: HR (people or stores) everyone; a coordinator their own merchandisers. */
+function mrScope_(user) { return can_(user, 'people') || can_(user, 'stores') ? null : downline_(user.empId); }
+function mrRows_() { try { return rows_('MerchReports').filter(function (r) { return r.RepID && r.EmpID && /^\d{4}-\d{2}$/.test(String(r.Month)); }); } catch (x) { return []; } }
+/** Flags per person: each Missing, and each Late that follows a Late the month before, until HR marks it handled. */
+function mrFlags_(rows) {
+  var by = {}, out = [];
+  rows.forEach(function (r) { (by[r.EmpID + '|' + r.Report] = by[r.EmpID + '|' + r.Report] || {})[r.Month] = r; });
+  rows.forEach(function (r) {
+    if (r.HRDoneAt) return;
+    var prev = (by[r.EmpID + '|' + r.Report] || {})[mrPrev_(r.Month)];
+    if (r.Status === 'Missing') out.push({ RepID: r.RepID, EmpID: r.EmpID, Report: r.Report, Month: r.Month, Why: r.Report + ' missing for ' + mrLbl_(r.Month) });
+    else if (r.Status === 'Late' && prev && prev.Status === 'Late') out.push({ RepID: r.RepID, EmpID: r.EmpID, Report: r.Report, Month: r.Month, Why: r.Report + ' late two months in a row (' + mrLbl_(prev.Month) + ', ' + mrLbl_(r.Month) + ')' });
+  });
+  return out;
+}
+function mrDings_(rows, empId, since) { return rows.reduce(function (a, r) { return a + (r.EmpID === empId && r.Month > since ? MR_DING_[r.Status] || 0 : 0); }, 0); }
+function merchReports_(req, user) {
+  var t = today_(), mine = mrScope_(user), types = mrTypes_();
+  if (mine && !Object.keys(mine).length) fail_('You don’t have access to that.');
+  var cur = t.slice(0, 7), month = /^\d{4}-\d{2}$/.test(String(req.month || '')) ? req.month : t >= mrDue_(mrPrev_(cur)) ? mrPrev_(cur) : mrPrev_(mrPrev_(cur));
+  if (month > cur) fail_('That month hasn’t started yet.');
+  var report = types.indexOf(req.report) >= 0 ? req.report : types[0], all = mrRows_(), since = (+cur.slice(0, 4) - 1) + cur.slice(4); // dings count over the last 12 months (after this month last year)
+  var mStart = month + '-01', mEnd = addDays_(mrDue_(month).slice(0, 7) + '-01', -1);
+  var people = trainees_(t).concat(people_().filter(function (e) { var s = summary_(e, false); return isFieldStaff_(s) && isActive_(e, mStart) && !isActive_(e, t); }))
+    .filter(function (e) { return (!mine || mine[e.EmpID]) && (!e.HireDate || e.HireDate <= mEnd); });
+  var seen = {}, flags = mrFlags_(all), fl = {}; flags.forEach(function (f) { (fl[f.EmpID] = fl[f.EmpID] || []).push(f); });
+  var list = people.filter(function (e) { if (seen[e.EmpID]) return false; seen[e.EmpID] = 1; return true; }).map(function (e) {
+    var s = summary_(e, false), r = all.filter(function (x) { return x.EmpID === e.EmpID && x.Month === month && x.Report === report; })[0];
+    return { EmpID: e.EmpID, Name: name_(e), Store: s.Location || '', Coordinator: s.Supervisor || '', CoordinatorID: e.SupervisorID || '', Status: r ? r.Status : '', Notes: r ? r.Notes || '' : '',
+      Dings: mrDings_(all, e.EmpID, since), Flags: fl[e.EmpID] || [] };
+  }).sort(function (a, b) { return a.Name < b.Name ? -1 : 1; });
+  var nm = {}; people_().forEach(function (e) { nm[e.EmpID] = name_(e); });
+  var hr = !mine;
+  return { month: month, report: report, types: types, due: mrDue_(month), people: list, hr: hr,
+    flagged: flags.filter(function (f) { return !mine || mine[f.EmpID]; }).map(function (f) { var o = Object.assign({}, f); o.Name = nm[f.EmpID] || f.EmpID; o.Dings = mrDings_(all, f.EmpID, since); return o; })
+      .sort(function (a, b) { return a.Month < b.Month ? 1 : -1; }) };
+}
+function saveMerchReports_(req, user) {
+  var mine = mrScope_(user), month = String(req.month || ''), report = String(req.report || ''), t = today_();
+  if (!/^\d{4}-\d{2}$/.test(month)) fail_('Pick a month.');
+  if (month > t.slice(0, 7)) fail_('That month hasn’t started yet.');
+  if (mrTypes_().indexOf(report) < 0) fail_('Pick a report.');
+  var ok = {}; trainees_(t).concat(people_()).forEach(function (e) { ok[e.EmpID] = 1; });
+  var all = mrRows_(), keep = {}, add = [], n = 0, changed = 0;
+  (req.entries || []).forEach(function (x) {
+    if (!x || !ok[x.empId]) return;
+    if (mine && !mine[x.empId]) fail_('You can only record your own merchandisers.');
+    var st = String(x.status || ''); if (st && !MR_DING_.hasOwnProperty(st)) fail_('Status must be On time, Late or Missing.');
+    var old = all.filter(function (r) { return r.EmpID === x.empId && r.Month === month && r.Report === report; })[0];
+    if (old && old.HRDoneAt && old.Status !== st) fail_(nm_(x.empId) + '’s ' + mrLbl_(month) + ' was already handled by HR. Ask HR to change it.');
+    if (old) keep[old._row] = 1;
+    if (!st) { if (old) changed++; return; }
+    if (old && old.Status === st && String(old.Notes || '') === String(x.notes || '')) { add.push(strip_(old)); return; }
+    add.push({ RepID: old ? old.RepID : 'MR-' + month + '-' + x.empId + '-' + (mrTypes_().indexOf(report) + 1), EmpID: x.empId, Month: month, Report: report, Status: st, Notes: String(x.notes || '').slice(0, 300),
+      RecordedBy: user.empId, RecordedAt: now_(), HRDoneBy: old ? old.HRDoneBy || '' : '', HRDoneAt: old ? old.HRDoneAt || '' : '', HRNote: old ? old.HRNote || '' : '' });
+    n++;
+  });
+  rewrite_('MerchReports', function (r) { return !keep[r._row]; }, add);
+  var flags = mrFlags_(mrRows_()).filter(function (f) { return f.Month === month && f.Report === report; });
+  return { saved: n, cleared: changed, flagged: flags.length };
+}
+function nm_(id) { try { return name_(emp_(id)); } catch (x) { return id; } }
+function strip_(r) { var o = {}; Object.keys(r).forEach(function (k) { if (k !== '_row' && k !== '_raw') o[k] = r[k]; }); return o; }
+/** HR: a flag was handled (talked to them, coaching, or a case opened). It stays on record; the flag clears. */
+function merchFlagDone_(req, user) {
+  if (mrScope_(user)) fail_('Only HR can clear a flag.');
+  var r = mrRows_().filter(function (x) { return x.RepID === req.repId; })[0]; if (!r) fail_('That record changed. Refresh and try again.');
+  var note = String(req.note || '').trim(); if (!note) fail_('Add a note: what was done.');
+  update_('MerchReports', r, { HRDoneBy: user.empId, HRDoneAt: now_(), HRNote: note.slice(0, 500) });
+  return { ok: true };
+}
 function isFieldStaff_(s) { return /merchandiser/i.test(s.Level || '') || /merchandis/i.test(s.Department || '') || /merchandiser/i.test(s.Position || ''); }
 
 function stores_(req) {
@@ -5703,6 +5789,9 @@ function inbox_(req, user) {
     });
     rows_('LeaveRequests').forEach(function (r) { if (r.Status === 'Approved' && nm[r.EmpID] && r.EndDate >= t) C(r.StartDate < t ? t : r.StartDate, 'Leave', nm[r.EmpID] + ' on leave', r.LeaveCode + ' until ' + fmt(r.EndDate), '#/team/leave'); });
   }
+  // ---- Merchandiser monthly reports flagged for HR
+  if (can_(user, 'people') || can_(user, 'stores')) { var mf = mrFlags_(mrRows_());
+    if (mf.length) F('high', 'Merchandisers', plural(mf.length, 'merchandiser report flag') + ' for HR', 'Missing a monthly report, or late two months in a row. Talk to them, then mark it handled.', '#/merch/reports', 'Open', mf.map(function (f) { return (nm[f.EmpID] || f.EmpID) + ' · ' + f.Why; })); }
   // Staff courses are retired from the workspace; product training lives on its own page.
   if (user.role === 'Training') {
     var pp = productPulse_();
