@@ -291,7 +291,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = '08aaced09d';
+var CODE_VERSION = '2b8f62afb5';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -5143,7 +5143,8 @@ function stores_(req) {
     var g = teams[cid] = teams[cid] || (function () { var ss = summary_(emp_(cid), false); return { EmpID: cid, Name: names[cid], Position: ss.Position, Thumb: th[cid.toUpperCase()] || '', People: [] }; })();
     g.Stores = (g.Stores || 0) + 1; });
   return { date: t, day: dow, stores: stores, unassigned: unassigned, roster: rosterOut, field: field, hasRoster: roster.length > 0,
-    teams: Object.keys(teams).map(function (k) { return teams[k]; }).sort(function (a, b) { return String(a.Name).localeCompare(String(b.Name)); }), noSupervisor: noSup,
+    teams: Object.keys(teams).map(function (k) { var g = teams[k], up = ''; try { up = emp_(k).SupervisorID || ''; } catch (x) { } g.Lead = teams[up] && up !== k ? up : ''; return g; })
+      .sort(function (a, b) { return String(a.Name).localeCompare(String(b.Name)); }), noSupervisor: noSup,
     empty: stores.filter(function (x) { return x.Active && !x.People.length; }).map(function (x) { return { StoreCode: x.StoreCode, StoreName: x.StoreName, Region: x.Region, Island: x.Island }; }),
     totals: { empty: stores.filter(function (x) { return x.Active && !x.People.length; }).length, stores: stores.filter(function (x) { return x.Active; }).length, gapsToday: stores.reduce(function (a, x) { return a + x.Gap; }, 0), short: stores.filter(function (x) { return x.Active && x.Assigned && x.Gap > 0; }).length, uncovered: stores.filter(function (x) { return x.Active && x.Gap > 0; }).length } };
 }

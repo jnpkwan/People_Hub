@@ -362,6 +362,7 @@ nav.tabs a{border-bottom:0!important;padding-bottom:16px}
 .ye-bar{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px;margin:18px 0 8px}.ye-bar .field{margin:0;min-width:220px}
 .ye td,.ye th{white-space:nowrap}.ye .ye-g{box-shadow:inset 1px 0 0 var(--silver)}.tw.scroll{overflow-x:auto}.ye th,.ye td{padding-left:8px;padding-right:8px}.ye td:first-child{white-space:normal;min-width:150px}.ye .ye-in{width:62px;padding:6px 7px;text-align:right;font-variant-numeric:tabular-nums}
 .ye-warn{color:var(--red700);font-size:14px;font-weight:600}.ye td.bad{color:var(--red);font-weight:700}.ye thead tr:first-child th{border-bottom:0}
+.co-lead{display:flex;flex-direction:column;gap:12px}.co-lead>.co-t{max-width:520px}.co-team{margin-left:28px;padding-left:24px;border-left:2px solid var(--silver)}.co-team>.eyebrow{margin:4px 0 10px}
 .co-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:12px;margin-top:16px}
 .co-t{display:flex;align-items:center;gap:12px;text-align:left;padding:14px 16px;border:1px solid var(--silver);border-radius:14px;background:var(--surface);color:inherit;font:inherit;cursor:pointer;transition:border-color .2s,box-shadow .2s,transform .2s}
 .co-t:hover{border-color:var(--b300);box-shadow:var(--shadow);transform:translateY(-2px)}
@@ -2231,7 +2232,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = '08aaced09d';
+var CODE_VERSION = '2b8f62afb5';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -7083,7 +7084,8 @@ function stores_(req) {
     var g = teams[cid] = teams[cid] || (function () { var ss = summary_(emp_(cid), false); return { EmpID: cid, Name: names[cid], Position: ss.Position, Thumb: th[cid.toUpperCase()] || '', People: [] }; })();
     g.Stores = (g.Stores || 0) + 1; });
   return { date: t, day: dow, stores: stores, unassigned: unassigned, roster: rosterOut, field: field, hasRoster: roster.length > 0,
-    teams: Object.keys(teams).map(function (k) { return teams[k]; }).sort(function (a, b) { return String(a.Name).localeCompare(String(b.Name)); }), noSupervisor: noSup,
+    teams: Object.keys(teams).map(function (k) { var g = teams[k], up = ''; try { up = emp_(k).SupervisorID || ''; } catch (x) { } g.Lead = teams[up] && up !== k ? up : ''; return g; })
+      .sort(function (a, b) { return String(a.Name).localeCompare(String(b.Name)); }), noSupervisor: noSup,
     empty: stores.filter(function (x) { return x.Active && !x.People.length; }).map(function (x) { return { StoreCode: x.StoreCode, StoreName: x.StoreName, Region: x.Region, Island: x.Island }; }),
     totals: { empty: stores.filter(function (x) { return x.Active && !x.People.length; }).length, stores: stores.filter(function (x) { return x.Active; }).length, gapsToday: stores.reduce(function (a, x) { return a + x.Gap; }, 0), short: stores.filter(function (x) { return x.Active && x.Assigned && x.Gap > 0; }).length, uncovered: stores.filter(function (x) { return x.Active && x.Gap > 0; }).length } };
 }
@@ -9014,7 +9016,7 @@ function sectionTabs(path) {
 }
 
 /* Bugs on someone's screen go to the Admin health check: code errors only (not messages for the person), at most 5 a visit. */
-const PAGE_CODE_VERSION = '08aaced09d';
+const PAGE_CODE_VERSION = '2b8f62afb5';
 let BUGS = 0; const BUG_SEEN = new Set();
 function reportBug(e, where) {
   if (!e || e.user || e.net || e.auth || e.server || !/^(TypeError|ReferenceError|SyntaxError|RangeError|URIError)$/.test(e.name || '')) return;
@@ -13212,7 +13214,14 @@ on(/^team\/stores$/, async () => {
   ${d.unassigned.length ? `<div class="card wcard"><div class="row"><div><div class="eyebrow">Needs a store</div><h2 class="h2">${d.unassigned.length} merchandiser${d.unassigned.length === 1 ? '' : 's'} without a store</h2></div></div>
     <ul class="list">${d.unassigned.map(p => `<li><div class="whocell">${avatar(p.Name, p.Thumb, 'sm')}<div><b>${esc(p.Name)}</b><div class="meta">${esc(p.Position)}</div></div></div><span class="sp"></span><button class="btn sec sm" data-act="rosterEdit" data-emp="${esc(p.EmpID)}">Assign</button></li>`).join('')}</ul></div>` : ''}
   ${d.teams.length ? `<div class="card"><div class="eyebrow">Reporting lines</div><h2 class="h2">Coordinators</h2>
-    <div class="co-grid">${d.teams.map(g => `<button class="co-t" type="button" data-act="stCoord" data-id="${esc(g.EmpID)}">${avatar(g.Name, g.Thumb, 'sm')}<span class="co-b"><b>${esc(g.Name)}</b><span class="meta">${esc(g.Position || '')}</span><span class="co-n"><em>${g.Stores || 0}</em> store${g.Stores === 1 ? '' : 's'} <span class="meta">· ${g.People.length} merchandiser${g.People.length === 1 ? '' : 's'}</span></span></span></button>`).join('')}</div>
+    ${(() => { // Coordinators who report to another coordinator sit under their lead.
+      const tile = (g, sub) => `<button class="co-t" type="button" data-act="stCoord" data-id="${esc(g.EmpID)}">${avatar(g.Name, g.Thumb, 'sm')}<span class="co-b"><b>${esc(g.Name)}</b><span class="meta">${esc(g.Position || '')}</span><span class="co-n"><em>${g.Stores || 0}</em> store${g.Stores === 1 ? '' : 's'} <span class="meta">· ${g.People.length} merchandiser${g.People.length === 1 ? '' : 's'}${sub || ''}</span></span></span></button>`;
+      const team = id => d.teams.filter(x => x.Lead === id), tops = d.teams.filter(g => !g.Lead);
+      const all = g => [g].concat(...team(g.EmpID).map(all)), sum = (L, f) => L.reduce((a, x) => a + f(x), 0);
+      const block = g => { const t = team(g.EmpID); if (!t.length) return null; const A = all(g);
+        return `<div class="co-lead">${tile(g, ` · leads ${t.length} coordinator${t.length === 1 ? '' : 's'}`)}<div class="co-team"><div class="eyebrow">Team total: ${sum(A, x => x.Stores || 0)} stores · ${sum(A, x => x.People.length)} merchandisers</div><div class="co-grid">${t.map(x => block(x) || tile(x, ` · reports to ${esc(g.Name.split(' ')[0])}`)).join('')}</div></div></div>`; };
+      const leads = tops.filter(g => team(g.EmpID).length), solo = tops.filter(g => !team(g.EmpID).length);
+      return leads.map(block).join('') + (solo.length ? `<div class="co-grid">${solo.map(g => tile(g)).join('')}</div>` : ''); })()}
     ${d.noSupervisor.length ? `<div class="callout w" style="margin-top:16px"><b>Merchandisers not under a coordinator:</b> ${d.noSupervisor.map(p => `<a href="#/team/person/${esc(p.EmpID)}">${esc(p.Name)}</a>`).join(', ')}</div>` : ''}</div>` : ''}
   <div class="card">
     ${cardHead('Who’s assigned where', 'Coverage', addBtn('Add store', 'data-act="storeEdit"', '', true) + addBtn('Assign merchandiser', 'data-act="rosterEdit"'))}
