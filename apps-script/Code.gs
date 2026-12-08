@@ -98,14 +98,14 @@ var SCHEMA = {
   LeaveAdjustments: ['EmpID', 'LeaveCode', 'Date', 'Days', 'Reason', 'EnteredBy'],
   Holidays: ['Date', 'Name', 'Type', 'Observed'],
   Attendance: ['EmpID', 'Date', 'TimeIn', 'TimeOut', 'LateMins', 'UndertimeMins', 'OTHours', 'Remarks', 'Source'],
-  PayAdjustments: ['EmpID', 'Kind', 'Taxable', 'Amount', 'Description', 'From', 'To', 'EnteredBy', 'Type', 'Hours'],
-  Absences: ['AbsID', 'EmpID', 'Date', 'Kind', 'Minutes', 'Notes', 'EnteredBy', 'EnteredAt'],
+  PayAdjustments: ['EmpID', 'Kind', 'Taxable', 'Amount', 'Description', 'From', 'To', 'EnteredBy', 'Type', 'Hours', 'PaidRun', 'Reversed', 'ReversedBy', 'ReversedAt'],
+  Absences: ['AbsID', 'EmpID', 'Date', 'Kind', 'Minutes', 'Notes', 'EnteredBy', 'EnteredAt', 'PaidRun', 'Reversed', 'ReversedBy', 'ReversedAt'],
   LeaveYearEnd: ['Year', 'EmpID', 'LeaveCode', 'Balance', 'CarryOver', 'PayOut', 'Forfeit', 'PayDate', 'Amount', 'DecidedBy', 'DecidedAt'],
-  PayrollRuns: ['RunID', 'Type', 'PeriodStart', 'PeriodEnd', 'PayDate', 'Status', 'Headcount', 'TotalGross', 'TotalNet', 'CreatedBy', 'CreatedAt', 'FinalizedBy', 'FinalizedAt', 'Notes', 'Release', 'ReleasedBy', 'ReleasedAt'],
+  PayrollRuns: ['RunID', 'Type', 'PeriodStart', 'PeriodEnd', 'PayDate', 'Status', 'Headcount', 'TotalGross', 'TotalNet', 'CreatedBy', 'CreatedAt', 'FinalizedBy', 'FinalizedAt', 'Notes', 'Release', 'ReleasedBy', 'ReleasedAt', 'Rules', 'Basis'],
   Payslips: ['RunID', 'EmpID', 'Name', 'Position', 'Department', 'PayType', 'Rate', 'DailyRate', 'DaysWorked', 'PaidLeaveDays',
     'AbsentDays', 'LateMins', 'UndertimeMins', 'OTHours', 'BasicPay', 'AbsenceDeduction', 'TardinessDeduction', 'OvertimePay',
     'HolidayPay', 'RestDayPay', 'Allowance', 'OtherEarnings', 'GrossPay', 'SSS_EE', 'PhilHealth_EE', 'PagIBIG_EE', 'TaxableIncome',
-    'WithholdingTax', 'OtherDeductions', 'NetPay', 'SSS_ER', 'SSS_EC', 'PhilHealth_ER', 'PagIBIG_ER', 'Lines', 'Warnings'],
+    'WithholdingTax', 'OtherDeductions', 'NetPay', 'SSS_ER', 'SSS_EC', 'PhilHealth_ER', 'PagIBIG_ER', 'Lines', 'Warnings', 'Basis', 'Settled'],
   EvalCriteria: ['Code', 'Criterion', 'Description', 'Weight', 'Section', 'Types'],
   Evaluations: ['EvalID', 'EmpID', 'Type', 'PeriodFrom', 'PeriodTo', 'Evaluator', 'EvalDate', 'OverallScore', 'Rating',
     'Strengths', 'Improvements', 'Goals', 'Recommendation', 'Status', 'AcknowledgedAt', 'EmployeeComment', 'EvaluatorID', 'Released', 'ReleasedAt', 'ReleasedBy', 'ExtendTo', 'FollowUp', 'FollowUpAt', 'FollowUpBy',
@@ -206,6 +206,7 @@ var SETTINGS_DEFAULTS = [
   ['PagIBIG_ER_Rate', '0.02', ''],
   ['PagIBIG_MaxFundSalary', '10000', ''],
   ['ThirteenthMonthExempt', '90000', 'Tax-exempt ceiling for 13th month and other benefits.'],
+  ['PayCatchUpFrom', '', 'Catch-ups only reach back to cutoffs starting on or after this date (e.g. 2027-01-01, so test-year payrolls are never caught up). Blank: all.'],
   ['MatDiffExempt', 'N', 'Y only if DOLE approved the company’s exemption from paying the maternity salary differential (RA 11210). The SSS benefit is still advanced.'],
   ['ProbationMonths', '6', 'Drives regularization reminders.'],
   ['LeaveGoLive', '2026-01-01', 'Leave is accrued from this date. Enter balances carried in from before it as LeaveAdjustments dated on this date.'],
@@ -287,7 +288,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = '5af8765838';
+var CODE_VERSION = '466a6c860a';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -411,6 +412,7 @@ var ACTIONS = {
   monitoring: A_(monitoring_),
   monitoringExport: A_(monitoringExport_),
   matCalc: A_(matCalc0_, { role: 'Manager' }),
+  reversePay: A_(reversePay_, { write: true }),
   saveMatPay: A_(saveMatPay_, { role: 'Manager', write: true }),
   saveSelf: A_(saveSelf_, { write: true }),
   acknowledgeEval: A_(acknowledgeEval_, { write: true }),
@@ -836,8 +838,8 @@ function syncClosedRun_() {
   if (!ok) return { added: 0, removed: 0, note: 'Couldn’t open the calendar.' };
   var rows = rows_('Holidays'), other = {}, have = {};
   rows.forEach(function (h) { if (!isIso_(h.Date)) return; if (/closed/i.test(h.Type)) have[h.Date] = h; else other[h.Date] = 1; });
-  var gone = Object.keys(have).filter(function (d) { return d >= from && d <= to && !want[d] && !paidPeriod_(d); });
-  var add = Object.keys(want).filter(function (d) { return !have[d] && !other[d] && !paidPeriod_(d); }).sort();
+  var gone = Object.keys(have).filter(function (d) { return d >= from && d <= to && !want[d]; }); // past cutoffs are put right by catch-ups
+  var add = Object.keys(want).filter(function (d) { return !have[d] && !other[d]; }).sort();
   if (gone.length) { var g = {}; gone.forEach(function (d) { g[d] = 1; }); rewrite_('Holidays', function (h) { return !(/closed/i.test(h.Type) && g[h.Date]); }, []); }
   if (add.length) append_('Holidays', add.map(function (d) { return { Date: d, Name: want[d], Type: 'Closed', Observed: 'Y' }; }));
   return { added: add.length, removed: gone.length };
@@ -1225,7 +1227,10 @@ function deleteRemit_(req, user) {
 }
 /** What every printed document's letterhead shows. */
 function lh_() { return { company: S_('CompanyName') || 'Acacia Home Builders Corporation', address: S_('CompanyAddress') || '', phone: String(S_('CompanyPhone') || '').replace(/^'/, '') }; }
+var RULES_ = null; // while catching up an old cutoff: the pay rules that cutoff was finalized with
+var RULE_KEYS_ = ['WorkDays', 'HoursPerDay', 'DaysPerYear', 'OTMultiplier', 'RegularHolidayPremium', 'SpecialHolidayPremium', 'RestDayPremium', 'GraceMinutes', 'ShiftStart', 'ShiftEnd', 'UseAttendance', 'ContributionTiming', 'MatDiffExempt'];
 function S_(k) {
+  if (RULES_ && Object.prototype.hasOwnProperty.call(RULES_, k)) return RULES_[k];
   var v = settings_()[k];
   if (v === undefined) { var d = SETTINGS_DEFAULTS.filter(function (x) { return x[0] === k; })[0]; return d ? d[1] : ''; } // new setting not added to the sheet yet
   return v;
@@ -1710,6 +1715,11 @@ function yeTypes_() { return leaveTypes_().filter(function (t) { return t.Paid &
 /** Dates people read: "December 5, 2026". ISO stays in the Sheet and in code. */
 var LMON_ = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 function ld_(s) { s = String(s || ''); var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s); return m ? LMON_[+m[2] - 1] + ' ' + (+m[3]) + ', ' + m[1] : s; }
+/** Pay status of an entry: 'Paid · Dec 1–15' once a finalized run covered it; 'Next payroll' if its cutoff is already final; '' otherwise. */
+function payState_(paidRun, d) {
+  if (paidRun) { var r = rows_('PayrollRuns').filter(function (x) { return x.RunID === paidRun; })[0]; return 'Paid · ' + (r ? cutLbl_(r.PeriodStart, r.PeriodEnd) : paidRun); }
+  return paidPeriod_(d) ? 'Next payroll' : '';
+}
 function paidPeriod_(d) {
   return rows_('PayrollRuns').some(function (r) { return r.Status === 'Final' && r.Type !== '13th Month' && r.PeriodStart <= d && d <= r.PeriodEnd; });
 }
@@ -1795,10 +1805,10 @@ function leave_(req, user) {
 
 /* Absences and undertime logged by HR or the supervisor (until attendance comes from the fingerprint machine).
    Every entry is deducted from pay in the cutoff its date falls in. */
-function absRows_() { try { return rows_('Absences').filter(function (a) { return a.AbsID && a.EmpID && isIso_(a.Date); }); } catch (x) { return []; } }
+function absRows_() { try { return rows_('Absences').filter(function (a) { return a.AbsID && a.EmpID && isIso_(a.Date) && a.Reversed !== 'Y'; }); } catch (x) { return []; } }
 function absencesOf_(id) {
   var since = addDays_(today_(), -120);
-  return absRows_().filter(function (a) { return a.EmpID === id && a.Date >= since; }).map(function (a) { var o = clean_(a); o.Paid = paidPeriod_(a.Date); return o; })
+  return rows_('Absences').filter(function (a) { return a.AbsID && a.EmpID === id && isIso_(a.Date) && a.Date >= since; }).map(function (a) { var o = clean_(a); o.Paid = payState_(a.PaidRun, a.Date); o.Reversed = a.Reversed === 'Y'; return o; })
     .sort(function (a, b) { return a.Date < b.Date ? 1 : -1; });
 }
 function canLogAbsence_(user, e) { return can_(user, 'attendance') || (e.SupervisorID === user.empId && e.EmpID !== user.empId); }
@@ -1821,7 +1831,6 @@ function logAbsence_(req, user) {
     if (off || (dup && many)) { skipped++; return false; }
     if (dup) fail_(name_(e) + ' is already logged absent on ' + ld_(d) + '.');
     if (hol[d] && hol[d].Observed && hol[d].Type === 'Closed') fail_('The company is closed on ' + ld_(d) + ' (' + hol[d].Name + ').');
-    if (paidPeriod_(d)) fail_('The payroll for ' + ld_(d) + ' is already finalized.');
     // A day can be leave or an absence, not both.
     var lv = rows_('LeaveRequests').filter(function (r) { return r.EmpID === e.EmpID && (r.Status === 'Approved' || r.Status === 'Pending') && r.StartDate <= d && (r.EndDate || r.StartDate) >= d; })[0];
     if (lv && (kind === 'Absent' || !yes_(lv.HalfDay))) fail_(name_(e) + ' has ' + (lv.Status === 'Pending' ? 'pending ' : '') + 'leave on ' + ld_(d) + '. ' + (lv.Status === 'Pending' ? 'Decide the leave first.' : 'Cancel the leave first if they were absent instead.'));
@@ -1847,7 +1856,6 @@ function logExtra_(req, user) {
   if (e._agency) fail_('Agency merchandisers are paid by their agency.');
   var date = String(req.date || ''), type = String(req.type || ''), hours = num_(req.hours, 0), amt = r2_(num_(req.amount, NaN));
   if (!isIso_(date)) fail_('Pick the date.');
-  if (paidPeriod_(date)) fail_('The payroll for ' + ld_(date) + ' is already finalized.');
   var L = { ot: 'Overtime', regular: 'Regular holiday work', special: 'Special day work', rest: 'Day-off work', earning: 'Other earning', deduction: 'Deduction' };
   if (!L[type]) fail_('Pick what to log.');
   var timed = ['ot', 'regular', 'special', 'rest'].indexOf(type) >= 0;
@@ -1905,7 +1913,7 @@ function logIncentives_(req, user) {
 function extrasOf_(id) {
   var since = addDays_(today_(), -120);
   return rows_('PayAdjustments').filter(function (p) { return p.EmpID === id && isIso_(p.From) && p.From >= since; })
-    .map(function (p) { return { Row: p._row, Date: p.From, Kind: p.Kind, Taxable: p.Taxable, Amount: num_(p.Amount, 0), Description: p.Description, Paid: paidPeriod_(p.From) }; })
+    .map(function (p) { return { Row: p._row, Date: p.From, Kind: p.Kind, Taxable: p.Taxable, Amount: num_(p.Amount, 0), Description: p.Description, Paid: payState_(p.PaidRun, p.From), Reversed: p.Reversed === 'Y' }; })
     .sort(function (a, b) { return a.Date < b.Date ? 1 : -1; });
 }
 function deleteExtra_(req, user) {
@@ -1913,7 +1921,7 @@ function deleteExtra_(req, user) {
   var p = rows_('PayAdjustments').filter(function (x) { return x._row === +req.row && x.EmpID === req.empId && String(x.From) === String(req.date); })[0];
   if (!p) fail_('That entry changed. Refresh and try again.');
   if (!mgr && TIMED_.indexOf(p.Type) < 0) fail_('Only the HR Manager can remove pay entries.');
-  if (paidPeriod_(p.From)) fail_('Already paid in a finalized payroll.');
+  if (p.PaidRun) fail_('Already paid in payroll ' + p.PaidRun + '. Reverse it instead: the next payroll puts it right.');
   rewrite_('PayAdjustments', function (x) { return x._row !== p._row; }, []);
   logDel_(user, p.EmpID, 'PayAdjustment ' + p.From + ' ' + p.Kind + ' ' + p.Amount + ' ' + (p.Description || ''));
   return true;
@@ -1939,7 +1947,7 @@ function cutoffSheet_(req, user) {
   var ppl = cutoffPeople_(start, end), M = {}, idx = {};
   ppl.forEach(function (e) { M[e.EmpID] = {}; idx[e.EmpID] = 1; });
   var put = function (id, d, x) { if (!idx[id] || d < start || d > end) return; (M[id][d] = M[id][d] || []).push(x); };
-  absRows_().forEach(function (a) { put(a.EmpID, a.Date, { t: a.Kind === 'Late' ? 'late' : a.Kind === 'Undertime' ? 'ut' : 'abs', id: a.AbsID, m: num_(a.Minutes, 0), note: a.Notes || '' }); });
+  absRows_().forEach(function (a) { put(a.EmpID, a.Date, { t: a.Kind === 'Late' ? 'late' : a.Kind === 'Undertime' ? 'ut' : 'abs', id: a.AbsID, m: num_(a.Minutes, 0), note: a.Notes || '', paid: a.PaidRun ? payState_(a.PaidRun) : '' }); });
   var LT = {}; leaveTypes_().forEach(function (t) { LT[t.Code] = t; });
   rows_('LeaveRequests').forEach(function (r) {
     if (!idx[r.EmpID] || (r.Status !== 'Approved' && r.Status !== 'Pending')) return;
@@ -1953,7 +1961,8 @@ function cutoffSheet_(req, user) {
     if (!isIso_(p.From)) return;
     var t = p.Type || (p.Kind === 'Deduction' ? 'deduction' : 'earning');
     if (!mgr && TIMED_.indexOf(t) < 0) return;
-    var x = { t: t, row: p._row, h: num_(p.Hours, 0), desc: p.Description || '', ded: p.Kind === 'Deduction' };
+    if (p.Reversed === 'Y') return;
+    var x = { t: t, row: p._row, h: num_(p.Hours, 0), desc: p.Description || '', ded: p.Kind === 'Deduction', paid: p.PaidRun ? payState_(p.PaidRun) : '' };
     if (mgr) x.amt = num_(p.Amount, 0);
     put(p.EmpID, p.From, x);
   });
@@ -2010,23 +2019,24 @@ function cutoffClear_(req, user) {
   var cells = (req.cells || []).filter(function (c) { return c && c.empId && isIso_(c.date); }).slice(0, 2000), pick = {}, n = 0, kept = [];
   if (!cells.length) fail_('Pick at least one day.');
   cells.forEach(function (c) { pick[c.empId + '|' + c.date] = 1; });
-  var hit = function (id, d) { return pick[id + '|' + d] && !paidPeriod_(d); };
-  var absGone = absRows_().filter(function (a) { return hit(a.EmpID, a.Date); });
+  var hit = function (id, d) { return pick[id + '|' + d]; }, paidN = 0;
+  var absGone = absRows_().filter(function (a) { if (!hit(a.EmpID, a.Date)) return false; if (a.PaidRun) { paidN++; return false; } return true; });
   if (absGone.length) { var ids = {}; absGone.forEach(function (a) { ids[a.AbsID] = 1; }); rewrite_('Absences', function (x) { return !ids[x.AbsID]; }, []); n += absGone.length; }
-  var adjGone = rows_('PayAdjustments').filter(function (p) { return TIMED_.indexOf(p.Type) >= 0 && hit(p.EmpID, p.From); });
+  var adjGone = rows_('PayAdjustments').filter(function (p) { if (!(TIMED_.indexOf(p.Type) >= 0 && hit(p.EmpID, p.From)) || p.Reversed === 'Y') return false; if (p.PaidRun) { paidN++; return false; } return true; });
   if (adjGone.length) { var rws = {}; adjGone.forEach(function (p) { rws[p._row] = 1; logDel_(user, p.EmpID, 'PayAdjustment ' + p.From + ' ' + p.Amount + ' ' + (p.Description || '')); }); rewrite_('PayAdjustments', function (x) { return !rws[x._row]; }, []); n += adjGone.length; }
   rows_('LeaveRequests').filter(function (r) { return (r.Status === 'Approved' || r.Status === 'Pending') && dayList_(r.StartDate, r.EndDate || r.StartDate).some(function (d) { return pick[r.EmpID + '|' + d]; }); }).forEach(function (r) {
     var all = dayList_(r.StartDate, r.EndDate || r.StartDate).every(function (d) { return pick[r.EmpID + '|' + d]; });
     if (!all) { kept.push(name_(emp_(r.EmpID)) + '’s leave ' + ld_(r.StartDate) + '–' + ld_(r.EndDate || r.StartDate)); return; }
     try { decideLeave_({ reqId: r.ReqID, decision: 'Cancelled' }, user); n++; } catch (x) { kept.push(name_(emp_(r.EmpID)) + ': ' + x.message); }
   });
+  if (paidN) kept.push(paidN + ' already-paid entr' + (paidN === 1 ? 'y' : 'ies') + ' (reverse those from the person’s page)');
   return { cleared: n, kept: kept };
 }
 function deleteAbsence_(req, user) {
   var a = absRows_().filter(function (x) { return x.AbsID === req.absId; })[0];
   if (!a) fail_('That entry is gone.');
   if (!canLogAbsence_(user, emp_(a.EmpID))) fail_('Only HR or the supervisor can remove this.');
-  if (paidPeriod_(a.Date)) fail_('Already deducted in a finalized payroll.');
+  if (a.PaidRun) fail_('Already deducted in payroll ' + a.PaidRun + '. Reverse it instead: the next payroll puts it right.');
   rewrite_('Absences', function (x) { return x.AbsID !== a.AbsID; }, []);
   return true;
 }
@@ -2064,7 +2074,7 @@ function checkLeave_(e, req, user, selfFiled, exceptId) {
   if (code === 'BL' && !bmd_(e)) fail_(e.EmpID === user.empId ? 'Birthday Leave needs your birthdate on your profile. Ask HR to add it.' : 'Birthday Leave needs ' + name_(e) + '’s birthdate on their profile first.');
   if (code === 'BL' && bmd_(e) && (start.slice(5, 7) !== bmd_(e).slice(0, 2) || end.slice(5, 7) !== bmd_(e).slice(0, 2)))
     fail_('Birthday Leave is taken in your birthday month (' + ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][+bmd_(e).slice(0, 2) - 1] + ').');
-  var logged = absRows_().filter(function (a) { return a.EmpID === e.EmpID && a.Date >= start && a.Date <= end && (a.Kind === 'Absent' || !half); })[0];
+  var logged = absRows_().filter(function (a) { return a.EmpID === e.EmpID && a.Date >= start && a.Date <= end && (a.Kind === 'Absent' || !half) && !a.PaidRun; })[0]; // a paid absence stays on record; the leave replaces it and the next payroll settles the difference
   if (logged) fail_(e.EmpID === user.empId ? 'You’re logged ' + (logged.Kind === 'Absent' ? 'absent' : 'with undertime') + ' on ' + ld_(logged.Date) + '. Ask HR or your supervisor to remove it if it should be leave.'
     : name_(e) + ' is logged ' + (logged.Kind === 'Absent' ? 'absent' : 'with undertime') + ' on ' + ld_(logged.Date) + '. Remove that entry first if it should be leave instead.');
   var days = leaveDays_(e, start, end, half, code);
@@ -2174,7 +2184,8 @@ function fileLeave_(req, user, opt) { // opt.sheet: marked from the payroll cuto
   var e = emp_(id);
   if (!byLead && id === user.empId && noLogin_(e)) fail_(NO_LOGIN_MSG);
   if (Array.isArray(req.split) && req.split.filter(function (p) { return Number(p.days) > 0; }).length > 1) return fileSplit_(req, user, id, e, byLead || id !== user.empId);
-  var c = checkLeave_(e, req, user, id === user.empId, ''), code = c.code, start = c.start, end = c.end, half = c.half, days = c.days, bal = c.bal;
+  // The payroll sheet is bookkeeping, even for your own row: never a self-filing.
+  var c = checkLeave_(e, req, user, id === user.empId && !(opt && opt.sheet), ''), code = c.code, start = c.start, end = c.end, half = c.half, days = c.days, bal = c.bal;
   if (byLead && privLv_(code)) fail_(bal.Name + ' is filed by the employee or by HR, not by their supervisor.');
   var when = leaveWhen_(req, c, id === user.empId); ensureCols_('LeaveRequests', LV_COLS_);
   if (c.late && id !== user.empId && !(opt && opt.sheet)) when.LateNotice = 'Y'; // filed by HR inside the notice period
@@ -2203,10 +2214,8 @@ function editLeave_(req, user) {
     if (r.EmpID !== user.empId) fail_('You can only change your own requests.');
     if (r.Status !== 'Pending') fail_('Only a pending request can be changed. It’s already ' + String(r.Status).toLowerCase() + '.');
   }
-  // An Admin correcting someone's leave: any status, but never days a finalized payroll already paid.
-  if (admin && r.Status === 'Approved' && dayList_(r.StartDate, r.EndDate || r.StartDate).some(paidPeriod_)) fail_('Part of this leave is in a finalized payroll. Reopen that payroll first, then change it.');
+  // An Admin correcting someone's leave: any status. Days a finalized payroll already paid are put right as a catch-up in the next one.
   var c = checkLeave_(emp_(r.EmpID), req, user, !admin, r.ReqID);
-  if (admin && r.Status === 'Approved' && dayList_(c.start, c.end).some(paidPeriod_)) fail_('The new dates fall in a finalized payroll. Reopen that payroll first.');
   ensureCols_('LeaveRequests', LV_COLS_);
   var ch = Object.assign({ LeaveCode: c.code, StartDate: c.start, EndDate: c.end, HalfDay: c.half ? 'Y' : 'N', HalfDayPart: c.part, Days: c.days, Reason: String(req.reason || r.Reason || '').trim().slice(0, 500) }, leaveWhen_(req, c, !admin));
   if (!admin) { ch.FiledAt = now_(); if (r.MgrAt) { ch.MgrBy = ''; ch.MgrAt = ''; ch.MgrNote = ''; } } // changed after the manager approved: back to the manager
@@ -2241,7 +2250,6 @@ function reopenLeave_(req, user) {
 function deleteLeave_(req, user) {
   var r = rows_('LeaveRequests').filter(function (x) { return x.ReqID === req.reqId; })[0];
   if (!r) fail_('Request not found.');
-  if (r.Status === 'Approved' && dayList_(r.StartDate, r.EndDate || r.StartDate).some(paidPeriod_)) fail_('Part of this leave is in a finalized payroll. Cancel it instead, and fix pay with a PayAdjustment.');
   rewrite_('LeaveRequests', function (x) { return x.ReqID !== r.ReqID; }, []);
   logDel_(user, r.EmpID, 'Leave ' + r.LeaveCode + ' ' + r.StartDate + (r.EndDate && r.EndDate !== r.StartDate ? ' to ' + r.EndDate : '') + ' (' + r.Status + ')');
   return true;
@@ -2617,7 +2625,7 @@ function finalWarn_(r) {
   var t = leaveTypes_().filter(function (x) { return x.Code === r.LeaveCode; })[0];
   if (!t || t.Paid) return '';
   var paid = dayList_(r.StartDate, r.EndDate || r.StartDate).filter(paidPeriod_);
-  return paid.length ? 'Payroll for ' + ld_(paid[0]) + (paid.length > 1 ? ' to ' + ld_(paid[paid.length - 1]) : '') + ' is already final, so these unpaid days weren’t deducted. Add the deduction as a PayAdjustment in the next cutoff.' : '';
+  return paid.length ? 'Payroll for ' + ld_(paid[0]) + (paid.length > 1 ? ' to ' + ld_(paid[paid.length - 1]) : '') + ' is already final: these unpaid days are deducted in the next payroll as a catch-up.' : '';
 }
 /** Back early: end an approved leave sooner. The unused days go back to the balance. */
 function shortenLeave_(req, user) {
@@ -2633,7 +2641,7 @@ function shortenLeave_(req, user) {
   var was = r.EndDate, paid = dayList_(addDays_(end, 1), was).filter(paidPeriod_);
   update_('LeaveRequests', r, { EndDate: end, Days: days, DecisionNote: (r.DecisionNote ? r.DecisionNote + ' ' : '') + 'Back early: shortened from ' + ld_(was) + ' to ' + ld_(end) + ' by ' + user.name + '.' });
   var t = leaveTypes_().filter(function (x) { return x.Code === r.LeaveCode; })[0];
-  return { Days: days, warning: paid.length && t && !t.Paid ? 'Payroll for ' + ld_(paid[0]) + ' onward is already final; those unpaid days were deducted there. Refund them as a PayAdjustment.' : '' };
+  return { Days: days, warning: paid.length && t && !t.Paid ? 'Payroll for ' + ld_(paid[0]) + ' onward is already final: the next payroll refunds those unpaid days as a catch-up.' : '' };
 }
 
 /* Medical certificates for Sick Leave: uploaded by the employee once they're back; HR can mark one received on paper or waived. */
@@ -2959,16 +2967,14 @@ function payrollCtx_(start, end) {
   attRows_(start, end).forEach(function (a) {
     (att[a.EmpID] = att[a.EmpID] || {})[a.Date] = a;
   });
-  var adj = groupBy_(rows_('PayAdjustments').filter(function (p) {
-    if (!p.EmpID || !isIso_(p.From)) return false;
-    var to = isIso_(p.To) ? p.To : p.From;
-    return p.From <= end && to >= start;
-  }), 'EmpID');
+  // An entry belongs to the cutoff holding its date (From), once. Reversed entries don't count.
+  var adj = groupBy_(rows_('PayAdjustments').filter(function (p) { return p.EmpID && isIso_(p.From) && p.From >= start && p.From <= end && p.Reversed !== 'Y'; }), 'EmpID');
   var runs = {};
   rows_('PayrollRuns').forEach(function (r) { if (r.Status === 'Final' && r.Type !== '13th Month') runs[r.RunID] = r; });
   var finals = groupBy_(rows_('Payslips').filter(function (p) { return runs[p.RunID]; }).map(function (p) {
+    var cu = 0; if (String(p.Lines || '').indexOf('"cu"') >= 0) try { JSON.parse(p.Lines).forEach(function (l) { if (l.cu) cu += l.comp === 'basic' ? num_(l.camt, 0) : l.comp === 'absence' || l.comp === 'tardy' ? -num_(l.camt, 0) : 0; }); } catch (x) { }
     return { EmpID: p.EmpID, PeriodStart: runs[p.RunID].PeriodStart, PeriodEnd: runs[p.RunID].PeriodEnd,
-      basic: num_(p.BasicPay, 0) - num_(p.AbsenceDeduction, 0) - num_(p.TardinessDeduction, 0) };
+      basic: num_(p.BasicPay, 0) - num_(p.AbsenceDeduction, 0) - num_(p.TardinessDeduction, 0) + cu };
   }), 'EmpID');
   return { att: att, adj: adj, finals: finals, hol: allHolidays_(), matPaid: matPaid_() };
 }
@@ -3047,7 +3053,8 @@ function slipRegular_(e, start, end, ctx) {
   var hasAtt = useA && Object.keys(att).some(function (d) { return d >= ws && d <= we; });
   var logAbs = 0, logMins = 0; // logged by HR or the supervisor: deducted as entered
   var logLate = 0;
-  absRows_().forEach(function (x) { if (x.EmpID === e.EmpID && x.Date >= ws && x.Date <= we) { if (x.Kind === 'Undertime') logMins += num_(x.Minutes, 0); else if (x.Kind === 'Late') logLate += num_(x.Minutes, 0); else logAbs++; } });
+  absRows_().forEach(function (x) { if (x.EmpID === e.EmpID && x.Date >= ws && x.Date <= we) { if (x.Kind === 'Absent' && lv[x.Date] && lv[x.Date].frac >= 1) return; // full-day leave approved for that day replaces the absence (paid or unpaid, the leave decides)
+    if (x.Kind === 'Undertime') logMins += num_(x.Minutes, 0); else if (x.Kind === 'Late') logLate += num_(x.Minutes, 0); else logAbs++; } });
   var k = { sched: 0, schedFull: 0, worked: 0, paidLeave: 0, unpaid: 0, absent: 0, regWorked: 0, regOff: 0, specWorked: 0, restWorked: 0, late: 0, ut: 0, ot: 0 };
   dayList_(start, end).forEach(function (d) { if (wd[dow_(d)]) k.schedFull++; });
   // Maternity Leave days: no salary (she's paid through the SSS benefit and the differential instead).
@@ -3102,7 +3109,7 @@ function slipRegular_(e, start, end, ctx) {
     .forEach(function (r) { W.push('Pending leave ' + ld_(r.StartDate) + ((r.EndDate || r.StartDate) !== r.StartDate ? ' to ' + ld_(r.EndDate) : '') + ' (' + r.LeaveCode + ') is paid as worked until it’s decided'); });
   var lines = [], earnT = 0, earnN = 0, ded = 0;
   // Loans and cash advances: the set amount each cutoff until the balance is paid.
-  loanDue_(e.EmpID, end).forEach(function (L) {
+  if (!ctx.settle) loanDue_(e.EmpID, end).forEach(function (L) {
     lines.push({ kind: 'Deduction', taxable: false, description: L.label + ' · ' + (L.left > 0 ? '₱' + L.left.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' left after this' : 'paid off with this'), amount: L.amt, loan: L.LoanID, loanKind: L.Kind });
     ded += L.amt;
   });
@@ -3110,9 +3117,19 @@ function slipRegular_(e, start, end, ctx) {
     var amt = num_(p.Amount, NaN);
     if (isNaN(amt)) { W.push('Ignored PayAdjustment with blank/invalid Amount: ' + (p.Description || '')); return; }
     var kind = /^ded/i.test(p.Kind) ? 'Deduction' : 'Earning', taxable = kind === 'Earning' && yes_(p.Taxable);
-    lines.push({ kind: kind, taxable: taxable, description: p.Description || kind, amount: r2_(amt) });
+    lines.push({ kind: kind, taxable: taxable, description: p.Description || kind, amount: r2_(amt), src: 'adj' });
     if (kind === 'Deduction') ded += amt; else if (taxable) earnT += amt; else earnN += amt;
   });
+  if (ctx.settle) return { skip: '', comps: { basic: r2_(basic), absence: r2_(absence), tardy: r2_(tardy), ot: r2_(otPay), holiday: r2_(holidayPay), rest: r2_(restPay), allowance: r2_(allowance),
+    adjT: r2_(earnT), adjN: r2_(earnN), adjD: r2_(ded) } };
+  // Catch-ups: anything that changed in an earlier, finalized cutoff since it was paid (late entries, reversals, leave, holidays, back pay).
+  var cuTaxDed = 0, settled = {};
+  if (ctx.catchUp) { var cu = catchUps_(e, start); settled = cu.settled;
+    cu.lines.forEach(function (l) { lines.push(l); if (l.kind === 'Deduction') { ded += l.amount; if (l.taxable) cuTaxDed += l.amount; } else if (l.taxable) earnT += l.amount; else earnN += l.amount; });
+  }
+  // Pay that would have gone negative last time is taken back first.
+  var owe = ctx.catchUp ? r2_(payPrior_().carry[e.EmpID] || 0) : 0;
+  if (owe > 0) { lines.push({ kind: 'Deduction', taxable: false, description: 'Carried over from an earlier payroll (that pay would have been negative)', amount: owe, carryBack: 1 }); ded += owe; }
   // Maternity pay: once, in the first payroll after she files (the law gives the company 30 days to advance it).
   matR.forEach(function (r) {
     if (ctx.matPaid && ctx.matPaid[r.ReqID]) return;
@@ -3134,11 +3151,15 @@ function slipRegular_(e, start, end, ctx) {
   var eeTotal = st.SSS_EE + st.PhilHealth_EE + st.PagIBIG_EE;
   // Contributions continue through Maternity Leave; her share for the leave days was already taken out of the maternity pay.
   var cover = matCal ? r2_(eeTotal * matFrac) : 0;
-  if (cover > 0) { lines.push({ kind: 'Earning', taxable: false, description: 'Contributions during maternity leave (your share is settled in the maternity pay)', amount: cover }); earnN += cover; gross += cover; }
-  var taxable = Math.max(0, basic - absence - tardy + otPay + holidayPay + restPay + earnT - (eeTotal - cover));
+  if (cover > 0) { lines.push({ kind: 'Earning', taxable: false, description: 'Contributions during maternity leave (your share is settled in the maternity pay)', amount: cover, cover: 1 }); earnN += cover; gross += cover; }
+  var taxable = Math.max(0, basic - absence - tardy + otPay + holidayPay + restPay + earnT - cuTaxDed - (eeTotal - cover));
   var tax = wtax_(taxable, 'SemiMonthly');
   var net = gross - eeTotal - tax - ded;
-  if (net < 0) W.push('Net pay is negative: check deductions');
+  if (net < -0.004) {
+    if (ctx.catchUp) { var cv = r2_(-net); lines.push({ kind: 'Earning', taxable: false, description: 'Carried to the next payroll (this pay would be negative)', amount: cv, carry: 1 }); earnN += cv; gross += cv; net = 0;
+      W.push('Pay would be negative: ₱' + cv.toFixed(2) + ' carried to the next payroll'); }
+    else W.push('Net pay is negative: check deductions');
+  }
 
   return {
     EmpID: e.EmpID, Name: name_(e), Position: c.Position, Department: c.Department, PayType: c.PayType || 'Monthly',
@@ -3149,8 +3170,137 @@ function slipRegular_(e, start, end, ctx) {
     GrossPay: r2_(gross), SSS_EE: st.SSS_EE, PhilHealth_EE: st.PhilHealth_EE, PagIBIG_EE: st.PagIBIG_EE,
     TaxableIncome: r2_(taxable), WithholdingTax: tax, OtherDeductions: r2_(ded), NetPay: r2_(net),
     SSS_ER: st.SSS_ER, SSS_EC: st.SSS_EC, PhilHealth_ER: st.PhilHealth_ER, PagIBIG_ER: st.PagIBIG_ER,
-    Lines: lines, Warnings: W
+    Lines: lines, Warnings: W, Basis: payBasis_(e, start, end), Settled: Object.keys(settled).length ? JSON.stringify(settled) : ''
   };
+}
+/* ----- Catch-ups. Each finalized regular run is "what we paid". When anything behind an earlier cutoff changes afterwards (an
+   absence or overtime logged late, an entry reversed, leave decided or changed, a holiday added, a backdated raise), the next run
+   recomputes that cutoff with its own pay rules and pays or deducts the difference, per part of pay, as catch-up lines. Every
+   catch-up records which cutoff it settles, so the same change is never paid twice. Entries a finalized run covered are stamped
+   (PaidRun) and locked; to undo one, reverse it. ----- */
+var PAY_COMPS_ = { basic: [1, 1, 'Basic pay'], absence: [-1, 1, 'Absences'], tardy: [-1, 1, 'Lates and undertime'], ot: [1, 1, 'Overtime'], holiday: [1, 1, 'Holiday pay'],
+  rest: [1, 1, 'Day-off work'], allowance: [1, 0, 'Allowance'], adjT: [1, 1, 'Extra pay'], adjN: [1, 0, 'Extra pay (tax-exempt)'], adjD: [-1, 0, 'Deductions'] };
+function hash_(str) { var h = 5381, g = 52711; for (var i = 0; i < str.length; i++) { var c = str.charCodeAt(i); h = ((h << 5) + h + c) | 0; g = ((g << 5) + g + c) | 0; } return (h >>> 0).toString(36) + (g >>> 0).toString(36) + str.length.toString(36); }
+function payInputs_() {
+  return memo_('payIn', function () {
+    return { abs: groupBy_(rows_('Absences').filter(function (a) { return a.AbsID && isIso_(a.Date); }), 'EmpID'),
+      adj: groupBy_(rows_('PayAdjustments').filter(function (p) { return p.EmpID && isIso_(p.From); }), 'EmpID'),
+      lv: groupBy_(rows_('LeaveRequests').filter(function (r) { return r.EmpID && isIso_(r.StartDate); }), 'EmpID'),
+      att: useAtt_() ? groupBy_(rows_('Attendance').filter(function (a) { return a.EmpID && isIso_(a.Date); }), 'EmpID') : {} };
+  });
+}
+/** A fingerprint of everything behind one person's pay for a period. */
+function payBasis_(e, s, en) {
+  var I = payInputs_(), H = allHolidays_(), out = [];
+  (I.abs[e.EmpID] || []).forEach(function (a) { if (a.Date >= s && a.Date <= en) out.push('A' + a.AbsID + a.Date + a.Kind + a.Minutes + (a.Reversed === 'Y' ? 'R' : '')); });
+  (I.adj[e.EmpID] || []).forEach(function (p) { if (p.From >= s && p.From <= en) out.push('J' + p.From + p.Kind + p.Taxable + p.Amount + p.Type + p.Hours + p.Description + (p.Reversed === 'Y' ? 'R' : '')); });
+  (I.lv[e.EmpID] || []).forEach(function (r) { if (r.StartDate <= en && (r.EndDate || r.StartDate) >= s) out.push('L' + r.ReqID + r.Status + r.LeaveCode + r.StartDate + r.EndDate + r.HalfDay + r.HalfDayPart + r.Days + r.StartTime + r.EndTime); });
+  (I.att[e.EmpID] || []).forEach(function (a) { if (a.Date >= s && a.Date <= en) out.push('T' + a.Date + a.TimeIn + a.TimeOut + a.LateMins + a.UndertimeMins + a.OTHours); });
+  dayList_(s, en).forEach(function (d) { var h = H[d]; if (h) out.push('H' + d + h.Type + (h.Observed ? 1 : 0)); });
+  var c = compAsOf_(e, en); out.push('C' + (c ? [c.EffectiveDate, c.BasicRate, c.Allowance, c.PayType].join('|') : '') + '|' + e.HireDate + '|' + (e.SeparationDate || ''));
+  return hash_(out.sort().join(';'));
+}
+/** Finalized regular runs: what each slip paid, the catch-ups later runs took for it, and pay carried forward. */
+function payPrior_() {
+  return memo_('payPrior', function () {
+    var runs = {}, list = [], slip = {}, cu = {}, settled = {}, carry = {};
+    rows_('PayrollRuns').forEach(function (r) { if (r.Status === 'Final' && r.Type === 'Regular') { runs[r.RunID] = r; list.push(r); } });
+    rows_('Payslips').forEach(function (p) {
+      var R = runs[p.RunID]; if (!R) return; var s = unpackSlip_(p); slip[p.RunID + '|' + p.EmpID] = s;
+      var st = {}; try { st = p.Settled ? JSON.parse(p.Settled) : {}; } catch (x) { }
+      Object.keys(st).forEach(function (pid) { var k = pid + '|' + p.EmpID; if (!settled[k] || R.PeriodEnd > settled[k].at) settled[k] = { basis: st[pid], at: R.PeriodEnd, by: R.RunID }; });
+      s.Lines.forEach(function (l) {
+        if (l.cu) { var k = l.cu + '|' + p.EmpID; (cu[k] = cu[k] || {})[l.comp] = (cu[k][l.comp] || 0) + num_(l.camt, 0); }
+        if (l.carry) carry[p.EmpID] = (carry[p.EmpID] || 0) + num_(l.amount, 0);
+        if (l.carryBack) carry[p.EmpID] = (carry[p.EmpID] || 0) - num_(l.amount, 0);
+      });
+    });
+    list.sort(function (a, b) { return a.PeriodEnd < b.PeriodEnd ? -1 : 1; });
+    return { runs: runs, list: list, slip: slip, cu: cu, settled: settled, carry: carry };
+  });
+}
+/** What a slip paid, part by part. */
+function slipComps_(s) {
+  var o = { basic: num_(s.BasicPay, 0), absence: num_(s.AbsenceDeduction, 0), tardy: num_(s.TardinessDeduction, 0), ot: num_(s.OvertimePay, 0), holiday: num_(s.HolidayPay, 0),
+    rest: num_(s.RestDayPay, 0), allowance: num_(s.Allowance, 0), adjT: 0, adjN: 0, adjD: 0 };
+  (s.Lines || []).forEach(function (l) { if (l.loan || l.mat || l.cu || l.carry || l.carryBack || l.cover) return; var a = num_(l.amount, 0);
+    if (l.kind === 'Deduction') o.adjD += a; else if (l.taxable) o.adjT += a; else o.adjN += a; });
+  return o;
+}
+/** Recompute an earlier cutoff for one person, with that cutoff's pay rules. */
+function settleSlip_(e, r) {
+  var ctx = memo_('settle:' + r.RunID, function () { var c = payrollCtx_(r.PeriodStart, r.PeriodEnd); c.settle = true; return c; }), keep = RULES_, out;
+  try { RULES_ = r.Rules ? JSON.parse(r.Rules) : null; } catch (x) { RULES_ = null; }
+  try { out = slipRegular_(e, r.PeriodStart, r.PeriodEnd, ctx); } finally { RULES_ = keep; }
+  return out && out.comps ? out.comps : null;
+}
+function cutLbl_(a, b) { var M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], m1 = +a.slice(5, 7) - 1, m2 = +b.slice(5, 7) - 1;
+  return M[m1] + ' ' + (+a.slice(8)) + '–' + (m1 === m2 ? '' : M[m2] + ' ') + (+b.slice(8)) + (a.slice(0, 4) !== b.slice(0, 4) ? ', ' + b.slice(0, 4) : ''); }
+function sd_(d) { var M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']; return M[+d.slice(5, 7) - 1] + ' ' + (+d.slice(8)); }
+/** Why a cutoff changed, in words, for the payslip line. */
+function cuWhy_(e, r, comp) {
+  var I = payInputs_(), s = r.PeriodStart, en = r.PeriodEnd, fin = String(r.FinalizedAt || '').slice(0, 16), out = [];
+  if (comp === 'absence' || comp === 'tardy') {
+    (I.abs[e.EmpID] || []).forEach(function (a) { if (a.Date < s || a.Date > en) return; if ((comp === 'absence') !== (a.Kind === 'Absent')) return;
+      var t = a.Kind === 'Absent' ? 'absent ' + sd_(a.Date) : a.Kind.toLowerCase() + ' ' + sd_(a.Date) + ' (' + num_(a.Minutes, 0) + ' min)';
+      if (a.Reversed === 'Y' && a.PaidRun) out.push('reversed: ' + t); else if (!a.PaidRun && a.Reversed !== 'Y') out.push(t); });
+    if (comp === 'absence') (I.lv[e.EmpID] || []).forEach(function (q) { if (q.StartDate > en || (q.EndDate || q.StartDate) < s) return;
+      if (String(q.DecidedAt || q.FiledAt || '').slice(0, 16) > fin) out.push((leaveNames_()[q.LeaveCode] || q.LeaveCode) + ' ' + sd_(maxS_(q.StartDate, s)) + (q.Status === 'Approved' ? '' : ' (' + String(q.Status).toLowerCase() + ')')); });
+  } else if (comp === 'adjT' || comp === 'adjN' || comp === 'adjD' || comp === 'ot') {
+    (I.adj[e.EmpID] || []).forEach(function (p) { if (p.From < s || p.From > en) return; var t = (p.Description || p.Kind) + (/\d{4}/.test(p.Description || '') ? '' : ' ' + sd_(p.From));
+      if (p.Reversed === 'Y' && p.PaidRun) out.push('reversed: ' + t); else if (!p.PaidRun && p.Reversed !== 'Y') out.push(t); });
+  }
+  return out.join(', ');
+}
+/** Catch-up lines for one person in a run starting `start`. */
+function catchUps_(e, start) {
+  var P = payPrior_(), from = String(S_('PayCatchUpFrom') || ''), oldest = addDays_(start, -400), lines = [], settled = {};
+  P.list.forEach(function (r) {
+    if (r.PeriodEnd >= start || r.PeriodEnd < oldest || (isIso_(from) && r.PeriodStart < from)) return;
+    var key = r.RunID + '|' + e.EmpID, paid = P.slip[key]; if (!paid) return;
+    var basis = payBasis_(e, r.PeriodStart, r.PeriodEnd), last = P.settled[key], lastBasis = last ? last.basis : paid.Basis;
+    if (lastBasis && lastBasis === basis) return; // nothing behind it changed since it was paid (or last caught up)
+    var now = settleSlip_(e, r); if (!now) return;
+    settled[r.RunID] = basis;
+    var was = slipComps_(paid), prev = P.cu[key] || {}, lbl = cutLbl_(r.PeriodStart, r.PeriodEnd);
+    Object.keys(PAY_COMPS_).forEach(function (k) {
+      var d = r2_(now[k] - was[k] - (prev[k] || 0)); if (Math.abs(d) < 0.01) return;
+      var m = PAY_COMPS_[k], eff = r2_(d * m[0]), why = cuWhy_(e, r, k);
+      if (!why && k === 'basic') why = 'pay rate or days changed'; if (!why && k === 'holiday') why = 'holidays changed';
+      lines.push({ kind: eff > 0 ? 'Earning' : 'Deduction', taxable: !!m[1], description: 'Catch-up ' + lbl + ' · ' + m[2] + (why ? ': ' + why : ''), amount: Math.abs(eff), cu: r.RunID, comp: k, camt: d, cut: lbl });
+    });
+  });
+  return { lines: lines, settled: settled };
+}
+/** One fingerprint for a whole run: what it was computed from. Finalizing checks nothing changed since. */
+function runBasis_(run, slips) {
+  var from = addDays_(run.PeriodStart, -400), parts = [run.PeriodStart, run.PeriodEnd];
+  slips.forEach(function (sl) { var e; try { e = emp_(sl.EmpID); } catch (x) { return; } parts.push(sl.EmpID + ':' + payBasis_(e, from, run.PeriodEnd)); });
+  RULE_KEYS_.forEach(function (k) { parts.push(k + '=' + S_(k)); });
+  rows_('LeaveRequests').forEach(function (r) { if (r.LeaveCode === 'MAT' && r.SSSBenefit !== '' && r.SSSBenefit != null) parts.push('M' + r.ReqID + r.SSSBenefit); });
+  return hash_(parts.join(';'));
+}
+/** Entries a finalized run covered get its stamp (PaidRun): shown as paid and locked from then on. */
+function stampRun_(run, ids, on) {
+  [['Absences', 'Date'], ['PayAdjustments', 'From']].forEach(function (x) {
+    var n = x[0], dk = x[1]; ensureCols_(n, ['PaidRun', 'Reversed', 'ReversedBy', 'ReversedAt']);
+    var hit = {}, add = [];
+    rows_(n).forEach(function (r) {
+      var go = on ? ids[r.EmpID] && isIso_(r[dk]) && r[dk] <= run.PeriodEnd && !r.PaidRun && r.Reversed !== 'Y' : r.PaidRun === run.RunID;
+      if (!go) return; hit[r._row] = 1; var o = {}; Object.keys(r).forEach(function (k) { if (k !== '_row' && k !== '_raw') o[k] = r[k]; }); o.PaidRun = on ? run.RunID : ''; add.push(o); });
+    if (add.length) rewrite_(n, function (r) { return !hit[r._row]; }, add);
+  });
+}
+/** Undo a paid entry: it stays on record, marked reversed, and the next run gives the money back (or takes it). */
+function reversePay_(req, user) {
+  var n = req.kind === 'adj' ? 'PayAdjustments' : 'Absences', r;
+  if (n === 'Absences') { r = rows_(n).filter(function (x) { return x.AbsID === req.absId; })[0]; if (r && !canLogAbsence_(user, emp_(r.EmpID))) fail_('Only HR or the supervisor can reverse this.'); }
+  else { if (!can_(user, 'pay')) fail_('Only the HR Manager can reverse pay entries.'); r = rows_(n).filter(function (x) { return x._row === +req.row && x.EmpID === req.empId && String(x.From) === String(req.date); })[0]; }
+  if (!r) fail_('That entry changed. Refresh and try again.');
+  if (!r.PaidRun) fail_('This one isn’t paid yet. Remove it instead.');
+  if (r.Reversed === 'Y') fail_('Already reversed.');
+  update_(n, r, { Reversed: 'Y', ReversedBy: user.empId, ReversedAt: now_() });
+  return { ok: true, note: 'Reversed. The next payroll puts it right as a catch-up.' };
 }
 
 function slip13th_(e, start, end, ctx) {
@@ -3205,6 +3355,7 @@ function computePayroll_(req, user) {
   var existing = rows_('PayrollRuns').filter(function (r) { return r.RunID === runId; })[0];
   if (existing && existing.Status === 'Final') fail_('Run ' + runId + ' is final. An Admin has to reopen it before recomputing.');
   var ctx = payrollCtx_(start, end), slips = [], skipped = [];
+  if (type !== '13th Month') { ctx.catchUp = true; ensureCols_('Payslips', ['Basis', 'Settled']); ensureCols_('PayrollRuns', ['Rules', 'Basis']); }
   people_().forEach(function (e) {
     if (e._agency) return; // agency pays them
     if (only && !only[e.EmpID]) return;
@@ -3223,6 +3374,7 @@ function computePayroll_(req, user) {
     Headcount: slips.length, TotalGross: r2_(sum_(slips, function (s) { return s.GrossPay; })),
     TotalNet: r2_(sum_(slips, function (s) { return s.NetPay; })), CreatedBy: user.empId, CreatedAt: now_(),
     Notes: skipped.length ? 'Skipped: ' + skipped.join(' | ') : '' };
+  if (type !== '13th Month') run.Basis = runBasis_(run, slips);
   if (existing) update_('PayrollRuns', existing, run); else append_('PayrollRuns', [run]);
   return payrollRegister_({ runId: runId });
 }
@@ -3246,7 +3398,15 @@ function payrollRegister_(req) {
   var cols = ['BasicPay', 'AbsenceDeduction', 'TardinessDeduction', 'OvertimePay', 'HolidayPay', 'RestDayPay', 'Allowance', 'OtherEarnings',
     'GrossPay', 'SSS_EE', 'PhilHealth_EE', 'PagIBIG_EE', 'WithholdingTax', 'OtherDeductions', 'NetPay', 'SSS_ER', 'SSS_EC', 'PhilHealth_ER', 'PagIBIG_ER'];
   var totals = {}; cols.forEach(function (c) { totals[c] = r2_(sum_(slips, function (s) { return num_(s[c], 0); })); });
-  return { run: clean_(run), slips: slips, totals: totals, company: S_('CompanyName'), lh: lh_(), maternity: runMaternity_(run, slips),
+  // People who left: changes to their paid cutoffs, and pay carried forward, can't land on a next run. They go into final pay.
+  var finalPay = [];
+  if (run.Type === 'Regular') { var inRun = {}, P0 = payPrior_(); slips.forEach(function (x) { inRun[x.EmpID] = 1; });
+    people_().forEach(function (e) { if (inRun[e.EmpID] || !e.SeparationDate || e.SeparationDate < addDays_(run.PeriodStart, -120) || e.SeparationDate > run.PeriodEnd) return;
+      var cu = catchUps_(e, run.PeriodStart), owe = r2_(P0.carry[e.EmpID] || 0), items = cu.lines.map(function (l) { return { what: l.description, amount: l.kind === 'Deduction' ? -l.amount : l.amount }; });
+      if (owe > 0) items.push({ what: 'Pay carried over (a payroll would have been negative)', amount: -owe });
+      if (items.length) finalPay.push({ EmpID: e.EmpID, Name: name_(e), Left: e.SeparationDate, items: items }); }); }
+  var early = run.Type !== '13th Month' && String(run.CreatedAt || '').slice(0, 10) < run.PeriodEnd && run.Type !== 'Test' ? String(run.CreatedAt || '').slice(0, 10) : '';
+  return { run: clean_(run), slips: slips, totals: totals, company: S_('CompanyName'), lh: lh_(), maternity: runMaternity_(run, slips), finalPay: finalPay, early: early,
     skipped: run.Notes && /^Skipped: /.test(run.Notes) ? run.Notes.replace(/^Skipped: /, '').split(' | ') : [] };
 }
 
@@ -3259,8 +3419,15 @@ function finalizePayroll_(req, user) {
   if (run.Type === 'Test') fail_('A test run can’t be finalized. Delete it when you’re done.');
   var mt = runMaternity_(run, rows_('Payslips').filter(function (p) { return p.RunID === run.RunID; }).map(unpackSlip_));
   if (mt.length && !req.matOk) fail_('This run has Maternity Leave pay (' + mt.map(function (m) { return m.Name; }).join(', ') + '). Check it and tick the box to finalize.');
-  ensureCols_('PayrollRuns', ['Release', 'ReleasedBy', 'ReleasedAt']); run = rows_('PayrollRuns').filter(function (r) { return r.RunID === req.runId; })[0];
-  update_('PayrollRuns', run, { Status: 'Final', FinalizedBy: user.empId, FinalizedAt: now_(), Release: 'Held', ReleasedBy: '', ReleasedAt: '' });
+  var slips = rows_('Payslips').filter(function (p) { return p.RunID === run.RunID; });
+  if (run.Type === 'Regular') {
+    if (!run.Basis) fail_('Recompute this run once, then finalize. (It was computed before catch-ups existed.)');
+    if (runBasis_(run, slips) !== run.Basis) fail_('Attendance, leave, extra pay, holidays, pay rates or pay rules changed since this run was computed. Recompute it, then finalize.');
+  }
+  ensureCols_('PayrollRuns', ['Release', 'ReleasedBy', 'ReleasedAt', 'Rules', 'Basis']); run = rows_('PayrollRuns').filter(function (r) { return r.RunID === req.runId; })[0];
+  var rules = {}; RULE_KEYS_.forEach(function (k) { rules[k] = S_(k); });
+  update_('PayrollRuns', run, { Status: 'Final', FinalizedBy: user.empId, FinalizedAt: now_(), Release: 'Held', ReleasedBy: '', ReleasedAt: '', Rules: JSON.stringify(rules) });
+  if (run.Type === 'Regular') { var ids = {}; slips.forEach(function (p) { ids[p.EmpID] = 1; }); stampRun_(run, ids, true); }
   return { held: true };
 }
 // Employees see a run once it's final and released. Runs finalized before releasing existed have no Release value and count as released.
@@ -3290,9 +3457,18 @@ function ensureCols_(name, cols) {
 function reopenPayroll_(req, user) {
   var run = rows_('PayrollRuns').filter(function (r) { return r.RunID === req.runId; })[0];
   if (!run) fail_('Payroll run not found.');
+  if (run.Type === 'Regular' && run.Status === 'Final') {
+    // A later run that already caught this one up has to be reopened first, or the same change would be paid twice.
+    var P = payPrior_(), later = {};
+    Object.keys(P.slip).forEach(function (k) { var s = P.slip[k]; if (s.RunID === run.RunID) return;
+      var st = {}; try { st = s.Settled ? JSON.parse(s.Settled) : {}; } catch (x) { }
+      if (st[run.RunID] || s.Lines.some(function (l) { return l.cu === run.RunID; })) later[s.RunID] = 1; });
+    var L = Object.keys(later); if (L.length) fail_('Payroll ' + L.join(', ') + ' already caught up changes from this one. Reopen ' + (L.length === 1 ? 'it' : 'those') + ' first.');
+  }
   var ch = { Status: 'Draft', FinalizedBy: '', FinalizedAt: '' };
   if (tbl_('PayrollRuns').headers.indexOf('Release') >= 0) { ch.Release = ''; ch.ReleasedBy = ''; ch.ReleasedAt = ''; }
   update_('PayrollRuns', run, ch);
+  if (run.Type === 'Regular') stampRun_(run, {}, false);
   return true;
 }
 
@@ -3682,7 +3858,7 @@ function monitoring_(req, user) {
   var ids = {}; staff.forEach(function (e) { ids[e.EmpID] = e; });
   var nm = function (id) { try { return name_(emp_(id)); } catch (x) { return id || ''; } };
   var days = function (a, b) { return Math.round((Date.parse(String(b).slice(0, 10)) - Date.parse(String(a).slice(0, 10))) / 864e5); };
-  var leave = rows_('LeaveRequests'), abs = rows_('Absences'), adj = rows_('PayAdjustments'), peers = rows_('PeerReviews'), evs = rows_('Evaluations').filter(function (v) { return v.EvalID; });
+  var leave = rows_('LeaveRequests'), abs = rows_('Absences').filter(function (a) { return a.Reversed !== 'Y'; }), adj = rows_('PayAdjustments').filter(function (a) { return a.Reversed !== 'Y'; }), peers = rows_('PeerReviews'), evs = rows_('Evaluations').filter(function (v) { return v.EvalID; });
   var cases = rows_('Incidents').filter(function (c) { return c.CaseID; }), plan = []; try { plan = rows_('TrainingPlan'); } catch (x) { }
   var memos = [], acks = {}; try { memos = rows_('Memos').filter(function (m) { return m.MemoID; }); rows_('MemoAcks').forEach(function (a) { acks[a.MemoID + '|' + a.EmpID] = 1; }); } catch (x) { }
   var hist = {}; rows_('History').forEach(function (h) { if (isIso_(h.EffectiveDate)) (hist[h.EmpID] = hist[h.EmpID] || []).push(h); });
@@ -3824,10 +4000,10 @@ function monitoringExport_(req, user) {
   var leave = rows_('LeaveRequests').filter(function (r) { return ids[r.EmpID] && String(r.StartDate).slice(0, 4) === y; }).map(function (r) {
     return { Employee: nm(r.EmpID), Department: dep(r.EmpID), Type: types[r.LeaveCode] || r.LeaveCode, Start: r.StartDate, End: r.EndDate || r.StartDate, Month: String(r.StartDate).slice(0, 7), Days: num_(r.Days, 0), Status: r.Status,
       Filed: String(r.FiledAt).slice(0, 10), LateFiling: r.LateNotice === 'Y' ? 'Yes' : '', SplitLeave: r.GroupID ? 'Yes' : '', ReturnDate: r.ReturnDate || '' }; });
-  var att = rows_('Absences').filter(function (a) { return ids[a.EmpID] && isIso_(a.Date) && a.Date.slice(0, 4) === y; }).map(function (a) {
+  var att = rows_('Absences').filter(function (a) { return ids[a.EmpID] && a.Reversed !== 'Y' && isIso_(a.Date) && a.Date.slice(0, 4) === y; }).map(function (a) {
     return { Employee: nm(a.EmpID), Department: dep(a.EmpID), Date: a.Date, Month: a.Date.slice(0, 7), Kind: a.Kind, Minutes: num_(a.Minutes, 0), Notes: a.Notes || '' }; });
   var lab = { ot: 'Overtime', regular: 'Regular holiday work', special: 'Special day work', rest: 'Day-off work' };
-  var ot = rows_('PayAdjustments').filter(function (a) { return ids[a.EmpID] && isIso_(a.From) && a.From.slice(0, 4) === y && TIMED_.indexOf(a.Type) >= 0; }).map(function (a) {
+  var ot = rows_('PayAdjustments').filter(function (a) { return ids[a.EmpID] && a.Reversed !== 'Y' && isIso_(a.From) && a.From.slice(0, 4) === y && TIMED_.indexOf(a.Type) >= 0; }).map(function (a) {
     var o = { Employee: nm(a.EmpID), Department: dep(a.EmpID), Date: a.From, Month: a.From.slice(0, 7), Kind: lab[a.Type] || a.Type, Hours: num_(a.Hours, 0) }; if (pay) o.Amount = num_(a.Amount, 0); return o; });
   var evIdx = {}; rows_('Evaluations').forEach(function (v) { evIdx[v.EvalID] = v; });
   var peer = rows_('PeerReviews').filter(function (p) { return p.PeerID && (ids[p.ReviewerID] || ids[p.EmpID]) && String(p.RequestedAt).slice(0, 4) === y; }).map(function (p) {
@@ -4962,13 +5138,11 @@ function holidayRow_(req) {
   var r = req.row ? rows_('Holidays').filter(function (h) { return h._row === +req.row && String(h.Date) === String(req.was || ''); })[0] : null;
   if (req.row && !r) fail_('That holiday changed since you opened the page. Refresh and try again.');
   if (r && /closed/i.test(r.Type)) fail_('Company-closed days come from the calendar. Change it there.');
-  if (r && paidPeriod_(r.Date)) fail_('A finalized payroll already paid ' + ld_(r.Date) + '. Reopen that payroll first.');
   return r;
 }
 function saveHoliday_(req, user) {
   var r = holidayRow_(req), date = String(req.date || ''), name = String(req.name || '').trim(), type = req.type === 'Regular' ? 'Regular' : 'Special';
   if (!isIso_(date)) fail_('Pick the date.'); if (!name) fail_('Name the holiday.');
-  if (paidPeriod_(date)) fail_('A finalized payroll already paid ' + ld_(date) + '. Reopen that payroll first.');
   if (rows_('Holidays').some(function (h) { return h.Date === date && (!r || h._row !== r._row); })) fail_(ld_(date) + ' already has a holiday.');
   var row = { Date: date, Name: name, Type: type, Observed: req.observed === false || req.observed === 'N' ? 'N' : 'Y' };
   if (r) { append_('ChangeLog', [{ ChangedAt: now_(), EmpID: '', Field: 'Holiday', OldValue: r.Date + ' ' + r.Name + ' ' + r.Type + ' ' + r.Observed, NewValue: row.Date + ' ' + row.Name + ' ' + row.Type + ' ' + row.Observed, ChangedBy: user.empId }]); update_('Holidays', r, row); }
