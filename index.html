@@ -2232,7 +2232,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = '2b8f62afb5';
+var CODE_VERSION = '7e781dd05e';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -7003,8 +7003,13 @@ function merchReports_(req, user) {
       Dings: mrDings_(all, e.EmpID, since), Flags: fl[e.EmpID] || [] };
   }).sort(function (a, b) { return a.Name < b.Name ? -1 : 1; });
   var nm = {}; people_().forEach(function (e) { nm[e.EmpID] = name_(e); });
-  var hr = !mine;
-  return { month: month, report: report, types: types, due: mrDue_(month), people: list, hr: hr,
+  var hr = !mine, hist = [];
+  if (req.history) { var who = {}; people.concat(trainees_(t)).forEach(function (e) { if (!who[e.EmpID]) { var s = summary_(e, false); who[e.EmpID] = { Name: name_(e), Store: s.Location || '', Coordinator: s.Supervisor || '', Agency: e.Agency || '' }; } });
+    hist = all.filter(function (r) { return !mine || mine[r.EmpID]; }).map(function (r) { var w = who[r.EmpID] || { Name: nm[r.EmpID] || r.EmpID, Store: '', Coordinator: '', Agency: '' };
+      return { Month: r.Month, Report: r.Report, ID: r.EmpID, Name: w.Name, Store: w.Store, Coordinator: w.Coordinator, Agency: w.Agency, Status: r.Status, Ding: MR_DING_[r.Status] || 0, Notes: r.Notes || '',
+        RecordedBy: nm[r.RecordedBy] || r.RecordedBy || '', RecordedAt: String(r.RecordedAt || '').slice(0, 16), HandledBy: nm[r.HRDoneBy] || r.HRDoneBy || '', HandledAt: String(r.HRDoneAt || '').slice(0, 16), HRNote: r.HRNote || '' }; })
+      .sort(function (a, b) { return a.Month < b.Month ? 1 : a.Month > b.Month ? -1 : a.Name < b.Name ? -1 : 1; }); }
+  return { month: month, report: report, types: types, due: mrDue_(month), people: list, hr: hr, history: hist,
     flagged: flags.filter(function (f) { return !mine || mine[f.EmpID]; }).map(function (f) { var o = Object.assign({}, f); o.Name = nm[f.EmpID] || f.EmpID; o.Dings = mrDings_(all, f.EmpID, since); return o; })
       .sort(function (a, b) { return a.Month < b.Month ? 1 : -1; }) };
 }
@@ -9016,7 +9021,7 @@ function sectionTabs(path) {
 }
 
 /* Bugs on someone's screen go to the Admin health check: code errors only (not messages for the person), at most 5 a visit. */
-const PAGE_CODE_VERSION = '2b8f62afb5';
+const PAGE_CODE_VERSION = '7e781dd05e';
 let BUGS = 0; const BUG_SEEN = new Set();
 function reportBug(e, where) {
   if (!e || e.user || e.net || e.auth || e.server || !/^(TypeError|ReferenceError|SyntaxError|RangeError|URIError)$/.test(e.name || '')) return;
@@ -9172,6 +9177,7 @@ const TL = {
   "Pick one for each person. Missing counts as 1 ding, Late as ½. Click a picked one again to clear it.": "Pumili ng isa para sa bawat tao. Ang Missing ay 1 ding, ang Late ay ½. I-click ulit para alisin.",
   "Everyone not picked: on time": "Lahat ng hindi pa napili: on time",
   "Clear all picks": "Alisin lahat ng napili",
+  "Download report": "I-download ang report",
   "Sent it": "Nagpadala",
   "Recording": "Nire-record",
   "not recorded": "hindi pa na-record",
@@ -12905,6 +12911,19 @@ on(/^merch\/reports(?:\/(\d{4}-\d{2}))?(?:\/([^/]+))?$/, async (month, report) =
     ACT.mrClr = () => { $$('.mr-r:not([hidden]) .mr-s input:checked', f).forEach(i => { i.checked = false; i.dataset.was = ''; }); count(); toast('Picks cleared. Save to remove any that were already saved.'); };
     ACT.mrRest = () => { $$('.mr-r:not([hidden])', f).forEach(r => { if (!r.querySelector('.mr-s input:checked')) { const i = r.querySelector('.mr-s input[value="On time"]'); i.checked = true; i.dataset.was = '1'; } }); count(); };
   });
+  // Excel: this month (one row per merchandiser), by coordinator, every record so far, and open flags. Header in row 1, numbers as numbers.
+  ACT.mrExport = async b => { b.disabled = true; try {
+    const x = await api('merchReports', { month: d.month, report: d.report, history: 1 }), n = 'num', C = (k, l, t) => ({ k, l, t });
+    const rows = x.people.map(p => ({ Name: p.Name, ID: p.EmpID, Store: p.Store, Coordinator: p.Coordinator, Status: p.Status || 'Not recorded', Note: p.Notes, Dings: p.Dings, Flagged: p.Flags.length ? 'Yes' : '' }));
+    const byC = {}; x.people.forEach(p => { const k = p.Coordinator || '(none)', g = byC[k] = byC[k] || { Coordinator: k, People: 0, OnTime: 0, Late: 0, Missing: 0, NotRecorded: 0 }; g.People++; g[p.Status === 'On time' ? 'OnTime' : p.Status || 'NotRecorded']++; });
+    const coord = Object.values(byC).map(g => Object.assign(g, { OnTimeRate: g.People - g.NotRecorded ? Math.round(g.OnTime / (g.People - g.NotRecorded) * 1000) / 10 : '' })).sort((a, b) => a.Coordinator < b.Coordinator ? -1 : 1);
+    xlsx(`Merchandiser reports ${x.report} ${x.month}.xlsx`, mrMonthLbl(x.month),
+      [C('Name', 'Merchandiser'), C('ID', 'ID'), C('Store', 'Store'), C('Coordinator', 'Coordinator'), C('Status', 'Status'), C('Note', 'Note'), C('Dings', 'Dings, last 12 months', n), C('Flagged', 'Flagged for HR')], rows,
+      { plain: true, more: [
+        { title: 'By coordinator', columns: [C('Coordinator', 'Coordinator'), C('People', 'Merchandisers', n), C('OnTime', 'On time', n), C('Late', 'Late', n), C('Missing', 'Missing', n), C('NotRecorded', 'Not recorded', n), C('OnTimeRate', 'On-time rate (%)', n)], rows: coord, opts: true },
+        { title: 'All months', columns: [C('Month', 'Month'), C('Report', 'Report'), C('Name', 'Merchandiser'), C('ID', 'ID'), C('Store', 'Store'), C('Coordinator', 'Coordinator'), C('Agency', 'Agency'), C('Status', 'Status'), C('Ding', 'Ding', n), C('Notes', 'Note'), C('RecordedBy', 'Recorded by'), C('RecordedAt', 'Recorded at'), C('HandledBy', 'HR handled by'), C('HandledAt', 'HR handled at'), C('HRNote', 'HR note')], rows: x.history, opts: true },
+        { title: 'Open flags', columns: [C('Name', 'Merchandiser'), C('Why', 'Why'), C('Dings', 'Dings, last 12 months', n), C('Month', 'Month')], rows: x.flagged, opts: true }] });
+    burst(b); toast('Report downloaded.'); } catch (e) { toast(e.message, true); } finally { b.disabled = false; } };
   ACT.mrDone = a => formModal(`<div class="eyebrow">${esc(a.dataset.name)}</div><h2 class="h2">Mark this flag handled</h2><p class="meta" style="margin:4px 0 16px">${esc(a.dataset.why)}. The record stays; the flag clears.</p>
     <form id="mForm" class="form"><label class="field"><span>What was done</span><textarea name="note" rows="4" required placeholder="Talked to them on…, gave a reminder, opened a case…"></textarea></label>${mFoot('Mark handled')}</form>`,
     async (x, sub) => { await api('merchFlagDone', { repId: a.dataset.id, note: x.note }); closeModal(); burst(sub); toast('Flag handled.'); route(); });
@@ -12920,6 +12939,7 @@ on(/^merch\/reports(?:\/(\d{4}-\d{2}))?(?:\/([^/]+))?$/, async (month, report) =
       <label class="field"><span>${T('Month')}</span><select id="mrMonth" name="month">${months.map(m => `<option value="${m}" ${m === d.month ? 'selected' : ''}>${mrMonthLbl(m)}</option>`).join('')}</select></label>
       ${d.types.length > 1 ? `<label class="field"><span>${T('Report')}</span><select id="mrRep" name="report">${d.types.map(t => `<option ${t === d.report ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>` : `<input type="hidden" name="report" value="${esc(d.report)}">`}
       <div class="mr-due ${late ? 'past' : ''}"><span>${T('Due')}</span><b>${fd(d.due)}</b></div></div>
+      <div class="row" style="margin-top:14px"><button type="button" class="btn sec" data-act="mrExport">${I('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>')}${T('Download report')}</button></div>
       <p class="meta" style="margin:12px 0 0">${T('Pick one for each person. Missing counts as 1 ding, Late as ½. Click a picked one again to clear it.')}</p></div>
     <div class="card pt-sheet"><div class="pt-filters"><input class="input" id="mrQ" placeholder="${esc(T('Find a person or store'))}">${coords.length > 1 ? `<select class="input" id="mrC"><option value="">${T('All coordinators')}</option>${coords.map(x => `<option value="${esc(x[0])}">${esc(x[1])}</option>`).join('')}</select>` : ''}
       <button type="button" class="btn sec sm" id="mrRest" data-act="mrRest">${T('Everyone not picked: on time')}</button><button type="button" class="btn sec sm" id="mrClr" data-act="mrClr">${T('Clear all picks')}</button></div>

@@ -291,7 +291,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = '2b8f62afb5';
+var CODE_VERSION = '7e781dd05e';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -5062,8 +5062,13 @@ function merchReports_(req, user) {
       Dings: mrDings_(all, e.EmpID, since), Flags: fl[e.EmpID] || [] };
   }).sort(function (a, b) { return a.Name < b.Name ? -1 : 1; });
   var nm = {}; people_().forEach(function (e) { nm[e.EmpID] = name_(e); });
-  var hr = !mine;
-  return { month: month, report: report, types: types, due: mrDue_(month), people: list, hr: hr,
+  var hr = !mine, hist = [];
+  if (req.history) { var who = {}; people.concat(trainees_(t)).forEach(function (e) { if (!who[e.EmpID]) { var s = summary_(e, false); who[e.EmpID] = { Name: name_(e), Store: s.Location || '', Coordinator: s.Supervisor || '', Agency: e.Agency || '' }; } });
+    hist = all.filter(function (r) { return !mine || mine[r.EmpID]; }).map(function (r) { var w = who[r.EmpID] || { Name: nm[r.EmpID] || r.EmpID, Store: '', Coordinator: '', Agency: '' };
+      return { Month: r.Month, Report: r.Report, ID: r.EmpID, Name: w.Name, Store: w.Store, Coordinator: w.Coordinator, Agency: w.Agency, Status: r.Status, Ding: MR_DING_[r.Status] || 0, Notes: r.Notes || '',
+        RecordedBy: nm[r.RecordedBy] || r.RecordedBy || '', RecordedAt: String(r.RecordedAt || '').slice(0, 16), HandledBy: nm[r.HRDoneBy] || r.HRDoneBy || '', HandledAt: String(r.HRDoneAt || '').slice(0, 16), HRNote: r.HRNote || '' }; })
+      .sort(function (a, b) { return a.Month < b.Month ? 1 : a.Month > b.Month ? -1 : a.Name < b.Name ? -1 : 1; }); }
+  return { month: month, report: report, types: types, due: mrDue_(month), people: list, hr: hr, history: hist,
     flagged: flags.filter(function (f) { return !mine || mine[f.EmpID]; }).map(function (f) { var o = Object.assign({}, f); o.Name = nm[f.EmpID] || f.EmpID; o.Dings = mrDings_(all, f.EmpID, since); return o; })
       .sort(function (a, b) { return a.Month < b.Month ? 1 : -1; }) };
 }
