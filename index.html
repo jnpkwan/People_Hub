@@ -9169,6 +9169,7 @@ const TL = {
   "Record who sent their monthly report, and when.": "I-record kung sino ang nagpadala ng buwanang report, at kailan.",
   "Pick one for each person. Missing counts as 1 ding, Late as ½. Click a picked one again to clear it.": "Pumili ng isa para sa bawat tao. Ang Missing ay 1 ding, ang Late ay ½. I-click ulit para alisin.",
   "Everyone not picked: on time": "Lahat ng hindi pa napili: on time",
+  "Clear all picks": "Alisin lahat ng napili",
   "Sent it": "Nagpadala",
   "Recording": "Nire-record",
   "not recorded": "hindi pa na-record",
@@ -12895,10 +12896,11 @@ on(/^merch\/reports(?:\/(\d{4}-\d{2}))?(?:\/([^/]+))?$/, async (month, report) =
     const count = () => { const rows = $$('.mr-r', f), st = r => (r.querySelector('.mr-s input:checked') || {}).value || '';
       const n = k => rows.filter(r => st(r) === k).length, blank = rows.filter(r => !st(r)).length;
       $('#mrT').innerHTML = `<span class="g"><b>${n('On time')}</b>${T('on time')}</span><span class="y"><b>${n('Late')}</b>${T('late')}</span><span class="r"><b>${n('Missing')}</b>${T('missing')}</span><span><b>${blank}</b>${T('not recorded')}</span>`;
-      rows.forEach(r => { r.dataset.st = st(r); }); $('#mrRest').hidden = !blank; };
+      rows.forEach(r => { r.dataset.st = st(r); }); $('#mrRest').hidden = !blank; $('#mrClr').hidden = blank === rows.length; };
     const filt = () => { const q = $('#mrQ').value.trim().toLowerCase(), co = ($('#mrC') || {}).value || ''; $$('.mr-r', f).forEach(r => r.hidden = !((!co || r.dataset.co === co) && (!q || r.dataset.s.includes(q)))); };
     $$('.mr-s input', f).forEach(i => { i.onchange = count; i.onclick = () => { if (i.dataset.was === '1') { i.checked = false; i.dataset.was = ''; count(); } else { $$(`input[name="${i.name}"]`, f).forEach(x => x.dataset.was = ''); i.dataset.was = '1'; } }; if (i.checked) i.dataset.was = '1'; });
     $('#mrQ').oninput = filt; if ($('#mrC')) $('#mrC').onchange = filt; count();
+    ACT.mrClr = () => { $$('.mr-r:not([hidden]) .mr-s input:checked', f).forEach(i => { i.checked = false; i.dataset.was = ''; }); count(); toast('Picks cleared. Save to remove any that were already saved.'); };
     ACT.mrRest = () => { $$('.mr-r:not([hidden])', f).forEach(r => { if (!r.querySelector('.mr-s input:checked')) { const i = r.querySelector('.mr-s input[value="On time"]'); i.checked = true; i.dataset.was = '1'; } }); count(); };
   });
   ACT.mrDone = a => formModal(`<div class="eyebrow">${esc(a.dataset.name)}</div><h2 class="h2">Mark this flag handled</h2><p class="meta" style="margin:4px 0 16px">${esc(a.dataset.why)}. The record stays; the flag clears.</p>
@@ -12918,7 +12920,7 @@ on(/^merch\/reports(?:\/(\d{4}-\d{2}))?(?:\/([^/]+))?$/, async (month, report) =
       <div class="mr-due ${late ? 'past' : ''}"><span>${T('Due')}</span><b>${fd(d.due)}</b></div></div>
       <p class="meta" style="margin:12px 0 0">${T('Pick one for each person. Missing counts as 1 ding, Late as ½. Click a picked one again to clear it.')}</p></div>
     <div class="card pt-sheet"><div class="pt-filters"><input class="input" id="mrQ" placeholder="${esc(T('Find a person or store'))}">${coords.length > 1 ? `<select class="input" id="mrC"><option value="">${T('All coordinators')}</option>${coords.map(x => `<option value="${esc(x[0])}">${esc(x[1])}</option>`).join('')}</select>` : ''}
-      <button type="button" class="btn sec sm" id="mrRest" data-act="mrRest">${T('Everyone not picked: on time')}</button></div>
+      <button type="button" class="btn sec sm" id="mrRest" data-act="mrRest">${T('Everyone not picked: on time')}</button><button type="button" class="btn sec sm" id="mrClr" data-act="mrClr">${T('Clear all picks')}</button></div>
       <div class="pt-rows"><div class="pt-pin"><div class="pt-ctx"><span class="k">${T('Recording')}</span><span class="m">${esc(d.report)} · ${mrMonthLbl(d.month)}</span><span class="d">${T('due')} ${fd(d.due)}</span></div>
         <div class="mr-rh"><span></span><span>${T('Name')}</span><span>${T('Store')}</span><span>${T('Sent it')}</span><span>${T('Note')}</span></div></div>
       ${d.people.map((p, k) => `<div class="mr-r" data-co="${esc(p.CoordinatorID)}" data-s="${esc((p.Name + ' ' + p.Store + ' ' + p.Coordinator).toLowerCase())}">
