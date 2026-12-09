@@ -2272,7 +2272,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = '5ae75edc11';
+var CODE_VERSION = '3125ec041e';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -4894,8 +4894,9 @@ function leaveDates_(e, from, to) {
    log (Attendance: first time-in, last time-out, late and undertime minutes). Payroll reads the log only when UseAttendance = Y. ----- */
 function sites_() { try { return rows_('Sites').filter(function (x) { return x.Site && yes_(x.Active) && isFinite(parseFloat(x.Latitude)) && isFinite(parseFloat(x.Longitude)); }); } catch (x) { return []; } }
 function geoDist_(a, b, c, d) { var R = 6371000, r = Math.PI / 180, x = Math.sin((c - a) * r / 2), y = Math.sin((d - b) * r / 2), h = x * x + Math.cos(a * r) * Math.cos(c * r) * y * y; return 2 * R * Math.asin(Math.sqrt(h)); }
-/** Office staff time in and out. Not merchandisers (agency) and not Admins. */
-function canPunch_(e) { var s = summary_(e, false); return !e._agency && !noLogin_(e) && !isFieldStaff_(s) && role_(e) !== 'Admin' && isActive_(e, today_()); }
+/** Office staff time in and out (not merchandisers). Admins can use it too, but they're exempt: not expected to, never listed as missing, never flagged. */
+function canPunch_(e) { var s = summary_(e, false); return !e._agency && !noLogin_(e) && !isFieldStaff_(s) && isActive_(e, today_()); }
+function punchExempt_(e) { return role_(e) === 'Admin'; }
 function punchRows_(id) { try { return rows_('Punches').filter(function (p) { return p.EmpID === id && p.Status === 'ACCEPTED' && (p.Action === 'IN' || p.Action === 'OUT'); }).sort(function (a, b) { return a.At < b.At ? -1 : 1; }); } catch (x) { return []; } }
 function hrsBetween_(a, b) { var p = function (t) { return Date.UTC(+t.slice(0, 4), +t.slice(5, 7) - 1, +t.slice(8, 10), +t.slice(11, 13), +t.slice(14, 16)); }; return (p(b) - p(a)) / 36e5; }
 /** Where someone stands right now: open time-in (and since when), or out. */
@@ -4908,7 +4909,7 @@ function punchState_(id) {
 }
 function punchStatus_(req, user) {
   var e = emp_(user.empId), ok = canPunch_(e), S = sites_();
-  return { can: ok && S.length > 0, setup: !S.length && can_(user, 'attendance') && !e._agency, sites: S.map(function (x) { return x.Site; }), consented: ok ? rows_('Punches').some(function (p) { return p.EmpID === user.empId && p.Action === 'CONSENT'; }) : false,
+  return { can: ok && S.length > 0, exempt: punchExempt_(e), setup: !S.length && can_(user, 'attendance') && !e._agency, sites: S.map(function (x) { return x.Site; }), consented: ok ? rows_('Punches').some(function (p) { return p.EmpID === user.empId && p.Action === 'CONSENT'; }) : false,
     state: ok ? punchState_(user.empId) : null };
 }
 /** Office hours for a day: the hours of the office they timed in at (a manual fix uses the office of their latest real punch);
@@ -4936,7 +4937,7 @@ function attFromPunches_(e, date, src) {
 }
 function punch_(req, user) {
   var e = emp_(user.empId), at = now_(), date = at.slice(0, 10), act = req.kind === 'OUT' ? 'OUT' : 'IN';
-  if (!canPunch_(e)) fail_(role_(e) === 'Admin' ? 'Admins don’t time in or out.' : 'Time in / out is for office staff.');
+  if (!canPunch_(e)) fail_('Time in / out is for office staff.');
   var S = sites_(); if (!S.length) fail_('No work sites are set up yet. Ask HR.');
   ensureCols_('Punches', ['PunchID', 'EmpID', 'At', 'Date', 'Action', 'Status', 'Reason', 'Site', 'Latitude', 'Longitude', 'AccuracyM', 'DistanceM', 'Device']);
   var log = function (status, reason, site, dist) {
@@ -4969,14 +4970,15 @@ function punchLog_(req, user) {
   var staff = people_().filter(function (e) { return canPunch_(e); }); staff.forEach(function (e) { nm[e.EmpID] = name_(e); });
   var P = []; try { P = rows_('Punches').filter(function (p) { return p.Date >= from && p.Date <= to && p.Action !== 'CONSENT'; }); } catch (x) { }
   var att = {}; rows_('Attendance').forEach(function (a) { if (a.Date >= from && a.Date <= to) att[a.EmpID + '|' + a.Date] = a; });
-  var days = dayList_(from, to), rows = [];
+  var days = dayList_(from, to), rows = [], ex = {}; staff.forEach(function (e) { if (punchExempt_(e)) ex[e.EmpID] = 1; });
   staff.forEach(function (e) { days.forEach(function (d) { var a = att[e.EmpID + '|' + d], mine = P.filter(function (p) { return p.EmpID === e.EmpID && p.Date === d; });
-    rows.push({ EmpID: e.EmpID, Name: nm[e.EmpID], Date: d, TimeIn: a ? a.TimeIn : '', TimeOut: a ? a.TimeOut : '', LateMins: a ? a.LateMins : '', UndertimeMins: a ? a.UndertimeMins : '', Remarks: a ? a.Remarks : '',
+    if (ex[e.EmpID] && !a && !mine.length) return; // Admins are exempt: listed only on days they used it
+    rows.push({ Exempt: ex[e.EmpID] ? 'Y' : '', EmpID: e.EmpID, Name: nm[e.EmpID], Date: d, TimeIn: a ? a.TimeIn : '', TimeOut: a ? a.TimeOut : '', LateMins: a ? a.LateMins : '', UndertimeMins: a ? a.UndertimeMins : '', Remarks: a ? a.Remarks : '',
       Source: a ? a.Source : '', Site: (mine.filter(function (p) { return p.Status === 'ACCEPTED'; })[0] || {}).Site || '', Rejected: mine.filter(function (p) { return p.Status === 'REJECTED'; }).length }); }); });
   // Patterns: the same exact point again and again, GPS accuracy that never changes, a new device, rejected then accepted soon after.
   var since = addDays_(to, -30), recent = []; try { recent = rows_('Punches').filter(function (p) { return p.Date >= since && p.Date <= to && (p.Action === 'IN' || p.Action === 'OUT'); }); } catch (x) { }
   var by = groupBy_(recent, 'EmpID'), watch = [];
-  Object.keys(by).forEach(function (id) { var L = by[id].filter(function (p) { return p.Status === 'ACCEPTED'; }), pts = {}, accs = {}, devs = {};
+  Object.keys(by).forEach(function (id) { if (ex[id]) return; var L = by[id].filter(function (p) { return p.Status === 'ACCEPTED'; }), pts = {}, accs = {}, devs = {};
     L.forEach(function (p) { pts[p.Latitude + ',' + p.Longitude] = (pts[p.Latitude + ',' + p.Longitude] || 0) + 1; accs[p.AccuracyM] = (accs[p.AccuracyM] || 0) + 1; if (p.Device) devs[p.Device] = 1; });
     var top = Object.keys(pts).sort(function (a, b) { return pts[b] - pts[a]; })[0];
     if (L.length >= 5 && pts[top] >= Math.max(5, L.length * 0.6)) watch.push({ EmpID: id, Name: nm[id] || id, What: 'Same exact location on ' + pts[top] + ' of ' + L.length + ' punches (real GPS drifts)' });
@@ -9223,7 +9225,7 @@ function sectionTabs(path) {
 }
 
 /* Bugs on someone's screen go to the Admin health check: code errors only (not messages for the person), at most 5 a visit. */
-const PAGE_CODE_VERSION = '5ae75edc11';
+const PAGE_CODE_VERSION = '3125ec041e';
 let BUGS = 0; const BUG_SEEN = new Set();
 function reportBug(e, where) {
   if (!e || e.user || e.net || e.auth || e.server || !/^(TypeError|ReferenceError|SyntaxError|RangeError|URIError)$/.test(e.name || '')) return;
@@ -9882,7 +9884,8 @@ async function tioPaint() {
   const say = open ? `${T('You timed in at')} <b>${t12h(open.At.slice(11, 16))}</b>${open.Site ? ` ${T('at')} <b>${esc(open.Site)}</b>` : ''}.`
     : out ? `${T('You timed out at')} <b>${t12h(out.At.slice(11, 16))}</b>. ${T('See you next workday.')}` : T('You haven’t timed in yet today.');
   box.innerHTML = `<div class="card tio ${open ? 'in' : out ? 'done' : ''}"><div class="tio-l"><div class="tio-when">${day}</div><p class="tio-say">${say}</p>
-      ${st.stale ? `<p class="tio-warn">${T('Your time-in on')} ${fd(st.stale.At.slice(0, 10))} ${T('has no time-out. Tell HR so they can fix it.')}</p>` : ''}</div>
+      ${s.exempt ? `<p class="meta" style="margin:6px 0 0">${T('Admins don’t need to time in or out. Use this only for testing.')}</p>` : ''}
+      ${st.stale && !s.exempt ? `<p class="tio-warn">${T('Your time-in on')} ${fd(st.stale.At.slice(0, 10))} ${T('has no time-out. Tell HR so they can fix it.')}</p>` : ''}</div>
     <button type="button" class="tio-b" data-act="tioGo" data-a="${open ? 'OUT' : 'IN'}"><span class="tio-i">${I(open ? '<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/>' : '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>')}</span><b>${open ? T('Time out') : T('Time in')}</b></button></div>`;
   ACT.tioGo = async b => {
     if (!s.consented) {
@@ -12168,7 +12171,7 @@ function csOpenDay() {
 }
 // Attendance-log filters: who needs a look.
 const TP_F = [['all', 'Everyone'], ['fix', 'Needs a fix'], ['notin', 'Not timed in'], ['noout', 'No time-out'], ['late', 'Late'], ['rej', 'Refused tries']];
-const tpKind = (r, k) => k === 'all' ? true : k === 'notin' ? !r.TimeIn : k === 'noout' ? !!r.TimeIn && !r.TimeOut : k === 'late' ? +r.LateMins > 0 : k === 'rej' ? +r.Rejected > 0
+const tpKind = (r, k) => k === 'all' ? true : r.Exempt && ['fix', 'notin', 'noout'].includes(k) ? false : k === 'notin' ? !r.TimeIn : k === 'noout' ? !!r.TimeIn && !r.TimeOut : k === 'late' ? +r.LateMins > 0 : k === 'rej' ? +r.Rejected > 0
   : k === 'fix' ? (!!r.TimeIn && !r.TimeOut && r.Date < todayISO()) || (!r.TimeIn && !!r.TimeOut) || (+r.Rejected > 0 && !r.TimeIn) : false;
 /* ----- HR: Time in / out log. Who timed in and out each day, rejected attempts, patterns worth a look, fixes, and the sites. ----- */
 on(/^team\/punches(?:\/(\d{4}-\d{2}-\d{2}))?(?:\/(\d{4}-\d{2}-\d{2}))?$/, async (from, to) => {
@@ -12224,7 +12227,7 @@ on(/^team\/punches(?:\/(\d{4}-\d{2}-\d{2}))?(?:\/(\d{4}-\d{2}-\d{2}))?$/, async 
       <div class="seg" role="group" aria-label="Show">${TP_F.map(([k, l]) => { const n = shown.filter(r => tpKind(r, k)).length; return `<button type="button" class="${k === 'all' ? 'on' : ''}" data-f="${k}" ${k !== 'all' && !n ? 'disabled' : ''}>${l}<b>${n}</b></button>`; }).join('')}</div></div>
       <p class="meta" id="tpNone" hidden style="margin:12px 0 0">Nobody matches.</p>` : ''}
     ${shown.length ? `<div id="tpLog">` + tbl([...(one ? [] : [{ k: 'Date', l: 'Date', f: v => `<button type="button" class="link" data-act="tpDay" data-d="${v}">${fd(v)}</button>` }]),
-      { k: 'Name', l: 'Name', f: (v, r) => `<a href="#/team/person/${esc(r.EmpID)}" data-s="${esc(String(v).toLowerCase())}" data-k="${TP_F.filter(([k]) => k !== 'all' && tpKind(r, k)).map(x => x[0]).join(' ')}">${esc(v)}</a>` }, { k: 'TimeIn', l: 'In', f: v => v ? t12h(v) : '<span class="meta">—</span>' }, { k: 'TimeOut', l: 'Out', f: (v, r) => v ? t12h(v) : r.TimeIn ? pill('No time-out', 'warn') : '<span class="meta">—</span>' },
+      { k: 'Name', l: 'Name', f: (v, r) => `<a href="#/team/person/${esc(r.EmpID)}" data-s="${esc(String(v).toLowerCase())}" data-k="${TP_F.filter(([k]) => k !== 'all' && tpKind(r, k)).map(x => x[0]).join(' ')}">${esc(v)}</a>${r.Exempt ? ' <span class="meta">· exempt</span>' : ''}` }, { k: 'TimeIn', l: 'In', f: v => v ? t12h(v) : '<span class="meta">—</span>' }, { k: 'TimeOut', l: 'Out', f: (v, r) => v ? t12h(v) : r.TimeIn ? pill('No time-out', 'warn') : '<span class="meta">—</span>' },
       { k: 'LateMins', l: 'Late', f: v => +v ? pill(v + ' min', 'warn') : '' }, { k: 'UndertimeMins', l: 'Undertime', f: v => +v ? pill(v + ' min', 'warn') : '' }, { k: 'Site', l: 'Site' },
       { k: 'Rejected', l: 'Refused tries', f: v => v ? `<button type="button" class="link" data-act="tpRej" title="See why">${pill(v + (v === 1 ? ' try' : ' tries'), 'bad')}</button>` : '' }, { k: 'EmpID', l: '', f: (v, r) => `<button type="button" class="link fix" data-act="tpFix" data-id="${esc(v)}" data-date="${r.Date}"><i aria-hidden="true">${I('<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>')}</i>Fix</button>` }], shown) + `</div>` : nothing('No punches', 'Nobody timed in or out in these dates.')}</div>
   ${rej.length ? `<div class="card" id="tpRejCard">${cardHead('Not recorded', 'Refused tries')}<p class="meta" style="margin:-4px 0 12px">Taps the system refused: outside the office radius, GPS too rough, or location turned off. Nothing was recorded for these. If someone was really at work, use Fix.</p>${tbl([{ k: 'At', l: 'When', f: v => `${fd(v.slice(0, 10))} ${t12h(v.slice(11, 16))}` }, { k: 'Name', l: 'Name' }, { k: 'Action', l: '' }, { k: 'Reason', l: 'Why' },

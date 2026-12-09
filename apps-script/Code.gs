@@ -295,7 +295,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = '5ae75edc11';
+var CODE_VERSION = '3125ec041e';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -2917,8 +2917,9 @@ function leaveDates_(e, from, to) {
    log (Attendance: first time-in, last time-out, late and undertime minutes). Payroll reads the log only when UseAttendance = Y. ----- */
 function sites_() { try { return rows_('Sites').filter(function (x) { return x.Site && yes_(x.Active) && isFinite(parseFloat(x.Latitude)) && isFinite(parseFloat(x.Longitude)); }); } catch (x) { return []; } }
 function geoDist_(a, b, c, d) { var R = 6371000, r = Math.PI / 180, x = Math.sin((c - a) * r / 2), y = Math.sin((d - b) * r / 2), h = x * x + Math.cos(a * r) * Math.cos(c * r) * y * y; return 2 * R * Math.asin(Math.sqrt(h)); }
-/** Office staff time in and out. Not merchandisers (agency) and not Admins. */
-function canPunch_(e) { var s = summary_(e, false); return !e._agency && !noLogin_(e) && !isFieldStaff_(s) && role_(e) !== 'Admin' && isActive_(e, today_()); }
+/** Office staff time in and out (not merchandisers). Admins can use it too, but they're exempt: not expected to, never listed as missing, never flagged. */
+function canPunch_(e) { var s = summary_(e, false); return !e._agency && !noLogin_(e) && !isFieldStaff_(s) && isActive_(e, today_()); }
+function punchExempt_(e) { return role_(e) === 'Admin'; }
 function punchRows_(id) { try { return rows_('Punches').filter(function (p) { return p.EmpID === id && p.Status === 'ACCEPTED' && (p.Action === 'IN' || p.Action === 'OUT'); }).sort(function (a, b) { return a.At < b.At ? -1 : 1; }); } catch (x) { return []; } }
 function hrsBetween_(a, b) { var p = function (t) { return Date.UTC(+t.slice(0, 4), +t.slice(5, 7) - 1, +t.slice(8, 10), +t.slice(11, 13), +t.slice(14, 16)); }; return (p(b) - p(a)) / 36e5; }
 /** Where someone stands right now: open time-in (and since when), or out. */
@@ -2931,7 +2932,7 @@ function punchState_(id) {
 }
 function punchStatus_(req, user) {
   var e = emp_(user.empId), ok = canPunch_(e), S = sites_();
-  return { can: ok && S.length > 0, setup: !S.length && can_(user, 'attendance') && !e._agency, sites: S.map(function (x) { return x.Site; }), consented: ok ? rows_('Punches').some(function (p) { return p.EmpID === user.empId && p.Action === 'CONSENT'; }) : false,
+  return { can: ok && S.length > 0, exempt: punchExempt_(e), setup: !S.length && can_(user, 'attendance') && !e._agency, sites: S.map(function (x) { return x.Site; }), consented: ok ? rows_('Punches').some(function (p) { return p.EmpID === user.empId && p.Action === 'CONSENT'; }) : false,
     state: ok ? punchState_(user.empId) : null };
 }
 /** Office hours for a day: the hours of the office they timed in at (a manual fix uses the office of their latest real punch);
@@ -2959,7 +2960,7 @@ function attFromPunches_(e, date, src) {
 }
 function punch_(req, user) {
   var e = emp_(user.empId), at = now_(), date = at.slice(0, 10), act = req.kind === 'OUT' ? 'OUT' : 'IN';
-  if (!canPunch_(e)) fail_(role_(e) === 'Admin' ? 'Admins don’t time in or out.' : 'Time in / out is for office staff.');
+  if (!canPunch_(e)) fail_('Time in / out is for office staff.');
   var S = sites_(); if (!S.length) fail_('No work sites are set up yet. Ask HR.');
   ensureCols_('Punches', ['PunchID', 'EmpID', 'At', 'Date', 'Action', 'Status', 'Reason', 'Site', 'Latitude', 'Longitude', 'AccuracyM', 'DistanceM', 'Device']);
   var log = function (status, reason, site, dist) {
@@ -2992,14 +2993,15 @@ function punchLog_(req, user) {
   var staff = people_().filter(function (e) { return canPunch_(e); }); staff.forEach(function (e) { nm[e.EmpID] = name_(e); });
   var P = []; try { P = rows_('Punches').filter(function (p) { return p.Date >= from && p.Date <= to && p.Action !== 'CONSENT'; }); } catch (x) { }
   var att = {}; rows_('Attendance').forEach(function (a) { if (a.Date >= from && a.Date <= to) att[a.EmpID + '|' + a.Date] = a; });
-  var days = dayList_(from, to), rows = [];
+  var days = dayList_(from, to), rows = [], ex = {}; staff.forEach(function (e) { if (punchExempt_(e)) ex[e.EmpID] = 1; });
   staff.forEach(function (e) { days.forEach(function (d) { var a = att[e.EmpID + '|' + d], mine = P.filter(function (p) { return p.EmpID === e.EmpID && p.Date === d; });
-    rows.push({ EmpID: e.EmpID, Name: nm[e.EmpID], Date: d, TimeIn: a ? a.TimeIn : '', TimeOut: a ? a.TimeOut : '', LateMins: a ? a.LateMins : '', UndertimeMins: a ? a.UndertimeMins : '', Remarks: a ? a.Remarks : '',
+    if (ex[e.EmpID] && !a && !mine.length) return; // Admins are exempt: listed only on days they used it
+    rows.push({ Exempt: ex[e.EmpID] ? 'Y' : '', EmpID: e.EmpID, Name: nm[e.EmpID], Date: d, TimeIn: a ? a.TimeIn : '', TimeOut: a ? a.TimeOut : '', LateMins: a ? a.LateMins : '', UndertimeMins: a ? a.UndertimeMins : '', Remarks: a ? a.Remarks : '',
       Source: a ? a.Source : '', Site: (mine.filter(function (p) { return p.Status === 'ACCEPTED'; })[0] || {}).Site || '', Rejected: mine.filter(function (p) { return p.Status === 'REJECTED'; }).length }); }); });
   // Patterns: the same exact point again and again, GPS accuracy that never changes, a new device, rejected then accepted soon after.
   var since = addDays_(to, -30), recent = []; try { recent = rows_('Punches').filter(function (p) { return p.Date >= since && p.Date <= to && (p.Action === 'IN' || p.Action === 'OUT'); }); } catch (x) { }
   var by = groupBy_(recent, 'EmpID'), watch = [];
-  Object.keys(by).forEach(function (id) { var L = by[id].filter(function (p) { return p.Status === 'ACCEPTED'; }), pts = {}, accs = {}, devs = {};
+  Object.keys(by).forEach(function (id) { if (ex[id]) return; var L = by[id].filter(function (p) { return p.Status === 'ACCEPTED'; }), pts = {}, accs = {}, devs = {};
     L.forEach(function (p) { pts[p.Latitude + ',' + p.Longitude] = (pts[p.Latitude + ',' + p.Longitude] || 0) + 1; accs[p.AccuracyM] = (accs[p.AccuracyM] || 0) + 1; if (p.Device) devs[p.Device] = 1; });
     var top = Object.keys(pts).sort(function (a, b) { return pts[b] - pts[a]; })[0];
     if (L.length >= 5 && pts[top] >= Math.max(5, L.length * 0.6)) watch.push({ EmpID: id, Name: nm[id] || id, What: 'Same exact location on ' + pts[top] + ' of ' + L.length + ' punches (real GPS drifts)' });
