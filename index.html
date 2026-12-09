@@ -13604,8 +13604,8 @@ on(/^team\/stores$/, async () => {
       <select class="input" name="state"><option value="">Any status</option>${[['gap', 'Needs merchandisers'], ['empty', 'No one assigned'], ['ok', 'Fully staffed'], ['off', 'Inactive']].map(([v, l]) => `<option value="${v}" ${F.state === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
     </form>
     <div id="stL"></div></div>
-  ${d.roster.some(r => !/^AG-/.test(r.RosterID)) ? `<div class="card"><div class="eyebrow">Relievers and second stores</div><h2 class="h2">Extra assignments</h2>
-    ${tbl([{ k: 'Name', l: 'Person', f: v => `<b>${esc(v)}</b>` }, { k: 'StoreName', l: 'Store' },
+  ${d.roster.some(r => !/^AG-/.test(r.RosterID)) ? `<div class="card"><div class="eyebrow">Roving merchandisers</div><h2 class="h2">Rovers</h2><p class="meta" style="margin:4px 0 12px">Merchandisers covering a store besides their home store.</p>
+    ${tbl([{ k: 'Name', l: 'Rover', f: v => `<b>${esc(v)}</b>` }, { k: 'EmpID', l: 'Home store', f: v => { const h = d.roster.find(x => x.EmpID === v && /^AG-/.test(x.RosterID)); return h ? esc(h.StoreName) : '<span class="meta">None</span>'; } }, { k: 'StoreName', l: 'Also covers' },
       { k: 'From', l: 'From', h: 1, f: fd }, { k: 'To', l: 'Until', f: v => v ? fd(v) : '<span class="meta">Ongoing</span>' },
       { k: 'RosterID', l: '', f: (v, r) => `<button class="link" data-act="rosterEdit" data-id="${esc(v)}">Edit</button><button class="link" data-act="rosterEnd" data-id="${esc(v)}" data-name="${esc(r.Name)}">End</button>${isAdmin() ? delBtn('rosterDel', `data-id="${esc(v)}" data-name="${esc(r.Name)}"`) : ''}` }], d.roster.filter(r => !/^AG-/.test(r.RosterID)))}</div>` : ''}`;
 });
