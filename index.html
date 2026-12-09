@@ -953,7 +953,8 @@ table.pt{border-collapse:separate;border-spacing:0;width:max-content;min-width:1
 .mr-s .ok input:checked+span{background:var(--g700);color:#fff}.mr-s .late input:checked+span{background:var(--yellow);color:var(--carbon)}.mr-s .miss input:checked+span{background:var(--red);color:#fff}
 .mr-due{display:flex;flex-direction:column;justify-content:flex-end;gap:4px;padding-bottom:6px}.mr-due span{font:700 11px/1.3 var(--mont);letter-spacing:.1em;text-transform:uppercase;color:var(--green-ink,var(--g700))}.mr-due b{font:800 20px var(--mont)}.mr-due.past b{color:var(--red700,#b3261e)}
 .card.mr-flags{border-left:6px solid var(--red)}
-.card.tio{display:flex;align-items:center;gap:24px;flex-wrap:wrap;border-left:6px solid var(--silver)}.card.tio.in{border-left-color:var(--green)}.tio-l{flex:1;min-width:220px}.tio-l .h2{margin-bottom:2px}
+.card.tio{display:flex;align-items:center;gap:24px;flex-wrap:wrap;border-left:6px solid var(--silver)}.card.tio.in{border-left-color:var(--green)}.tio-l{flex:1;min-width:220px}.tio-l .h2{margin-bottom:2px;font-size:clamp(24px,3vw,30px)}
+.tio-site{display:flex;align-items:center;gap:8px;margin:10px 0 0;font:700 clamp(18px,2.2vw,22px)/1.25 var(--mont);color:var(--ink,var(--carbon))}.tio-site svg{width:22px;height:22px;flex:none;fill:none;stroke:var(--green);stroke-width:2.2}.tio-site small{font-weight:600;font-size:.7em;color:var(--muted)}
 .tio-warn{margin:8px 0 0;color:var(--red700,#b3261e);font-weight:600;font-size:14px}
 .tio-b{text-decoration:none;display:flex;align-items:center;gap:14px;padding:14px 26px 14px 14px;border:0;border-radius:999px;background:var(--blue);color:#fff;cursor:pointer;font:800 20px var(--mont);box-shadow:0 8px 22px rgba(30,70,160,.25);transition:transform .15s,box-shadow .15s}
 .card.tio.in .tio-b{background:var(--carbon,#1d2430)}.tio-b:hover{transform:translateY(-2px)}.tio-b:disabled{opacity:.7;cursor:progress;transform:none}
@@ -9825,7 +9826,7 @@ async function tioPaint() {
   const st = s.state, open = st.open, today = st.today || [];
   box.innerHTML = `<div class="card tio ${open ? 'in' : ''}"><div class="tio-l"><div class="eyebrow">${T('Time in / out')}</div>
       <h2 class="h2">${open ? `${T('Timed in at')} ${t12h(open.At.slice(11, 16))}` : today.some(p => p.Action === 'OUT') ? `${T('Timed out at')} ${t12h(today.filter(p => p.Action === 'OUT').pop().At.slice(11, 16))}` : T('Not timed in yet')}</h2>
-      ${open ? `<p class="meta">${esc(open.Site) + (open.Date !== todayISO() ? ` · ${fd(open.Date)}` : '')}</p>` : ''}
+      ${open ? `<p class="tio-site">${I('<path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>')}<span>${esc(open.Site)}${open.Date !== todayISO() ? ` <small>· ${fd(open.Date)}</small>` : ''}</span></p>` : ''}
       ${st.stale ? `<p class="tio-warn">${T('Your time-in on')} ${fd(st.stale.At.slice(0, 10))} ${T('has no time-out. Tell HR so they can fix it.')}</p>` : ''}</div>
     <button type="button" class="tio-b" data-act="tioGo" data-a="${open ? 'OUT' : 'IN'}"><span class="tio-i">${I(open ? '<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/>' : '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>')}</span><b>${open ? T('Time out') : T('Time in')}</b></button></div>`;
   ACT.tioGo = async b => {
