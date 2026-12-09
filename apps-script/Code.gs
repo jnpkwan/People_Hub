@@ -295,7 +295,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = '5101a62a06';
+var CODE_VERSION = '5ae75edc11';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -2917,7 +2917,8 @@ function leaveDates_(e, from, to) {
    log (Attendance: first time-in, last time-out, late and undertime minutes). Payroll reads the log only when UseAttendance = Y. ----- */
 function sites_() { try { return rows_('Sites').filter(function (x) { return x.Site && yes_(x.Active) && isFinite(parseFloat(x.Latitude)) && isFinite(parseFloat(x.Longitude)); }); } catch (x) { return []; } }
 function geoDist_(a, b, c, d) { var R = 6371000, r = Math.PI / 180, x = Math.sin((c - a) * r / 2), y = Math.sin((d - b) * r / 2), h = x * x + Math.cos(a * r) * Math.cos(c * r) * y * y; return 2 * R * Math.asin(Math.sqrt(h)); }
-function canPunch_(e) { var s = summary_(e, false); return !e._agency && !noLogin_(e) && !isFieldStaff_(s) && isActive_(e, today_()); }
+/** Office staff time in and out. Not merchandisers (agency) and not Admins. */
+function canPunch_(e) { var s = summary_(e, false); return !e._agency && !noLogin_(e) && !isFieldStaff_(s) && role_(e) !== 'Admin' && isActive_(e, today_()); }
 function punchRows_(id) { try { return rows_('Punches').filter(function (p) { return p.EmpID === id && p.Status === 'ACCEPTED' && (p.Action === 'IN' || p.Action === 'OUT'); }).sort(function (a, b) { return a.At < b.At ? -1 : 1; }); } catch (x) { return []; } }
 function hrsBetween_(a, b) { var p = function (t) { return Date.UTC(+t.slice(0, 4), +t.slice(5, 7) - 1, +t.slice(8, 10), +t.slice(11, 13), +t.slice(14, 16)); }; return (p(b) - p(a)) / 36e5; }
 /** Where someone stands right now: open time-in (and since when), or out. */
@@ -2930,7 +2931,7 @@ function punchState_(id) {
 }
 function punchStatus_(req, user) {
   var e = emp_(user.empId), ok = canPunch_(e), S = sites_();
-  return { can: ok && S.length > 0, setup: ok && !S.length && can_(user, 'attendance'), sites: S.map(function (x) { return x.Site; }), consented: ok ? rows_('Punches').some(function (p) { return p.EmpID === user.empId && p.Action === 'CONSENT'; }) : false,
+  return { can: ok && S.length > 0, setup: !S.length && can_(user, 'attendance') && !e._agency, sites: S.map(function (x) { return x.Site; }), consented: ok ? rows_('Punches').some(function (p) { return p.EmpID === user.empId && p.Action === 'CONSENT'; }) : false,
     state: ok ? punchState_(user.empId) : null };
 }
 /** Office hours for a day: the hours of the office they timed in at (a manual fix uses the office of their latest real punch);
@@ -2958,7 +2959,7 @@ function attFromPunches_(e, date, src) {
 }
 function punch_(req, user) {
   var e = emp_(user.empId), at = now_(), date = at.slice(0, 10), act = req.kind === 'OUT' ? 'OUT' : 'IN';
-  if (!canPunch_(e)) fail_('Time in / out is for office staff.');
+  if (!canPunch_(e)) fail_(role_(e) === 'Admin' ? 'Admins don’t time in or out.' : 'Time in / out is for office staff.');
   var S = sites_(); if (!S.length) fail_('No work sites are set up yet. Ask HR.');
   ensureCols_('Punches', ['PunchID', 'EmpID', 'At', 'Date', 'Action', 'Status', 'Reason', 'Site', 'Latitude', 'Longitude', 'AccuracyM', 'DistanceM', 'Device']);
   var log = function (status, reason, site, dist) {
