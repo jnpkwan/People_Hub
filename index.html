@@ -973,6 +973,7 @@ table.pt{border-collapse:separate;border-spacing:0;width:max-content;min-width:1
 .rv-chip.home{background:#e5f4ea;color:var(--green-ink,#1A713E)}.rv-chip.home:hover{background:#d2ecdb}.rv-chip.home svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.2}
 .rv-chip.none{background:none;border:1.5px dashed var(--silver);color:var(--muted);cursor:default}
 html[data-theme=dark] .rv-chip:not(.home):not(.add):not(.none){background:#1f2a3d}html[data-theme=dark] .rv-chip.home{background:#1d3326}
+.hint.bad{color:var(--red700,#b3261e)}
 .rv-key{display:inline-flex;align-items:center;gap:6px;margin-right:12px;font-weight:600}.rv-key::before{content:'';width:10px;height:10px;border-radius:50%;background:#bcd0f0}.rv-key.home::before{background:#9fd4b1}
 .rv-chip small{font-weight:600;color:var(--muted)}.rv-chip.add{background:none;box-shadow:inset 0 0 0 1.5px var(--silver);color:var(--blue-ink,var(--blue))}.rv-chip.add svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.4}
 @media(max-width:700px){.rv{grid-template-columns:1fr}}
@@ -12178,6 +12179,20 @@ function csOpenDay() {
 const TP_F = [['all', 'Everyone'], ['fix', 'Needs a fix'], ['notin', 'Not timed in'], ['noout', 'No time-out'], ['late', 'Late'], ['rej', 'Refused tries']];
 const tpKind = (r, k) => k === 'all' ? true : r.Exempt && ['fix', 'notin', 'noout'].includes(k) ? false : k === 'notin' ? !r.TimeIn : k === 'noout' ? !!r.TimeIn && !r.TimeOut : k === 'late' ? +r.LateMins > 0 : k === 'rej' ? +r.Rejected > 0
   : k === 'fix' ? (!!r.TimeIn && !r.TimeOut && r.Date < todayISO()) || (!r.TimeIn && !!r.TimeOut) || (+r.Rejected > 0 && !r.TimeIn) : false;
+/* Read a location from anything Google Maps gives you: "7.125042, 125.653553", 7°07'30.2"N 125°39'12.8"E, or a Maps link (…/@7.12,125.65,17z, ?q=7.12,125.65, !3d7.12!4d125.65). Returns [lat, lng] or null. */
+function parseGeo(t) {
+  t = String(t || '').trim(); if (!t) return null;
+  const ok = (a, b) => isFinite(a) && isFinite(b) && Math.abs(a) <= 90 && Math.abs(b) <= 180 && !(a === 0 && b === 0) ? [a, b] : null;
+  let m = t.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/) || t.match(/@(-?\d+\.\d+),\s*(-?\d+\.\d+)/) || t.match(/[?&](?:q|query|ll|center|destination)=(-?\d+\.\d+)(?:,|%2C)\s*(-?\d+\.\d+)/i);
+  if (m) return ok(+m[1], +m[2]);
+  // Degrees, minutes, seconds (or degrees and decimal minutes), with N/S/E/W
+  const dms = [...t.matchAll(/(\d+(?:\.\d+)?)\s*°\s*(?:(\d+(?:\.\d+)?)\s*['′’]\s*)?(?:(\d+(?:\.\d+)?)\s*(?:"|″|”|'')\s*)?([NSEW])/gi)];
+  if (dms.length >= 2) { const v = x => { let d = +x[1] + (+x[2] || 0) / 60 + (+x[3] || 0) / 3600; return /[SW]/i.test(x[4]) ? -d : d; };
+    const la = dms.find(x => /[NS]/i.test(x[4])), lo = dms.find(x => /[EW]/i.test(x[4])); if (la && lo) return ok(v(la), v(lo)); }
+  m = t.match(/(-?\d+(?:\.\d+)?)\s*°?\s*([NS])?\s*[,;\s]\s*(-?\d+(?:\.\d+)?)\s*°?\s*([EW])?/i);
+  if (m) { let a = +m[1], b = +m[3]; if (/S/i.test(m[2] || '')) a = -Math.abs(a); if (/W/i.test(m[4] || '')) b = -Math.abs(b); return ok(a, b); }
+  return null;
+}
 /* ----- HR: Time in / out log. Who timed in and out each day, rejected attempts, patterns worth a look, fixes, and the sites. ----- */
 on(/^team\/punches(?:\/(\d{4}-\d{2}-\d{2}))?(?:\/(\d{4}-\d{2}-\d{2}))?$/, async (from, to) => {
   const d = await api('punchLog', { from: from || todayISO(), to: to || from || todayISO() });
@@ -12203,12 +12218,18 @@ on(/^team\/punches(?:\/(\d{4}-\d{2}-\d{2}))?(?:\/(\d{4}-\d{2}-\d{2}))?$/, async 
   ACT.tpSite = a => { const s = (d.sites || []).find(x => x.Site === a.dataset.site) || { Site: '', Latitude: '', Longitude: '', RadiusM: 100, Active: 'Y' };
     formModal(`<div class="eyebrow">Work site</div><h2 class="h2">${s.Site ? esc(s.Site) : 'Add a site'}</h2><p class="meta" style="margin:4px 0 16px">Stand at the site and tap <b>Use my location</b> (wait for accuracy under 20 m), or copy the point from Google Maps. 100 m suits most buildings; use 150–200 m for a big warehouse.</p>
       <form id="mForm" class="form"><label class="field"><span>Site name</span><input name="site" required value="${esc(s.Site)}" placeholder="Davao Office"></label>
+      <label class="field"><span>Paste from Google Maps (optional)</span><input id="tpPaste" autocomplete="off" placeholder="Paste coordinates or a Maps link"><div class="hint" id="tpPasteHint">In Google Maps, right-click the spot (or press and hold on a phone) and copy the numbers at the top, or copy the link. Any format works.</div></label>
       <div class="grid g2"><label class="field"><span>Latitude</span><input name="lat" required inputmode="decimal" value="${esc(s.Latitude)}"></label><label class="field"><span>Longitude</span><input name="lng" required inputmode="decimal" value="${esc(s.Longitude)}"></label>
       <label class="field"><span>Radius (meters)</span><input name="radius" type="number" min="50" max="1000" step="10" value="${esc(s.RadiusM || 100)}"></label><label class="field"><span>Status</span><select name="active"><option value="Y" ${s.Active !== 'N' ? 'selected' : ''}>In use</option><option value="N" ${s.Active === 'N' ? 'selected' : ''}>Not in use</option></select></label>
       <label class="field"><span>Office hours start (optional)</span><input type="time" name="start" value="${esc(s.ShiftStart || '')}"></label><label class="field"><span>Office hours end (optional)</span><input type="time" name="end" value="${esc(s.ShiftEnd || '')}"></label></div>
       <p class="meta" style="margin:-4px 0 12px">Late and undertime for anyone who times in here are counted from these hours. Leave both blank to use the company hours (${t12h(d.hours.s)}–${t12h(d.hours.e)}).</p>
       <p class="meta" id="tpGeo"></p>${mFoot('Save', `<button type="button" class="btn sec" id="tpHere">Use my location</button>`)}</form>`,
       async (x, sub) => { await api('saveSite', { was: s.Site, site: x.site, lat: x.lat, lng: x.lng, radius: x.radius, active: x.active, start: x.start, end: x.end }); closeModal(); burst(sub); toast('Site saved.'); route(); });
+    const fillGeo = (txt, el) => { const g = parseGeo(txt), f = $('#mForm'), h = $('#tpPasteHint'); if (!g) { if (el === $('#tpPaste') && txt.trim()) { h.textContent = /goo\.gl|g\.co\//i.test(txt) ? 'Share links (maps.app.goo.gl) don’t carry the location. In Google Maps, right-click the spot (press and hold on a phone) and copy the numbers instead.' : 'Couldn’t read a location from that. Copy the numbers from Google Maps, like 7.125042, 125.653553 or 7°07\'30.2"N 125°39\'12.8"E.'; h.classList.add('bad'); } return false; }
+      f.lat.value = g[0].toFixed(6); f.lng.value = g[1].toFixed(6); h.classList.remove('bad'); h.innerHTML = `Got it: ${g[0].toFixed(6)}, ${g[1].toFixed(6)} · <a href="https://www.google.com/maps?q=${g[0]},${g[1]}" target="_blank" rel="noopener">check on the map</a>`; return true; };
+    $('#tpPaste').addEventListener('input', e => fillGeo(e.target.value, e.target));
+    // Pasting a whole "lat, lng" into either box splits it.
+    ['lat', 'lng'].forEach(k => $('#mForm')[k].addEventListener('paste', e => { const t = (e.clipboardData || window.clipboardData).getData('text'); if (/[,\s°]/.test(t.trim()) && parseGeo(t)) { e.preventDefault(); fillGeo(t); } }));
     $('#tpHere').onclick = () => { const o = $('#tpGeo'); o.textContent = 'Finding you…';
       if (!navigator.geolocation) { o.textContent = 'This browser can’t share location.'; return; }
       const w = navigator.geolocation.watchPosition(p => { const f = $('#mForm'); if (!f) return navigator.geolocation.clearWatch(w); f.lat.value = p.coords.latitude.toFixed(6); f.lng.value = p.coords.longitude.toFixed(6);
