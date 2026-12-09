@@ -964,6 +964,8 @@ table.pt{border-collapse:separate;border-spacing:0;width:max-content;min-width:1
 .tp-find{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:4px 0 8px}.tp-find .input{flex:1 1 220px;max-width:340px}
 .tp-find .seg{margin:0;display:inline-flex;flex-wrap:wrap;gap:4px;padding:4px;border-radius:999px;background:var(--mist)}.tp-find .seg button{text-transform:none;letter-spacing:0;border:0;background:none;padding:8px 14px;border-radius:999px;font:700 13px/1 var(--mont);color:var(--muted);cursor:pointer;display:inline-flex;gap:6px;align-items:center}.tp-find .seg button b{font-weight:800;color:inherit;opacity:.7}.tp-find .seg button:hover:not(:disabled){background:var(--surface)}.tp-find .seg button.on{background:var(--blue);color:#fff}.tp-find .seg button:disabled{opacity:.4;cursor:default}
 #tpLog tr[hidden]{display:none}
+.st-t{text-align:left;font:inherit;color:inherit;border:0;cursor:pointer;transition:transform .15s,box-shadow .15s}.st-t:hover{transform:translateY(-2px)}
+.st-tiles .st-t.on{background:#e9f0fb !important;box-shadow:inset 0 -4px 0 var(--blue) !important}html[data-theme=dark] .st-tiles .st-t.on{background:#1f2a3d !important}.st-tiles .st-t.on .eyebrow{color:var(--blue-ink,var(--blue))}.st-tiles .st-t:focus-visible{outline:2px solid var(--blue);outline-offset:-4px}.st-t .num{font-size:clamp(30px,3.4vw,40px)}
 .rvl{list-style:none;margin:0;padding:0}.rv{display:grid;grid-template-columns:minmax(200px,280px) 1fr;gap:12px 24px;padding:16px 0;border-top:1px solid var(--silver)}.rv:first-child{border-top:0}
 .rv-who b{display:block;font:700 16px/1.3 var(--mont)}.rv-who .meta{display:block;margin-top:2px}.rv-st{display:flex;flex-wrap:wrap;gap:8px;align-content:flex-start}
 .rv-chip{display:inline-flex;align-items:center;gap:6px;border:0;border-radius:999px;padding:8px 14px;background:var(--mist);font:700 13px/1.1 var(--mont);color:var(--ink-text,var(--carbon));cursor:pointer;transition:background .15s,transform .15s}.rv-chip:hover{background:var(--silver);transform:translateY(-1px)}
@@ -13576,30 +13578,19 @@ on(/^team\/stores$/, async () => {
   hero('Team', 'Stores');
   const d = await api('stores', { date: todayISO() }); ST = d;
   if (!d.stores.length) return `<div class="card lead">${nothing('No stores yet', 'Add each store with its region, island and coordinator. Then assign merchandisers to see coverage and gaps.', addBtn('Add a store', 'data-act="storeEdit"') + '')}</div>`;
-  const t = d.totals, F = STF;
+  const t = d.totals, F = STF, rovers = new Set(d.roster.filter(r => !/^AG-/.test(r.RosterID)).map(r => r.EmpID)).size;
   const islands = [...new Set(d.stores.map(x => x.Island).filter(Boolean))].sort(), regions = [...new Set(d.stores.map(x => x.Region).filter(Boolean))].sort();
   const coords = [...new Map(d.stores.filter(x => x.CoordinatorID).map(x => [x.CoordinatorID, x.Coordinator || x.CoordinatorID])).entries()].sort((x, y) => x[1].localeCompare(y[1]));
   after(() => { const f = $('#stF'); if (!f) return; const go = () => { Object.assign(STF, formData(f)); drawStores(); }; $$('input,select', f).forEach(x => x.addEventListener('input', go)); drawStores(); });
   return `<div class="row" style="justify-content:flex-end"><a class="btn" href="#/merch/reports">${I('<path d="M9 5h10M9 12h10M9 19h10M4 5l1 1 2-2M4 12l1 1 2-2M4 19l1 1 2-2"/>')}Monthly reports</a></div>
-  <div class="grid g4">
-    <div class="card lead stat"><div class="num">${cnt(t.stores, 'int')}</div><div class="eyebrow">Active stores</div><div class="meta">${islands.map(i => `${d.stores.filter(x => x.Island === i && x.Active).length} ${esc(i)}`).join(' · ')}</div></div>
-    <div class="card stat"><div class="num ${t.empty ? 'bad' : ''}">${cnt(t.empty, 'int')}</div><div class="eyebrow">No merchandiser</div></div>
-    <div class="card stat"><div class="num">${cnt(t.short || 0, 'int')}</div><div class="eyebrow">Short of people</div><div class="meta">Fewer than they need</div></div>
-    <div class="card stat"><div class="num">${cnt(d.stores.filter(x => x.Active && !x.Coordinator).length, 'int')}</div><div class="eyebrow">No coordinator</div></div>
+  <div class="grid g4 st-tiles" role="group" aria-label="Show">
+    ${[['all', t.stores, 'Active stores', islands.map(i => `${d.stores.filter(x => x.Island === i && x.Active).length} ${esc(i)}`).join(' · ')], ['empty', t.empty, 'No merchandiser', 'Nobody assigned yet', t.empty ? 'bad' : ''],
+      ['gap', t.short || 0, 'Short of people', 'Fewer than they need'], ['nocoord', d.stores.filter(x => x.Active && !x.Coordinator).length, 'No coordinator', 'Stores without one'],
+      ['rovers', rovers, 'Rovers', 'Cover more than one store']].map(([v, n, l, m, cls]) => `<button type="button" class="card stat st-t ${STV === v ? 'on' : ''}" data-act="stView" data-v="${v}" aria-pressed="${STV === v}"><div class="num ${cls || ''}">${cnt(n, 'int')}</div><div class="eyebrow">${l}</div><div class="meta">${m}</div></button>`).join('')}
   </div>
   ${d.unassigned.length ? `<div class="card wcard"><div class="row"><div><div class="eyebrow">Needs a store</div><h2 class="h2">${d.unassigned.length} merchandiser${d.unassigned.length === 1 ? '' : 's'} without a store</h2></div></div>
     <ul class="list">${d.unassigned.map(p => `<li><div class="whocell">${avatar(p.Name, p.Thumb, 'sm')}<div><b>${esc(p.Name)}</b><div class="meta">${esc(p.Position)}</div></div></div><span class="sp"></span><button class="btn sec sm" data-act="rosterEdit" data-emp="${esc(p.EmpID)}">Assign</button></li>`).join('')}</ul></div>` : ''}
-  ${d.teams.length ? `<div class="card"><div class="eyebrow">Reporting lines</div><h2 class="h2">Coordinators</h2>
-    ${(() => { // Coordinators who report to another coordinator sit under their lead.
-      const tile = (g, sub) => `<button class="co-t" type="button" data-act="stCoord" data-id="${esc(g.EmpID)}">${avatar(g.Name, g.Thumb, 'sm')}<span class="co-b"><b>${esc(g.Name)}</b><span class="meta">${esc(g.Position || '')}</span><span class="co-n"><em>${g.Stores || 0}</em> store${g.Stores === 1 ? '' : 's'} <span class="meta">· ${g.People.length} merchandiser${g.People.length === 1 ? '' : 's'}${sub || ''}</span></span></span></button>`;
-      const team = id => d.teams.filter(x => x.Lead === id), tops = d.teams.filter(g => !g.Lead);
-      const all = g => [g].concat(...team(g.EmpID).map(all)), sum = (L, f) => L.reduce((a, x) => a + f(x), 0);
-      const block = g => { const t = team(g.EmpID); if (!t.length) return null; const A = all(g);
-        return `<div class="co-lead">${tile(g, ` · leads ${t.length} coordinator${t.length === 1 ? '' : 's'}`)}<div class="co-team"><div class="eyebrow">Team total: ${sum(A, x => x.Stores || 0)} stores · ${sum(A, x => x.People.length)} merchandisers</div><div class="co-grid">${t.map(x => block(x) || tile(x, ` · reports to ${esc(g.Name.split(' ')[0])}`)).join('')}</div></div></div>`; };
-      const leads = tops.filter(g => team(g.EmpID).length), solo = tops.filter(g => !team(g.EmpID).length);
-      return leads.map(block).join('') + (solo.length ? `<div class="co-grid">${solo.map(g => tile(g)).join('')}</div>` : ''); })()}
-    ${d.noSupervisor.length ? `<div class="callout w" style="margin-top:16px"><b>Merchandisers not under a coordinator:</b> ${d.noSupervisor.map(p => `<a href="#/team/person/${esc(p.EmpID)}">${esc(p.Name)}</a>`).join(', ')}</div>` : ''}</div>` : ''}
-  <div class="card">
+  <div class="card" id="stCov" ${STV === 'rovers' ? 'hidden' : ''}>
     ${cardHead('Who’s assigned where', 'Coverage', addBtn('Add store', 'data-act="storeEdit"', '', true) + addBtn('Assign merchandiser', 'data-act="rosterEdit"'))}
     <form id="stF" class="filters" onsubmit="return false">
       <input class="input" name="q" placeholder="Search store" value="${esc(F.q || '')}">
@@ -13609,11 +13600,12 @@ on(/^team\/stores$/, async () => {
       <select class="input" name="state"><option value="">Any status</option>${[['gap', 'Needs merchandisers'], ['empty', 'No one assigned'], ['ok', 'Fully staffed'], ['off', 'Inactive']].map(([v, l]) => `<option value="${v}" ${F.state === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
     </form>
     <div id="stL"></div></div>
-  ${roverCard(d)}`;
+  <div id="stRov" ${STV === 'rovers' ? '' : 'hidden'}>${roverCard(d)}</div>`;
 });
 /* Rovers: one line per person, their extra stores as chips. Tap a chip to change or end it; "+ Store" adds one. */
 function roverCard(d) {
-  const extra = d.roster.filter(r => !/^AG-/.test(r.RosterID)); if (!extra.length) return '';
+  const extra = d.roster.filter(r => !/^AG-/.test(r.RosterID));
+  if (!extra.length) return `<div class="card">${cardHead('Roving merchandisers', 'Rovers')}${nothing('No rovers yet', 'Give a merchandiser a second store and they show up here.', addBtn('Assign a store', 'data-act="rosterEdit"'))}</div>`;
   const by = new Map(); extra.forEach(r => { if (!by.has(r.EmpID)) by.set(r.EmpID, []); by.get(r.EmpID).push(r); });
   const rows = [...by.entries()].sort((a, b) => String(a[1][0].Name).localeCompare(String(b[1][0].Name))).map(([id, L]) => { L.sort((a, b) => String(a.StoreName).localeCompare(String(b.StoreName)));
     const home = d.roster.find(x => x.EmpID === id && /^AG-/.test(x.RosterID)), name = L[0].Name;
@@ -13623,7 +13615,12 @@ function roverCard(d) {
         <button type="button" class="rv-chip add" data-act="rosterEdit" data-emp="${esc(id)}">${I('<path d="M12 5v14M5 12h14"/>')}Store</button></div></li>`; }).join('');
   return `<div class="card">${cardHead('Roving merchandisers', 'Rovers')}<p class="meta" style="margin:10px 0 8px">Stores each rover covers besides their home store. Tap a store to change or end it.</p><ul class="rvl">${rows}</ul></div>`;
 }
-const STF = {};
+const STF = {}; let STV = 'all';
+// The tiles switch what's below: stores (all, no merchandiser, short, no coordinator) or the rovers.
+ACT.stView = b => { STV = b.dataset.v; $$('.st-t').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); });
+  $('#stCov').hidden = STV === 'rovers'; $('#stRov').hidden = STV !== 'rovers';
+  if (STV !== 'rovers') { const f = $('#stF'); STF.state = STV === 'empty' ? 'empty' : STV === 'gap' ? 'gap' : ''; STF.coord = STV === 'nocoord' ? '-' : (STF.coord === '-' ? '' : STF.coord || '');
+    if (f) { f.state.value = STF.state; f.coord.value = STF.coord; } drawStores(); } };
 function drawStores() {
   const d = ST, F = STF, box = $('#stL'); if (!d || !box) return;
   const q = (F.q || '').trim().toLowerCase();
