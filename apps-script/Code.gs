@@ -28,7 +28,7 @@ var AREAS = [
   { key: 'people', label: 'People directory & org chart', what: 'Everyone’s basic details, the directory, the org chart and team pages.', roles: ['Training', 'Associate', 'Manager'] },
   { key: 'records', label: 'Employee records', what: 'Add employees, edit profiles, 201 files and documents, onboarding and offboarding, certificates, password resets.', roles: ['Associate', 'Manager'] },
   { key: 'leave', label: 'Leave & requests', what: 'Approve, log and change anyone’s leave, and handle requests sent to HR.', roles: ['Associate', 'Manager'] },
-  { key: 'attendance', label: 'Attendance', what: 'The attendance sheet (absences, lates, overtime hours) and the attendance upload.', roles: ['Associate', 'Manager'] },
+  { key: 'attendance', label: 'Attendance', what: 'The attendance sheet (absences, lates, overtime hours), time in / out (fixing times and setting office sites and hours) and the attendance upload.', roles: ['Associate', 'Manager'] },
   { key: 'stores', label: 'Stores & merchandisers', what: 'Stores, coverage and who is assigned where.', roles: ['Associate', 'Manager'] },
   { key: 'pay', label: 'Payroll & salaries', what: 'Compute payroll, see salaries and payslips, pay rules, loans, government and tax reports, year-end payouts.', roles: ['Manager'] },
   { key: 'finalize', label: 'Finalize payroll', what: 'Release payslips to employees, and reopen a finalized payroll.', roles: [] },
@@ -295,7 +295,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = '9c55986d95';
+var CODE_VERSION = '5101a62a06';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();

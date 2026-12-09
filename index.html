@@ -954,16 +954,22 @@ table.pt{border-collapse:separate;border-spacing:0;width:max-content;min-width:1
 .mr-s .ok input:checked+span{background:var(--g700);color:#fff}.mr-s .late input:checked+span{background:var(--yellow);color:var(--carbon)}.mr-s .miss input:checked+span{background:var(--red);color:#fff}
 .mr-due{display:flex;flex-direction:column;justify-content:flex-end;gap:4px;padding-bottom:6px}.mr-due span{font:700 11px/1.3 var(--mont);letter-spacing:.1em;text-transform:uppercase;color:var(--green-ink,var(--g700))}.mr-due b{font:800 20px var(--mont)}.mr-due.past b{color:var(--red700,#b3261e)}
 .card.mr-flags{border-left:6px solid var(--red)}
-.card.tio{display:flex;align-items:center;gap:24px;flex-wrap:wrap;border-left:6px solid var(--silver)}.card.tio.in{border-left-color:var(--green)}.tio-l{flex:1;min-width:220px}.tio-l .h2{margin-bottom:2px;font-size:clamp(24px,3vw,30px)}
+.card.tio{display:flex;align-items:center;gap:20px;flex-wrap:wrap;border-left:6px solid var(--silver);padding-top:22px;padding-bottom:22px}.card.tio.done{border-left-color:var(--blue)}
+.tio-say{margin:4px 0 0;font-size:clamp(18px,2vw,21px);line-height:1.4;font-weight:500}.tio-say b{font-weight:700}
+.glance a.gl-row,.glance a.gl-row:hover,.glance a.gl-row *{text-decoration:none}.glance{padding-top:22px;padding-bottom:10px}.gl{list-style:none;margin:8px 0 0;padding:0}.gl li+li{border-top:1px solid var(--silver)}
+.gl-row{display:flex;align-items:center;gap:16px;padding:16px 4px;color:inherit;text-decoration:none;border-radius:12px;transition:background .15s}.gl-row:hover{background:var(--mist)}
+.gl-k{flex:0 0 40%;font:700 16px/1.3 var(--mont);color:var(--ink-text)}.gl-v{flex:1;font-size:17px;line-height:1.35;color:var(--ink-text)}.gl-v b{font:800 20px var(--mont);color:var(--blue-ink,var(--blue))}.gl-v small{display:block;font-size:13px;color:var(--muted);margin-top:2px}
+.gl-go svg{width:20px;height:20px;fill:none;stroke:var(--muted);stroke-width:2}.gl-row:hover .gl-go svg{stroke:var(--blue-ink,var(--blue))}
+@media(max-width:600px){.gl-k{flex-basis:38%;font-size:15px}.gl-v{font-size:15px}.gl-v b{font-size:18px}}.card.tio.in{border-left-color:var(--green)}.tio-l{flex:1;min-width:220px}.tio-l .h2{margin-bottom:2px;font-size:clamp(24px,3vw,30px)}
 .tp-find{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:4px 0 8px}.tp-find .input{flex:1 1 220px;max-width:340px}
 .tp-find .seg{margin:0;display:inline-flex;flex-wrap:wrap;gap:4px;padding:4px;border-radius:999px;background:var(--mist)}.tp-find .seg button{text-transform:none;letter-spacing:0;border:0;background:none;padding:8px 14px;border-radius:999px;font:700 13px/1 var(--mont);color:var(--muted);cursor:pointer;display:inline-flex;gap:6px;align-items:center}.tp-find .seg button b{font-weight:800;color:inherit;opacity:.7}.tp-find .seg button:hover:not(:disabled){background:var(--surface)}.tp-find .seg button.on{background:var(--blue);color:#fff}.tp-find .seg button:disabled{opacity:.4;cursor:default}
 #tpLog tr[hidden]{display:none}#tpLog [data-act=tpRej]{background:none;padding:0;box-shadow:none}
-.tio-when{margin:6px 0 0;font:600 16px/1.3 var(--mont);color:var(--muted)}.tio-when+.tio-site{margin-top:6px}
+.tio-when{margin:0;font:700 13px/1.3 var(--mont);letter-spacing:.04em;color:var(--green-ink,var(--g700))}.tio-when+.tio-site{margin-top:6px}
 .tio-site{display:flex;align-items:center;gap:8px;margin:10px 0 0;font:700 clamp(18px,2.2vw,22px)/1.25 var(--mont);color:var(--ink,var(--carbon))}.tio-site svg{width:22px;height:22px;flex:none;fill:none;stroke:var(--green);stroke-width:2.2}.tio-site small{font-weight:600;font-size:.7em;color:var(--muted)}
 .tio-warn{margin:8px 0 0;color:var(--red700,#b3261e);font-weight:600;font-size:14px}
-.tio-b{text-decoration:none;display:flex;align-items:center;gap:14px;padding:14px 26px 14px 14px;border:0;border-radius:999px;background:var(--blue);color:#fff;cursor:pointer;font:800 20px var(--mont);box-shadow:0 8px 22px rgba(30,70,160,.25);transition:transform .15s,box-shadow .15s}
+.tio-b{text-decoration:none;display:flex;align-items:center;gap:12px;padding:10px 24px 10px 10px;border:0;border-radius:999px;background:var(--blue);color:#fff;cursor:pointer;font:800 18px var(--mont);box-shadow:0 8px 22px rgba(30,70,160,.25);transition:transform .15s,box-shadow .15s}
 .card.tio.in .tio-b{background:var(--carbon,#1d2430)}.tio-b:hover{transform:translateY(-2px)}.tio-b:disabled{opacity:.7;cursor:progress;transform:none}
-.tio-i{display:grid;place-items:center;width:52px;height:52px;border-radius:50%;background:rgba(255,255,255,.16)}.tio-i svg{width:26px;height:26px;fill:none;stroke:#fff;stroke-width:2.2}
+.tio-i{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.16)}.tio-i svg{width:26px;height:26px;fill:none;stroke:#fff;stroke-width:2.2}
 .tp-now{display:flex;flex-direction:column;align-items:flex-end;margin-right:8px}.tp-now b{font:800 30px/1 var(--mont);color:var(--green-ink,var(--g700))}.tp-now span{font-size:13px;color:var(--muted)}
 .card.tp-watch{border-left:6px solid var(--yellow)}
 @media(max-width:600px){.tio-b{width:100%;justify-content:center}}
@@ -1987,7 +1993,7 @@ var AREAS = [
   { key: 'people', label: 'People directory & org chart', what: 'Everyone’s basic details, the directory, the org chart and team pages.', roles: ['Training', 'Associate', 'Manager'] },
   { key: 'records', label: 'Employee records', what: 'Add employees, edit profiles, 201 files and documents, onboarding and offboarding, certificates, password resets.', roles: ['Associate', 'Manager'] },
   { key: 'leave', label: 'Leave & requests', what: 'Approve, log and change anyone’s leave, and handle requests sent to HR.', roles: ['Associate', 'Manager'] },
-  { key: 'attendance', label: 'Attendance', what: 'The attendance sheet (absences, lates, overtime hours) and the attendance upload.', roles: ['Associate', 'Manager'] },
+  { key: 'attendance', label: 'Attendance', what: 'The attendance sheet (absences, lates, overtime hours), time in / out (fixing times and setting office sites and hours) and the attendance upload.', roles: ['Associate', 'Manager'] },
   { key: 'stores', label: 'Stores & merchandisers', what: 'Stores, coverage and who is assigned where.', roles: ['Associate', 'Manager'] },
   { key: 'pay', label: 'Payroll & salaries', what: 'Compute payroll, see salaries and payslips, pay rules, loans, government and tax reports, year-end payouts.', roles: ['Manager'] },
   { key: 'finalize', label: 'Finalize payroll', what: 'Release payslips to employees, and reopen a finalized payroll.', roles: [] },
@@ -2254,7 +2260,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = '9c55986d95';
+var CODE_VERSION = '5101a62a06';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -9204,7 +9210,7 @@ function sectionTabs(path) {
 }
 
 /* Bugs on someone's screen go to the Admin health check: code errors only (not messages for the person), at most 5 a visit. */
-const PAGE_CODE_VERSION = '9c55986d95';
+const PAGE_CODE_VERSION = '5101a62a06';
 let BUGS = 0; const BUG_SEEN = new Set();
 function reportBug(e, where) {
   if (!e || e.user || e.net || e.auth || e.server || !/^(TypeError|ReferenceError|SyntaxError|RangeError|URIError)$/.test(e.name || '')) return;
@@ -9218,6 +9224,16 @@ const FORM = {};
 
 /* ---------- Language: English or Taglish (merchandisers default to Taglish) ---------- */
 const TL = {
+  'At a glance': 'Sa isang tingin',
+  'day left': 'araw na natitira',
+  'days left': 'araw na natitira',
+  'waiting for approval': 'naghihintay ng approval',
+  'Your last pay': 'Huling sahod mo',
+  'You timed in at': 'Nag-time in ka nang',
+  'You timed out at': 'Nag-time out ka nang',
+  'See you next workday.': 'Kita tayo sa susunod na pasok.',
+  'You haven’t timed in yet today.': 'Hindi ka pa nag-time in ngayong araw.',
+  'Not yet': 'Hindi pa',
   'Counted in calendar days: every day counts, including days off and holidays. No half days.': 'Bilang sa calendar days: kasama ang days off at holidays. Walang half day.',
   'Private: this goes straight to HR.': 'Pribado: diretso ito sa HR.',
   'Your manager doesn’t approve it. Only you and HR see the type and reason; others see only “Leave”.': 'Hindi na dadaan sa manager mo. Ikaw at ang HR lang ang makakakita ng uri at dahilan; “Leave” lang ang makikita ng iba.',
@@ -9848,11 +9864,11 @@ async function tioPaint() {
       <p class="meta">Stand inside each office (Gensan, Davao) and add it as a site. The Time in button then shows here for office staff.</p></div>
     <a class="tio-b" href="#/team/punches"><span class="tio-i">${I('<path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>')}</span><b>Add a site</b></a></div>`; return; }
   if (!s.can) { box.innerHTML = ''; return; }
-  const st = s.state, open = st.open, today = st.today || [];
-  box.innerHTML = `<div class="card tio ${open ? 'in' : ''}"><div class="tio-l"><div class="eyebrow">${T('Time in / out')}</div>
-      <h2 class="h2">${open ? `${T('Timed in at')} ${t12h(open.At.slice(11, 16))}` : today.some(p => p.Action === 'OUT') ? `${T('Timed out at')} ${t12h(today.filter(p => p.Action === 'OUT').pop().At.slice(11, 16))}` : T('Not timed in yet')}</h2>
-      <p class="tio-when">${new Date((open ? open.Date : todayISO()) + 'T00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</p>
-      ${open ? `<p class="tio-site">${I('<path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>')}<span>${esc(open.Site)}</span></p>` : ''}
+  const st = s.state, open = st.open, today = st.today || [], out = !open && today.filter(p => p.Action === 'OUT').pop();
+  const day = new Date((open ? open.Date : todayISO()) + 'T00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+  const say = open ? `${T('You timed in at')} <b>${t12h(open.At.slice(11, 16))}</b>${open.Site ? ` ${T('at')} <b>${esc(open.Site)}</b>` : ''}.`
+    : out ? `${T('You timed out at')} <b>${t12h(out.At.slice(11, 16))}</b>. ${T('See you next workday.')}` : T('You haven’t timed in yet today.');
+  box.innerHTML = `<div class="card tio ${open ? 'in' : out ? 'done' : ''}"><div class="tio-l"><div class="tio-when">${day}</div><p class="tio-say">${say}</p>
       ${st.stale ? `<p class="tio-warn">${T('Your time-in on')} ${fd(st.stale.At.slice(0, 10))} ${T('has no time-out. Tell HR so they can fix it.')}</p>` : ''}</div>
     <button type="button" class="tio-b" data-act="tioGo" data-a="${open ? 'OUT' : 'IN'}"><span class="tio-i">${I(open ? '<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/>' : '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>')}</span><b>${open ? T('Time out') : T('Time in')}</b></button></div>`;
   ACT.tioGo = async b => {
@@ -9889,12 +9905,13 @@ on(/^home$/, async () => {
   const open = tr.filter(t => !['Completed', 'Waived'].includes(t.Status)).slice(0, 4);
   const pending = lv.requests.filter(r => r.Status === 'Pending');
   const card = installCard(true), staff = anyArea();
-  const stats = `
-  <div class="grid g3">
-    ${main.map((b, i) => `<div class="card ${i === 0 ? 'lead' : ''} stat click" data-href="#/leave"><div class="num">${b.Eligible ? cnt(b.Available) : '—'}<small>${b.Eligible ? T('days') : ''}</small></div><div class="eyebrow">${esc(b.Name)}</div><div class="meta">${b.Eligible ? `${num(b.Used)} ${T('used this year')}${b.Pending ? ` · ${num(b.Pending)} pending` : ''}` : (b.EligibleOn ? T('Starts') + ' ' + fd(b.EligibleOn) : T('Starts after regularization'))}</div></div>`).join('')}
-    <div class="card stat click" data-href="${latest ? '#/payslip/' + esc(latest.RunID) : '#/payslips'}"><div class="num m">${latest ? cnt(latest.NetPay, 'money') : '—'}</div><div class="eyebrow">${T('Latest net pay')}</div><div class="meta">${latest ? T('Paid') + ' ' + fd(latest.PayDate) : T('No payslips yet')}</div></div>
-  </div>
-`;
+  // At a glance: one quiet card, one plain sentence per line. Numbers at reading size, not poster size.
+  const chev = `<span class="gl-go" aria-hidden="true">${I('<path d="m9 6 6 6-6 6"/>')}</span>`;
+  const stats = `<div class="card glance"><div class="eyebrow">${T('At a glance')}</div><ul class="gl">
+    ${main.map(b => `<li><a class="gl-row" href="#/leave"><span class="gl-k">${esc(b.Name)}</span><span class="gl-v">${b.Eligible ? `<b>${num(b.Available)}</b> ${T(+b.Available === 1 ? 'day left' : 'days left')}` : (b.EligibleOn ? `${T('Starts')} ${fd(b.EligibleOn)}` : T('Not yet'))}
+      ${b.Eligible ? `<small>${num(b.Used)} ${T('used this year')}${b.Pending ? ` · ${num(b.Pending)} ${T('waiting for approval')}` : ''}</small>` : ''}</span>${chev}</a></li>`).join('')}
+    <li><a class="gl-row" href="${latest ? '#/payslip/' + esc(latest.RunID) : '#/payslips'}"><span class="gl-k">${T('Your last pay')}</span><span class="gl-v">${latest ? `<b>${money(latest.NetPay)}</b><small>${T('Paid')} ${fd(latest.PayDate)}</small>` : T('No payslips yet')}</span>${chev}</a></li>
+  </ul></div>`;
   const asks = `
   ${(h.certs || []).length ? `<div class="callout w row"><span><b>${T('Upload your medical certificate')}</b> ${T('for your sick leave on')} ${h.certs.map(c => fd(c.StartDate)).join(', ')}.</span><span class="sp"></span><a class="btn sm" href="#/leave">${T('Upload')}</a></div>` : ''}
   ${myCourses(h).length ? `<div class="callout${myCourses(h).some(t => t.Overdue) ? ' w' : ''} row"><span><b>${myCourses(h).length === 1 ? T('Your course') + ' “' + esc(myCourses(h)[0].Title) + '”' : myCourses(h).length + ' ' + T('courses to finish')}</b> ${myCourses(h).length === 1 ? (myCourses(h)[0].Overdue ? T('was due') : T('is due')) + ' ' + fd(myCourses(h)[0].DueDate) + '.' : T('Assigned by HR.')}</span><span class="sp"></span><a class="btn sm" href="#/training">${T('See my training')}</a></div>` : ''}
