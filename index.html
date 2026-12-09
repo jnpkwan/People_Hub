@@ -276,6 +276,7 @@ tfoot td{font:700 13px var(--mont);border-top:2px solid var(--blue-ink,var(--blu
 .work-card .sw-line{width:96px;height:32px}
 @media (max-width:560px){.work-card{flex-direction:column;align-items:flex-start;gap:12px;padding:20px}}
 @media (prefers-reduced-motion:reduce){.work,.work-card{transition:none}}
+#loginForm .btn .spin{display:inline-block;width:16px;height:16px;margin-right:10px;vertical-align:-3px;border:2.5px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:lgspin .8s linear infinite}@keyframes lgspin{to{transform:rotate(360deg)}}#loginForm .btn:disabled{opacity:1;cursor:progress}
 #bar{position:fixed;top:0;left:0;height:3px;width:0;background:var(--grad);z-index:100;transition:width .3s var(--ease),opacity .3s}
 #toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,24px);opacity:0;z-index:90;background:var(--ink);color:var(--white);padding:14px 20px;border-radius:12px;box-shadow:var(--lift);font-size:15px;max-width:min(560px,calc(100vw - 32px));transition:all .25s var(--ease)}
 #toast{pointer-events:none}#toast.on{transform:translate(-50%,0);opacity:1}
@@ -954,6 +955,10 @@ table.pt{border-collapse:separate;border-spacing:0;width:max-content;min-width:1
 .mr-due{display:flex;flex-direction:column;justify-content:flex-end;gap:4px;padding-bottom:6px}.mr-due span{font:700 11px/1.3 var(--mont);letter-spacing:.1em;text-transform:uppercase;color:var(--green-ink,var(--g700))}.mr-due b{font:800 20px var(--mont)}.mr-due.past b{color:var(--red700,#b3261e)}
 .card.mr-flags{border-left:6px solid var(--red)}
 .card.tio{display:flex;align-items:center;gap:24px;flex-wrap:wrap;border-left:6px solid var(--silver)}.card.tio.in{border-left-color:var(--green)}.tio-l{flex:1;min-width:220px}.tio-l .h2{margin-bottom:2px;font-size:clamp(24px,3vw,30px)}
+.tp-find{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:4px 0 8px}.tp-find .input{flex:1 1 220px;max-width:340px}
+.tp-find .seg{margin:0;display:inline-flex;flex-wrap:wrap;gap:4px;padding:4px;border-radius:999px;background:var(--mist)}.tp-find .seg button{text-transform:none;letter-spacing:0;border:0;background:none;padding:8px 14px;border-radius:999px;font:700 13px/1 var(--mont);color:var(--muted);cursor:pointer;display:inline-flex;gap:6px;align-items:center}.tp-find .seg button b{font-weight:800;color:inherit;opacity:.7}.tp-find .seg button:hover:not(:disabled){background:var(--surface)}.tp-find .seg button.on{background:var(--blue);color:#fff}.tp-find .seg button:disabled{opacity:.4;cursor:default}
+#tpLog tr[hidden]{display:none}#tpLog [data-act=tpRej]{background:none;padding:0;box-shadow:none}
+.tio-when{margin:6px 0 0;font:600 16px/1.3 var(--mont);color:var(--muted)}.tio-when+.tio-site{margin-top:6px}
 .tio-site{display:flex;align-items:center;gap:8px;margin:10px 0 0;font:700 clamp(18px,2.2vw,22px)/1.25 var(--mont);color:var(--ink,var(--carbon))}.tio-site svg{width:22px;height:22px;flex:none;fill:none;stroke:var(--green);stroke-width:2.2}.tio-site small{font-weight:600;font-size:.7em;color:var(--muted)}
 .tio-warn{margin:8px 0 0;color:var(--red700,#b3261e);font-weight:600;font-size:14px}
 .tio-b{text-decoration:none;display:flex;align-items:center;gap:14px;padding:14px 26px 14px 14px;border:0;border-radius:999px;background:var(--blue);color:#fff;cursor:pointer;font:800 20px var(--mont);box-shadow:0 8px 22px rgba(30,70,160,.25);transition:transform .15s,box-shadow .15s}
@@ -1922,7 +1927,11 @@ const anyArea = () => Object.keys(AREA_DEF).some(can);
 
 /* ---------- API ---------- */
 let inflight = 0;
-function busy(on) { inflight += on ? 1 : -1; const b = $('#bar'); b.style.opacity = inflight ? 1 : 0; b.style.width = inflight ? '70%' : '100%'; if (!inflight) setTimeout(() => { if (!inflight) b.style.width = 0; }, 300); }
+// The bar creeps toward 95% while waiting (never looks stuck), then fills and fades when the server answers.
+let barW = 0, barT = 0;
+function busy(on) { inflight += on ? 1 : -1; const b = $('#bar');
+  if (inflight) { if (!barT) { barW = Math.max(barW, 8); b.style.opacity = 1; b.style.width = barW + '%'; barT = setInterval(() => { barW += (95 - barW) * 0.06; b.style.width = barW + '%'; }, 250); } return; }
+  clearInterval(barT); barT = 0; barW = 0; b.style.width = '100%'; setTimeout(() => { if (!inflight) { b.style.opacity = 0; setTimeout(() => { if (!inflight) b.style.width = 0; }, 300); } }, 250); }
 /* ---------- Data layer ----------
    This browser keeps its own copy of every row this person may see (IndexedDB, cleared at logout) and works out
    each page itself, with the same code the server runs (Code.gs, built in below). Opening a page never waits on
@@ -9093,7 +9102,9 @@ function fitName() {
 document.fonts.ready.then(fitName); addEventListener('resize', fitName);
 $('#loginForm').addEventListener('submit', async ev => {
   ev.preventDefault(); const f = ev.target, b = $('button', f), err = $('#loginErr');
-  err.classList.add('hidden'); b.disabled = true;
+  err.classList.add('hidden'); b.disabled = true; const lbl = b.innerHTML;
+  b.innerHTML = '<span class="spin" aria-hidden="true"></span>Signing in…';
+  const t1 = setTimeout(() => { b.innerHTML = '<span class="spin" aria-hidden="true"></span>Loading your data…'; }, 2200), t2 = setTimeout(() => { b.innerHTML = '<span class="spin" aria-hidden="true"></span>Almost there…'; }, 7000);
   try {
     const d = await api('login', { empId: f.empId.value, password: f.password.value, withData: true });
     S.token = d.token; S.user = d.user; S.mode = RANK[d.user.role] >= 2 ? 'team' : 'me'; persist();
@@ -9103,7 +9114,7 @@ $('#loginForm').addEventListener('submit', async ev => {
     if (d.mustChangePassword) { location.hash = '#/profile'; startApp(); setTimeout(() => pwModal(true), 400); }
     else { location.hash = '#/home'; startApp(); }
   } catch (e) { err.textContent = e.message; err.classList.remove('hidden'); }
-  finally { b.disabled = false; }
+  finally { clearTimeout(t1); clearTimeout(t2); b.disabled = false; b.innerHTML = lbl; }
 });
 
 $('#forgotBtn').addEventListener('click', () => {
@@ -9840,7 +9851,8 @@ async function tioPaint() {
   const st = s.state, open = st.open, today = st.today || [];
   box.innerHTML = `<div class="card tio ${open ? 'in' : ''}"><div class="tio-l"><div class="eyebrow">${T('Time in / out')}</div>
       <h2 class="h2">${open ? `${T('Timed in at')} ${t12h(open.At.slice(11, 16))}` : today.some(p => p.Action === 'OUT') ? `${T('Timed out at')} ${t12h(today.filter(p => p.Action === 'OUT').pop().At.slice(11, 16))}` : T('Not timed in yet')}</h2>
-      ${open ? `<p class="tio-site">${I('<path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>')}<span>${esc(open.Site)}${open.Date !== todayISO() ? ` <small>· ${fd(open.Date)}</small>` : ''}</span></p>` : ''}
+      <p class="tio-when">${new Date((open ? open.Date : todayISO()) + 'T00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</p>
+      ${open ? `<p class="tio-site">${I('<path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>')}<span>${esc(open.Site)}</span></p>` : ''}
       ${st.stale ? `<p class="tio-warn">${T('Your time-in on')} ${fd(st.stale.At.slice(0, 10))} ${T('has no time-out. Tell HR so they can fix it.')}</p>` : ''}</div>
     <button type="button" class="tio-b" data-act="tioGo" data-a="${open ? 'OUT' : 'IN'}"><span class="tio-i">${I(open ? '<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/>' : '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>')}</span><b>${open ? T('Time out') : T('Time in')}</b></button></div>`;
   ACT.tioGo = async b => {
@@ -12124,6 +12136,10 @@ function csOpenDay() {
   box.querySelectorAll('[data-cs-lv]').forEach(b => b.onclick = async () => { if (b.dataset.csLv === 'Cancelled' && !await confirmBox('Cancel this leave?', `${esc(p.Name.split(' ')[0])}’s leave is cancelled for every day it covers.`, 'Cancel leave', true)) return csOpenDay(); b.disabled = true; try { const x0 = await api('decideLeave', { reqId: b.dataset.id, decision: b.dataset.csLv }); closeModal(); CS.sel.clear(); toast(x0 && x0.forwarded ? 'Approved. Sent to HR for the final approval.' : b.dataset.csLv === 'Approved' ? 'Leave approved.' : 'Leave cancelled.'); route(); } catch (x) { b.disabled = false; toast(x.message); } });
   ACT.csDel = async a => { const ok = await confirmBox('Remove this entry?', `<b>${esc(a.dataset.lbl || 'This entry')}</b> on ${esc(ldt(d))} comes off ${esc(p.Name.split(' ')[0])}’s record.`, 'Remove', true); if (!ok) return csOpenDay(); a.disabled = true; try { if (a.dataset.csAbs) await api('deleteAbsence', { absId: a.dataset.csAbs }); else await api('deleteExtra', { empId: id, row: a.dataset.csAdj, date: d }); closeModal(); CS.sel.clear(); toast('Removed.'); route(); } catch (x) { a.disabled = false; toast(x.message); } };
 }
+// Attendance-log filters: who needs a look.
+const TP_F = [['all', 'Everyone'], ['fix', 'Needs a fix'], ['notin', 'Not timed in'], ['noout', 'No time-out'], ['late', 'Late'], ['rej', 'Refused tries']];
+const tpKind = (r, k) => k === 'all' ? true : k === 'notin' ? !r.TimeIn : k === 'noout' ? !!r.TimeIn && !r.TimeOut : k === 'late' ? +r.LateMins > 0 : k === 'rej' ? +r.Rejected > 0
+  : k === 'fix' ? (!!r.TimeIn && !r.TimeOut && r.Date < todayISO()) || (!r.TimeIn && !!r.TimeOut) || (+r.Rejected > 0 && !r.TimeIn) : false;
 /* ----- HR: Time in / out log. Who timed in and out each day, rejected attempts, patterns worth a look, fixes, and the sites. ----- */
 on(/^team\/punches(?:\/(\d{4}-\d{2}-\d{2}))?(?:\/(\d{4}-\d{2}-\d{2}))?$/, async (from, to) => {
   const d = await api('punchLog', { from: from || todayISO(), to: to || from || todayISO() });
@@ -12131,7 +12147,15 @@ on(/^team\/punches(?:\/(\d{4}-\d{2}-\d{2}))?(?:\/(\d{4}-\d{2}-\d{2}))?$/, async 
   const one = d.from === d.to, P = d.punches, rej = P.filter(p => p.Status === 'REJECTED');
   const shown = one ? d.rows : d.rows.filter(r => r.TimeIn || r.TimeOut || r.Rejected);
   const inNow = one && d.from === todayISO() ? d.rows.filter(r => r.TimeIn && !r.TimeOut).length : null;
-  after(() => { const go = () => { const a = $('#tpFrom').value, b = $('#tpTo').value || a; if (a) location.hash = `#/team/punches/${a}/${b < a ? a : b}`; }; $('#tpFrom').onchange = go; $('#tpTo').onchange = go; });
+  after(() => { const go = () => { const a = $('#tpFrom').value, b = $('#tpTo').value || a; if (a) location.hash = `#/team/punches/${a}/${b < a ? a : b}`; }; $('#tpFrom').onchange = go; $('#tpTo').onchange = go;
+    const q = $('#tpQ'); if (!q) return; let f = 'all';
+    const run = () => { const t = q.value.trim().toLowerCase(); let n = 0;
+      $$('#tpLog tbody tr').forEach(tr => { const a = tr.querySelector('[data-s]'); const show = !!a && (!t || a.dataset.s.includes(t)) && (f === 'all' || a.dataset.k.split(' ').includes(f)); tr.hidden = !show; if (show) n++; });
+      $('#tpNone').hidden = !!n; };
+    q.oninput = run; q.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); const v = $$('#tpLog tbody tr').filter(tr => !tr.hidden); if (v.length === 1) v[0].querySelector('[data-act="tpFix"]').click(); } };
+    $$('.tp-find .seg button').forEach(b => b.onclick = () => { f = b.dataset.f; $$('.tp-find .seg button').forEach(x => x.classList.toggle('on', x === b)); run(); });
+  });
+  ACT.tpRej = () => { const c = $('#tpRejCard'); if (c) c.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' }); };
   ACT.tpDay = a => { location.hash = `#/team/punches/${a.dataset.d}/${a.dataset.d}`; };
   ACT.tpFix = a => { const r = d.rows.find(x => x.EmpID === a.dataset.id && x.Date === a.dataset.date) || { EmpID: a.dataset.id, Date: d.from, Name: '' };
     formModal(`<div class="eyebrow">${esc(r.Name)} · ${fd(r.Date)}</div><h2 class="h2">Fix time in / out</h2><p class="meta" style="margin:4px 0 16px">For a missed or wrong punch. It replaces that day’s time in or out (the original stays on record) and goes in the attendance log.</p>
@@ -12166,11 +12190,14 @@ on(/^team\/punches(?:\/(\d{4}-\d{2}-\d{2}))?(?:\/(\d{4}-\d{2}-\d{2}))?$/, async 
   ${d.watch.length ? `<div class="card tp-watch"><div class="eyebrow">Worth a look</div><h2 class="h2">Possible location tricks</h2><p class="meta" style="margin:4px 0 8px">Last 30 days. Not proof: check the punches, then talk to them.</p>
     <ul class="list">${d.watch.map(w => `<li class="click" data-href="#/team/person/${esc(w.EmpID)}"><div class="grow"><b>${esc(w.Name)}</b><span class="meta">${esc(w.What)}</span></div></li>`).join('')}</ul></div>` : ''}
   <div class="card">${cardHead(one ? fd(d.from) : `${fd(d.from)} to ${fd(d.to)}`, 'Attendance log')}
-    ${shown.length ? tbl([...(one ? [] : [{ k: 'Date', l: 'Date', f: v => `<button type="button" class="link" data-act="tpDay" data-d="${v}">${fd(v)}</button>` }]),
-      { k: 'Name', l: 'Name', f: (v, r) => `<a href="#/team/person/${esc(r.EmpID)}">${esc(v)}</a>` }, { k: 'TimeIn', l: 'In', f: v => v ? t12h(v) : '<span class="meta">—</span>' }, { k: 'TimeOut', l: 'Out', f: (v, r) => v ? t12h(v) : r.TimeIn ? pill('No time-out', 'warn') : '<span class="meta">—</span>' },
+    ${shown.length ? `<div class="tp-find"><input class="input" id="tpQ" type="search" placeholder="Find a person" autocomplete="off" aria-label="Find a person">
+      <div class="seg" role="group" aria-label="Show">${TP_F.map(([k, l]) => { const n = shown.filter(r => tpKind(r, k)).length; return `<button type="button" class="${k === 'all' ? 'on' : ''}" data-f="${k}" ${k !== 'all' && !n ? 'disabled' : ''}>${l}<b>${n}</b></button>`; }).join('')}</div></div>
+      <p class="meta" id="tpNone" hidden style="margin:12px 0 0">Nobody matches.</p>` : ''}
+    ${shown.length ? `<div id="tpLog">` + tbl([...(one ? [] : [{ k: 'Date', l: 'Date', f: v => `<button type="button" class="link" data-act="tpDay" data-d="${v}">${fd(v)}</button>` }]),
+      { k: 'Name', l: 'Name', f: (v, r) => `<a href="#/team/person/${esc(r.EmpID)}" data-s="${esc(String(v).toLowerCase())}" data-k="${TP_F.filter(([k]) => k !== 'all' && tpKind(r, k)).map(x => x[0]).join(' ')}">${esc(v)}</a>` }, { k: 'TimeIn', l: 'In', f: v => v ? t12h(v) : '<span class="meta">—</span>' }, { k: 'TimeOut', l: 'Out', f: (v, r) => v ? t12h(v) : r.TimeIn ? pill('No time-out', 'warn') : '<span class="meta">—</span>' },
       { k: 'LateMins', l: 'Late', f: v => +v ? pill(v + ' min', 'warn') : '' }, { k: 'UndertimeMins', l: 'Undertime', f: v => +v ? pill(v + ' min', 'warn') : '' }, { k: 'Site', l: 'Site' },
-      { k: 'Rejected', l: 'Rejected', f: v => v ? pill(v, 'bad') : '' }, { k: 'EmpID', l: '', f: (v, r) => `<button type="button" class="link fix" data-act="tpFix" data-id="${esc(v)}" data-date="${r.Date}"><i aria-hidden="true">${I('<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>')}</i>Fix</button>` }], shown) : nothing('No punches', 'Nobody timed in or out in these dates.')}</div>
-  ${rej.length ? `<div class="card">${cardHead('Not recorded', 'Rejected attempts')}${tbl([{ k: 'At', l: 'When', f: v => `${fd(v.slice(0, 10))} ${t12h(v.slice(11, 16))}` }, { k: 'Name', l: 'Name' }, { k: 'Action', l: '' }, { k: 'Reason', l: 'Why' },
+      { k: 'Rejected', l: 'Refused tries', f: v => v ? `<button type="button" class="link" data-act="tpRej" title="See why">${pill(v + (v === 1 ? ' try' : ' tries'), 'bad')}</button>` : '' }, { k: 'EmpID', l: '', f: (v, r) => `<button type="button" class="link fix" data-act="tpFix" data-id="${esc(v)}" data-date="${r.Date}"><i aria-hidden="true">${I('<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>')}</i>Fix</button>` }], shown) + `</div>` : nothing('No punches', 'Nobody timed in or out in these dates.')}</div>
+  ${rej.length ? `<div class="card" id="tpRejCard">${cardHead('Not recorded', 'Refused tries')}<p class="meta" style="margin:-4px 0 12px">Taps the system refused: outside the office radius, GPS too rough, or location turned off. Nothing was recorded for these. If someone was really at work, use Fix.</p>${tbl([{ k: 'At', l: 'When', f: v => `${fd(v.slice(0, 10))} ${t12h(v.slice(11, 16))}` }, { k: 'Name', l: 'Name' }, { k: 'Action', l: '' }, { k: 'Reason', l: 'Why' },
       { k: 'AccuracyM', l: 'GPS ±m', t: 'num' }, { k: 'Device', l: 'Phone', f: v => `<span class="meta">${esc(v)}</span>` }], rej)}</div>` : ''}
   <div class="card">${cardHead('Where people can time in', 'Sites', addBtn('Add site', 'data-act="tpSite"'))}
     ${d.sites.length ? `<ul class="list">${d.sites.map(s => `<li><div class="grow"><b>${esc(s.Site)}</b><span class="meta">${s.ShiftStart && s.ShiftEnd ? `${t12h(s.ShiftStart)}–${t12h(s.ShiftEnd)}` : `Company hours (${t12h(d.hours.s)}–${t12h(d.hours.e)})`} · ${esc(s.RadiusM)} m radius${s.Active === 'N' ? ' · not in use' : ''}</span></div>
