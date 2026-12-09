@@ -13615,7 +13615,7 @@ on(/^team\/stores$/, async () => {
 function roverCard(d) {
   const extra = d.roster.filter(r => !/^AG-/.test(r.RosterID)); if (!extra.length) return '';
   const by = new Map(); extra.forEach(r => { if (!by.has(r.EmpID)) by.set(r.EmpID, []); by.get(r.EmpID).push(r); });
-  const rows = [...by.entries()].map(([id, L]) => { L.sort((a, b) => String(a.StoreName).localeCompare(String(b.StoreName)));
+  const rows = [...by.entries()].sort((a, b) => String(a[1][0].Name).localeCompare(String(b[1][0].Name))).map(([id, L]) => { L.sort((a, b) => String(a.StoreName).localeCompare(String(b.StoreName)));
     const home = d.roster.find(x => x.EmpID === id && /^AG-/.test(x.RosterID)), name = L[0].Name;
     const since = [...new Set(L.map(r => r.From))], ends = L.filter(r => r.To);
     return `<li class="rv"><div class="rv-who"><b>${esc(name)}</b><span class="meta">${home ? 'Home store: ' + esc(home.StoreName) : 'No home store'} · ${L.length} more ${L.length === 1 ? 'store' : 'stores'}${since.length === 1 && since[0] ? ' · since ' + fd(since[0]) : ''}</span></div>
