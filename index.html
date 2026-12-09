@@ -963,7 +963,12 @@ table.pt{border-collapse:separate;border-spacing:0;width:max-content;min-width:1
 @media(max-width:600px){.gl-k{flex-basis:38%;font-size:15px}.gl-v{font-size:15px}.gl-v b{font-size:18px}}.card.tio.in{border-left-color:var(--green)}.tio-l{flex:1;min-width:220px}.tio-l .h2{margin-bottom:2px;font-size:clamp(24px,3vw,30px)}
 .tp-find{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:4px 0 8px}.tp-find .input{flex:1 1 220px;max-width:340px}
 .tp-find .seg{margin:0;display:inline-flex;flex-wrap:wrap;gap:4px;padding:4px;border-radius:999px;background:var(--mist)}.tp-find .seg button{text-transform:none;letter-spacing:0;border:0;background:none;padding:8px 14px;border-radius:999px;font:700 13px/1 var(--mont);color:var(--muted);cursor:pointer;display:inline-flex;gap:6px;align-items:center}.tp-find .seg button b{font-weight:800;color:inherit;opacity:.7}.tp-find .seg button:hover:not(:disabled){background:var(--surface)}.tp-find .seg button.on{background:var(--blue);color:#fff}.tp-find .seg button:disabled{opacity:.4;cursor:default}
-#tpLog tr[hidden]{display:none}#tpLog [data-act=tpRej]{background:none;padding:0;box-shadow:none}
+#tpLog tr[hidden]{display:none}
+.pick{position:relative}.pick-in{position:relative}.pick-ic{position:absolute;left:14px;top:50%;transform:translateY(-50%);pointer-events:none}.pick-ic svg{width:18px;height:18px;fill:none;stroke:var(--muted);stroke-width:2}
+.pick .pick-q{width:100%;padding-left:42px}.pick.chosen .pick-q{font-weight:700;box-shadow:inset 0 0 0 1.5px var(--green)}
+.pick-l{list-style:none;margin:6px 0 0;padding:4px;border-radius:14px;background:var(--surface);box-shadow:0 0 0 1px var(--silver),0 10px 28px rgba(16,33,59,.12)}
+.pick-l li{padding:10px 12px;border-radius:10px;cursor:pointer}.pick-l li b{display:block;font-weight:700}.pick-l li span{display:block;font-size:13px;color:var(--muted);margin-top:1px}
+.pick-l li.on,.pick-l li[data-i]:hover{background:var(--mist)}.pick-l li.pick-more{cursor:default;font-size:13px;color:var(--muted)}#tpLog [data-act=tpRej]{background:none;padding:0;box-shadow:none}
 .tio-when{margin:0;font:700 13px/1.3 var(--mont);letter-spacing:.04em;color:var(--green-ink,var(--g700))}.tio-when+.tio-site{margin-top:6px}
 .tio-site{display:flex;align-items:center;gap:8px;margin:10px 0 0;font:700 clamp(18px,2.2vw,22px)/1.25 var(--mont);color:var(--ink,var(--carbon))}.tio-site svg{width:22px;height:22px;flex:none;fill:none;stroke:var(--green);stroke-width:2.2}.tio-site small{font-weight:600;font-size:.7em;color:var(--muted)}
 .tio-warn{margin:8px 0 0;color:var(--red700,#b3261e);font-weight:600;font-size:14px}
@@ -11700,7 +11705,7 @@ async function merchModal(list, m = {}) {
       <label class="field"><span>Last name</span><input name="LastName" value="${v('LastName')}" required></label>
       <label class="field"><span>Middle name</span><input name="MiddleName" value="${v('MiddleName')}"></label>
       <label class="field"><span>Agency</span><input name="Agency" list="agList" value="${m.Agency && m.Agency !== 'Agency' ? v('Agency') : ''}"><datalist id="agList">${agencies.map(a => `<option value="${esc(a)}">`).join('')}</datalist></label>
-      <label class="field"><span>Store</span><select name="StoreCode"><option value="">No store yet</option>${st.map(s => `<option value="${esc(s.StoreCode)}" ${s.StoreCode === m.StoreCode ? 'selected' : ''}>${esc(s.StoreName)}${s.Coordinator ? ' · ' + esc(s.Coordinator) : ''}</option>`).join('')}</select></label>
+      <label class="field"><span>Store (optional)</span>${pickBox('StoreCode', st.map(s => ({ v: s.StoreCode, t: s.StoreName, s: [s.Region, s.Coordinator].filter(Boolean).join(' · '), q: s.StoreCode + ' ' + (s.Island || '') })), m.StoreCode, 'Type a store, region or coordinator')}</label>
       <label class="field"><span>Coordinator</span><select name="CoordinatorID"><option value="">The store’s coordinator</option>${coords.map(c => `<option value="${esc(c.EmpID)}" ${c.EmpID === m.SupervisorID ? 'selected' : ''}>${esc(c.Name)}</option>`).join('')}</select></label>
       <label class="field"><span>Mobile</span><input name="Mobile" value="${v('Mobile')}" inputmode="tel"></label>
       <label class="field"><span>Birthdate</span><input type="date" name="Birthdate" value="${/^\d{4}/.test(m.Birthdate || '') ? v('Birthdate') : ''}">${/^--/.test(m.Birthdate || '') ? `<div class="hint">On file: ${fd(m.Birthdate)} (no year)</div>` : ''}</label>
@@ -13422,9 +13427,37 @@ on(/^team\/training$/, async () => {
 /* =====================================================================
    SHARED FORM MODAL
    ===================================================================== */
+/* Type-to-find picker for long lists (people, stores). Results show inline under the box, best 8 at a time; no scrolling list.
+   items: [{ v, t: title, s: sub-line, q: extra search words }]. The chosen value goes in a hidden input named `name`. */
+const PICKS = {};
+function pickBox(name, items, value, ph, opt = {}) {
+  const id = 'pk' + Math.random().toString(36).slice(2, 8); PICKS[id] = { items: items.slice().sort((a, b) => a.t.localeCompare(b.t)), opt };
+  const cur = items.find(x => x.v === value);
+  return `<div class="pick" data-pick="${id}"><input type="hidden" name="${esc(name)}" value="${esc(cur ? cur.v : '')}">
+    <div class="pick-in"><span class="pick-ic" aria-hidden="true">${I('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>')}</span><input class="pick-q" type="text" autocomplete="off" spellcheck="false" placeholder="${esc(ph)}" value="${esc(cur ? cur.t : '')}" ${opt.disabled ? 'disabled' : ''} aria-label="${esc(ph)}"></div>
+    <ul class="pick-l" role="listbox" hidden></ul></div>`;
+}
+function wirePick(el) {
+  const P = PICKS[el.dataset.pick]; if (!P) return; const q = $('.pick-q', el), h = $('input[type=hidden]', el), ul = $('.pick-l', el); let hits = [], at = 0;
+  const norm = x => x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const show = () => { const w = norm(q.value.trim()).split(/\s+/).filter(Boolean);
+    const all = P.items.filter(x => { const hay = norm(x.t + ' ' + (x.s || '') + ' ' + (x.q || '')); return w.every(k => hay.includes(k)); }); hits = all.slice(0, 8); at = 0;
+    ul.innerHTML = hits.length ? hits.map((x, i) => `<li role="option" data-i="${i}" class="${i === at ? 'on' : ''}"><b>${esc(x.t)}</b>${x.s ? `<span>${esc(x.s)}</span>` : ''}</li>`).join('') + (all.length > 8 ? `<li class="pick-more">${all.length - 8} more · keep typing to narrow it down</li>` : '')
+      : `<li class="pick-more">No match for “${esc(q.value.trim())}”</li>`; ul.hidden = false; };
+  const choose = x => { h.value = x.v; q.value = x.t; ul.hidden = true; el.classList.add('chosen'); h.dispatchEvent(new Event('change', { bubbles: true })); };
+  if (h.value) el.classList.add('chosen');
+  q.addEventListener('focus', () => { q.select(); show(); });
+  q.addEventListener('input', () => { h.value = ''; el.classList.remove('chosen'); show(); });
+  q.addEventListener('keydown', e => { if (ul.hidden) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); at = Math.max(0, Math.min(hits.length - 1, at + (e.key === 'ArrowDown' ? 1 : -1))); $$('li[data-i]', ul).forEach((li, i) => li.classList.toggle('on', i === at)); }
+    else if (e.key === 'Enter') { e.preventDefault(); if (hits[at]) choose(hits[at]); } else if (e.key === 'Escape') { e.stopPropagation(); ul.hidden = true; } });
+  ul.addEventListener('mousedown', e => { const li = e.target.closest('li[data-i]'); if (li) { e.preventDefault(); choose(hits[+li.dataset.i]); } });
+  q.addEventListener('blur', () => setTimeout(() => { ul.hidden = true; const c = P.items.find(x => x.v === h.value); if (c) q.value = c.t; }, 120));
+}
 function formModal(inner, onSave) {
   modal(inner);
   const f = $('#mForm');
+  $$('.pick', f).forEach(wirePick);
   if (f && f.returnDate && f.code) vlNotice(f); // leave form: show the notes for the type already picked
   // Money boxes get a ₱ sign inside the box instead of as the placeholder.
   $$('input[placeholder="₱"]', f).forEach(i => { const w = document.createElement('span'); w.className = 'money'; i.replaceWith(w); w.appendChild(i); i.placeholder = '0.00'; });
@@ -13614,11 +13647,11 @@ ACT.rosterEdit = async a => {
   if (!ST) ST = await api('stores', { date: todayISO() });
   const r = (ST && ST.roster.find(x => x.RosterID === a.dataset.id)) || {}, field = ST && ST.field.length ? ST.field : (await people()).filter(p => p.Active);
   formModal(`<div class="eyebrow">Roster</div><h2 class="h2">${r.RosterID ? 'Edit assignment' : 'Assign to a store'}</h2><form id="mForm" class="form">
-    ${fld('Person', `<select name="EmpID" required ${r.RosterID ? 'disabled' : ''}>${empOpts(field, r.EmpID || a.dataset.emp)}</select>${r.RosterID ? `<input type="hidden" name="EmpID" value="${esc(r.EmpID)}">` : ''}`)}
-    ${fld('Store', `<select name="StoreCode" required>${opts(ST.stores.map(s => [s.StoreCode, s.StoreName]), r.StoreCode || a.dataset.store, 'Choose…')}</select>`)}
+    ${fld('Merchandiser', pickBox('EmpID', field.map(p => { const at = ST.roster.filter(x => x.EmpID === p.EmpID).map(x => x.StoreName); return { v: p.EmpID, t: p.Name, s: at.length ? at.join(', ') : 'No store yet', q: p.EmpID }; }), r.EmpID || a.dataset.emp, 'Type a name or their store', { disabled: !!r.RosterID }))}
+    ${fld('Store', pickBox('StoreCode', ST.stores.map(s => ({ v: s.StoreCode, t: s.StoreName, s: [s.Region, s.Coordinator].filter(Boolean).join(' · '), q: s.StoreCode + ' ' + s.Island })), r.StoreCode || a.dataset.store, 'Type a store, region or coordinator'))}
     <div class="grid g2" style="gap:16px">${fld('From', inp('From', r.From || todayISO(), 'date'))}${fld('Until (blank = ongoing)', inp('To', r.To, 'date'))}</div>
     ${fld('Notes', inp('Notes', r.Notes))}<input type="hidden" name="RosterID" value="${esc(r.RosterID || '')}">${mFoot('Save')}</form>`,
-    async (d, b) => { await api('saveRoster', { roster: d }); closeModal(); burst(b); toast('Assignment saved.'); route(); });
+    async (d, b) => { if (!d.EmpID) throw new Error('Pick a merchandiser from the list.'); if (!d.StoreCode) throw new Error('Pick a store from the list.'); await api('saveRoster', { roster: d }); closeModal(); burst(b); toast('Assignment saved.'); route(); });
 };
 ACT.rosterEnd = async a => { if (!await confirmBox('End this assignment?', `${esc(a.dataset.name)} stops counting toward this store from today. The history stays.`, 'End assignment', true)) return; await api('endRoster', { rosterId: a.dataset.id }); toast('Assignment ended.'); route(); };
 
