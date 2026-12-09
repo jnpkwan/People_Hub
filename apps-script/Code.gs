@@ -98,7 +98,7 @@ var SCHEMA = {
   LeaveAdjustments: ['EmpID', 'LeaveCode', 'Date', 'Days', 'Reason', 'EnteredBy'],
   Holidays: ['Date', 'Name', 'Type', 'Observed'],
   Attendance: ['EmpID', 'Date', 'TimeIn', 'TimeOut', 'LateMins', 'UndertimeMins', 'OTHours', 'Remarks', 'Source'],
-  Sites: ['Site', 'Latitude', 'Longitude', 'RadiusM', 'Active'],
+  Sites: ['Site', 'Latitude', 'Longitude', 'RadiusM', 'Active', 'ShiftStart', 'ShiftEnd'],
   Punches: ['PunchID', 'EmpID', 'At', 'Date', 'Action', 'Status', 'Reason', 'Site', 'Latitude', 'Longitude', 'AccuracyM', 'DistanceM', 'Device'],
   PayAdjustments: ['EmpID', 'Kind', 'Taxable', 'Amount', 'Description', 'From', 'To', 'EnteredBy', 'Type', 'Hours', 'PaidRun', 'Reversed', 'ReversedBy', 'ReversedAt'],
   Absences: ['AbsID', 'EmpID', 'Date', 'Kind', 'Minutes', 'Notes', 'EnteredBy', 'EnteredAt', 'PaidRun', 'Reversed', 'ReversedBy', 'ReversedAt'],
@@ -295,7 +295,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = '7e2c93fafb';
+var CODE_VERSION = '9c55986d95';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -2933,11 +2933,21 @@ function punchStatus_(req, user) {
   return { can: ok && S.length > 0, setup: ok && !S.length && can_(user, 'attendance'), sites: S.map(function (x) { return x.Site; }), consented: ok ? rows_('Punches').some(function (p) { return p.EmpID === user.empId && p.Action === 'CONSENT'; }) : false,
     state: ok ? punchState_(user.empId) : null };
 }
+/** Office hours for a day: the hours of the office they timed in at (a manual fix uses the office of their latest real punch);
+   an office with no hours of its own, or no office, uses the company hours (Settings ShiftStart / ShiftEnd). */
+function siteHours_(e, L) {
+  var real = function (p) { return p.Site && p.Site !== 'Manual'; };
+  var p = L.filter(function (x) { return x.Action === 'IN' && real(x); })[0] || L.filter(real)[0] || punchRows_(e.EmpID).filter(real).pop();
+  var st = p ? rows_('Sites').filter(function (x) { return x.Site === p.Site; })[0] : null;
+  var cs = normTime_(e.ShiftStart || S_('ShiftStart')) || '08:00', ce = normTime_(e.ShiftEnd || S_('ShiftEnd')) || '17:00';
+  var a = st ? normTime_(st.ShiftStart) : '', b = st ? normTime_(st.ShiftEnd) : '';
+  return a && b ? { s: a, e: b, site: p.Site } : { s: cs, e: ce, site: '' };
+}
 /** Fill the attendance log for one person and day from their accepted punches: first in, last out. */
 function attFromPunches_(e, date, src) {
   var L = punchRows_(e.EmpID).filter(function (p) { return p.Date === date; }), ins = L.filter(function (p) { return p.Action === 'IN'; }), outs = L.filter(function (p) { return p.Action === 'OUT'; });
   var tin = ins.length ? ins[0].At.slice(11, 16) : '', tout = outs.length ? outs[outs.length - 1].At.slice(11, 16) : '';
-  var ss = normTime_(e.ShiftStart || S_('ShiftStart')) || '08:00', se = normTime_(e.ShiftEnd || S_('ShiftEnd')) || '17:00', grace = SN_('GraceMinutes') || 0;
+  var hrs = siteHours_(e, L), ss = hrs.s, se = hrs.e, grace = SN_('GraceMinutes') || 0;
   var late = tin ? Math.max(0, mins_(tin) - mins_(ss)) : ''; if (late !== '' && late <= grace) late = 0;
   var ut = tout ? Math.max(0, mins_(se) - mins_(tout)) : '';
   var old = rows_('Attendance').filter(function (a) { return a.EmpID === e.EmpID && a.Date === date; })[0];
@@ -2999,7 +3009,7 @@ function punchLog_(req, user) {
       watch.push({ EmpID: id, Name: nm[id] || id, What: 'Rejected ' + (p.DistanceM ? Math.round(p.DistanceM) + ' m away' : '') + ', then accepted ' + Math.round(hrsBetween_(p.At, n.At) * 60) + ' min later (' + ld_(p.Date) + ')' }); });
   });
   return { from: from, to: to, rows: rows, punches: P.map(function (p) { var o = clean_(p); o.Name = nm[p.EmpID] || p.EmpID; return o; }).sort(function (a, b) { return a.At < b.At ? 1 : -1; }),
-    watch: watch, sites: (function () { try { return rows_('Sites').map(clean_); } catch (x) { return []; } })(), use: useAtt_() };
+    watch: watch, sites: (function () { try { return rows_('Sites').map(clean_); } catch (x) { return []; } })(), use: useAtt_(), hours: { s: normTime_(S_('ShiftStart')) || '08:00', e: normTime_(S_('ShiftEnd')) || '17:00' } };
 }
 /** HR fixes a missed or wrong punch: sets that day's time in / out, with a reason. Logged as a MANUAL punch. */
 function fixPunch_(req, user) {
@@ -3026,8 +3036,12 @@ function saveSite_(req, user) {
   if (!isFinite(lat) || !isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) fail_('Latitude and longitude must be numbers (e.g. 7.0731, 125.6128).');
   if (r < 50) fail_('Use at least 50 m: phone GPS indoors drifts 20–50 m.');
   if (r > 1000) fail_('That’s over 1 km. Use a tighter radius.');
-  ensureCols_('Sites', ['Site', 'Latitude', 'Longitude', 'RadiusM', 'Active']);
-  var old = rows_('Sites').filter(function (x) { return x.Site === (req.was || name); })[0], row = { Site: name, Latitude: r6_(lat), Longitude: r6_(lng), RadiusM: Math.round(r), Active: req.active === false || req.active === 'N' ? 'N' : 'Y' };
+  var hs = req.start ? normTime_(req.start) : '', he = req.end ? normTime_(req.end) : '';
+  if ((req.start && !hs) || (req.end && !he)) fail_('Office hours must be times like 08:00.');
+  if (!hs !== !he) fail_('Enter both the start and the end of office hours, or leave both blank for company hours.');
+  if (hs && mins_(he) <= mins_(hs)) fail_('Office hours have to end after they start.');
+  ensureCols_('Sites', ['Site', 'Latitude', 'Longitude', 'RadiusM', 'Active', 'ShiftStart', 'ShiftEnd']);
+  var old = rows_('Sites').filter(function (x) { return x.Site === (req.was || name); })[0], row = { Site: name, Latitude: r6_(lat), Longitude: r6_(lng), RadiusM: Math.round(r), Active: req.active === false || req.active === 'N' ? 'N' : 'Y', ShiftStart: hs, ShiftEnd: he };
   if (old) update_('Sites', old, row); else append_('Sites', [row]);
   return row;
 }
