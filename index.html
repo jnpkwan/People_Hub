@@ -955,7 +955,7 @@ table.pt{border-collapse:separate;border-spacing:0;width:max-content;min-width:1
 .card.mr-flags{border-left:6px solid var(--red)}
 .card.tio{display:flex;align-items:center;gap:24px;flex-wrap:wrap;border-left:6px solid var(--silver)}.card.tio.in{border-left-color:var(--green)}.tio-l{flex:1;min-width:220px}.tio-l .h2{margin-bottom:2px}
 .tio-warn{margin:8px 0 0;color:var(--red700,#b3261e);font-weight:600;font-size:14px}
-.tio-b{display:flex;align-items:center;gap:14px;padding:14px 26px 14px 14px;border:0;border-radius:999px;background:var(--blue);color:#fff;cursor:pointer;font:800 20px var(--mont);box-shadow:0 8px 22px rgba(30,70,160,.25);transition:transform .15s,box-shadow .15s}
+.tio-b{text-decoration:none;display:flex;align-items:center;gap:14px;padding:14px 26px 14px 14px;border:0;border-radius:999px;background:var(--blue);color:#fff;cursor:pointer;font:800 20px var(--mont);box-shadow:0 8px 22px rgba(30,70,160,.25);transition:transform .15s,box-shadow .15s}
 .card.tio.in .tio-b{background:var(--carbon,#1d2430)}.tio-b:hover{transform:translateY(-2px)}.tio-b:disabled{opacity:.7;cursor:progress;transform:none}
 .tio-i{display:grid;place-items:center;width:52px;height:52px;border-radius:50%;background:rgba(255,255,255,.16)}.tio-i svg{width:26px;height:26px;fill:none;stroke:#fff;stroke-width:2.2}
 .tp-now{display:flex;flex-direction:column;align-items:flex-end;margin-right:8px}.tp-now b{font:800 30px/1 var(--mont);color:var(--green-ink,var(--g700))}.tp-now span{font-size:13px;color:var(--muted)}
@@ -2078,7 +2078,7 @@ var SCHEMA = {
   Roster: ['RosterID', 'EmpID', 'StoreCode', 'Days', 'From', 'To', 'Notes'],
   ProductModules: ['ModuleID', 'Brand', 'Code', 'Title', 'ParentID', 'PassScore', 'Active', 'Notes'],
   ProductTraining: ['RecID', 'PersonID', 'ModuleID', 'Date', 'Score', 'Result', 'TrainerID', 'Notes', 'RecordedAt'],
-  MerchReports: ['RepID', 'EmpID', 'Month', 'Report', 'Status', 'Notes', 'RecordedBy', 'RecordedAt', 'HRDoneBy', 'HRDoneAt', 'HRNote'],
+  MerchReports: ['RepID', 'EmpID', 'Month', 'Report', 'Status', 'Notes', 'RecordedBy', 'RecordedAt', 'HRDoneBy', 'HRDoneAt', 'HRNote', 'Store'],
   Merchandisers: ['MerchID', 'FirstName', 'MiddleName', 'LastName', 'Agency', 'StoreCode', 'CoordinatorID', 'Mobile', 'Birthdate', 'StartDate', 'EndDate', 'Notes'],
   ChecklistItems: ['Type', 'Item', 'Owner', 'DueDays', 'AppliesTo', 'Order'],
   Tasks: ['TaskID', 'EmpID', 'Type', 'Item', 'Owner', 'DueDate', 'Status', 'DoneDate', 'DoneBy', 'Notes'],
@@ -2244,7 +2244,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = '1f239db8ff';
+var CODE_VERSION = '7e2c93fafb';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -4879,7 +4879,7 @@ function punchState_(id) {
 }
 function punchStatus_(req, user) {
   var e = emp_(user.empId), ok = canPunch_(e), S = sites_();
-  return { can: ok && S.length > 0, sites: S.map(function (x) { return x.Site; }), consented: ok ? rows_('Punches').some(function (p) { return p.EmpID === user.empId && p.Action === 'CONSENT'; }) : false,
+  return { can: ok && S.length > 0, setup: ok && !S.length && can_(user, 'attendance'), sites: S.map(function (x) { return x.Site; }), consented: ok ? rows_('Punches').some(function (p) { return p.EmpID === user.empId && p.Action === 'CONSENT'; }) : false,
     state: ok ? punchState_(user.empId) : null };
 }
 /** Fill the attendance log for one person and day from their accepted punches: first in, last out. */
@@ -7112,15 +7112,32 @@ function mrLbl_(month) { var M = ['January', 'February', 'March', 'April', 'May'
 /** Who the user may record for: HR (people or stores) everyone; a coordinator their own merchandisers. */
 function mrScope_(user) { return can_(user, 'people') || can_(user, 'stores') ? null : downline_(user.empId); }
 function mrRows_() { try { return rows_('MerchReports').filter(function (r) { return r.RepID && r.EmpID && /^\d{4}-\d{2}$/.test(String(r.Month)); }); } catch (x) { return []; } }
-/** Flags per person: each Missing, and each Late that follows a Late the month before, until HR marks it handled. */
+/** Flags: each Missing, and each Late when the same person was also late the month before (any store), until HR marks it handled. */
 function mrFlags_(rows) {
-  var by = {}, out = [];
-  rows.forEach(function (r) { (by[r.EmpID + '|' + r.Report] = by[r.EmpID + '|' + r.Report] || {})[r.Month] = r; });
+  var late = {}, out = [], sm = storeMap_();
+  rows.forEach(function (r) { if (r.Status === 'Late') late[r.EmpID + '|' + r.Report + '|' + r.Month] = r; });
   rows.forEach(function (r) {
     if (r.HRDoneAt) return;
-    var prev = (by[r.EmpID + '|' + r.Report] || {})[mrPrev_(r.Month)];
-    if (r.Status === 'Missing') out.push({ RepID: r.RepID, EmpID: r.EmpID, Report: r.Report, Month: r.Month, Why: r.Report + ' missing for ' + mrLbl_(r.Month) });
-    else if (r.Status === 'Late' && prev && prev.Status === 'Late') out.push({ RepID: r.RepID, EmpID: r.EmpID, Report: r.Report, Month: r.Month, Why: r.Report + ' late two months in a row (' + mrLbl_(prev.Month) + ', ' + mrLbl_(r.Month) + ')' });
+    var prev = late[r.EmpID + '|' + r.Report + '|' + mrPrev_(r.Month)], at = r.Store ? ' at ' + ((sm[r.Store] || {}).StoreName || r.Store) : '';
+    if (r.Status === 'Missing') out.push({ RepID: r.RepID, EmpID: r.EmpID, Report: r.Report, Month: r.Month, Store: r.Store || '', Why: r.Report + at + ' missing for ' + mrLbl_(r.Month) });
+    else if (r.Status === 'Late' && prev) out.push({ RepID: r.RepID, EmpID: r.EmpID, Report: r.Report, Month: r.Month, Store: r.Store || '', Why: r.Report + at + ' late two months in a row (' + mrLbl_(prev.Month) + ', ' + mrLbl_(r.Month) + ')' });
+  });
+  return out;
+}
+/** Who owes a count for a month. A merchandiser assigned to one store owes their store's count (a rover may send it for them; it still counts as theirs).
+   A rover (assigned to two or more stores that month) owes one count per store with nobody stationed there. */
+function mrSlots_(people, month, mStart, mEnd, all, report) {
+  var sm = storeMap_(), ids = {}; people.forEach(function (e) { ids[e.EmpID] = 1; });
+  var stores = {};
+  rosterRows_().forEach(function (r) { if (ids[r.EmpID] && r.StoreCode && (!r.From || r.From <= mEnd) && (!r.To || r.To >= mStart)) { var m = stores[r.EmpID] = stores[r.EmpID] || []; if (m.indexOf(r.StoreCode) < 0) m.push(r.StoreCode); } });
+  var stationed = {}; Object.keys(stores).forEach(function (id) { if (stores[id].length === 1) stationed[stores[id][0]] = 1; });
+  var out = [];
+  people.forEach(function (e) {
+    var mine = stores[e.EmpID] || [], had = all.filter(function (x) { return x.EmpID === e.EmpID && x.Month === month && x.Report === report; });
+    if (mine.length < 2) { out.push({ e: e, Store: '', StoreName: mine[0] ? (sm[mine[0]] || {}).StoreName || mine[0] : '' }); return; }
+    var codes = mine.filter(function (c) { return !stationed[c]; }).sort();
+    had.forEach(function (x) { if (x.Store && codes.indexOf(x.Store) < 0) codes.push(x.Store); }); // already recorded: keep showing it
+    codes.forEach(function (c) { out.push({ e: e, Store: c, StoreName: (sm[c] || {}).StoreName || c, Rover: true }); });
   });
   return out;
 }
@@ -7135,16 +7152,17 @@ function merchReports_(req, user) {
   var people = trainees_(t).concat(people_().filter(function (e) { var s = summary_(e, false); return isFieldStaff_(s) && isActive_(e, mStart) && !isActive_(e, t); }))
     .filter(function (e) { return (!mine || mine[e.EmpID]) && (!e.HireDate || e.HireDate <= mEnd); });
   var seen = {}, flags = mrFlags_(all), fl = {}; flags.forEach(function (f) { (fl[f.EmpID] = fl[f.EmpID] || []).push(f); });
-  var list = people.filter(function (e) { if (seen[e.EmpID]) return false; seen[e.EmpID] = 1; return true; }).map(function (e) {
-    var s = summary_(e, false), r = all.filter(function (x) { return x.EmpID === e.EmpID && x.Month === month && x.Report === report; })[0];
-    return { EmpID: e.EmpID, Name: name_(e), Store: s.Location || '', Coordinator: s.Supervisor || '', CoordinatorID: e.SupervisorID || '', Status: r ? r.Status : '', Notes: r ? r.Notes || '' : '',
+  people = people.filter(function (e) { if (seen[e.EmpID]) return false; seen[e.EmpID] = 1; return true; });
+  var list = mrSlots_(people, month, mStart, mEnd, all, report).map(function (x) {
+    var e = x.e, s = summary_(e, false), r = all.filter(function (y) { return y.EmpID === e.EmpID && y.Month === month && y.Report === report && String(y.Store || '') === x.Store; })[0];
+    return { EmpID: e.EmpID, Key: e.EmpID + (x.Store ? '@' + x.Store : ''), StoreCode: x.Store, Rover: !!x.Rover, Name: name_(e), Store: x.StoreName || s.Location || '', Coordinator: s.Supervisor || '', CoordinatorID: e.SupervisorID || '', Status: r ? r.Status : '', Notes: r ? r.Notes || '' : '',
       Dings: mrDings_(all, e.EmpID, since), Flags: fl[e.EmpID] || [] };
-  }).sort(function (a, b) { return a.Name < b.Name ? -1 : 1; });
+  }).sort(function (a, b) { return a.Name < b.Name ? -1 : a.Name > b.Name ? 1 : a.Store < b.Store ? -1 : 1; });
   var nm = {}; people_().forEach(function (e) { nm[e.EmpID] = name_(e); });
   var hr = !mine, hist = [];
   if (req.history) { var who = {}; people.concat(trainees_(t)).forEach(function (e) { if (!who[e.EmpID]) { var s = summary_(e, false); who[e.EmpID] = { Name: name_(e), Store: s.Location || '', Coordinator: s.Supervisor || '', Agency: e.Agency || '' }; } });
     hist = all.filter(function (r) { return !mine || mine[r.EmpID]; }).map(function (r) { var w = who[r.EmpID] || { Name: nm[r.EmpID] || r.EmpID, Store: '', Coordinator: '', Agency: '' };
-      return { Month: r.Month, Report: r.Report, ID: r.EmpID, Name: w.Name, Store: w.Store, Coordinator: w.Coordinator, Agency: w.Agency, Status: r.Status, Ding: MR_DING_[r.Status] || 0, Notes: r.Notes || '',
+      return { Month: r.Month, Report: r.Report, ID: r.EmpID, Name: w.Name, Store: r.Store ? (storeMap_()[r.Store] || {}).StoreName || r.Store : w.Store, Rover: r.Store ? 'Yes' : '', Coordinator: w.Coordinator, Agency: w.Agency, Status: r.Status, Ding: MR_DING_[r.Status] || 0, Notes: r.Notes || '',
         RecordedBy: nm[r.RecordedBy] || r.RecordedBy || '', RecordedAt: String(r.RecordedAt || '').slice(0, 16), HandledBy: nm[r.HRDoneBy] || r.HRDoneBy || '', HandledAt: String(r.HRDoneAt || '').slice(0, 16), HRNote: r.HRNote || '' }; })
       .sort(function (a, b) { return a.Month < b.Month ? 1 : a.Month > b.Month ? -1 : a.Name < b.Name ? -1 : 1; }); }
   return { month: month, report: report, types: types, due: mrDue_(month), people: list, hr: hr, history: hist,
@@ -7162,13 +7180,14 @@ function saveMerchReports_(req, user) {
     if (!x || !ok[x.empId]) return;
     if (mine && !mine[x.empId]) fail_('You can only record your own merchandisers.');
     var st = String(x.status || ''); if (st && !MR_DING_.hasOwnProperty(st)) fail_('Status must be On time, Late or Missing.');
-    var old = all.filter(function (r) { return r.EmpID === x.empId && r.Month === month && r.Report === report; })[0];
-    if (old && old.HRDoneAt && old.Status !== st) fail_(nm_(x.empId) + '’s ' + mrLbl_(month) + ' was already handled by HR. Ask HR to change it.');
+    var store = String(x.store || '').trim().toUpperCase().slice(0, 40);
+    var old = all.filter(function (r) { return r.EmpID === x.empId && r.Month === month && r.Report === report && String(r.Store || '') === store; })[0];
+    if (old && old.HRDoneAt && old.Status !== st) fail_(nm_(x.empId) + '’s ' + mrLbl_(month) + (store ? ' (' + ((storeMap_()[store] || {}).StoreName || store) + ')' : '') + ' was already handled by HR. Ask HR to change it.');
     if (old) keep[old._row] = 1;
     if (!st) { if (old) changed++; return; }
     if (old && old.Status === st && String(old.Notes || '') === String(x.notes || '')) { add.push(strip_(old)); return; }
-    add.push({ RepID: old ? old.RepID : 'MR-' + month + '-' + x.empId + '-' + (mrTypes_().indexOf(report) + 1), EmpID: x.empId, Month: month, Report: report, Status: st, Notes: String(x.notes || '').slice(0, 300),
-      RecordedBy: user.empId, RecordedAt: now_(), HRDoneBy: old ? old.HRDoneBy || '' : '', HRDoneAt: old ? old.HRDoneAt || '' : '', HRNote: old ? old.HRNote || '' : '' });
+    add.push({ RepID: old ? old.RepID : 'MR-' + month + '-' + x.empId + '-' + (mrTypes_().indexOf(report) + 1) + (store ? '-' + store : ''), EmpID: x.empId, Month: month, Report: report, Status: st, Notes: String(x.notes || '').slice(0, 300),
+      RecordedBy: user.empId, RecordedAt: now_(), HRDoneBy: old ? old.HRDoneBy || '' : '', HRDoneAt: old ? old.HRDoneAt || '' : '', HRNote: old ? old.HRNote || '' : '', Store: store });
     n++;
   });
   rewrite_('MerchReports', function (r) { return !keep[r._row]; }, add);
@@ -9159,7 +9178,7 @@ function sectionTabs(path) {
 }
 
 /* Bugs on someone's screen go to the Admin health check: code errors only (not messages for the person), at most 5 a visit. */
-const PAGE_CODE_VERSION = '1f239db8ff';
+const PAGE_CODE_VERSION = '7e2c93fafb';
 let BUGS = 0; const BUG_SEEN = new Set();
 function reportBug(e, where) {
   if (!e || e.user || e.net || e.auth || e.server || !/^(TypeError|ReferenceError|SyntaxError|RangeError|URIError)$/.test(e.name || '')) return;
@@ -9799,11 +9818,14 @@ const t12h = hm => { if (!hm) return ''; let [h, m] = hm.split(':').map(Number);
 async function tioPaint() {
   const box = $('#tioCard'); if (!box) return;
   let s; try { s = await api('punchStatus'); } catch (x) { return; }
+  if (s.setup) { box.innerHTML = `<div class="card tio"><div class="tio-l"><div class="eyebrow">Time in / out</div><h2 class="h2">Off until an office is added</h2>
+      <p class="meta">Stand inside each office (Gensan, Davao) and add it as a site. The Time in button then shows here for office staff.</p></div>
+    <a class="tio-b" href="#/team/punches"><span class="tio-i">${I('<path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>')}</span><b>Add a site</b></a></div>`; return; }
   if (!s.can) { box.innerHTML = ''; return; }
   const st = s.state, open = st.open, today = st.today || [];
   box.innerHTML = `<div class="card tio ${open ? 'in' : ''}"><div class="tio-l"><div class="eyebrow">${T('Time in / out')}</div>
       <h2 class="h2">${open ? `${T('Timed in at')} ${t12h(open.At.slice(11, 16))}` : today.some(p => p.Action === 'OUT') ? `${T('Timed out at')} ${t12h(today.filter(p => p.Action === 'OUT').pop().At.slice(11, 16))}` : T('Not timed in yet')}</h2>
-      <p class="meta">${open ? esc(open.Site) + (open.Date !== todayISO() ? ` · ${fd(open.Date)}` : '') : esc(s.sites.join(' · '))}</p>
+      <p class="meta">${open ? esc(open.Site) + (open.Date !== todayISO() ? ` · ${fd(open.Date)}` : '') : `${T('Works inside any office:')} ${esc(s.sites.join(', '))}`}</p>
       ${st.stale ? `<p class="tio-warn">${T('Your time-in on')} ${fd(st.stale.At.slice(0, 10))} ${T('has no time-out. Tell HR so they can fix it.')}</p>` : ''}</div>
     <button type="button" class="tio-b" data-act="tioGo" data-a="${open ? 'OUT' : 'IN'}"><span class="tio-i">${I(open ? '<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/>' : '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>')}</span><b>${open ? T('Time out') : T('Time in')}</b></button></div>`;
   ACT.tioGo = async b => {
@@ -13149,14 +13171,14 @@ on(/^merch\/reports(?:\/(\d{4}-\d{2}))?(?:\/([^/]+))?$/, async (month, report) =
   // Excel: this month (one row per merchandiser), by coordinator, every record so far, and open flags. Header in row 1, numbers as numbers.
   ACT.mrExport = async b => { b.disabled = true; try {
     const x = await api('merchReports', { month: d.month, report: d.report, history: 1 }), n = 'num', C = (k, l, t) => ({ k, l, t });
-    const rows = x.people.map(p => ({ Name: p.Name, ID: p.EmpID, Store: p.Store, Coordinator: p.Coordinator, Status: p.Status || 'Not recorded', Note: p.Notes, Dings: p.Dings, Flagged: p.Flags.length ? 'Yes' : '' }));
+    const rows = x.people.map(p => ({ Name: p.Name, ID: p.EmpID, Store: p.Store, Rover: p.Rover ? 'Yes' : '', Coordinator: p.Coordinator, Status: p.Status || 'Not recorded', Note: p.Notes, Dings: p.Dings, Flagged: p.Flags.length ? 'Yes' : '' }));
     const byC = {}; x.people.forEach(p => { const k = p.Coordinator || '(none)', g = byC[k] = byC[k] || { Coordinator: k, People: 0, OnTime: 0, Late: 0, Missing: 0, NotRecorded: 0 }; g.People++; g[p.Status === 'On time' ? 'OnTime' : p.Status || 'NotRecorded']++; });
     const coord = Object.values(byC).map(g => Object.assign(g, { OnTimeRate: g.People - g.NotRecorded ? Math.round(g.OnTime / (g.People - g.NotRecorded) * 1000) / 10 : '' })).sort((a, b) => a.Coordinator < b.Coordinator ? -1 : 1);
     xlsx(`Merchandiser reports ${x.report} ${x.month}.xlsx`, mrMonthLbl(x.month),
-      [C('Name', 'Merchandiser'), C('ID', 'ID'), C('Store', 'Store'), C('Coordinator', 'Coordinator'), C('Status', 'Status'), C('Note', 'Note'), C('Dings', 'Dings, last 12 months', n), C('Flagged', 'Flagged for HR')], rows,
+      [C('Name', 'Merchandiser'), C('ID', 'ID'), C('Store', 'Store'), C('Rover', 'Roving count'), C('Coordinator', 'Coordinator'), C('Status', 'Status'), C('Note', 'Note'), C('Dings', 'Dings, last 12 months', n), C('Flagged', 'Flagged for HR')], rows,
       { plain: true, more: [
-        { title: 'By coordinator', columns: [C('Coordinator', 'Coordinator'), C('People', 'Merchandisers', n), C('OnTime', 'On time', n), C('Late', 'Late', n), C('Missing', 'Missing', n), C('NotRecorded', 'Not recorded', n), C('OnTimeRate', 'On-time rate (%)', n)], rows: coord, opts: true },
-        { title: 'All months', columns: [C('Month', 'Month'), C('Report', 'Report'), C('Name', 'Merchandiser'), C('ID', 'ID'), C('Store', 'Store'), C('Coordinator', 'Coordinator'), C('Agency', 'Agency'), C('Status', 'Status'), C('Ding', 'Ding', n), C('Notes', 'Note'), C('RecordedBy', 'Recorded by'), C('RecordedAt', 'Recorded at'), C('HandledBy', 'HR handled by'), C('HandledAt', 'HR handled at'), C('HRNote', 'HR note')], rows: x.history, opts: true },
+        { title: 'By coordinator', columns: [C('Coordinator', 'Coordinator'), C('People', 'Counts due', n), C('OnTime', 'On time', n), C('Late', 'Late', n), C('Missing', 'Missing', n), C('NotRecorded', 'Not recorded', n), C('OnTimeRate', 'On-time rate (%)', n)], rows: coord, opts: true },
+        { title: 'All months', columns: [C('Month', 'Month'), C('Report', 'Report'), C('Name', 'Merchandiser'), C('ID', 'ID'), C('Store', 'Store'), C('Rover', 'Roving count'), C('Coordinator', 'Coordinator'), C('Agency', 'Agency'), C('Status', 'Status'), C('Ding', 'Ding', n), C('Notes', 'Note'), C('RecordedBy', 'Recorded by'), C('RecordedAt', 'Recorded at'), C('HandledBy', 'HR handled by'), C('HandledAt', 'HR handled at'), C('HRNote', 'HR note')], rows: x.history, opts: true },
         { title: 'Open flags', columns: [C('Name', 'Merchandiser'), C('Why', 'Why'), C('Dings', 'Dings, last 12 months', n), C('Month', 'Month')], rows: x.flagged, opts: true }] });
     burst(b); toast('Report downloaded.'); } catch (e) { toast(e.message, true); } finally { b.disabled = false; } };
   ACT.mrDone = a => formModal(`<div class="eyebrow">${esc(a.dataset.name)}</div><h2 class="h2">Mark this flag handled</h2><p class="meta" style="margin:4px 0 16px">${esc(a.dataset.why)}. The record stays; the flag clears.</p>
@@ -13175,20 +13197,20 @@ on(/^merch\/reports(?:\/(\d{4}-\d{2}))?(?:\/([^/]+))?$/, async (month, report) =
       ${d.types.length > 1 ? `<label class="field"><span>${T('Report')}</span><select id="mrRep" name="report">${d.types.map(t => `<option ${t === d.report ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>` : `<input type="hidden" name="report" value="${esc(d.report)}">`}
       <div class="mr-due ${late ? 'past' : ''}"><span>${T('Due')}</span><b>${fd(d.due)}</b></div></div>
       <div class="row" style="margin-top:14px"><button type="button" class="btn sec" data-act="mrExport">${I('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>')}${T('Download report')}</button></div>
-      <p class="meta" style="margin:12px 0 0">${T('Pick one for each person. Missing counts as 1 ding, Late as ½. Click a picked one again to clear it.')}</p></div>
+      <p class="meta" style="margin:12px 0 0">${T('Pick one for each row. Missing counts as 1 ding, Late as ½. Click a picked one again to clear it.')} ${T('A roving merchandiser gets a row for each of their stores with no one stationed there. If a rover sends the count for a stationed merchandiser, mark the stationed one.')}</p></div>
     <div class="card pt-sheet"><div class="pt-filters"><input class="input" id="mrQ" placeholder="${esc(T('Find a person or store'))}">${coords.length > 1 ? `<select class="input" id="mrC"><option value="">${T('All coordinators')}</option>${coords.map(x => `<option value="${esc(x[0])}">${esc(x[1])}</option>`).join('')}</select>` : ''}
       <button type="button" class="btn sec sm" id="mrRest" data-act="mrRest">${T('Everyone not picked: on time')}</button><button type="button" class="btn sec sm" id="mrClr" data-act="mrClr">${T('Clear all picks')}</button></div>
       <div class="pt-rows"><div class="pt-pin"><div class="pt-ctx"><span class="k">${T('Recording')}</span><span class="m">${esc(d.report)} · ${mrMonthLbl(d.month)}</span><span class="d">${T('due')} ${fd(d.due)}</span></div>
         <div class="mr-rh"><span></span><span>${T('Name')}</span><span>${T('Store')}</span><span>${T('Sent it')}</span><span>${T('Note')}</span></div></div>
       ${d.people.map((p, k) => `<div class="mr-r" data-co="${esc(p.CoordinatorID)}" data-s="${esc((p.Name + ' ' + p.Store + ' ' + p.Coordinator).toLowerCase())}">
         <span class="pt-no">${k + 1}</span><span class="mr-nm"><b>${esc(p.Name)}</b>${p.Dings ? `<small class="${p.Flags.length ? 'fl' : ''}">${dingTxt(p.Dings)} · 12 mo${p.Flags.length ? ' · flagged' : ''}</small>` : ''}</span>
-        <span class="pt-cell">${esc(p.Store || '–')}${coords.length > 1 ? `<small>${esc(p.Coordinator || '')}</small>` : ''}</span>
-        <span class="mr-s" role="radiogroup" aria-label="${esc(p.Name)}">${MR_ST.map(([v, c]) => `<label class="${c}"><input type="radio" name="st_${esc(p.EmpID)}" value="${v}" ${p.Status === v ? 'checked' : ''}><span>${T(v)}</span></label>`).join('')}</span>
-        <input class="input pt-note" name="n_${esc(p.EmpID)}" value="${esc(p.Notes)}" placeholder="${esc(T('Add a note'))}" aria-label="Note for ${esc(p.Name)}"></div>`).join('')}</div></div>
+        <span class="pt-cell">${esc(p.Store || '–')}${p.Rover || coords.length > 1 ? `<small>${[p.Rover ? T('Roving · no one stationed here') : '', coords.length > 1 ? esc(p.Coordinator || '') : ''].filter(Boolean).join(' · ')}</small>` : ''}</span>
+        <span class="mr-s" role="radiogroup" aria-label="${esc(p.Name + (p.Rover ? ', ' + p.Store : ''))}">${MR_ST.map(([v, c]) => `<label class="${c}"><input type="radio" name="st_${esc(p.Key)}" data-emp="${esc(p.EmpID)}" data-store="${esc(p.StoreCode)}" value="${v}" ${p.Status === v ? 'checked' : ''}><span>${T(v)}</span></label>`).join('')}</span>
+        <input class="input pt-note" name="n_${esc(p.Key)}" value="${esc(p.Notes)}" placeholder="${esc(T('Add a note'))}" aria-label="Note for ${esc(p.Name)}"></div>`).join('')}</div></div>
     <div class="pt-foot"><div class="pt-tally" id="mrT"></div><span class="sp"></span><button class="btn">${T('Save')}</button></div></form>`;
 });
 FORM.mrSave = async (f, d, sub) => {
-  const entries = $$('.mr-r', f).map(r => { const i = r.querySelector('.mr-s input'), id = i.name.slice(3); return { empId: id, status: (r.querySelector('.mr-s input:checked') || {}).value || '', notes: d['n_' + id] || '' }; });
+  const entries = $$('.mr-r', f).map(r => { const i = r.querySelector('.mr-s input'), key = i.name.slice(3); return { empId: i.dataset.emp, store: i.dataset.store || '', status: (r.querySelector('.mr-s input:checked') || {}).value || '', notes: d['n_' + key] || '' }; });
   const r = await api('saveMerchReports', { month: $('#mrMonth').value, report: d.report, entries });
   burst(sub); toast(`${r.saved} saved${r.flagged ? ` · ${r.flagged} flagged for HR` : ''}.`); route();
 };
