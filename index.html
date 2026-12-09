@@ -964,6 +964,11 @@ table.pt{border-collapse:separate;border-spacing:0;width:max-content;min-width:1
 .tp-find{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:4px 0 8px}.tp-find .input{flex:1 1 220px;max-width:340px}
 .tp-find .seg{margin:0;display:inline-flex;flex-wrap:wrap;gap:4px;padding:4px;border-radius:999px;background:var(--mist)}.tp-find .seg button{text-transform:none;letter-spacing:0;border:0;background:none;padding:8px 14px;border-radius:999px;font:700 13px/1 var(--mont);color:var(--muted);cursor:pointer;display:inline-flex;gap:6px;align-items:center}.tp-find .seg button b{font-weight:800;color:inherit;opacity:.7}.tp-find .seg button:hover:not(:disabled){background:var(--surface)}.tp-find .seg button.on{background:var(--blue);color:#fff}.tp-find .seg button:disabled{opacity:.4;cursor:default}
 #tpLog tr[hidden]{display:none}
+.rvl{list-style:none;margin:0;padding:0}.rv{display:grid;grid-template-columns:minmax(200px,280px) 1fr;gap:12px 24px;padding:16px 0;border-top:1px solid var(--silver)}.rv:first-child{border-top:0}
+.rv-who b{display:block;font:700 16px/1.3 var(--mont)}.rv-who .meta{display:block;margin-top:2px}.rv-st{display:flex;flex-wrap:wrap;gap:8px;align-content:flex-start}
+.rv-chip{display:inline-flex;align-items:center;gap:6px;border:0;border-radius:999px;padding:8px 14px;background:var(--mist);font:700 13px/1.1 var(--mont);color:var(--ink-text,var(--carbon));cursor:pointer;transition:background .15s,transform .15s}.rv-chip:hover{background:var(--silver);transform:translateY(-1px)}
+.rv-chip small{font-weight:600;color:var(--muted)}.rv-chip.add{background:none;box-shadow:inset 0 0 0 1.5px var(--silver);color:var(--blue-ink,var(--blue))}.rv-chip.add svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.4}
+@media(max-width:700px){.rv{grid-template-columns:1fr}}
 .pick{position:relative}.pick-in{position:relative}.pick-ic{position:absolute;left:14px;top:50%;transform:translateY(-50%);pointer-events:none}.pick-ic svg{width:18px;height:18px;fill:none;stroke:var(--muted);stroke-width:2}
 .pick .pick-q{width:100%;padding-left:42px}.pick.chosen .pick-q{font-weight:700;box-shadow:inset 0 0 0 1.5px var(--green)}
 .pick-l{list-style:none;margin:6px 0 0;padding:4px;border-radius:14px;background:var(--surface);box-shadow:0 0 0 1px var(--silver),0 10px 28px rgba(16,33,59,.12)}
@@ -13604,11 +13609,20 @@ on(/^team\/stores$/, async () => {
       <select class="input" name="state"><option value="">Any status</option>${[['gap', 'Needs merchandisers'], ['empty', 'No one assigned'], ['ok', 'Fully staffed'], ['off', 'Inactive']].map(([v, l]) => `<option value="${v}" ${F.state === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
     </form>
     <div id="stL"></div></div>
-  ${d.roster.some(r => !/^AG-/.test(r.RosterID)) ? `<div class="card"><div class="eyebrow">Roving merchandisers</div><h2 class="h2">Rovers</h2><p class="meta" style="margin:4px 0 12px">Merchandisers covering a store besides their home store.</p>
-    ${tbl([{ k: 'Name', l: 'Rover', f: v => `<b>${esc(v)}</b>` }, { k: 'EmpID', l: 'Home store', f: v => { const h = d.roster.find(x => x.EmpID === v && /^AG-/.test(x.RosterID)); return h ? esc(h.StoreName) : '<span class="meta">None</span>'; } }, { k: 'StoreName', l: 'Also covers' },
-      { k: 'From', l: 'From', h: 1, f: fd }, { k: 'To', l: 'Until', f: v => v ? fd(v) : '<span class="meta">Ongoing</span>' },
-      { k: 'RosterID', l: '', f: (v, r) => `<button class="link" data-act="rosterEdit" data-id="${esc(v)}">Edit</button><button class="link" data-act="rosterEnd" data-id="${esc(v)}" data-name="${esc(r.Name)}">End</button>${isAdmin() ? delBtn('rosterDel', `data-id="${esc(v)}" data-name="${esc(r.Name)}"`) : ''}` }], d.roster.filter(r => !/^AG-/.test(r.RosterID)))}</div>` : ''}`;
+  ${roverCard(d)}`;
 });
+/* Rovers: one line per person, their extra stores as chips. Tap a chip to change or end it; "+ Store" adds one. */
+function roverCard(d) {
+  const extra = d.roster.filter(r => !/^AG-/.test(r.RosterID)); if (!extra.length) return '';
+  const by = new Map(); extra.forEach(r => { if (!by.has(r.EmpID)) by.set(r.EmpID, []); by.get(r.EmpID).push(r); });
+  const rows = [...by.entries()].map(([id, L]) => { L.sort((a, b) => String(a.StoreName).localeCompare(String(b.StoreName)));
+    const home = d.roster.find(x => x.EmpID === id && /^AG-/.test(x.RosterID)), name = L[0].Name;
+    const since = [...new Set(L.map(r => r.From))], ends = L.filter(r => r.To);
+    return `<li class="rv"><div class="rv-who"><b>${esc(name)}</b><span class="meta">${home ? 'Home store: ' + esc(home.StoreName) : 'No home store'} · ${L.length} more ${L.length === 1 ? 'store' : 'stores'}${since.length === 1 && since[0] ? ' · since ' + fd(since[0]) : ''}</span></div>
+      <div class="rv-st">${L.map(r => `<button type="button" class="rv-chip" data-act="rosterEdit" data-id="${esc(r.RosterID)}" title="Change or end">${esc(r.StoreName)}${r.To ? `<small>until ${fdShort(r.To)}</small>` : ''}</button>`).join('')}
+        <button type="button" class="rv-chip add" data-act="rosterEdit" data-emp="${esc(id)}">${I('<path d="M12 5v14M5 12h14"/>')}Store</button></div></li>`; }).join('');
+  return `<div class="card">${cardHead('Roving merchandisers', 'Rovers')}<p class="meta" style="margin:10px 0 8px">Stores each rover covers besides their home store. Tap a store to change or end it.</p><ul class="rvl">${rows}</ul></div>`;
+}
 const STF = {};
 function drawStores() {
   const d = ST, F = STF, box = $('#stL'); if (!d || !box) return;
@@ -13650,7 +13664,7 @@ ACT.rosterEdit = async a => {
     ${fld('Merchandiser', pickBox('EmpID', field.map(p => { const at = ST.roster.filter(x => x.EmpID === p.EmpID).map(x => x.StoreName); return { v: p.EmpID, t: p.Name, s: at.length ? at.join(', ') : 'No store yet', q: p.EmpID }; }), r.EmpID || a.dataset.emp, 'Type a name or their store', { disabled: !!r.RosterID }))}
     ${fld('Store', pickBox('StoreCode', ST.stores.map(s => ({ v: s.StoreCode, t: s.StoreName, s: [s.Region, s.Coordinator].filter(Boolean).join(' · '), q: s.StoreCode + ' ' + s.Island })), r.StoreCode || a.dataset.store, 'Type a store, region or coordinator'))}
     <div class="grid g2" style="gap:16px">${fld('From', inp('From', r.From || todayISO(), 'date'))}${fld('Until (blank = ongoing)', inp('To', r.To, 'date'))}</div>
-    ${fld('Notes', inp('Notes', r.Notes))}<input type="hidden" name="RosterID" value="${esc(r.RosterID || '')}">${mFoot('Save')}</form>`,
+    ${fld('Notes', inp('Notes', r.Notes))}<input type="hidden" name="RosterID" value="${esc(r.RosterID || '')}">${mFoot('Save', r.RosterID && !/^AG-/.test(r.RosterID) ? `<button type="button" class="btn sec" data-act="rosterEnd" data-id="${esc(r.RosterID)}" data-name="${esc(r.Name || '')}">End this store</button>${isAdmin() ? `<button type="button" class="btn danger del-sm" data-act="rosterDel" data-id="${esc(r.RosterID)}" data-name="${esc(r.Name || '')}"><i aria-hidden="true">${BIN}</i>Delete</button>` : ''}` : '')}</form>`,
     async (d, b) => { if (!d.EmpID) throw new Error('Pick a merchandiser from the list.'); if (!d.StoreCode) throw new Error('Pick a store from the list.'); await api('saveRoster', { roster: d }); closeModal(); burst(b); toast('Assignment saved.'); route(); });
 };
 ACT.rosterEnd = async a => { if (!await confirmBox('End this assignment?', `${esc(a.dataset.name)} stops counting toward this store from today. The history stays.`, 'End assignment', true)) return; await api('endRoster', { rosterId: a.dataset.id }); toast('Assignment ended.'); route(); };
