@@ -96,7 +96,7 @@ var SCHEMA = {
   LeaveTypes: ['Code', 'Name', 'Paid', 'RequiresBalance', 'AccrualPerMonth', 'AnnualGrant', 'EligibleFrom', 'CarryoverMax', 'ForSex', 'Notes', 'Counting', 'NoticeDays'],
   LeaveRequests: ['ReqID', 'EmpID', 'LeaveCode', 'StartDate', 'EndDate', 'HalfDay', 'Days', 'Reason', 'Status', 'FiledAt', 'DecidedBy', 'DecidedAt', 'DecisionNote', 'HalfDayPart', 'MedCert', 'MedCertFile', 'StartTime', 'EndTime', 'ReturnDate', 'MgrBy', 'MgrAt', 'MgrNote', 'LateNotice', 'GroupID'],
   LeaveAdjustments: ['EmpID', 'LeaveCode', 'Date', 'Days', 'Reason', 'EnteredBy'],
-  Holidays: ['Date', 'Name', 'Type', 'Observed'],
+  Holidays: ['Date', 'Name', 'Type', 'Observed', 'Where'],
   Attendance: ['EmpID', 'Date', 'TimeIn', 'TimeOut', 'LateMins', 'UndertimeMins', 'OTHours', 'Remarks', 'Source'],
   Sites: ['Site', 'Latitude', 'Longitude', 'RadiusM', 'Active', 'ShiftStart', 'ShiftEnd'],
   Punches: ['PunchID', 'EmpID', 'At', 'Date', 'Action', 'Status', 'Reason', 'Site', 'Latitude', 'Longitude', 'AccuracyM', 'DistanceM', 'Device'],
@@ -158,7 +158,7 @@ var DROPDOWNS = {
   History: { Level: LEVELS, PayType: ['Monthly', 'Daily'], Reason: ['Hire', 'Regularization', 'Promotion', 'Merit Increase', 'Transfer', 'Adjustment', 'Demotion'] },
   LeaveTypes: { Paid: ['Y', 'N'], RequiresBalance: ['Y', 'N'], ForSex: ['F', 'M'], Counting: ['Working', 'Calendar'] },
   LeaveRequests: { Status: ['Pending', 'Approved', 'Rejected', 'Cancelled'], HalfDay: ['Y', 'N'] },
-  Holidays: { Type: ['Regular', 'Special', 'Closed'], Observed: ['Y', 'N'] },
+  Holidays: { Type: ['Regular', 'Special', 'Closed'], Observed: ['Y', 'N'], Where: ['Davao City', 'General Santos City'] },
   ProductModules: { Active: ['Y', 'N'] }, ProductTraining: { Result: ['Passed', 'Not yet', 'Attended'] },
   PayAdjustments: { Kind: ['Earning', 'Deduction'], Taxable: ['Y', 'N'] },
   PayrollRuns: { Status: ['Draft', 'Final'], Type: ['Regular', '13th Month', 'Test'] },
@@ -247,6 +247,7 @@ var SETTINGS_DEFAULTS = [
   ['HiddenLeaveTypes', 'None', 'Leave type codes hidden everywhere (comma-separated). None = show every type in the LeaveTypes tab.'],
   ['PunchMaxAccuracyM', '100', 'Time in / out: rejects a punch when the phone’s GPS accuracy is worse than this many meters.'],
   ['PunchMaxShiftHours', '16', 'Time in / out: a time-in older than this with no time-out counts as a missed time-out.'],
+  ['OvertimeDays', 'Sat', 'Days off where work is paid as overtime (hours × hourly rate × OTMultiplier) instead of day-off pay. Comma-separated, e.g. Sat. Work on other days off (Sunday) is day-off work at 130%. None = no overtime days.'],
   ['UseAttendance', 'N', 'N = no attendance yet: payroll pays every scheduled workday, minus unpaid leave. Put OT and holiday work in PayAdjustments. Y = payroll uses uploaded fingerprint attendance (absences, lates, OT) and the portal shows attendance pages.'],
   ['NoLoginLevels', 'Merchandiser,Roving Merchandiser', 'Job levels that never log in (comma-separated; None = everyone can). Their records are kept by HR and their coordinator (supervisor), who can log their leave.'],
   ['NoEmailLevels', 'Merchandiser,Roving Merchandiser', 'Job levels that never get People Hub emails (comma-separated; None = no exceptions).'],
@@ -296,7 +297,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = 'c0dc58646b';
+var CODE_VERSION = '19c6e69340';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -1262,7 +1263,7 @@ function deleteRemit_(req, user) {
 /** What every printed document's letterhead shows. */
 function lh_() { return { company: S_('CompanyName') || 'Acacia Home Builders Corporation', address: S_('CompanyAddress') || '', phone: String(S_('CompanyPhone') || '').replace(/^'/, '') }; }
 var RULES_ = null; // while catching up an old cutoff: the pay rules that cutoff was finalized with
-var RULE_KEYS_ = ['WorkDays', 'HoursPerDay', 'DaysPerYear', 'OTMultiplier', 'RegularHolidayPremium', 'SpecialHolidayPremium', 'RestDayPremium', 'GraceMinutes', 'ShiftStart', 'ShiftEnd', 'UseAttendance', 'ContributionTiming', 'MatDiffExempt'];
+var RULE_KEYS_ = ['OvertimeDays', 'WorkDays', 'HoursPerDay', 'DaysPerYear', 'OTMultiplier', 'RegularHolidayPremium', 'SpecialHolidayPremium', 'RestDayPremium', 'GraceMinutes', 'ShiftStart', 'ShiftEnd', 'UseAttendance', 'ContributionTiming', 'MatDiffExempt'];
 function S_(k) {
   if (RULES_ && Object.prototype.hasOwnProperty.call(RULES_, k)) return RULES_[k];
   var v = settings_()[k];
@@ -1607,19 +1608,28 @@ function byLevel_(list) {
 // HOLIDAYS & LEAVE
 // ===========================================================================
 
-/** Every holiday on file. Observed false = the company stays open that day (premium pay still applies if worked). */
-function allHolidays_() {
-  return memo_('holidays', function () {
+/* Holidays. Where blank = nationwide. Where = a city (Davao City, General Santos City) = a local special day: it applies only to people
+   whose Location is in that city (Davao Office and Davao Warehouse → Davao City; Gensan Office → General Santos City). */
+function cityOf_(s) { s = String(s || ''); return /gen(eral)?\.?\s*san(tos)?/i.test(s) ? 'General Santos City' : /davao/i.test(s) ? 'Davao City' : s.trim(); }
+function empCity_(e) { if (!e || !e.EmpID || e._agency) return ''; try { return cityOf_(summary_(e, false).Location || ''); } catch (x) { return ''; } }
+function holRow_(h) { return { Name: h.Name, Type: /regular/i.test(h.Type) ? 'Regular' : /closed/i.test(h.Type) ? 'Closed' : 'Special', Observed: !/^(n|no|false)$/i.test(String(h.Observed).trim()), Where: String(h.Where || '').trim() ? cityOf_(h.Where) : '' }; }
+/** Every holiday that applies to this person (no person: nationwide only). Observed false = the company stays open that day (premium pay still applies if worked). */
+function allHolidays_(e) {
+  var city = empCity_(e);
+  return memo_('holidays:' + city, function () {
     var m = {};
-    rows_('Holidays').forEach(function (h) {
-      if (isIso_(h.Date)) m[h.Date] = { Name: h.Name, Type: /regular/i.test(h.Type) ? 'Regular' : /closed/i.test(h.Type) ? 'Closed' : 'Special', Observed: !/^(n|no|false)$/i.test(String(h.Observed).trim()) };
-    });
+    rows_('Holidays').forEach(function (h) { if (!isIso_(h.Date)) return; var o = holRow_(h);
+      if (o.Where && o.Where !== city) return; if (m[h.Date] && !m[h.Date].Where && o.Where) return; // a nationwide holiday wins over a local one the same day
+      m[h.Date] = o; });
     return m;
   });
 }
+/** Every holiday on file, local ones included (for lists and calendars): date → [holiday…]. */
+function holidayAll_() { return memo_('holidayAll', function () { var m = {}; rows_('Holidays').forEach(function (h) { if (isIso_(h.Date)) (m[h.Date] = m[h.Date] || []).push(holRow_(h)); }); return m; }); }
 /** Days off only: what leave counting, attendance, calendars and the team see. */
-function holidays_() {
-  return memo_('holidaysOff', function () { var a = allHolidays_(), m = {}; Object.keys(a).forEach(function (d) { if (a[d].Observed) m[d] = a[d]; }); return m; });
+function holidays_(e) {
+  var city = empCity_(e);
+  return memo_('holidaysOff:' + city, function () { var a = allHolidays_(e), m = {}; Object.keys(a).forEach(function (d) { if (a[d].Observed) m[d] = a[d]; }); return m; });
 }
 
 var CNY_ = { 2027: '02-06', 2028: '01-26', 2029: '02-13', 2030: '02-03', 2031: '01-23', 2032: '02-11', 2033: '01-31', 2034: '02-19', 2035: '02-08', 2036: '01-28' };
@@ -1630,7 +1640,7 @@ function holidaysFor_(y) {
   var ea = easter_(y), aug = new Date(Date.UTC(y, 8, 0)); while (aug.getUTCDay() !== 1) aug.setUTCDate(aug.getUTCDate() - 1);
   var moved = { 'Maundy Thursday': addDays_(ea, -3), 'Good Friday': addDays_(ea, -2), 'Black Saturday': addDays_(ea, -1), 'National Heroes Day': Utilities.formatDate(aug, 'UTC', 'yyyy-MM-dd'), 'Chinese New Year': CNY_[y] ? y + '-' + CNY_[y] : '' };
   prev.forEach(function (h) {
-    if (/eid/i.test(h.Name) || /closed/i.test(h.Type) || seen[h.Name]) return; seen[h.Name] = 1;
+    if (/eid/i.test(h.Name) || /closed/i.test(h.Type) || String(h.Where || '').trim() || seen[h.Name]) return; seen[h.Name] = 1; // local days are proclaimed each year
     var d = moved.hasOwnProperty(h.Name) ? moved[h.Name] : y + h.Date.slice(4);
     if (d) out.push({ Date: d, Name: h.Name, Type: h.Type, Observed: h.Observed || 'Y' });
   });
@@ -1703,7 +1713,7 @@ function calLv_(code) { return !!code && leaveTypes_().some(function (t) { retur
 function privLv_(code) { return !!code && String(S_('PrivateLeaveTypes') === '' || S_('PrivateLeaveTypes') == null ? 'VAWC,SLBW' : S_('PrivateLeaveTypes')).toUpperCase().split(/[,\s]+/).indexOf(String(code).toUpperCase()) >= 0; }
 function leaveDays_(e, start, end, half, code) {
   if (calLv_(code)) { if (half) fail_('This leave is counted in whole calendar days.'); return dayList_(start, end).length; }
-  var wd = workdays_(e), hol = holidays_(), n = 0;
+  var wd = workdays_(e), hol = holidays_(e), n = 0;
   dayList_(start, end).forEach(function (d) { if (wd[dow_(d)] && !hol[d]) n++; });
   if (half) { if (start !== end) fail_('A half-day leave must start and end on the same day.'); return n ? 0.5 : 0; }
   return n;
@@ -1830,7 +1840,7 @@ function leave_(req, user) {
   var requests = rows_('LeaveRequests').filter(function (r) { return r.EmpID === id; }).map(function (r) {
     var o = clean_(r); o.TypeName = types[r.LeaveCode] || r.LeaveCode; o.Stage = leaveStage_(r, e); o.CertNeeded = certNeeded_(r, t); delete o.MedCertFile; o.HasCert = !!r.MedCertFile; return o;
   }).sort(function (a, b) { return a.StartDate < b.StartDate ? 1 : -1; });
-  var hol = holidays_();
+  var hol = holidays_(e);
   var upcoming = Object.keys(hol).filter(function (d) { return d >= t; }).sort().slice(0, 6)
     .map(function (d) { return { Date: d, Name: hol[d].Name, Type: hol[d].Type }; });
   return { balances: balances_(e, t), requests: requests, holidays: upcoming, workDays: e.WorkDays || S_('WorkDays'), absences: absencesOf_(id), extras: can_(user, 'pay') && (id !== user.empId || can_(user, 'setup')) ? extrasOf_(id) : [], adjustments: user.role === 'Admin' ? leaveAdjRows_(id) : [],
@@ -1859,7 +1869,7 @@ function logAbsence_(req, user) {
   var mins = kind === 'Absent' ? '' : Math.round(num_(req.minutes, 0));
   if (kind !== 'Absent' && !(mins > 0 && mins < 600)) fail_(kind === 'Late' ? 'Enter how many minutes late, e.g. 15.' : 'Enter the minutes short, e.g. 45.');
   // Over several days, days off, holidays and days already logged are skipped; one day is checked as entered.
-  var many = to > date, wd = workdays_(e), hol = allHolidays_(), skipped = 0;
+  var many = to > date, wd = workdays_(e), hol = allHolidays_(e), skipped = 0;
   var days = dayList_(date, to).filter(function (d) {
     var off = many && (!wd[dow_(d)] || (hol[d] && hol[d].Observed)), dup = kind === 'Absent' && absRows_().some(function (a) { return a.EmpID === e.EmpID && a.Date === d && a.Kind === 'Absent'; });
     if (off || (dup && many)) { skipped++; return false; }
@@ -1883,7 +1893,9 @@ function extraRates_(req, user) {
   // Pay entries are payroll's: HR Manager and Admins only, like every other pay record.
   var e = emp_(req.empId), c = compAsOf_(e, req.date || today_()), rate = c ? num_(c.BasicRate, NaN) : NaN;
   var hourly = !c || isNaN(rate) || rate <= 0 ? null : r2_(dailyRate_(c) / SN_('HoursPerDay'));
-  return { hourly: hourly, ot: SN_('OTMultiplier'), regular: SN_('RegularHolidayPremium'), special: SN_('SpecialHolidayPremium'), rest: SN_('RestDayPremium') };
+  var daily = c && c.PayType === 'Daily'; // the same rates logExtra_ uses; full = the whole day is paid at this rate (not a premium on top)
+  return { hourly: hourly, ot: SN_('OTMultiplier'), regular: SN_('RegularHolidayPremium'), special: (daily ? 1 : 0) + SN_('SpecialHolidayPremium'), rest: 1 + SN_('RestDayPremium'),
+    full: { ot: true, regular: false, special: !!daily, rest: true } };
 }
 function logExtra_(req, user) {
   var e = emp_(req.empId);
@@ -1898,7 +1910,10 @@ function logExtra_(req, user) {
     // No amount given (a supervisor, or HR left it blank): hours × hourly rate × the pay rule for that kind of work.
     var c = compAsOf_(e, date), rate = c ? num_(c.BasicRate, NaN) : NaN;
     if (!c || isNaN(rate) || rate <= 0) fail_(name_(e) + ' has no pay rate yet. Enter the amount instead.');
-    var pct = { ot: SN_('OTMultiplier'), regular: SN_('RegularHolidayPremium'), special: SN_('SpecialHolidayPremium'), rest: SN_('RestDayPremium') }[type];
+    // The premium alone where the day is already paid (regular holidays for everyone; special days for monthly pay); the full rate where it isn't
+    // (a day off: 130%; a special day for daily pay: 130%). Overtime is always hours × hourly × OTMultiplier.
+    var daily = c.PayType === 'Daily';
+    var pct = { ot: SN_('OTMultiplier'), regular: SN_('RegularHolidayPremium'), special: (daily ? 1 : 0) + SN_('SpecialHolidayPremium'), rest: 1 + SN_('RestDayPremium') }[type];
     amt = r2_(hours * dailyRate_(c) / SN_('HoursPerDay') * pct);
   }
   if (!(amt > 0)) fail_('Enter the amount.');
@@ -2005,7 +2020,9 @@ function cutoffSheet_(req, user) {
   ppl.forEach(function (e) { leaveOpts[e.EmpID] = balances_(e, today_()).filter(function (b) { return !b.RequiresBalance || b.Eligible; }).map(function (b) { return b.Code; }); });
   return { start: start, end: end, days: days, rates: { ot: SN_('OTMultiplier'), regular: SN_('RegularHolidayPremium'), special: SN_('SpecialHolidayPremium'), rest: SN_('RestDayPremium') },
     leaveTypes: leaveTypes_().map(function (t) { return { Code: t.Code, Name: t.Name }; }), leaveOpts: leaveOpts,
-    people: ppl.map(function (e) { var sm = summary_(e, false) || {}; return { EmpID: e.EmpID, Name: name_(e), Department: sm.Department || '', Position: sm.Position || '', marks: M[e.EmpID] }; })
+    people: ppl.map(function (e) { var sm = summary_(e, false) || {}, mine = allHolidays_(e), lh = {};
+        days.forEach(function (x) { var h = mine[x.d]; if (h && h.Observed && h.Where && !hol[x.d]) lh[x.d] = { name: h.Name + ' (' + h.Where + ')', type: h.Type }; }); // local special days for their city
+        return { EmpID: e.EmpID, Name: name_(e), Department: sm.Department || '', Position: sm.Position || '', marks: M[e.EmpID], lh: lh }; })
       // Executive first, then departments A to Z, people A to Z within each.
       .sort(function (a, b) { var x = /^exec/i.test(a.Department) ? 0 : 1, y = /^exec/i.test(b.Department) ? 0 : 1;
         return x - y || (a.Department === b.Department ? (a.Name < b.Name ? -1 : 1) : a.Department < b.Department ? -1 : 1); }) };
@@ -2034,8 +2051,8 @@ function cutoffApply_(req, user) {
       if (mark === 'Absent' || mark === 'Late' || mark === 'Undertime') logAbsence_({ empId: c.empId, date: c.date, kind: mark, minutes: req.minutes, notes: req.notes }, user);
       else if (mark === 'worked') {
         // Holiday or day-off work: the day decides the premium.
-        var h = allHolidays_()[c.date], off = !workdays_({})[dow_(c.date)];
-        var ty = h && h.Observed && h.Type !== 'Closed' ? (h.Type === 'Regular' ? 'regular' : 'special') : off || (h && h.Observed) ? 'rest' : '';
+        var h = allHolidays_(emp_(c.empId))[c.date], off = !workdays_({})[dow_(c.date)];
+        var ty = h && h.Observed && h.Type !== 'Closed' ? (h.Type === 'Regular' ? 'regular' : 'special') : off && !h && otDays_()[dow_(c.date)] ? 'ot' : off || (h && h.Observed) ? 'rest' : '';
         if (!ty) fail_('That’s a regular workday. Use Overtime for extra hours.');
         logExtra_({ empId: c.empId, date: c.date, type: ty, hours: req.hours, notes: req.notes }, user);
       }
@@ -2752,7 +2769,9 @@ function alsoOff_(e, r) {
     .sort(function (a, b) { return a.StartDate < b.StartDate ? -1 : 1; });
 }
 /** The working days in a request, for approving some of them. */
-function workDates_(e, s, en) { var wd = workdays_(e), hol = holidays_(); return dayList_(s, en || s).filter(function (d) { return wd[dow_(d)] && !hol[d]; }); }
+/** Days off where work is paid as overtime (Settings → OvertimeDays, e.g. Sat). */
+function otDays_() { var m = {}; String(S_('OvertimeDays') || '').split(',').forEach(function (x) { x = x.trim().slice(0, 3); if (x && !/^non/i.test(x)) m[x.charAt(0).toUpperCase() + x.slice(1).toLowerCase()] = 1; }); return m; }
+function workDates_(e, s, en) { var wd = workdays_(e), hol = holidays_(e); return dayList_(s, en || s).filter(function (d) { return wd[dow_(d)] && !hol[d]; }); }
 function requestDates_(req, user) {
   var r = rows_('LeaveRequests').filter(function (x) { return x.ReqID === req.reqId; })[0];
   if (!r) fail_('Request not found.');
@@ -2892,7 +2911,7 @@ function attendance_(req, user, all) {
   var from = isIso_(req.from) ? req.from : addDays_(to, -30);
   var rows = (all || attRows_(from, to)).filter(function (a) { return a.EmpID === id && a.Date >= from && a.Date <= to; });
   var byDate = {}; rows.forEach(function (a) { byDate[a.Date] = a; });
-  var wd = workdays_(e), hol = holidays_(), leaves = leaveDates_(e, from, to);
+  var wd = workdays_(e), hol = holidays_(e), leaves = leaveDates_(e, from, to);
   var lastData = rows.reduce(function (m, a) { return a.Date > m ? a.Date : m; }, '');
   var days = [], sum = { present: 0, absent: 0, leave: 0, late: 0, lateMins: 0, undertimeMins: 0, otHours: 0 };
   dayList_(maxS_(from, e.HireDate), minS_(to, e.SeparationDate || to)).forEach(function (d) {
@@ -2916,7 +2935,7 @@ function attendance_(req, user, all) {
 /** Approved leave → { date: {code, paid, frac} } on scheduled workdays only. */
 function leaveDates_(e, from, to) {
   var types = {}; leaveTypes_().forEach(function (t) { types[t.Code] = t; });
-  var wd = workdays_(e), hol = holidays_(), out = {};
+  var wd = workdays_(e), hol = holidays_(e), out = {};
   rows_('LeaveRequests').forEach(function (r) {
     if (r.EmpID !== e.EmpID || r.Status !== 'Approved' || !isIso_(r.StartDate) || r.StartDate > to || (r.EndDate || r.StartDate) < from) return;
     dayList_(maxS_(r.StartDate, from), minS_(r.EndDate || r.StartDate, to)).forEach(function (d) {
@@ -3307,10 +3326,10 @@ function slipRegular_(e, start, end, ctx) {
   var W = [], daily = dailyRate_(c), hourly = daily / SN_('HoursPerDay'), perMin = hourly / 60;
   var ws = maxS_(start, e.HireDate), we = minS_(end, e.SeparationDate || end);
   var full = ws === start && we === end;
-  var useA = useAtt_(), wd = workdays_(e), hol = ctx.hol, att = useA ? (ctx.att[e.EmpID] || {}) : {}, lv = leaveDates_(e, ws, we);
+  var useA = useAtt_(), wd = workdays_(e), hol = allHolidays_(e), att = useA ? (ctx.att[e.EmpID] || {}) : {}, lv = leaveDates_(e, ws, we);
   var hasAtt = useA && Object.keys(att).some(function (d) { return d >= ws && d <= we; });
   var logAbs = 0, logMins = 0; // logged by HR or the supervisor: deducted as entered
-  var logLate = 0;
+  var logLate = 0, otDays = otDays_();
   absRows_().forEach(function (x) { if (x.EmpID === e.EmpID && x.Date >= ws && x.Date <= we) { if (x.Kind === 'Absent' && lv[x.Date] && lv[x.Date].frac >= 1) return; // full-day leave approved for that day replaces the absence (paid or unpaid, the leave decides)
     if (x.Kind === 'Undertime') logMins += num_(x.Minutes, 0); else if (x.Kind === 'Late') logLate += num_(x.Minutes, 0); else logAbs++; } });
   var k = { sched: 0, schedFull: 0, worked: 0, paidLeave: 0, unpaid: 0, absent: 0, regWorked: 0, regOff: 0, specWorked: 0, restWorked: 0, late: 0, ut: 0, ot: 0 };
@@ -3327,7 +3346,7 @@ function slipRegular_(e, start, end, ctx) {
     var present = useA ? !!(a && a.TimeIn) : (!!wd[dow_(d)] && (!h || !h.Observed) && !(l && l.frac >= 1));
     if (a) k.ot += num_(a.OTHours, 0);
     // A day the company is closed counts like a day off.
-    if (!wd[dow_(d)] || (h && h.Observed && h.Type === 'Closed')) { if (present) { k.restWorked++; } return; }
+    if (!wd[dow_(d)] || (h && h.Observed && h.Type === 'Closed')) { if (present) { if (otDays[dow_(d)] && !h && a && a.TimeIn && a.TimeOut) k.ot += Math.max(0, mins_(a.TimeOut) - mins_(a.TimeIn)) / 60; else k.restWorked++; } return; }
     k.sched++;
     if (h) { if (present) h.Type === 'Regular' ? k.regWorked++ : k.specWorked++; else if (h.Type === 'Regular') k.regOff++; return; }
     if (present) {
@@ -3449,7 +3468,7 @@ function payInputs_() {
 }
 /** A fingerprint of everything behind one person's pay for a period. */
 function payBasis_(e, s, en) {
-  var I = payInputs_(), H = allHolidays_(), out = [];
+  var I = payInputs_(), H = allHolidays_(e), out = [];
   (I.abs[e.EmpID] || []).forEach(function (a) { if (a.Date >= s && a.Date <= en) out.push('A' + a.AbsID + a.Date + a.Kind + a.Minutes + (a.Reversed === 'Y' ? 'R' : '')); });
   (I.adj[e.EmpID] || []).forEach(function (p) { if (p.From >= s && p.From <= en) out.push('J' + p.From + p.Kind + p.Taxable + p.Amount + p.Type + p.Hours + p.Description + (p.Reversed === 'Y' ? 'R' : '')); });
   (I.lv[e.EmpID] || []).forEach(function (r) { if (r.StartDate <= en && (r.EndDate || r.StartDate) >= s) out.push('L' + r.ReqID + r.Status + r.LeaveCode + r.StartDate + r.EndDate + r.HalfDay + r.HalfDayPart + r.Days + r.StartTime + r.EndTime); });
@@ -5493,7 +5512,7 @@ function deleteCourse_(req, user) {
 function holidayList_(req) {
   var y = String(req.year || today_().slice(0, 4));
   return rows_('Holidays').filter(function (h) { return isIso_(h.Date) && h.Date.slice(0, 4) === y; }).map(function (h) {
-    return { Row: h._row, Date: h.Date, Name: h.Name, Type: /regular/i.test(h.Type) ? 'Regular' : /closed/i.test(h.Type) ? 'Closed' : 'Special', Observed: !/^(n|no|false)$/i.test(String(h.Observed).trim()), Paid: !!paidPeriod_(h.Date) };
+    return { Row: h._row, Date: h.Date, Name: h.Name, Type: /regular/i.test(h.Type) ? 'Regular' : /closed/i.test(h.Type) ? 'Closed' : 'Special', Observed: !/^(n|no|false)$/i.test(String(h.Observed).trim()), Where: holRow_(h).Where, Paid: !!paidPeriod_(h.Date) };
   }).sort(function (a, b) { return a.Date < b.Date ? -1 : 1; });
 }
 function holidayRow_(req) {
@@ -5504,10 +5523,13 @@ function holidayRow_(req) {
 }
 function saveHoliday_(req, user) {
   var r = holidayRow_(req), date = String(req.date || ''), name = String(req.name || '').trim(), type = req.type === 'Regular' ? 'Regular' : 'Special';
+  var where = String(req.where || '').trim() ? cityOf_(req.where) : '';
+  if (where && type === 'Regular') fail_('Local holidays are special non-working days. Pick Special.');
   if (!isIso_(date)) fail_('Pick the date.'); if (!name) fail_('Name the holiday.');
-  if (rows_('Holidays').some(function (h) { return h.Date === date && (!r || h._row !== r._row); })) fail_(ld_(date) + ' already has a holiday.');
-  var row = { Date: date, Name: name, Type: type, Observed: req.observed === false || req.observed === 'N' ? 'N' : 'Y' };
-  if (r) { append_('ChangeLog', [{ ChangedAt: now_(), EmpID: '', Field: 'Holiday', OldValue: r.Date + ' ' + r.Name + ' ' + r.Type + ' ' + r.Observed, NewValue: row.Date + ' ' + row.Name + ' ' + row.Type + ' ' + row.Observed, ChangedBy: user.empId }]); update_('Holidays', r, row); }
+  if (rows_('Holidays').some(function (h) { return h.Date === date && holRow_(h).Where === where && (!r || h._row !== r._row); })) fail_(ld_(date) + ' already has a holiday' + (where ? ' in ' + where : '') + '.');
+  ensureCols_('Holidays', SCHEMA.Holidays);
+  var row = { Date: date, Name: name, Type: type, Observed: req.observed === false || req.observed === 'N' ? 'N' : 'Y', Where: where };
+  if (r) { append_('ChangeLog', [{ ChangedAt: now_(), EmpID: '', Field: 'Holiday', OldValue: r.Date + ' ' + r.Name + ' ' + r.Type + ' ' + r.Observed + ' ' + (r.Where || ''), NewValue: row.Date + ' ' + row.Name + ' ' + row.Type + ' ' + row.Observed + ' ' + row.Where, ChangedBy: user.empId }]); update_('Holidays', r, row); }
   else append_('Holidays', [row]);
   return row;
 }
@@ -6081,7 +6103,9 @@ function inbox_(req, user) {
     }
   }
   // ---- Holidays, birthdays, anniversaries
-  var hol = allHolidays_(); Object.keys(hol).forEach(function (k) { var h = hol[k]; if (h.Type === 'Closed') return; // already on the calendar
+  var hol = allHolidays_(); if (can_(user, 'attendance')) { var HL = holidayAll_(); Object.keys(HL).forEach(function (k) { HL[k].forEach(function (h) { if (h.Where && h.Observed && !hol[k]) C(k, 'Holiday', h.Name + ' (' + h.Where + ')', 'Local special non-working day · ' + h.Where + ' only · 130% if worked', ''); }); }); }
+  else { var mineH = allHolidays_(emp_(user.empId)); Object.keys(mineH).forEach(function (k) { var h = mineH[k]; if (h.Where && h.Observed && !hol[k]) C(k, 'Holiday', h.Name, 'Local special non-working day in ' + h.Where, ''); }); }
+  Object.keys(hol).forEach(function (k) { var h = hol[k]; if (h.Type === 'Closed') return; // already on the calendar
     if (h.Observed) C(k, 'Holiday', h.Name, h.Type === 'Regular' ? 'Regular holiday · double pay if worked' : 'Special non-working day', '');
     else C(k, 'Open', h.Name + ' · we’re open', h.Type === 'Regular' ? 'Not a day off here. Anyone who works gets 200%.' : 'Not a day off here. Anyone who works gets 130%.', ''); });
   if (m >= 10 && !Object.keys(hol).some(function (k) { return +k.slice(0, 4) === y + 1 && hol[k].Type !== 'Closed'; }))
