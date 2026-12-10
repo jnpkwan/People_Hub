@@ -220,7 +220,7 @@ var SETTINGS_DEFAULTS = [
   ['DriveRootFolderId', '', 'Folder holding one subfolder per employee. Left blank, People Hub makes “People Hub – Employee files” next to this Sheet.'],
   ['DocSubfolders', 'Onboarding,Memos,Contracts,Offboarding,_HR Only', 'Made inside each employee folder. Folders starting with _ are hidden from the employee.'],
   ['SessionHours', '6', 'Login length. Max 6.'],
-  ['BackupFolderId', '', 'Filled in by HR System → Turn on daily backup.'],
+  ['BackupFolderId', '', 'Filled in by HR System → Backups → Turn on daily backup.'],
   ['PortalURL', 'https://jnpkwan.github.io/People_Hub/', 'Link used in emails.'],
   ['EmailNotifications', 'Y', 'Y = email employees when leave is decided and payslips are released. N = off.'],
   ['CompanyTIN', '', 'Printed on BIR 2316 summaries.'],
@@ -299,7 +299,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = '99a645fb6e';
+var CODE_VERSION = 'fe72a67035';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -522,7 +522,7 @@ function tbl_(name) {
   if (MEMO[key]) return MEMO[key];
   if (FAST && !NO_TAB_CACHE[name]) { var hit = tabGet_(name); if (hit) { MEMO[key] = hit; return hit; } }
   var sh = ss_().getSheetByName(name);
-  if (!sh) fail_('Missing tab “' + name + '”. Run HR System → Set up / repair tabs.');
+  if (!sh) fail_('Missing tab “' + name + '”. Run HR System → Repair → Set up / repair tabs.');
   var lastRow = sh.getLastRow(), lastCol = sh.getLastColumn();
   if (lastRow < 1 || lastCol < 1) fail_('Tab “' + name + '” has no header row. Run setup.');
   var rng = sh.getRange(1, 1, lastRow, lastCol), t0 = Date.now();
@@ -1057,11 +1057,11 @@ function health_(req, user) {
   });
   add('System', total > 7000000 ? 'warn' : 'ok', total > 7000000 ? 'The Sheet is getting full' : 'The Sheet has room to grow', total > 7000000 ? Math.round(total / 100000) + '% of Google’s 10 million cell limit. Delete empty rows and columns at the bottom and right of big tabs.' : '');
   add('System', missTabs.length || missCols.length ? 'bad' : 'ok', missTabs.length || missCols.length ? 'Sheet tabs or column headers are broken' : 'Every tab and column header is in place',
-    missTabs.length || missCols.length ? 'In the Sheet: HR System → Set up or repair tabs. It adds what’s missing and leaves your data alone.' : '', missTabs.concat(missCols));
+    missTabs.length || missCols.length ? 'In the Sheet: HR System → Repair → Set up / repair tabs. It adds what’s missing and leaves your data alone.' : '', missTabs.concat(missCols));
   var trig = []; try { trig = ScriptApp.getProjectTriggers().map(function (x) { return x.getHandlerFunction(); }); } catch (x) { }
   var obOk = trig.indexOf('flushOutbox') >= 0 && (obAge === null || obAge <= 15);
   add('System', obOk ? 'ok' : 'bad', trig.indexOf('flushOutbox') < 0 ? 'Emails aren’t being sent' : obAge !== null && obAge > 15 ? 'The background job stopped ' + (obAge > 120 ? Math.round(obAge / 60) + ' hours' : obAge + ' minutes') + ' ago' : 'Emails and hourly upkeep are running',
-    trig.indexOf('flushOutbox') < 0 ? 'The every-minute job that sends emails and syncs company-closed days isn’t installed. In the Sheet: HR System → Set up or repair tabs.' : obOk ? '' : 'It normally runs every minute. Open Apps Script → Executions to see why it’s failing, or re-run setup.');
+    trig.indexOf('flushOutbox') < 0 ? 'The every-minute job that sends emails and syncs company-closed days isn’t installed. In the Sheet: HR System → Repair → Set up / repair tabs.' : obOk ? '' : 'It normally runs every minute. Open Apps Script → Executions to see why it’s failing, or re-run setup.');
   var lb = String(S_('LastBackup') || ''), lbd = lb.slice(0, 10), bAge = isIso_(lbd) ? dayList_(lbd, t).length - 1 : null, bProb = String(S_('BackupProblem') || '');
   add('System', trig.indexOf('dailyBackup') < 0 ? 'bad' : bAge === null || bAge > 1 || bProb ? 'warn' : 'ok', trig.indexOf('dailyBackup') < 0 ? 'Daily backup is off' : bAge === null ? 'No backup yet' : bAge > 1 ? 'Last backup was ' + bAge + ' days ago' : bProb ? 'The last backup wasn’t complete' : 'Backed up ' + (bAge ? 'yesterday' : 'today') + ', with every file',
     trig.indexOf('dailyBackup') < 0 ? 'Nothing is being backed up. Turn it on in the Backups card at the top of this page.' : bProb || (bAge > 1 ? 'It should run every night around 2 AM. Open Apps Script → Executions to see why it didn’t.' : lb + (S_('LastFileBackup') ? ' · ' + S_('LastFileBackup') : '')));
@@ -1076,7 +1076,7 @@ function health_(req, user) {
   add('System', blankSet.length ? 'warn' : 'ok', blankSet.length ? 'Settings left blank' : 'Company settings are filled in', blankSet.length ? 'Printed on payslips, certificates and the 2316. Fill them in the Settings tab.' : '', blankSet);
   var hol = allHolidays_();
   if (mo >= 10) { var nextY = Object.keys(hol).some(function (k) { return +k.slice(0, 4) === y + 1 && hol[k].Type !== 'Closed'; });
-    add('System', nextY ? 'ok' : 'warn', nextY ? (y + 1) + ' holidays are in' : (y + 1) + ' holidays aren’t in yet', nextY ? '' : 'In the Sheet: HR System → Add next year’s holidays.'); }
+    add('System', nextY ? 'ok' : 'warn', nextY ? (y + 1) + ' holidays are in' : (y + 1) + ' holidays aren’t in yet', nextY ? '' : 'In the Sheet: HR System → Once a year → Add next year’s holidays.'); }
   // --- People
   var rawE = rows_('Employees'), seen = {}, dup = [], blank = [];
   rawE.forEach(function (r) { var id = String(r.EmpID || '').trim(); if (!id) { if (r.FirstName || r.LastName) blank.push({ name: [r.FirstName, r.LastName].join(' '), note: 'row ' + r._row }); return; }
@@ -1134,7 +1134,7 @@ function health_(req, user) {
   var noVal = [];
   Object.keys(DROPDOWNS).forEach(function (n) { var sh = ss.getSheetByName(n); if (!sh || !SCHEMA[n]) return; var hdr = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String);
     Object.keys(DROPDOWNS[n]).forEach(function (c) { var ci = hdr.indexOf(c); if (ci < 0) return; try { if (!sh.getRange(2, ci + 1).getDataValidation()) noVal.push({ name: n, note: c }); } catch (x) { } }); });
-  add('System', noVal.length ? 'warn' : 'ok', noVal.length ? 'Dropdowns removed from the Sheet' : 'Every dropdown is in place', noVal.length ? 'Anyone typing in these columns can enter something the system won’t recognise. In the Sheet: HR System → Set up or repair tabs puts them back.' : '', noVal);
+  add('System', noVal.length ? 'warn' : 'ok', noVal.length ? 'Dropdowns removed from the Sheet' : 'Every dropdown is in place', noVal.length ? 'Anyone typing in these columns can enter something the system won’t recognise. In the Sheet: HR System → Repair → Set up / repair tabs puts them back.' : '', noVal);
   // --- Records
   var orphans = [];
   Object.keys(SCHEMA).forEach(function (n) {
@@ -6214,7 +6214,7 @@ function inbox_(req, user) {
     if (h.Observed) C(k, 'Holiday', h.Name, h.Type === 'Regular' ? 'Regular holiday · double pay if worked' : 'Special non-working day', '');
     else C(k, 'Open', h.Name + ' · we’re open', h.Type === 'Regular' ? 'Not a day off here. Anyone who works gets 200%.' : 'Not a day off here. Anyone who works gets 130%.', ''); });
   if (m >= 10 && !Object.keys(hol).some(function (k) { return +k.slice(0, 4) === y + 1 && hol[k].Type !== 'Closed'; }))
-    F(m === 12 ? 'med' : 'low', 'Setup', (y + 1) + ' holidays aren’t in the sheet yet', 'In the Sheet: HR System → Add next year’s holidays. It copies this year’s list (and your Observed choices) with Holy Week and Heroes Day moved; add Eid dates from the proclamation.', '', '');
+    F(m === 12 ? 'med' : 'low', 'Setup', (y + 1) + ' holidays aren’t in the sheet yet', 'In the Sheet: HR System → Once a year → Add next year’s holidays. It copies this year’s list (and your Observed choices) with Holy Week and Heroes Day moved; add Eid dates from the proclamation.', '', '');
   act.forEach(function (e) {
     [y, y + 1].forEach(function (yy) {
       if (bmd_(e) && bmd_(e) !== '02-29') C(yy + '-' + bmd_(e), 'Birthday', nm[e.EmpID] + '’s birthday', '', '');
@@ -6273,7 +6273,7 @@ function archiveAttendance__() {
 
 function photoSheet_() {
   var sh = ss_().getSheetByName('Photos');
-  if (!sh) fail_('Missing tab “Photos”. Run HR System → Set up / repair tabs.');
+  if (!sh) fail_('Missing tab “Photos”. Run HR System → Repair → Set up / repair tabs.');
   return sh;
 }
 function photoHeaders_(sh) { return sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(function (h) { return String(h).trim(); }); }
@@ -6387,25 +6387,29 @@ function doc_(req, user) {
 // ===========================================================================
 
 function onOpen() {
-  SpreadsheetApp.getUi().createMenu('HR System')
-    .addItem('Set up / repair tabs', 'setup')
+  var ui = SpreadsheetApp.getUi();
+  ui.createMenu('HR System')
     .addItem('Refresh everyone’s portal (after big Sheet edits)', 'refreshPortal')
     .addItem('Set an employee’s password…', 'menuSetPassword')
     .addItem('Unlock logins (after too many wrong tries)', 'menuUnlockLogins')
-    .addItem('Create missing Drive folders', 'createDriveFolders')
-    .addItem('Turn on daily backup (keeps 30 days)', 'turnOnDailyBackup')
-    .addItem('Back up now', 'dailyBackup')
-    .addItem('Restore a tab from a backup…', 'restoreTabFromBackup')
-    .addItem('Archive old attendance (by year)', 'archiveAttendance')
-    .addItem('Add next year’s holidays', 'addNextYearHolidays')
-    .addItem('Show all dates as mm/dd/yyyy', 'datesToUS')
+    .addSeparator()
+    .addSubMenu(ui.createMenu('Backups')
+      .addItem('Back up now', 'dailyBackup')
+      .addItem('Restore a tab from a backup…', 'restoreTabFromBackup')
+      .addItem('Turn on daily backup (keeps 30 days)', 'turnOnDailyBackup'))
+    .addSubMenu(ui.createMenu('Once a year')
+      .addItem('Add next year’s holidays', 'addNextYearHolidays')
+      .addItem('Archive old attendance (by year)', 'archiveAttendance'))
+    .addSubMenu(ui.createMenu('Repair')
+      .addItem('Set up / repair tabs (also fixes dates)', 'setup')
+      .addItem('Create missing Drive folders', 'createDriveFolders'))
     .addToUi();
 }
 
 /** Every date column in every tab: shown as mm/dd/yyyy (times as mm/dd/yyyy hh:mm). Dates saved as text are turned into real dates;
    dates in Settings are written as mm/dd/yyyy text. Safe to run again. */
 function datesToUS() { try { return datesToUS__.apply(this, arguments); } finally { bumpAll_(); } }
-function datesToUS__() {
+function datesToUS__(quiet) {
   MEMO = {}; FAST = false; dropAllTabs_();
   var ss = ss_(), n = 0;
   ss.getSheets().forEach(function (sh) {
@@ -6421,6 +6425,7 @@ function datesToUS__() {
         col.setNumberFormat(US_FMT_[k]); if (ch2) r.setValues(vals); }
       else col.setNumberFormat(US_FMT_[k]); });
   });
+  if (quiet === true) return n;
   try { SpreadsheetApp.getUi().alert('Done. Dates now show as mm/dd/yyyy' + (n ? ' (' + n + ' text dates turned into real dates)' : '') + '. Then run Refresh everyone’s portal.'); } catch (x) { }
   return n;
 }
@@ -6467,6 +6472,7 @@ function setup__() {
   var s1 = ss.getSheetByName('Sheet1');
   if (s1 && s1.getLastRow() === 0 && ss.getSheets().length > 1) ss.deleteSheet(s1);
   MEMO = {}; FAST = false; dropAllTabs_();
+  datesToUS__(true);
   try { SpreadsheetApp.getUi().alert('HR tabs are ready. Next: add employees, then HR System → Set an employee’s password.'); } catch (x) {}
 }
 
