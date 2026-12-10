@@ -2138,7 +2138,7 @@ var SCHEMA = {
 };
 
 // Columns kept as plain text so Sheets never turns "0012" into 12, an SSS number into 1.2E+10, or "08:00" into a time.
-var TEXT_COLS = { RepID: 1, Month: 1, PunchID: 1, At: 1, RequestID: 1, SurveyID: 1, ModuleID: 1, ParentID: 1, RecID: 1, PersonID: 1, TrainerID: 1, MerchID: 1, CoordinatorID: 1, StoreCode: 1, RosterID: 1, TaskID: 1, DocID: 1, CaseID: 1, Days: 1, Number: 1, EmpID: 1, ReqID: 1, RunID: 1, EvalID: 1, ItemID: 1, CourseID: 1, Code: 1, LeaveCode: 1, SupervisorID: 1,
+var TEXT_COLS = { RepID: 1, Month: 1, PunchID: 1, RequestID: 1, SurveyID: 1, ModuleID: 1, ParentID: 1, RecID: 1, PersonID: 1, TrainerID: 1, MerchID: 1, CoordinatorID: 1, StoreCode: 1, RosterID: 1, TaskID: 1, DocID: 1, CaseID: 1, Days: 1, Number: 1, EmpID: 1, ReqID: 1, RunID: 1, EvalID: 1, ItemID: 1, CourseID: 1, Code: 1, LeaveCode: 1, SupervisorID: 1,
   TIN: 1, SSS: 1, PhilHealth: 1, PagIBIG: 1, Mobile: 1, EmergencyPhone: 1, TimeIn: 1, TimeOut: 1,
   ShiftStart: 1, ShiftEnd: 1, WorkDays: 1, PasswordHash: 1, PasswordSalt: 1, Lines: 1, Thumb: 1, Photo: 1 };
 var TIME_COLS = { TimeIn: 1, TimeOut: 1, ShiftStart: 1, ShiftEnd: 1, StartTime: 1, EndTime: 1 };
@@ -2287,7 +2287,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = '0eddc27d1c';
+var CODE_VERSION = '351cf2aed1';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -2757,8 +2757,16 @@ var NO_LOGIN_MSG = 'Merchandisers don’t log in to People Hub. Your coordinator
 function uniq_(a) { var m = {}, o = []; a.forEach(function (x) { if (x && !m[x]) { m[x] = 1; o.push(x); } }); return o; }
 function rows_(name) { return tbl_(name).rows; }
 
+/* Dates in the Sheet are shown as mm/dd/yyyy (and mm/dd/yyyy hh:mm for "…At" times). Inside the hub they stay yyyy-mm-dd, so sorting
+   and comparing always work; the Sheet holds real dates in that display format, and text dates typed as mm/dd/yyyy are read back the same. */
+var DATE_NAMED_ = { From: 1, To: 1, PeriodFrom: 1, PeriodTo: 1, ExtendTo: 1, DecisionExtendTo: 1, EligibleFrom: 1, ExplanationDue: 1, Birthdate: 1 };
+function dateKind_(h) { h = String(h || ''); if (/At$/.test(h)) return 'dt'; if (h === 'Date' || /Date$/.test(h) || DATE_NAMED_[h]) return 'd'; return ''; }
+var US_FMT_ = { d: 'mm/dd/yyyy', dt: 'mm/dd/yyyy hh:mm' };
+function usDate_(iso) { var m = /^(\d{4})-(\d{2})-(\d{2})(?: (\d{2}:\d{2}))?$/.exec(String(iso || '')); return m ? m[2] + '/' + m[3] + '/' + m[1] + (m[4] ? ' ' + m[4] : '') : iso; }
 function norm_(h, v) {
   if (v === null || v === undefined) return '';
+  if (typeof v === 'string') { var us = /^(\d{1,2})\/(\d{1,2})\/(\d{4})(?: (\d{1,2}):(\d{2}))?$/.exec(v.trim());
+    if (us) { var iso = us[3] + '-' + pad2_(us[1]) + '-' + pad2_(us[2]); if (isIso_(iso)) return iso + (us[4] ? ' ' + pad2_(us[4]) + ':' + us[5] : ''); } }
   if (TIME_COLS[h]) { var s = String(v).trim(); return normTime_(s) || s; }
   if (h === 'Type' && typeof v === 'string' && /^\s*new hire probation\s*$/i.test(v)) return 'New Hire Probation'; // older rows were saved in lower case
   if (v instanceof Date) return /At$/.test(h) ? Utilities.formatDate(v, TZ, 'yyyy-MM-dd HH:mm') : Utilities.formatDate(v, TZ, 'yyyy-MM-dd');
@@ -2769,7 +2777,8 @@ function norm_(h, v) {
 
 function dirty_(name) { FAST = false; BUMP[name] = 1; tabDrop_(name); delete MEMO['t:' + name]; delete MEMO.people; delete MEMO.settings; delete MEMO.perms; delete MEMO.holidays; delete MEMO.holidaysOff; delete MEMO.roster; delete MEMO.curr; delete MEMO.currA; delete MEMO.pbest; }
 
-function toRow_(t, o) { return t.headers.map(function (h) { return h && o[h] !== undefined && o[h] !== null ? o[h] : ''; }); }
+function cellOut_(name, h, v) { return name === 'Settings' && h === 'Value' && typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? usDate_(v) : v; }
+function toRow_(t, o) { return t.headers.map(function (h) { return h && o[h] !== undefined && o[h] !== null ? cellOut_(t.name, h, o[h]) : ''; }); }
 
 function append_(name, objs) {
   if (!objs.length) return;
@@ -2794,7 +2803,7 @@ function update_(name, row, changes) {
   Object.keys(changes).forEach(function (k) {
     var c = t.headers.indexOf(k);
     if (c < 0) fail_('Column “' + k + '” is missing from ' + name + '. Run setup.');
-    t.sh.getRange(row._row, c + 1).setValue(changes[k]);
+    t.sh.getRange(row._row, c + 1).setValue(cellOut_(name, k, changes[k]));
   });
   touch_(name, row._row);
   dirty_(name);
@@ -5691,6 +5700,7 @@ function ensureCols_(name, cols) {
   var t = tbl_(name), miss = cols.filter(function (c) { return t.headers.indexOf(c) < 0; });
   if (!miss.length) return;
   t.sh.getRange(1, t.headers.length + 1, 1, miss.length).setValues([miss]);
+  miss.forEach(function (h, i) { var k = dateKind_(h); if (k) try { t.sh.getRange(2, t.headers.length + 1 + i, Math.max(t.sh.getMaxRows() - 1, 1), 1).setNumberFormat(US_FMT_[k]); } catch (x) { } });
   delete MEMO['t:' + name]; tabDrop_(name);
 }
 
@@ -6907,10 +6917,10 @@ function report_(req, user) {
     out = { title: 'Employee directory', columns: [C('EmpID', 'Employee ID'), C('LastName', 'Last name'), C('FirstName', 'First name'), C('MiddleName', 'Middle'),
       C('Position', 'Position'), C('Level', 'Level'), C('Department', 'Department'), C('Location', 'Location'), C('EmploymentStatus', 'Status'),
       C('HireDate', 'Hired', 'date'), C('RegularizationDate', 'Regularized', 'date'), C('SeparationDate', 'Separated', 'date'), C('Tenure', 'Tenure'), C('Supervisor', 'Supervisor'),
-      C('Email', 'Email'), C('Mobile', 'Mobile'), C('Birthdate', 'Birthdate', 'date'), C('Address', 'Address'), C('EmergencyContact', 'Emergency contact'), C('EmergencyPhone', 'Emergency phone'),
+      C('Email', 'Email'), C('Mobile', 'Mobile'), C('Birthdate', 'Birthdate', 'date'), C('Gender', 'Gender'), C('Address', 'Address'), C('EmergencyContact', 'Emergency contact'), C('EmergencyPhone', 'Emergency phone'),
       C('TIN', 'TIN'), C('SSS', 'SSS'), C('PhilHealth', 'PhilHealth'), C('PagIBIG', 'Pag-IBIG'),
       C('PayType', 'Pay type'), C('BasicRate', 'Basic rate', 'money'), C('Allowance', 'De minimis', 'money'), C('PortalRole', 'Portal role')],
-      rows: act.map(function (e) { var s = summary_(e, true); ['MiddleName', 'Birthdate', 'Address', 'EmergencyContact', 'EmergencyPhone', 'TIN', 'SSS', 'PhilHealth', 'PagIBIG'].forEach(function (k) { s[k] = e[k]; }); s.PortalRole = ROLE_SHEET_[s.PortalRole] || s.PortalRole; return s; }) };
+      rows: act.map(function (e) { var s = summary_(e, true); ['MiddleName', 'Birthdate', 'Address', 'EmergencyContact', 'EmergencyPhone', 'TIN', 'SSS', 'PhilHealth', 'PagIBIG'].forEach(function (k) { s[k] = e[k]; }); s.PortalRole = ROLE_SHEET_[s.PortalRole] || s.PortalRole; s.Gender = /^f/i.test(e.Sex || '') ? 'Female' : /^m/i.test(e.Sex || '') ? 'Male' : ''; return s; }) };
     if (!can_(user, 'pay')) { var payCols = ['PayType', 'BasicRate', 'Allowance'];
       out.columns = out.columns.filter(function (c) { return payCols.indexOf(c.k) < 0; }); out.rows.forEach(function (r) { payCols.forEach(function (k) { delete r[k]; }); }); }
   } else if (type === 'product') {
@@ -7015,7 +7025,7 @@ function report_(req, user) {
         .sort(function (a, b) { return b.Total - a.Total; }) };
   } else if (type === 'roster') {
     var st2 = stores_({});
-    out = { title: 'Store coverage ' + ld_(st2.date), columns: [C('StoreName', 'Store'), C('Island', 'Island'), C('Region', 'Region'), C('Coordinator', 'Coordinator'), C('Required', 'Merchandisers needed', 'num'), C('Assigned', 'Assigned', 'num'), C('Gap', 'Short by', 'num'), C('People', 'People')],
+    out = { title: 'Store coverage ' + usDate_(st2.date), columns: [C('StoreName', 'Store'), C('Island', 'Island'), C('Region', 'Region'), C('Coordinator', 'Coordinator'), C('Required', 'Merchandisers needed', 'num'), C('Assigned', 'Assigned', 'num'), C('Gap', 'Short by', 'num'), C('People', 'People')],
       rows: st2.stores.map(function (x) { var o = { StoreName: x.StoreName, Island: x.Island, Region: x.Region, Coordinator: x.Coordinators.join(', '), Required: x.Required, Assigned: x.Assigned, Gap: x.Gap,
         People: st2.roster.filter(function (r) { return r.StoreCode === x.StoreCode; }).map(function (r) { return r.Name; }).join('; ') }; return o; }) };
   } else if (type === 'expiring') {
@@ -8110,7 +8120,7 @@ function archiveAttendance__() {
   Object.keys(years).forEach(function (y) {
     var name = 'Attendance ' + y, sh = ss_().getSheetByName(name);
     if (!sh) { sh = ss_().insertSheet(name); sh.getRange(1, 1, 1, t.headers.length).setValues([t.headers]); sh.setFrozenRows(1);
-      t.headers.forEach(function (h, i) { if (TEXT_COLS[h]) sh.getRange(2, i + 1, Math.max(sh.getMaxRows() - 1, 1), 1).setNumberFormat('@'); }); }
+      t.headers.forEach(function (h, i) { var r = sh.getRange(2, i + 1, Math.max(sh.getMaxRows() - 1, 1), 1); if (TEXT_COLS[h]) r.setNumberFormat('@'); else if (dateKind_(h)) r.setNumberFormat(US_FMT_[dateKind_(h)]); }); }
     var raw = years[y].map(function (r) { var a = r._raw.slice(0, t.headers.length); while (a.length < t.headers.length) a.push(''); return a; });
     sh.getRange(sh.getLastRow() + 1, 1, raw.length, t.headers.length).setValues(raw);
   });
@@ -8250,9 +8260,32 @@ function onOpen() {
     .addItem('Restore a tab from a backup…', 'restoreTabFromBackup')
     .addItem('Archive old attendance (by year)', 'archiveAttendance')
     .addItem('Add next year’s holidays', 'addNextYearHolidays')
+    .addItem('Show all dates as mm/dd/yyyy', 'datesToUS')
     .addToUi();
 }
 
+/** Every date column in every tab: shown as mm/dd/yyyy (times as mm/dd/yyyy hh:mm). Dates saved as text are turned into real dates;
+   dates in Settings are written as mm/dd/yyyy text. Safe to run again. */
+function datesToUS() { try { return datesToUS__.apply(this, arguments); } finally { bumpAll_(); } }
+function datesToUS__() {
+  MEMO = {}; FAST = false; dropAllTabs_();
+  var ss = ss_(), n = 0;
+  ss.getSheets().forEach(function (sh) {
+    var name = sh.getName(), lc = sh.getLastColumn(), lr = sh.getLastRow(); if (!lc) return;
+    var hs = sh.getRange(1, 1, 1, lc).getValues()[0].map(function (h) { return String(h).trim(); });
+    if (name === 'Settings') { var vi = hs.indexOf('Value'); if (vi >= 0 && lr > 1) { var r0 = sh.getRange(2, vi + 1, lr - 1, 1), v0 = r0.getDisplayValues(), ch = false;
+      v0.forEach(function (row) { if (/^\d{4}-\d{2}-\d{2}$/.test(String(row[0]).trim())) { row[0] = usDate_(String(row[0]).trim()); ch = true; n++; } }); if (ch) r0.setValues(v0); } return; }
+    hs.forEach(function (h, i) { var k = dateKind_(h); if (!k || TEXT_COLS[h]) return;
+      var col = sh.getRange(2, i + 1, Math.max(sh.getMaxRows() - 1, 1), 1);
+      if (lr > 1) { var r = sh.getRange(2, i + 1, lr - 1, 1), vals = r.getValues(), ch2 = false;
+        vals.forEach(function (row) { var s = typeof row[0] === 'string' ? row[0].trim() : ''; var m = /^(\d{4}-\d{2}-\d{2})(?: (\d{2}:\d{2}))?$/.exec(s) || /^(\d{1,2}\/\d{1,2}\/\d{4})(?: (\d{1,2}:\d{2}))?$/.exec(s);
+          if (!m) return; var iso = normDate_(m[1]); if (!iso) return; row[0] = Utilities.parseDate(iso + ' ' + (m[2] || '00:00'), TZ, 'yyyy-MM-dd HH:mm'); ch2 = true; n++; });
+        col.setNumberFormat(US_FMT_[k]); if (ch2) r.setValues(vals); }
+      else col.setNumberFormat(US_FMT_[k]); });
+  });
+  try { SpreadsheetApp.getUi().alert('Done. Dates now show as mm/dd/yyyy' + (n ? ' (' + n + ' text dates turned into real dates)' : '') + '. Then run Refresh everyone’s portal.'); } catch (x) { }
+  return n;
+}
 function setup() { try { return setup__.apply(this, arguments); } finally { bumpAll_(); } }
 function setup__() {
   MEMO = {}; FAST = false; dropAllTabs_();
@@ -8281,6 +8314,7 @@ function setup__() {
     have.forEach(function (h, i) {
       var col = sh.getRange(2, i + 1, maxRows - 1, 1);
       if (TEXT_COLS[h] || (name === 'Settings' && h === 'Value')) col.setNumberFormat('@');
+      else if (dateKind_(h)) col.setNumberFormat(US_FMT_[dateKind_(h)]);
       var dd = (DROPDOWNS[name] || {})[h];
       if (dd) col.setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(dd, true).setAllowInvalid(false).build());
       if (/^(Basic|Total|Gross|Net|Amount|Allowance)|_(EE|ER|EC)$|Pay$|Deduction|Earnings|Tax$|TaxableIncome|^Rate$|DailyRate|^BaseTax$|^Over$/.test(h)) col.setNumberFormat('#,##0.00');
@@ -9118,16 +9152,20 @@ function csv(rows, cols) { const q = v => { v = blank(v) ? '' : String(v); retur
 const XE = v => String(v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, '');
 /* opts: true = plain (header in row 1, for other systems), or { subtitle, groups: [{ label, keys, tone }], totals, highlight: [keys], freezeCols } */
 function xlsx(filename, title, columns, rows, opts = false) {
+  filename = String(filename).replace(/(\d{4})-(\d{2})-(\d{2})/g, '$2-$3-$1'); title = String(title).replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, '$2/$3/$1'); // mm/dd/yyyy everywhere (a file name can't hold slashes)
   const GT = { navy: ['E8EEF8', '1B4DA0'], slate: ['EEF0F3', '4A5565'], green: ['E7F5EC', '1A713E'], red: ['FBECEA', 'A52A24'], deep: ['D9F0E1', '14532D'], blue: ['EAF0FB', '1B4DA0'] };
-  const tones = Object.keys(GT);
+  const tones = Object.keys(GT), D0 = 15 + tones.length; // date styles follow the group bands
+  // Dates go out as real Excel dates shown mm/dd/yyyy (times mm/dd/yyyy hh:mm), so they sort and filter as dates.
+  const DT = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?$/, serial = v => { const m = DT.exec(v); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) / 864e5 + 25569 + (m[4] ? (+m[4] * 60 + +m[5]) / 1440 : 0) : null; };
   const col = i => { let s = ''; i++; while (i) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
   const cell = (v, r, c, st) => {
+    if (typeof v === 'string' && st >= 5 && st <= 10 && DT.test(v)) { const m = DT.exec(v), band = st >= 8; return `<c r="${col(c) + r}" s="${D0 + (band ? 2 : 0) + (m[4] ? 1 : 0)}"><v>${serial(v)}</v></c>`; }
     const ref = col(c) + r;
     if (v === '' || v === null || v === undefined) return `<c r="${ref}" s="${st}"/>`;
     if (typeof v === 'number' && isFinite(v)) return `<c r="${ref}" s="${st}"><v>${v}</v></c>`;
     return `<c r="${ref}" s="${st}" t="inlineStr"><is><t xml:space="preserve">${XE(v)}</t></is></c>`;
   };
-  const stamp = new Date().toLocaleString('en-PH', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+  const stamp = new Date().toLocaleString('en-US', { timeZone: 'Asia/Manila', month: '2-digit', day: '2-digit', year: 'numeric', hour: 'numeric', minute: '2-digit' }).replace(',', '');
   // One worksheet; the file can carry more (opts.more = [{ title, columns, rows, opts }]), all sharing the styles below.
   const sheet = (title, columns, rows, opts) => {
   const o = typeof opts === 'object' && opts ? opts : { plain: !!opts }, plain = !!o.plain, hi = new Set(o.highlight || []);
@@ -9166,14 +9204,14 @@ function xlsx(filename, title, columns, rows, opts = false) {
   const al = (h, ind) => `<alignment vertical="center"${h ? ` horizontal="${h}"` : ''}${ind ? ` indent="${ind}"` : ''}/>`;
   const xf = (fmt, f, fi, a, b = 0) => `<xf numFmtId="${fmt}" fontId="${f}" fillId="${fi}" borderId="${b}" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1">${a}</xf>`;
   const body = fi => xf(49, 4, fi, al('', 1)) + xf(164, 4, fi, al('right', 1)) + xf(0, 4, fi, al('right', 1));
-  const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0.00"/></numFmts>`
+  const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="3"><numFmt numFmtId="164" formatCode="#,##0.00"/><numFmt numFmtId="165" formatCode="mm/dd/yyyy"/><numFmt numFmtId="166" formatCode="mm/dd/yyyy hh:mm"/></numFmts>`
     /* fonts 0-4 base · 5 total · 6 highlight · 7+ group labels; fills 0-3 base · 4 total · 5 highlight · 6+ group bands
        styles 11 total text · 12 total money · 13 highlight money · 14 highlight total · 15+ group bands */
     + `<fonts count="${7 + tones.length}">${font('Open Sans', 10, '2C2C2C')}${font('Montserrat', 18, '1B4DA0', 1)}${font('Open Sans', 9, '6E6E6E')}${font('Montserrat', 10, 'FFFFFF', 1)}${font('Open Sans', 10, '2C2C2C')}${font('Montserrat', 10, '14213D', 1)}${font('Montserrat', 10, '1A713E', 1)}${tones.map(t => font('Montserrat', 9, GT[t][1], 1)).join('')}</fonts>`
     + `<fills count="${6 + tones.length}"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>${fill('1B4DA0')}${fill('F3F6FA')}${fill('E8EEF8')}${fill('E7F5EC')}${tones.map(t => fill(GT[t][0])).join('')}</fills>`
     + `<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left/><right/><top style="medium"><color rgb="FF14213D"/></top><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>`
-    + `<cellXfs count="${15 + tones.length}"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>${xf(49, 1, 0, al('', 0))}${xf(49, 2, 0, al('', 0))}${xf(49, 3, 2, al('', 1))}${xf(49, 3, 2, al('right', 1))}${body(0)}${body(3)}`
-    + `${xf(49, 5, 4, al('', 1), 1)}${xf(164, 5, 4, al('right', 1), 1)}${xf(164, 6, 5, al('right', 1))}${xf(164, 6, 5, al('right', 1), 1)}${tones.map((t, i) => xf(49, 7 + i, 6 + i, al('', 1))).join('')}</cellXfs>`
+    + `<cellXfs count="${19 + tones.length}"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>${xf(49, 1, 0, al('', 0))}${xf(49, 2, 0, al('', 0))}${xf(49, 3, 2, al('', 1))}${xf(49, 3, 2, al('right', 1))}${body(0)}${body(3)}`
+    + `${xf(49, 5, 4, al('', 1), 1)}${xf(164, 5, 4, al('right', 1), 1)}${xf(164, 6, 5, al('right', 1))}${xf(164, 6, 5, al('right', 1), 1)}${tones.map((t, i) => xf(49, 7 + i, 6 + i, al('', 1))).join('')}${xf(165, 4, 0, al('', 1))}${xf(166, 4, 0, al('', 1))}${xf(165, 4, 3, al('', 1))}${xf(166, 4, 3, al('', 1))}</cellXfs>`
     + `<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
   const files = {
     '[Content_Types].xml': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' + S.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('') + '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>',
@@ -9336,7 +9374,7 @@ function sectionTabs(path) {
 }
 
 /* Bugs on someone's screen go to the Admin health check: code errors only (not messages for the person), at most 5 a visit. */
-const PAGE_CODE_VERSION = '0eddc27d1c';
+const PAGE_CODE_VERSION = '351cf2aed1';
 let BUGS = 0; const BUG_SEEN = new Set();
 function reportBug(e, where) {
   if (!e || e.user || e.net || e.auth || e.server || !/^(TypeError|ReferenceError|SyntaxError|RangeError|URIError)$/.test(e.name || '')) return;
@@ -11989,7 +12027,7 @@ ACT.decide = async a => {
 /* ----- Attendance upload ----- */
 on(/^team\/attendance$/, async () => {
   hero('Team', 'Attendance upload');
-  ACT.attTemplate = () => download('attendance-template.csv', 'EmpID,Date,TimeIn,TimeOut,OTHours,Remarks\r\nAHB-0001,2026-12-01,07:58,17:03,,\r\n');
+  ACT.attTemplate = () => download('attendance-template.csv', 'EmpID,Date,TimeIn,TimeOut,OTHours,Remarks\r\nAHB-0001,12/01/2026,07:58,17:03,,\r\n');
   after(() => { const i = $('#attFile'); if (i) i.onchange = readAttendance; });
   return `<div class="grid g2"><div class="card lead"><div class="eyebrow">Step 1</div><h2 class="h2">Choose a CSV</h2>
     <p>Two layouts work:</p><ul><li><b>One row per day</b>: EmpID, Date, TimeIn, TimeOut (OTHours, Remarks optional).</li><li><b>Raw biometric punches</b>: EmpID plus a DateTime column. First punch = in, last punch = out.</li></ul>

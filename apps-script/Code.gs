@@ -147,7 +147,7 @@ var SCHEMA = {
 };
 
 // Columns kept as plain text so Sheets never turns "0012" into 12, an SSS number into 1.2E+10, or "08:00" into a time.
-var TEXT_COLS = { RepID: 1, Month: 1, PunchID: 1, At: 1, RequestID: 1, SurveyID: 1, ModuleID: 1, ParentID: 1, RecID: 1, PersonID: 1, TrainerID: 1, MerchID: 1, CoordinatorID: 1, StoreCode: 1, RosterID: 1, TaskID: 1, DocID: 1, CaseID: 1, Days: 1, Number: 1, EmpID: 1, ReqID: 1, RunID: 1, EvalID: 1, ItemID: 1, CourseID: 1, Code: 1, LeaveCode: 1, SupervisorID: 1,
+var TEXT_COLS = { RepID: 1, Month: 1, PunchID: 1, RequestID: 1, SurveyID: 1, ModuleID: 1, ParentID: 1, RecID: 1, PersonID: 1, TrainerID: 1, MerchID: 1, CoordinatorID: 1, StoreCode: 1, RosterID: 1, TaskID: 1, DocID: 1, CaseID: 1, Days: 1, Number: 1, EmpID: 1, ReqID: 1, RunID: 1, EvalID: 1, ItemID: 1, CourseID: 1, Code: 1, LeaveCode: 1, SupervisorID: 1,
   TIN: 1, SSS: 1, PhilHealth: 1, PagIBIG: 1, Mobile: 1, EmergencyPhone: 1, TimeIn: 1, TimeOut: 1,
   ShiftStart: 1, ShiftEnd: 1, WorkDays: 1, PasswordHash: 1, PasswordSalt: 1, Lines: 1, Thumb: 1, Photo: 1 };
 var TIME_COLS = { TimeIn: 1, TimeOut: 1, ShiftStart: 1, ShiftEnd: 1, StartTime: 1, EndTime: 1 };
@@ -296,7 +296,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = '0eddc27d1c';
+var CODE_VERSION = '351cf2aed1';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -766,8 +766,16 @@ var NO_LOGIN_MSG = 'Merchandisers don’t log in to People Hub. Your coordinator
 function uniq_(a) { var m = {}, o = []; a.forEach(function (x) { if (x && !m[x]) { m[x] = 1; o.push(x); } }); return o; }
 function rows_(name) { return tbl_(name).rows; }
 
+/* Dates in the Sheet are shown as mm/dd/yyyy (and mm/dd/yyyy hh:mm for "…At" times). Inside the hub they stay yyyy-mm-dd, so sorting
+   and comparing always work; the Sheet holds real dates in that display format, and text dates typed as mm/dd/yyyy are read back the same. */
+var DATE_NAMED_ = { From: 1, To: 1, PeriodFrom: 1, PeriodTo: 1, ExtendTo: 1, DecisionExtendTo: 1, EligibleFrom: 1, ExplanationDue: 1, Birthdate: 1 };
+function dateKind_(h) { h = String(h || ''); if (/At$/.test(h)) return 'dt'; if (h === 'Date' || /Date$/.test(h) || DATE_NAMED_[h]) return 'd'; return ''; }
+var US_FMT_ = { d: 'mm/dd/yyyy', dt: 'mm/dd/yyyy hh:mm' };
+function usDate_(iso) { var m = /^(\d{4})-(\d{2})-(\d{2})(?: (\d{2}:\d{2}))?$/.exec(String(iso || '')); return m ? m[2] + '/' + m[3] + '/' + m[1] + (m[4] ? ' ' + m[4] : '') : iso; }
 function norm_(h, v) {
   if (v === null || v === undefined) return '';
+  if (typeof v === 'string') { var us = /^(\d{1,2})\/(\d{1,2})\/(\d{4})(?: (\d{1,2}):(\d{2}))?$/.exec(v.trim());
+    if (us) { var iso = us[3] + '-' + pad2_(us[1]) + '-' + pad2_(us[2]); if (isIso_(iso)) return iso + (us[4] ? ' ' + pad2_(us[4]) + ':' + us[5] : ''); } }
   if (TIME_COLS[h]) { var s = String(v).trim(); return normTime_(s) || s; }
   if (h === 'Type' && typeof v === 'string' && /^\s*new hire probation\s*$/i.test(v)) return 'New Hire Probation'; // older rows were saved in lower case
   if (v instanceof Date) return /At$/.test(h) ? Utilities.formatDate(v, TZ, 'yyyy-MM-dd HH:mm') : Utilities.formatDate(v, TZ, 'yyyy-MM-dd');
@@ -778,7 +786,8 @@ function norm_(h, v) {
 
 function dirty_(name) { FAST = false; BUMP[name] = 1; tabDrop_(name); delete MEMO['t:' + name]; delete MEMO.people; delete MEMO.settings; delete MEMO.perms; delete MEMO.holidays; delete MEMO.holidaysOff; delete MEMO.roster; delete MEMO.curr; delete MEMO.currA; delete MEMO.pbest; }
 
-function toRow_(t, o) { return t.headers.map(function (h) { return h && o[h] !== undefined && o[h] !== null ? o[h] : ''; }); }
+function cellOut_(name, h, v) { return name === 'Settings' && h === 'Value' && typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? usDate_(v) : v; }
+function toRow_(t, o) { return t.headers.map(function (h) { return h && o[h] !== undefined && o[h] !== null ? cellOut_(t.name, h, o[h]) : ''; }); }
 
 function append_(name, objs) {
   if (!objs.length) return;
@@ -803,7 +812,7 @@ function update_(name, row, changes) {
   Object.keys(changes).forEach(function (k) {
     var c = t.headers.indexOf(k);
     if (c < 0) fail_('Column “' + k + '” is missing from ' + name + '. Run setup.');
-    t.sh.getRange(row._row, c + 1).setValue(changes[k]);
+    t.sh.getRange(row._row, c + 1).setValue(cellOut_(name, k, changes[k]));
   });
   touch_(name, row._row);
   dirty_(name);
@@ -3700,6 +3709,7 @@ function ensureCols_(name, cols) {
   var t = tbl_(name), miss = cols.filter(function (c) { return t.headers.indexOf(c) < 0; });
   if (!miss.length) return;
   t.sh.getRange(1, t.headers.length + 1, 1, miss.length).setValues([miss]);
+  miss.forEach(function (h, i) { var k = dateKind_(h); if (k) try { t.sh.getRange(2, t.headers.length + 1 + i, Math.max(t.sh.getMaxRows() - 1, 1), 1).setNumberFormat(US_FMT_[k]); } catch (x) { } });
   delete MEMO['t:' + name]; tabDrop_(name);
 }
 
@@ -4916,10 +4926,10 @@ function report_(req, user) {
     out = { title: 'Employee directory', columns: [C('EmpID', 'Employee ID'), C('LastName', 'Last name'), C('FirstName', 'First name'), C('MiddleName', 'Middle'),
       C('Position', 'Position'), C('Level', 'Level'), C('Department', 'Department'), C('Location', 'Location'), C('EmploymentStatus', 'Status'),
       C('HireDate', 'Hired', 'date'), C('RegularizationDate', 'Regularized', 'date'), C('SeparationDate', 'Separated', 'date'), C('Tenure', 'Tenure'), C('Supervisor', 'Supervisor'),
-      C('Email', 'Email'), C('Mobile', 'Mobile'), C('Birthdate', 'Birthdate', 'date'), C('Address', 'Address'), C('EmergencyContact', 'Emergency contact'), C('EmergencyPhone', 'Emergency phone'),
+      C('Email', 'Email'), C('Mobile', 'Mobile'), C('Birthdate', 'Birthdate', 'date'), C('Gender', 'Gender'), C('Address', 'Address'), C('EmergencyContact', 'Emergency contact'), C('EmergencyPhone', 'Emergency phone'),
       C('TIN', 'TIN'), C('SSS', 'SSS'), C('PhilHealth', 'PhilHealth'), C('PagIBIG', 'Pag-IBIG'),
       C('PayType', 'Pay type'), C('BasicRate', 'Basic rate', 'money'), C('Allowance', 'De minimis', 'money'), C('PortalRole', 'Portal role')],
-      rows: act.map(function (e) { var s = summary_(e, true); ['MiddleName', 'Birthdate', 'Address', 'EmergencyContact', 'EmergencyPhone', 'TIN', 'SSS', 'PhilHealth', 'PagIBIG'].forEach(function (k) { s[k] = e[k]; }); s.PortalRole = ROLE_SHEET_[s.PortalRole] || s.PortalRole; return s; }) };
+      rows: act.map(function (e) { var s = summary_(e, true); ['MiddleName', 'Birthdate', 'Address', 'EmergencyContact', 'EmergencyPhone', 'TIN', 'SSS', 'PhilHealth', 'PagIBIG'].forEach(function (k) { s[k] = e[k]; }); s.PortalRole = ROLE_SHEET_[s.PortalRole] || s.PortalRole; s.Gender = /^f/i.test(e.Sex || '') ? 'Female' : /^m/i.test(e.Sex || '') ? 'Male' : ''; return s; }) };
     if (!can_(user, 'pay')) { var payCols = ['PayType', 'BasicRate', 'Allowance'];
       out.columns = out.columns.filter(function (c) { return payCols.indexOf(c.k) < 0; }); out.rows.forEach(function (r) { payCols.forEach(function (k) { delete r[k]; }); }); }
   } else if (type === 'product') {
@@ -5024,7 +5034,7 @@ function report_(req, user) {
         .sort(function (a, b) { return b.Total - a.Total; }) };
   } else if (type === 'roster') {
     var st2 = stores_({});
-    out = { title: 'Store coverage ' + ld_(st2.date), columns: [C('StoreName', 'Store'), C('Island', 'Island'), C('Region', 'Region'), C('Coordinator', 'Coordinator'), C('Required', 'Merchandisers needed', 'num'), C('Assigned', 'Assigned', 'num'), C('Gap', 'Short by', 'num'), C('People', 'People')],
+    out = { title: 'Store coverage ' + usDate_(st2.date), columns: [C('StoreName', 'Store'), C('Island', 'Island'), C('Region', 'Region'), C('Coordinator', 'Coordinator'), C('Required', 'Merchandisers needed', 'num'), C('Assigned', 'Assigned', 'num'), C('Gap', 'Short by', 'num'), C('People', 'People')],
       rows: st2.stores.map(function (x) { var o = { StoreName: x.StoreName, Island: x.Island, Region: x.Region, Coordinator: x.Coordinators.join(', '), Required: x.Required, Assigned: x.Assigned, Gap: x.Gap,
         People: st2.roster.filter(function (r) { return r.StoreCode === x.StoreCode; }).map(function (r) { return r.Name; }).join('; ') }; return o; }) };
   } else if (type === 'expiring') {
@@ -6119,7 +6129,7 @@ function archiveAttendance__() {
   Object.keys(years).forEach(function (y) {
     var name = 'Attendance ' + y, sh = ss_().getSheetByName(name);
     if (!sh) { sh = ss_().insertSheet(name); sh.getRange(1, 1, 1, t.headers.length).setValues([t.headers]); sh.setFrozenRows(1);
-      t.headers.forEach(function (h, i) { if (TEXT_COLS[h]) sh.getRange(2, i + 1, Math.max(sh.getMaxRows() - 1, 1), 1).setNumberFormat('@'); }); }
+      t.headers.forEach(function (h, i) { var r = sh.getRange(2, i + 1, Math.max(sh.getMaxRows() - 1, 1), 1); if (TEXT_COLS[h]) r.setNumberFormat('@'); else if (dateKind_(h)) r.setNumberFormat(US_FMT_[dateKind_(h)]); }); }
     var raw = years[y].map(function (r) { var a = r._raw.slice(0, t.headers.length); while (a.length < t.headers.length) a.push(''); return a; });
     sh.getRange(sh.getLastRow() + 1, 1, raw.length, t.headers.length).setValues(raw);
   });
@@ -6259,9 +6269,32 @@ function onOpen() {
     .addItem('Restore a tab from a backup…', 'restoreTabFromBackup')
     .addItem('Archive old attendance (by year)', 'archiveAttendance')
     .addItem('Add next year’s holidays', 'addNextYearHolidays')
+    .addItem('Show all dates as mm/dd/yyyy', 'datesToUS')
     .addToUi();
 }
 
+/** Every date column in every tab: shown as mm/dd/yyyy (times as mm/dd/yyyy hh:mm). Dates saved as text are turned into real dates;
+   dates in Settings are written as mm/dd/yyyy text. Safe to run again. */
+function datesToUS() { try { return datesToUS__.apply(this, arguments); } finally { bumpAll_(); } }
+function datesToUS__() {
+  MEMO = {}; FAST = false; dropAllTabs_();
+  var ss = ss_(), n = 0;
+  ss.getSheets().forEach(function (sh) {
+    var name = sh.getName(), lc = sh.getLastColumn(), lr = sh.getLastRow(); if (!lc) return;
+    var hs = sh.getRange(1, 1, 1, lc).getValues()[0].map(function (h) { return String(h).trim(); });
+    if (name === 'Settings') { var vi = hs.indexOf('Value'); if (vi >= 0 && lr > 1) { var r0 = sh.getRange(2, vi + 1, lr - 1, 1), v0 = r0.getDisplayValues(), ch = false;
+      v0.forEach(function (row) { if (/^\d{4}-\d{2}-\d{2}$/.test(String(row[0]).trim())) { row[0] = usDate_(String(row[0]).trim()); ch = true; n++; } }); if (ch) r0.setValues(v0); } return; }
+    hs.forEach(function (h, i) { var k = dateKind_(h); if (!k || TEXT_COLS[h]) return;
+      var col = sh.getRange(2, i + 1, Math.max(sh.getMaxRows() - 1, 1), 1);
+      if (lr > 1) { var r = sh.getRange(2, i + 1, lr - 1, 1), vals = r.getValues(), ch2 = false;
+        vals.forEach(function (row) { var s = typeof row[0] === 'string' ? row[0].trim() : ''; var m = /^(\d{4}-\d{2}-\d{2})(?: (\d{2}:\d{2}))?$/.exec(s) || /^(\d{1,2}\/\d{1,2}\/\d{4})(?: (\d{1,2}:\d{2}))?$/.exec(s);
+          if (!m) return; var iso = normDate_(m[1]); if (!iso) return; row[0] = Utilities.parseDate(iso + ' ' + (m[2] || '00:00'), TZ, 'yyyy-MM-dd HH:mm'); ch2 = true; n++; });
+        col.setNumberFormat(US_FMT_[k]); if (ch2) r.setValues(vals); }
+      else col.setNumberFormat(US_FMT_[k]); });
+  });
+  try { SpreadsheetApp.getUi().alert('Done. Dates now show as mm/dd/yyyy' + (n ? ' (' + n + ' text dates turned into real dates)' : '') + '. Then run Refresh everyone’s portal.'); } catch (x) { }
+  return n;
+}
 function setup() { try { return setup__.apply(this, arguments); } finally { bumpAll_(); } }
 function setup__() {
   MEMO = {}; FAST = false; dropAllTabs_();
@@ -6290,6 +6323,7 @@ function setup__() {
     have.forEach(function (h, i) {
       var col = sh.getRange(2, i + 1, maxRows - 1, 1);
       if (TEXT_COLS[h] || (name === 'Settings' && h === 'Value')) col.setNumberFormat('@');
+      else if (dateKind_(h)) col.setNumberFormat(US_FMT_[dateKind_(h)]);
       var dd = (DROPDOWNS[name] || {})[h];
       if (dd) col.setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(dd, true).setAllowInvalid(false).build());
       if (/^(Basic|Total|Gross|Net|Amount|Allowance)|_(EE|ER|EC)$|Pay$|Deduction|Earnings|Tax$|TaxableIncome|^Rate$|DailyRate|^BaseTax$|^Over$/.test(h)) col.setNumberFormat('#,##0.00');
