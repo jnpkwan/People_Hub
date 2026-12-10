@@ -296,7 +296,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = 'e962ac9476';
+var CODE_VERSION = 'c0dc58646b';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -768,7 +768,7 @@ function rows_(name) { return tbl_(name).rows; }
 
 /* Dates in the Sheet are shown as mm/dd/yyyy (and mm/dd/yyyy hh:mm for "…At" times). Inside the hub they stay yyyy-mm-dd, so sorting
    and comparing always work; the Sheet holds real dates in that display format, and text dates typed as mm/dd/yyyy are read back the same. */
-var DATE_NAMED_ = { From: 1, To: 1, PeriodFrom: 1, PeriodTo: 1, ExtendTo: 1, DecisionExtendTo: 1, ExplanationDue: 1, Birthdate: 1 }; // not EligibleFrom: it holds Hire, Regularization or a number of months
+var DATE_NAMED_ = { From: 1, To: 1, PeriodFrom: 1, PeriodTo: 1, PeriodStart: 1, PeriodEnd: 1, Opens: 1, Closes: 1, PaidOn: 1, ExtendTo: 1, DecisionExtendTo: 1, ExplanationDue: 1, Birthdate: 1 }; // not EligibleFrom: it holds Hire, Regularization or a number of months
 function dateKind_(h) { h = String(h || ''); if (/At$/.test(h)) return 'dt'; if (h === 'Date' || /Date$/.test(h) || DATE_NAMED_[h]) return 'd'; return ''; }
 var US_FMT_ = { d: 'mm/dd/yyyy', dt: 'mm/dd/yyyy hh:mm' };
 function usDate_(iso) { var m = /^(\d{4})-(\d{2})-(\d{2})(?: (\d{2}:\d{2}))?$/.exec(String(iso || '')); return m ? m[2] + '/' + m[3] + '/' + m[1] + (m[4] ? ' ' + m[4] : '') : iso; }
