@@ -100,6 +100,7 @@ var SCHEMA = {
   Attendance: ['EmpID', 'Date', 'TimeIn', 'TimeOut', 'LateMins', 'UndertimeMins', 'OTHours', 'Remarks', 'Source'],
   Sites: ['Site', 'Latitude', 'Longitude', 'RadiusM', 'Active', 'ShiftStart', 'ShiftEnd'],
   Punches: ['PunchID', 'EmpID', 'At', 'Date', 'Action', 'Status', 'Reason', 'Site', 'Latitude', 'Longitude', 'AccuracyM', 'DistanceM', 'Device'],
+  OTRequests: ['OTID', 'GroupID', 'EmpID', 'Date', 'Hours', 'Reason', 'RequestedBy', 'RequestedAt', 'ApproverID', 'Status', 'DecidedBy', 'DecidedAt', 'DecisionNote'],
   PunchReports: ['RepID', 'EmpID', 'Date', 'Missed', 'TimeIn', 'TimeOut', 'Note', 'ReportedBy', 'ReportedAt', 'Status', 'HandledBy', 'HandledAt', 'HRNote'],
   PayAdjustments: ['EmpID', 'Kind', 'Taxable', 'Amount', 'Description', 'From', 'To', 'EnteredBy', 'Type', 'Hours', 'PaidRun', 'Reversed', 'ReversedBy', 'ReversedAt'],
   Absences: ['AbsID', 'EmpID', 'Date', 'Kind', 'Minutes', 'Notes', 'EnteredBy', 'EnteredAt', 'PaidRun', 'Reversed', 'ReversedBy', 'ReversedAt'],
@@ -297,7 +298,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = '19c6e69340';
+var CODE_VERSION = '050d1699dd';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -479,6 +480,10 @@ var ACTIONS = {
   myTeam: A_(myTeam_),
   leadDash: A_(leadDash_),
   reportPunch: A_(reportPunch_, { write: true }),
+  otRequest: A_(otRequest_, { write: true }),
+  otDecide: A_(otDecide_, { write: true }),
+  otCancel: A_(otCancel_, { write: true }),
+  otList: A_(otList_),
   closePunchReport: A_(closePunchReport_, { role: 'HR', write: true }),
   stores: A_(stores_, { role: 'HR' }),
   saveStore: A_(saveStore_, { role: 'HR', write: true }),
@@ -645,6 +650,8 @@ function scopeTab_(name, c) {
         return out.push(o);
       case 'Punches':
         if (A.attendance || A.people || id === c.me) out.push(o); return;
+      case 'OTRequests': // the people on it, their leads, whoever asked or approves, and HR
+        if (A.attendance || A.pay || c.mine(id) || o.RequestedBy === c.me || o.ApproverID === c.me) out.push(o); return;
       case 'PunchReports':
         if (A.attendance || c.mine(id) || o.ReportedBy === c.me) out.push(o); return;
       case 'LeaveRequests': case 'LeaveAdjustments': case 'Attendance': case 'Absences':
@@ -1906,6 +1913,9 @@ function logExtra_(req, user) {
   if (!L[type]) fail_('Pick what to log.');
   var timed = ['ot', 'regular', 'special', 'rest'].indexOf(type) >= 0;
   if (timed && !(hours > 0 && hours <= 24)) fail_('Enter the hours, e.g. 2.5.');
+  if (timed) { var room = otRoom_(e, date, user); if (room !== null) {
+    if (room <= 0) fail_('No approved overtime for ' + name_(e) + ' on ' + ld_(date) + '. Their manager files an overtime request first (My team → Request overtime).');
+    if (hours > room + 1e-9) fail_('Only ' + num_(r2_(room), 0) + ' approved hour' + (room === 1 ? '' : 's') + ' left for ' + name_(e) + ' on ' + ld_(date) + '. More needs a new overtime request.'); } }
   if (timed && !(amt > 0)) {
     // No amount given (a supervisor, or HR left it blank): hours × hourly rate × the pay rule for that kind of work.
     var c = compAsOf_(e, date), rate = c ? num_(c.BasicRate, NaN) : NaN;
@@ -3096,6 +3106,84 @@ function closePunchReport_(req, user) {
   var note = String(req.note || '').trim(); if (!note) fail_('Add a short note on why (the lead sees it).');
   update_('PunchReports', r, { Status: 'Closed', HandledBy: user.empId, HandledAt: now_(), HRNote: note.slice(0, 300) }); MEMO = {}; return { ok: true };
 }
+/* ----- Overtime requests. Any extra work (weekday overtime, Saturdays, Sundays, holidays) needs one, approved, before HR can log it.
+   A lead asks for people on their team (date, hours, why); their own manager approves (some or all); HR is told and logs the actual
+   hours after the day, up to what was approved. Admins are never blocked: their requests approve themselves, and they can log without one. ----- */
+function otRows_() { try { return rows_('OTRequests').filter(function (r) { return r.OTID && r.EmpID; }); } catch (x) { return []; } }
+function otApprover_(reqBy) { var r = emp_(reqBy); return r.SupervisorID && r.SupervisorID !== r.EmpID ? r.SupervisorID : ''; }
+/** Approved hours left for a person on a day (approved minus what's already logged), or null when no request is needed (an Admin logging). */
+function otRoom_(e, date, user) {
+  if (user && role_(emp_(user.empId)) === 'Admin') return null;
+  var ok = otRows_().filter(function (r) { return r.EmpID === e.EmpID && r.Date === date && r.Status === 'Approved'; }).reduce(function (a, r) { return a + num_(r.Hours, 0); }, 0);
+  var used = rows_('PayAdjustments').filter(function (p) { return p.EmpID === e.EmpID && p.From === date && p.Reversed !== 'Y' && TIMED_.indexOf(p.Type) >= 0; }).reduce(function (a, p) { return a + num_(p.Hours, 0); }, 0);
+  return ok - used;
+}
+function hrOtPeople_() { var t = today_(); return people_().filter(function (p) { return !p._agency && isActive_(p, t) && p.PortalRole !== 'Disabled' && role_(p) !== 'Admin' && can_({ empId: p.EmpID, role: role_(p) }, 'attendance'); }); }
+function otRequest_(req, user) {
+  var me = emp_(user.empId), down = downline_(user.empId), hr = can_(user, 'attendance'), d = String(req.date || ''), t = today_();
+  var ids = (Array.isArray(req.empIds) ? req.empIds : String(req.empIds || '').split(',')).map(function (x) { return String(x).trim(); }).filter(Boolean);
+  if (!ids.length) fail_('Pick who needs to work.');
+  if (!isIso_(d)) fail_('Pick the date.');
+  if (d < addDays_(t, -7)) fail_('That’s over a week ago. Talk to HR.');
+  if (d > addDays_(t, 120)) fail_('Pick a date within the next four months.');
+  var hrs = num_(req.hours, NaN); if (!(hrs > 0 && hrs <= 16)) fail_('Enter the hours each person works, e.g. 3 or 8.');
+  var why = String(req.reason || '').trim().slice(0, 300); if (!why) fail_('Say why (for example: Saturday shipment from Manila).');
+  var people = ids.map(function (id) { var e = emp_(id);
+    if (!down[id] && !hr) fail_(name_(e) + ' isn’t on your team.');
+    if (e._agency || noLogin_(e)) fail_(name_(e) + ' is a merchandiser; their agency handles overtime.');
+    if (!isActive_(e, d)) fail_(name_(e) + ' isn’t employed on ' + ld_(d) + '.');
+    if (otRows_().some(function (r) { return r.EmpID === id && r.Date === d && (r.Status === 'Pending' || r.Status === 'Approved'); })) fail_(name_(e) + ' already has overtime asked for on ' + ld_(d) + '. Cancel that one to change it.');
+    return e; });
+  var admin = role_(me) === 'Admin', appr = admin ? '' : otApprover_(user.empId), now = now_(), gid = 'OTG-' + d.replace(/-/g, '') + '-' + Utilities.getUuid().slice(0, 6);
+  var st = admin || !appr ? (admin ? 'Approved' : 'Pending') : 'Pending'; // no manager on file: an Admin approves
+  ensureCols_('OTRequests', SCHEMA.OTRequests);
+  var rows = people.map(function (e, i) { return { OTID: gid + '-' + (i + 1), GroupID: gid, EmpID: e.EmpID, Date: d, Hours: hrs, Reason: why, RequestedBy: user.empId, RequestedAt: now,
+    ApproverID: appr, Status: st, DecidedBy: st === 'Approved' ? user.empId : '', DecidedAt: st === 'Approved' ? now : '', DecisionNote: st === 'Approved' ? 'Approved by the Admin who asked' : '' }; });
+  append_('OTRequests', rows);
+  var who = people.map(name_).join(', '), what = ld_(d) + ', ' + num_(hrs, 0) + ' h each: ' + who + '<br>Why: ' + why;
+  if (st === 'Pending') { var to = appr ? [emp_(appr)] : people_().filter(function (p) { return !p._agency && role_(p) === 'Admin' && isActive_(p, t); });
+    to.forEach(function (p) { try { notify_(p, name_(me) + ' asked for overtime', name_(me) + ' asked for overtime on ' + what + '<br><br>Approve or reject it in People Hub → My team.'); } catch (x) { } }); }
+  else hrOtPeople_().forEach(function (p) { try { notify_(p, 'Overtime approved: ' + ld_(d), 'Approved overtime on ' + what + '<br><br>After the day, log the hours they actually worked on the payroll attendance sheet (up to the approved hours).'); } catch (x) { } });
+  MEMO = {}; return { ok: true, GroupID: gid, Status: st };
+}
+function otDecide_(req, user) {
+  var rows = otRows_(), ids = Array.isArray(req.otIds) ? req.otIds : [req.otId], ok = req.decision === 'Approved', note = String(req.note || '').trim().slice(0, 300), now = now_(), admin = can_(user, 'setup') || role_(emp_(user.empId)) === 'Admin';
+  if (['Approved', 'Rejected'].indexOf(req.decision) < 0) fail_('Approve or reject.');
+  if (!ok && !note) fail_('Add a short note on why (the person who asked sees it).');
+  var done = [];
+  ids.forEach(function (id) { var r = rows.filter(function (x) { return x.OTID === id; })[0]; if (!r) fail_('That request is gone. Refresh the page.');
+    if (r.Status !== 'Pending') fail_('Already ' + r.Status.toLowerCase() + '.');
+    if (r.ApproverID ? r.ApproverID !== user.empId && !admin : !admin) fail_('Only ' + (r.ApproverID ? name_(emp_(r.ApproverID)) : 'an Admin') + ' decides this one.');
+    if (r.RequestedBy === user.empId && !admin) fail_('You can’t approve your own request.');
+    update_('OTRequests', r, { Status: req.decision, DecidedBy: user.empId, DecidedAt: now, DecisionNote: note }); done.push(r); });
+  MEMO = {};
+  if (done.length) { var d = done[0].Date, who = done.map(function (r) { return name_(emp_(r.EmpID)); }).join(', '), what = ld_(d) + ', ' + num_(done[0].Hours, 0) + ' h each: ' + who;
+    try { notify_(emp_(done[0].RequestedBy), 'Overtime ' + (ok ? 'approved' : 'not approved') + ': ' + ld_(d), (ok ? 'Approved' : 'Not approved') + ' by ' + name_(emp_(user.empId)) + ': ' + what + (note ? '<br>Note: ' + note : '')); } catch (x) { }
+    if (ok) hrOtPeople_().forEach(function (p) { try { notify_(p, 'Overtime approved: ' + ld_(d), 'Approved overtime on ' + what + '<br>Why: ' + done[0].Reason + '<br><br>After the day, log the hours they actually worked on the payroll attendance sheet (up to the approved hours).'); } catch (x) { } }); }
+  return { ok: true, n: done.length };
+}
+function otCancel_(req, user) {
+  var r = otRows_().filter(function (x) { return x.OTID === req.otId; })[0]; if (!r) fail_('That request is gone. Refresh the page.');
+  if (r.RequestedBy !== user.empId && !can_(user, 'attendance')) fail_('Only the person who asked, or HR, can cancel it.');
+  if (r.Status === 'Cancelled' || r.Status === 'Rejected') fail_('Already ' + r.Status.toLowerCase() + '.');
+  if (rows_('PayAdjustments').some(function (p) { return p.EmpID === r.EmpID && p.From === r.Date && p.Reversed !== 'Y' && TIMED_.indexOf(p.Type) >= 0; })) fail_('Hours are already logged for that day. Remove them on the attendance sheet first.');
+  update_('OTRequests', r, { Status: 'Cancelled', DecidedBy: user.empId, DecidedAt: now_(), DecisionNote: String(req.note || 'Cancelled').slice(0, 300) }); MEMO = {}; return { ok: true };
+}
+/** For My team and HR: what's waiting on me, what I asked for, and (HR) approved overtime with hours still to log. */
+function otList_(req, user) {
+  var t = today_(), me = user.empId, admin = role_(emp_(me)) === 'Admin', hr = can_(user, 'attendance');
+  var nm = function (id) { try { return name_(emp_(id)); } catch (x) { return id; } };
+  var logged = {}; rows_('PayAdjustments').forEach(function (p) { if (p.Reversed !== 'Y' && TIMED_.indexOf(p.Type) >= 0) logged[p.EmpID + '|' + p.From] = (logged[p.EmpID + '|' + p.From] || 0) + num_(p.Hours, 0); });
+  var out = function (r) { var o = clean_(r); o.Name = nm(r.EmpID); o.By = nm(r.RequestedBy); o.Approver = r.ApproverID ? nm(r.ApproverID) : 'an Admin'; o.Logged = logged[r.EmpID + '|' + r.Date] || 0; return o; };
+  var all = otRows_();
+  var toDecide = all.filter(function (r) { return r.Status === 'Pending' && (r.ApproverID === me || (!r.ApproverID && admin)) && r.RequestedBy !== me; }).map(out);
+  var mine = all.filter(function (r) { return r.RequestedBy === me && (r.Date >= addDays_(t, -30) || r.Status === 'Pending'); }).map(out).sort(function (a, b) { return a.Date < b.Date ? 1 : -1; });
+  var toLog = hr ? all.filter(function (r) { return r.Status === 'Approved' && r.Date <= t && r.Date >= addDays_(t, -45) && (logged[r.EmpID + '|' + r.Date] || 0) < num_(r.Hours, 0) - 1e-9; }).map(out).sort(function (a, b) { return a.Date < b.Date ? -1 : 1; }) : [];
+  var upcoming = hr ? all.filter(function (r) { return r.Status === 'Approved' && r.Date > t; }).map(out).sort(function (a, b) { return a.Date < b.Date ? -1 : 1; }) : [];
+  var down = downline_(me);
+  var team = Object.keys(down).length || hr ? people_().filter(function (p) { return (down[p.EmpID] || hr) && !p._agency && !noLogin_(p) && isActive_(p, t) && p.EmpID !== me; }).map(function (p) { return { EmpID: p.EmpID, Name: name_(p), Position: (summary_(p, false) || {}).Position || '' }; }).sort(function (a, b) { return a.Name.localeCompare(b.Name); }) : [];
+  return { toDecide: toDecide, mine: mine, toLog: toLog, upcoming: upcoming, team: team, approver: admin ? '' : (otApprover_(me) ? nm(otApprover_(me)) : 'an Admin'), admin: admin };
+}
 /* ----- Lead dashboard (My team). Their own team only: who's in today, what needs them, leave coming up, and attendance patterns over 90 days.
    No pay, IDs, addresses, 201 files or cases. ----- */
 function leadDash_(req, user) {
@@ -3330,6 +3418,10 @@ function slipRegular_(e, start, end, ctx) {
   var hasAtt = useA && Object.keys(att).some(function (d) { return d >= ws && d <= we; });
   var logAbs = 0, logMins = 0; // logged by HR or the supervisor: deducted as entered
   var logLate = 0, otDays = otDays_();
+  // Overtime from the attendance log only counts the approved hours for that day (less what HR already logged as extra pay).
+  var otOk = {}, otUsed = {}, otCut = 0; otRows_().forEach(function (r) { if (r.EmpID === e.EmpID && r.Status === 'Approved') otOk[r.Date] = (otOk[r.Date] || 0) + num_(r.Hours, 0); });
+  rows_('PayAdjustments').forEach(function (p) { if (p.EmpID === e.EmpID && p.Reversed !== 'Y' && TIMED_.indexOf(p.Type) >= 0) otUsed[p.From] = (otUsed[p.From] || 0) + num_(p.Hours, 0); });
+  var otCap_ = function (d, h) { if (!(h > 0)) return 0; var room = Math.max(0, (otOk[d] || 0) - (otUsed[d] || 0)), use = Math.min(h, room); otCut += h - use; return use; };
   absRows_().forEach(function (x) { if (x.EmpID === e.EmpID && x.Date >= ws && x.Date <= we) { if (x.Kind === 'Absent' && lv[x.Date] && lv[x.Date].frac >= 1) return; // full-day leave approved for that day replaces the absence (paid or unpaid, the leave decides)
     if (x.Kind === 'Undertime') logMins += num_(x.Minutes, 0); else if (x.Kind === 'Late') logLate += num_(x.Minutes, 0); else logAbs++; } });
   var k = { sched: 0, schedFull: 0, worked: 0, paidLeave: 0, unpaid: 0, absent: 0, regWorked: 0, regOff: 0, specWorked: 0, restWorked: 0, late: 0, ut: 0, ot: 0 };
@@ -3344,9 +3436,9 @@ function slipRegular_(e, start, end, ctx) {
     var a = att[d], h = hol[d], l = lv[d];
     // No attendance: assume they worked every scheduled, non-holiday day they weren't on full-day leave.
     var present = useA ? !!(a && a.TimeIn) : (!!wd[dow_(d)] && (!h || !h.Observed) && !(l && l.frac >= 1));
-    if (a) k.ot += num_(a.OTHours, 0);
+    if (a) k.ot += otCap_(d, num_(a.OTHours, 0));
     // A day the company is closed counts like a day off.
-    if (!wd[dow_(d)] || (h && h.Observed && h.Type === 'Closed')) { if (present) { if (otDays[dow_(d)] && !h && a && a.TimeIn && a.TimeOut) k.ot += Math.max(0, mins_(a.TimeOut) - mins_(a.TimeIn)) / 60; else k.restWorked++; } return; }
+    if (!wd[dow_(d)] || (h && h.Observed && h.Type === 'Closed')) { if (present) { if (otDays[dow_(d)] && !h && a && a.TimeIn && a.TimeOut) k.ot += otCap_(d, Math.max(0, mins_(a.TimeOut) - mins_(a.TimeIn)) / 60); else k.restWorked++; } return; }
     k.sched++;
     if (h) { if (present) h.Type === 'Regular' ? k.regWorked++ : k.specWorked++; else if (h.Type === 'Regular') k.regOff++; return; }
     if (present) {
@@ -3359,6 +3451,7 @@ function slipRegular_(e, start, end, ctx) {
     } else if (hasAtt) k.absent++;
   });
   if (k.restWorked) W.push(k.restWorked + ' day(s) off worked, paid at 130%');
+  if (otCut > 0.01) W.push(num_(r2_(otCut), 0) + ' overtime hour(s) on the attendance log weren’t approved, so they aren’t paid');
 
   var RP = SN_('RegularHolidayPremium'), SP = SN_('SpecialHolidayPremium'), RDP = SN_('RestDayPremium');
   var basic, absence = 0, holidayPay;
@@ -6087,6 +6180,11 @@ function inbox_(req, user) {
     });
     rows_('LeaveRequests').forEach(function (r) { if (r.Status === 'Approved' && nm[r.EmpID] && r.EndDate >= t) C(r.StartDate < t ? t : r.StartDate, 'Leave', nm[r.EmpID] + ' on leave', r.LeaveCode + ' until ' + fmt(r.EndDate), '#/team/leave'); });
   }
+  // ---- Overtime: waiting on me to approve; approved and worked but hours not logged (HR)
+  try { var ol = otList_({}, user);
+    if (ol.toDecide.length) F('high', 'Overtime', plural(ol.toDecide.length, 'overtime request') + ' to approve', 'Your team leads asked for overtime. Approve or reject it.', '#/myteam', 'Open', ol.toDecide.map(function (r) { return r.Name + ' · ' + ld_(r.Date) + ' · ' + num_(r.Hours, 0) + ' h'; }));
+    if (ol.toLog.length) F('high', 'Attendance', plural(ol.toLog.length, 'approved overtime day') + ' to log', 'The day has passed. Log the hours they actually worked on the payroll attendance sheet (up to the approved hours).', '#/team/cutoff', 'Open', ol.toLog.map(function (r) { return r.Name + ' · ' + ld_(r.Date) + ' · ' + num_(r.Hours, 0) + ' h approved' + (r.Logged ? ', ' + num_(r.Logged, 0) + ' logged' : ''); }));
+  } catch (x) { }
   // ---- Missed time in / out reported by leads
   if (can_(user, 'attendance')) { var pr = prRows_().filter(function (r) { return r.Status === 'Open'; });
     if (pr.length) F('high', 'Attendance', plural(pr.length, 'missed time-in/out report'), 'A lead or the person says a time was missed. Fix it on Time in / out, or close it with a note.', '#/team/punches', 'Open', pr.map(function (r) { var n = r.EmpID; try { n = name_(emp_(r.EmpID)); } catch (x) { } return n + ' · ' + ld_(r.Date); })); }
