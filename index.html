@@ -975,12 +975,12 @@ table.pt{border-collapse:separate;border-spacing:0;width:max-content;min-width:1
 html[data-theme=dark] .rv-chip:not(.home):not(.add):not(.none){background:#1f2a3d}html[data-theme=dark] .rv-chip.home{background:#1d3326}
 .hint.bad{color:var(--red700,#b3261e)}
 .tio-miss{margin-top:12px}
-.lt-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:14px;align-items:start}@media(max-width:1000px){.lt-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:520px){.lt-grid{grid-template-columns:1fr}}.lt-g{border-radius:16px;padding:14px 16px;background:var(--mist)}
+.lt-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:14px;align-items:start}.lt-g{border-radius:16px;padding:14px 16px;background:var(--mist)}
 .lt-h{display:flex;align-items:baseline;gap:8px;margin-bottom:10px}.lt-h b{font:800 26px/1 var(--mont)}.lt-h span{font:700 13px var(--mont);color:var(--muted)}
 .lt-g.ok .lt-h b{color:var(--green-ink,#1A713E)}.lt-g.warn .lt-h b{color:#9a6700}.lt-g.bad .lt-h b{color:#b3261e}.lt-g.info .lt-h b{color:var(--blue-ink,var(--blue))}
-.lt-chips{display:flex;flex-direction:column;gap:6px}.lt-chip{display:flex;flex-direction:column;text-align:left;border:0;background:var(--surface);border-radius:10px;padding:8px 10px;font-weight:700;font-size:14px;line-height:1.25;color:var(--ink-text,var(--carbon));text-decoration:none;cursor:pointer;box-shadow:0 1px 0 rgba(16,33,59,.06)}
-.lt-chip small{font-weight:500;font-size:12px;color:var(--muted);margin-top:1px}.lt-chip:hover{box-shadow:0 0 0 1.5px var(--blue)}button.lt-chip{font-family:inherit}
-.lt-foot{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px}
+.lt-chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:4px 8px}.lt-zs{display:flex;flex-wrap:wrap;gap:8px}.lt-z{display:inline-flex;align-items:baseline;gap:6px;padding:6px 12px;border-radius:999px;background:var(--mist);font:700 13px var(--mont);color:var(--muted)}.lt-z b{font-weight:800;color:var(--muted)}.lt-g.mute .lt-h b{color:var(--muted)}.lt-chip{display:flex;align-items:baseline;justify-content:space-between;gap:8px;text-align:left;border:0;background:var(--surface);border-radius:10px;padding:8px 10px;font-weight:700;font-size:14px;line-height:1.25;color:var(--ink-text,var(--carbon));text-decoration:none;cursor:pointer;box-shadow:0 1px 0 rgba(16,33,59,.06)}
+.lt-chip span{min-width:0}.lt-chip small{flex:none;font-weight:600;font-size:12px;color:var(--muted)}.lt-chip.act small{color:var(--blue-ink,var(--blue))}.lt-chip:hover{box-shadow:0 0 0 1.5px var(--blue)}button.lt-chip{font-family:inherit}
+.lt-foot{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px}
 .pr-seg{display:inline-flex;gap:4px;padding:4px;border-radius:999px;background:var(--mist);margin-top:6px}.pr-seg label{position:relative}.pr-seg input{position:absolute;opacity:0}.pr-seg span{display:block;padding:9px 16px;border-radius:999px;font:700 14px var(--mont);color:var(--muted);cursor:pointer}.pr-seg input:checked+span{background:var(--blue);color:#fff}.pr-seg input:focus-visible+span{outline:2px solid var(--blue);outline-offset:2px}
 .rv-key{display:inline-flex;align-items:center;gap:6px;margin-right:12px;font-weight:600}.rv-key::before{content:'';width:10px;height:10px;border-radius:50%;background:#bcd0f0}.rv-key.home::before{background:#9fd4b1}
 .rv-chip small{font-weight:600;color:var(--muted)}.rv-chip.add{background:none;box-shadow:inset 0 0 0 1.5px var(--silver);color:var(--blue-ink,var(--blue))}.rv-chip.add svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.4}
@@ -2287,7 +2287,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = '0ada2dfe0d';
+var CODE_VERSION = '0eddc27d1c';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -4915,7 +4915,7 @@ function leaveDates_(e, from, to) {
 function sites_() { try { return rows_('Sites').filter(function (x) { return x.Site && yes_(x.Active) && isFinite(parseFloat(x.Latitude)) && isFinite(parseFloat(x.Longitude)); }); } catch (x) { return []; } }
 function geoDist_(a, b, c, d) { var R = 6371000, r = Math.PI / 180, x = Math.sin((c - a) * r / 2), y = Math.sin((d - b) * r / 2), h = x * x + Math.cos(a * r) * Math.cos(c * r) * y * y; return 2 * R * Math.asin(Math.sqrt(h)); }
 /** Office staff time in and out (not merchandisers). Admins can use it too, but they're exempt: not expected to, never listed as missing, never flagged. */
-function canPunch_(e) { var s = summary_(e, false); return !e._agency && !noLogin_(e) && !isFieldStaff_(s) && isActive_(e, today_()); }
+function canPunch_(e) { if (e._agency || noLogin_(e) || !isActive_(e, today_())) return false; return !isFieldStaff_(summary_(e, false)); }
 function punchExempt_(e) { return role_(e) === 'Admin'; }
 function punchRows_(id) { try { return rows_('Punches').filter(function (p) { return p.EmpID === id && p.Status === 'ACCEPTED' && (p.Action === 'IN' || p.Action === 'OUT'); }).sort(function (a, b) { return a.At < b.At ? -1 : 1; }); } catch (x) { return []; } }
 function hrsBetween_(a, b) { var p = function (t) { return Date.UTC(+t.slice(0, 4), +t.slice(5, 7) - 1, +t.slice(8, 10), +t.slice(11, 13), +t.slice(14, 16)); }; return (p(b) - p(a)) / 36e5; }
@@ -5070,16 +5070,17 @@ function leadDash_(req, user) {
   var lvName = function (r) { return r.LeaveCode === 'Leave' ? 'Leave' : types[r.LeaveCode] || r.LeaveCode; };
   var att = {}; rows_('Attendance').forEach(function (a) { if (ids[a.EmpID] && a.Date === t) att[a.EmpID] = a; });
   var onLeave = {}; leave.forEach(function (r) { if (r.Status === 'Approved' && r.StartDate <= t && r.EndDate >= t) onLeave[r.EmpID] = r; });
-  // Today: office staff who time in (not exempt), on a workday.
-  var today = { in: [], late: [], notIn: [], onLeave: [], off: [], out: [] };
+  // Today: office staff who time in (not exempt), on a workday. Before their office opens they're "not in yet", not missing.
+  var today = { in: [], late: [], notIn: [], onLeave: [], off: [], out: [] }, P = {}, nowM = mins_(now_().slice(11, 16)), grace = SN_('GraceMinutes') || 0;
+  team.forEach(function (e) { if (canPunch_(e) && !punchExempt_(e)) P[e.EmpID] = 1; });
   team.forEach(function (e) { var id = e.EmpID, a = att[id];
     if (onLeave[id]) return today.onLeave.push({ EmpID: id, Name: nm[id], What: lvName(onLeave[id]), Until: onLeave[id].EndDate });
-    if (!canPunch_(e) || punchExempt_(e)) return;
+    if (!P[id]) return;
     if (!workDates_(e, t, t).length) return today.off.push({ EmpID: id, Name: nm[id] });
-    if (!a || !a.TimeIn) return today.notIn.push({ EmpID: id, Name: nm[id] });
+    if (!a || !a.TimeIn) { var h = siteHours_(e, []); return today.notIn.push({ EmpID: id, Name: nm[id], Due: nowM > mins_(h.s) + grace, Starts: h.s }); }
     var o = { EmpID: id, Name: nm[id], TimeIn: a.TimeIn, TimeOut: a.TimeOut || '', Late: num_(a.LateMins, 0) };
     (o.Late > 0 ? today.late : today.in).push(o); });
-  var punchers = team.filter(function (e) { return canPunch_(e) && !punchExempt_(e); }).length;
+  var punchers = Object.keys(P).length;
   // Needs you
   var needs = [], me = user.empId;
   // Leave to approve has its own card on the page (with approve buttons), so it isn't repeated here.
@@ -5115,7 +5116,7 @@ function leadDash_(req, user) {
   var watch = [{ Key: 'late', Title: 'Most lates', Unit: 'late', List: tally(late) }, { Key: 'absent', Title: 'Most absences', Unit: 'absence', List: tally(absent) }, { Key: 'under', Title: 'Most undertime', Unit: 'day', List: tally(under) },
     { Key: 'sl', Title: 'Sick Leave next to a day off', Unit: 'day', List: Object.keys(slNear).map(function (id) { return { EmpID: id, Name: nm[id], N: slNear[id] }; }).sort(function (a, b) { return b.N - a.N; }) }];
   return { today: today, punchers: punchers, needs: needs.sort(function (a, b) { return (+b.Days || 0) - (+a.Days || 0); }), reports: reports, unread: unread, coming: coming, watch: watch,
-    office: team.filter(function (e) { return canPunch_(e) && !punchExempt_(e); }).map(function (e) { return { EmpID: e.EmpID, Name: nm[e.EmpID] }; }).sort(function (a, b) { return String(a.Name).localeCompare(String(b.Name)); }) };
+    office: team.filter(function (e) { return P[e.EmpID]; }).map(function (e) { return { EmpID: e.EmpID, Name: nm[e.EmpID] }; }).sort(function (a, b) { return String(a.Name).localeCompare(String(b.Name)); }) };
 }
 function saveSite_(req, user) {
   var name = String(req.site || '').trim(), lat = parseFloat(req.lat), lng = parseFloat(req.lng), r = num_(req.radius, 100);
@@ -7248,7 +7249,7 @@ function myTeam_(req, user) {
 var DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 function daySet_(s) { var m = {}; String(s || '').split(/[,\s]+/).forEach(function (d) { d = d.charAt(0).toUpperCase() + d.slice(1, 3).toLowerCase(); if (DAYS.indexOf(d) >= 0) m[d] = 1; }); return m; }
 function rosterActive_(r, date) { return r.EmpID && r.StoreCode && (!r.From || r.From <= date) && (!r.To || r.To >= date); }
-function storeMap_() { var m = {}; rows_('Stores').forEach(function (s) { if (s.StoreCode) m[s.StoreCode] = s; }); return m; }
+function storeMap_() { return memo_('storeMap', function () { var m = {}; rows_('Stores').forEach(function (s) { if (s.StoreCode) m[s.StoreCode] = s; }); return m; }); }
 function myStores_(e, date) {
   var sm = storeMap_();
   return rosterRows_().filter(function (r) { return r.EmpID === e.EmpID && rosterActive_(r, date); })
@@ -9335,7 +9336,7 @@ function sectionTabs(path) {
 }
 
 /* Bugs on someone's screen go to the Admin health check: code errors only (not messages for the person), at most 5 a visit. */
-const PAGE_CODE_VERSION = '0ada2dfe0d';
+const PAGE_CODE_VERSION = '0eddc27d1c';
 let BUGS = 0; const BUG_SEEN = new Set();
 function reportBug(e, where) {
   if (!e || e.user || e.net || e.auth || e.server || !/^(TypeError|ReferenceError|SyntaxError|RangeError|URIError)$/.test(e.name || '')) return;
@@ -13650,12 +13651,15 @@ on(/^myteam$/, async () => {
   after(() => { const i = $('#mtQ'); if (i) i.oninput = () => { const s = i.value.trim().toLowerCase(); $('#mtL').innerHTML = teamTable(d.people.filter(p => !s || [p.Name, p.Position, p.Stores, p.Supervisor].join(' ').toLowerCase().includes(s)), href); fitTables($('#mtL')); }; });
   ACT.prNew = b => prModal(L ? L.office : [], b.dataset.emp || '', b.dataset.date || '');
   const ld = L && !L.none ? L : null, tdy = ld ? ld.today : null;
-  const chip = (x, sub, act) => `<${act ? 'button type="button" data-act="prNew" data-emp="' + esc(x.EmpID) + '"' : 'a href="' + ph(x.EmpID) + '"'} class="lt-chip">${esc(x.Name)}${sub ? `<small>${sub}</small>` : ''}</${act ? 'button' : 'a'}>`;
-  const grp = (k, label, list, tone, f, act) => `<div class="lt-g ${tone}"><div class="lt-h"><b>${list.length}</b><span>${label}</span></div><div class="lt-chips">${list.length ? list.map(x => chip(x, f ? f(x) : '', act)).join('') : `<span class="meta">${k}</span>`}</div></div>`;
+  const chip = (x, sub, act) => `<${act ? 'button type="button" data-act="prNew" data-emp="' + esc(x.EmpID) + '" title="' + esc(T('Report a missed time in')) + '"' : 'a href="' + ph(x.EmpID) + '"'} class="lt-chip${act ? ' act' : ''}"><span>${esc(x.Name)}</span>${sub ? `<small>${sub}</small>` : ''}</${act ? 'button' : 'a'}>`;
+  const grp = (label, list, tone, f, act) => list.length ? `<div class="lt-g ${tone}"><div class="lt-h"><b>${list.length}</b><span>${label}</span></div><div class="lt-chips">${list.map(x => chip(x, f ? f(x) : '', typeof act === 'function' ? act(x) : act)).join('')}</div></div>` : '';
+  const zero = tdy ? [[T('In'), tdy.in], [T('Late'), tdy.late], [T('Not timed in'), tdy.notIn], [T('On leave'), tdy.onLeave]].filter(x => !x[1].length).map(x => `<span class="lt-z"><b>0</b> ${x[0]}</span>`).join('') : '';
+  const due = tdy ? tdy.notIn.filter(x => x.Due) : [], notYet = tdy ? tdy.notIn.filter(x => !x.Due) : [];
   const today = tdy && ld.punchers ? `<div class="card lt">${cardHead(new Date(todayISO() + 'T00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }), T('Today'))}
-    <div class="lt-grid">${grp(T('Nobody yet'), T('In'), tdy.in, 'ok', x => t12h(x.TimeIn) + (x.TimeOut ? ' – ' + t12h(x.TimeOut) : ''))}${grp(T('No one late'), T('Late'), tdy.late, 'warn', x => t12h(x.TimeIn) + ' · ' + x.Late + ' min')}
-      ${grp(T('Everyone’s in'), T('Not timed in'), tdy.notIn, 'bad', () => T('Tap to report'), true)}${grp(T('No one'), T('On leave'), tdy.onLeave, 'info', x => esc(x.What) + ' · ' + T('until') + ' ' + fdShort(x.Until))}</div>
-    <div class="lt-foot"><span class="meta">${T('Forgot to time in or out, or their phone wouldn’t let them? Tell HR and they’ll fix it.')}</span><span class="sp"></span><button type="button" class="btn sec sm" data-act="prNew">${I('<path d="M12 8v4l3 2"/><circle cx="12" cy="12" r="9"/>')}${T('Report a missed time in / out')}</button></div></div>` : '';
+    <div class="lt-grid">${grp(T('In'), tdy.in, 'ok', x => t12h(x.TimeIn) + (x.TimeOut ? '–' + t12h(x.TimeOut) : ''))}${grp(T('Late'), tdy.late, 'warn', x => t12h(x.TimeIn) + ' · ' + x.Late + 'm')}
+      ${grp(T('Not timed in'), due, 'bad', () => T('Report'), true)}${notYet.length ? grp(T('Not in yet'), notYet, 'mute', x => T('starts') + ' ' + t12h(x.Starts), false) : ''}${grp(T('On leave'), tdy.onLeave, 'info', x => esc(x.What) + ' · ' + T('to') + ' ' + fdShort(x.Until))}</div>
+    ${tdy.off.length ? `<p class="meta" style="margin:10px 0 0">${T('Day off today')}: ${tdy.off.map(x => esc(x.Name)).join(', ')}</p>` : ''}
+    <div class="lt-foot">${zero ? `<div class="lt-zs">${zero}</div>` : ''}<span class="sp"></span><button type="button" class="btn sec sm" data-act="prNew">${I('<path d="M12 8v4l3 2"/><circle cx="12" cy="12" r="9"/>')}${T('Report a missed time in / out')}</button></div></div>` : '';
   const KIND = { eval: [T('Evaluation'), 'info'], probation: [T('Probation'), 'bad'], training: [T('Training past due'), 'warn'] };
   const needs = ld ? ld.needs : [];
   const needItem = x => `<li class="click" data-href="${x.Kind === 'eval' ? (can('people') ? `#/team/review/edit/${esc(x.EvalID)}/${esc(x.EmpID)}` : `#/myteam/${esc(x.EmpID)}/review/edit/${esc(x.EvalID)}`) : ph(x.EmpID) + (x.Kind === 'training' ? '/training' : '/reviews')}"><div class="grow"><b>${esc(x.Name)}</b><span class="meta">${esc(x.What)}</span></div>${pill(KIND[x.Kind][0], KIND[x.Kind][1])}</li>`;
@@ -13671,12 +13675,12 @@ on(/^myteam$/, async () => {
   ${q.pending.length ? `<div class="card lead"><div class="eyebrow">${q.pending.length} ${T('waiting')}</div><h2 class="h2">${T('Leave to approve')}</h2><ul class="list">${q.pending.map(leaveItem).join('')}</ul></div>` : ''}
   ${needs.length || d.tasks.length ? `<div class="card">${cardHead(T('Your part'), T('Needs you'))}${needs.length ? `<ul class="list">${needs.slice(0, 6).map(needItem).join('')}</ul>${needs.length > 6 ? `<details class="mon-more"><summary>${T('See all')} ${needs.length}</summary><ul class="list">${needs.slice(6).map(needItem).join('')}</ul></details>` : ''}` : ''}
     ${d.tasks.length ? `<ul class="list">${d.tasks.map(t => taskItem(Object.assign({}, t, { Item: t.Item + ' · ' + t.Name }), true)).join('')}</ul>` : ''}</div>` : ''}
-  ${ld ? `<div class="grid g2 lt-two">
-    <div class="card">${cardHead(T('Next 14 days'), T('Leave coming up'))}${ld.coming.length ? `<ul class="list">${ld.coming.map(c => `<li class="click" data-href="${ph(c.EmpID)}/leave"><div class="grow"><b>${esc(c.Name)}</b><span class="meta">${esc(c.What)} · ${c.From === c.To ? fd(c.From) : fdShort(c.From) + ' – ' + fdShort(c.To)}</span></div>${c.Status === 'Pending' ? pill(T('Waiting'), 'warn') : ''}</li>`).join('')}</ul>` : `<p class="meta">${T('Nobody on your team is off in the next two weeks.')}</p>`}</div>
-    <div class="card">${cardHead(T('Sent to HR'), T('Missed time in / out'))}${ld.reports.length ? `<ul class="list">${ld.reports.map(r => `<li><div class="grow"><b>${esc(r.Name)}</b><span class="meta">${fd(r.Date)} · ${missLbl(r)}${r.HRNote ? ` · HR: ${esc(r.HRNote)}` : ''}</span></div>${stLbl(r)}</li>`).join('')}</ul>` : `<p class="meta">${T('Nothing reported. Use Report a missed time in / out when someone forgets.')}</p>`}
-      ${ld.office.length ? `<div class="row" style="margin-top:12px"><button type="button" class="btn sec sm" data-act="prNew">${T('Report one')}</button></div>` : ''}</div></div>
+  ${ld ? `<div class="grid ${ld.reports.length ? 'g2' : ''} lt-two">
+    <div class="card">${cardHead(T('Next 14 days'), T('Leave coming up'))}${ld.coming.length ? `<ul class="list">${ld.coming.map(c => `<li class="click" data-href="${ph(c.EmpID)}/leave"><div class="grow"><b>${esc(c.Name)}</b><span class="meta">${esc(c.What)} · ${c.From === c.To ? fd(c.From) : fdShort(c.From) + ' – ' + fdShort(c.To)}</span></div>${c.Status === 'Pending' ? pill(T('Waiting'), 'warn') : ''}</li>`).join('')}</ul>` : `<p class="meta" style="margin:10px 0 0">${T('Nobody on your team is off in the next two weeks.')}</p>`}</div>
+    ${ld.reports.length ? `<div class="card">${cardHead(T('Sent to HR'), T('Missed time in / out'))}<ul class="list">${ld.reports.map(r => `<li><div class="grow"><b>${esc(r.Name)}</b><span class="meta">${fd(r.Date)} · ${missLbl(r)}${r.HRNote ? ` · HR: ${esc(r.HRNote)}` : ''}</span></div>${stLbl(r)}</li>`).join('')}</ul></div>` : ''}</div>
   <div class="row" style="margin-top:8px"><div><div class="eyebrow">${T('Patterns')}</div><h2 class="h2" style="margin:0">${T('Watch list')}</h2></div><span class="sp"></span><button type="button" class="btn sec sm" data-act="ltXlsx">${I('<path d="M12 3v12m0 0-4-4m4 4 4-4M4 19h16"/>')}${T('Download')}</button></div>
-  <div class="mon-grid">${ld.watch.map(wcard).join('')}</div>
+  ${ld.watch.some(w => w.List.length) ? `<div class="mon-grid">${ld.watch.filter(w => w.List.length).map(wcard).join('')}</div>` : ''}
+  ${ld.watch.some(w => !w.List.length) ? `<p class="meta" style="margin:12px 0 0">${T('Nothing to flag in the last 90 days')}: ${ld.watch.filter(w => !w.List.length).map(w => T(w.Title).toLowerCase()).join(', ')}.</p>` : ''}
   ${ld.unread.length ? `<div class="card" style="margin-top:16px">${cardHead(T('Follow through'), T('Memos not acknowledged'))}<ul class="list">${ld.unread.map(u => `<li><div class="grow"><b>${esc(u.Name)}</b><span class="meta">${esc(u.Titles)}${u.N > 3 ? ' …' : ''}</span></div><span class="mon-v">${u.N}</span></li>`).join('')}</ul></div>` : ''}` : ''}
   ${d.people.some(p => p.Agency || isField(p)) ? `<div class="row"><a class="btn sec sm" href="#/myteam/product">${T('Product training progress')}</a><a class="btn sec sm" href="#/merch/reports">${T('Monthly reports')}</a></div>` : ''}
   <div class="card"><div class="row"><div><div class="eyebrow">${T('Tap a name for their leave, training and evaluations')}</div><h2 class="h2">${T('Your people')}</h2>${d.people.some(p => p.NoLogin && p.Depth === 1) ? '<p class="meta" style="margin:4px 0 0">Merchandisers don’t log in. When one calls in sick or asks for leave, open their Leave tab and log it.</p>' : ''}</div><span class="sp"></span>

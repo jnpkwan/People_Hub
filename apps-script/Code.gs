@@ -296,7 +296,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = '0ada2dfe0d';
+var CODE_VERSION = '0eddc27d1c';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -2924,7 +2924,7 @@ function leaveDates_(e, from, to) {
 function sites_() { try { return rows_('Sites').filter(function (x) { return x.Site && yes_(x.Active) && isFinite(parseFloat(x.Latitude)) && isFinite(parseFloat(x.Longitude)); }); } catch (x) { return []; } }
 function geoDist_(a, b, c, d) { var R = 6371000, r = Math.PI / 180, x = Math.sin((c - a) * r / 2), y = Math.sin((d - b) * r / 2), h = x * x + Math.cos(a * r) * Math.cos(c * r) * y * y; return 2 * R * Math.asin(Math.sqrt(h)); }
 /** Office staff time in and out (not merchandisers). Admins can use it too, but they're exempt: not expected to, never listed as missing, never flagged. */
-function canPunch_(e) { var s = summary_(e, false); return !e._agency && !noLogin_(e) && !isFieldStaff_(s) && isActive_(e, today_()); }
+function canPunch_(e) { if (e._agency || noLogin_(e) || !isActive_(e, today_())) return false; return !isFieldStaff_(summary_(e, false)); }
 function punchExempt_(e) { return role_(e) === 'Admin'; }
 function punchRows_(id) { try { return rows_('Punches').filter(function (p) { return p.EmpID === id && p.Status === 'ACCEPTED' && (p.Action === 'IN' || p.Action === 'OUT'); }).sort(function (a, b) { return a.At < b.At ? -1 : 1; }); } catch (x) { return []; } }
 function hrsBetween_(a, b) { var p = function (t) { return Date.UTC(+t.slice(0, 4), +t.slice(5, 7) - 1, +t.slice(8, 10), +t.slice(11, 13), +t.slice(14, 16)); }; return (p(b) - p(a)) / 36e5; }
@@ -3079,16 +3079,17 @@ function leadDash_(req, user) {
   var lvName = function (r) { return r.LeaveCode === 'Leave' ? 'Leave' : types[r.LeaveCode] || r.LeaveCode; };
   var att = {}; rows_('Attendance').forEach(function (a) { if (ids[a.EmpID] && a.Date === t) att[a.EmpID] = a; });
   var onLeave = {}; leave.forEach(function (r) { if (r.Status === 'Approved' && r.StartDate <= t && r.EndDate >= t) onLeave[r.EmpID] = r; });
-  // Today: office staff who time in (not exempt), on a workday.
-  var today = { in: [], late: [], notIn: [], onLeave: [], off: [], out: [] };
+  // Today: office staff who time in (not exempt), on a workday. Before their office opens they're "not in yet", not missing.
+  var today = { in: [], late: [], notIn: [], onLeave: [], off: [], out: [] }, P = {}, nowM = mins_(now_().slice(11, 16)), grace = SN_('GraceMinutes') || 0;
+  team.forEach(function (e) { if (canPunch_(e) && !punchExempt_(e)) P[e.EmpID] = 1; });
   team.forEach(function (e) { var id = e.EmpID, a = att[id];
     if (onLeave[id]) return today.onLeave.push({ EmpID: id, Name: nm[id], What: lvName(onLeave[id]), Until: onLeave[id].EndDate });
-    if (!canPunch_(e) || punchExempt_(e)) return;
+    if (!P[id]) return;
     if (!workDates_(e, t, t).length) return today.off.push({ EmpID: id, Name: nm[id] });
-    if (!a || !a.TimeIn) return today.notIn.push({ EmpID: id, Name: nm[id] });
+    if (!a || !a.TimeIn) { var h = siteHours_(e, []); return today.notIn.push({ EmpID: id, Name: nm[id], Due: nowM > mins_(h.s) + grace, Starts: h.s }); }
     var o = { EmpID: id, Name: nm[id], TimeIn: a.TimeIn, TimeOut: a.TimeOut || '', Late: num_(a.LateMins, 0) };
     (o.Late > 0 ? today.late : today.in).push(o); });
-  var punchers = team.filter(function (e) { return canPunch_(e) && !punchExempt_(e); }).length;
+  var punchers = Object.keys(P).length;
   // Needs you
   var needs = [], me = user.empId;
   // Leave to approve has its own card on the page (with approve buttons), so it isn't repeated here.
@@ -3124,7 +3125,7 @@ function leadDash_(req, user) {
   var watch = [{ Key: 'late', Title: 'Most lates', Unit: 'late', List: tally(late) }, { Key: 'absent', Title: 'Most absences', Unit: 'absence', List: tally(absent) }, { Key: 'under', Title: 'Most undertime', Unit: 'day', List: tally(under) },
     { Key: 'sl', Title: 'Sick Leave next to a day off', Unit: 'day', List: Object.keys(slNear).map(function (id) { return { EmpID: id, Name: nm[id], N: slNear[id] }; }).sort(function (a, b) { return b.N - a.N; }) }];
   return { today: today, punchers: punchers, needs: needs.sort(function (a, b) { return (+b.Days || 0) - (+a.Days || 0); }), reports: reports, unread: unread, coming: coming, watch: watch,
-    office: team.filter(function (e) { return canPunch_(e) && !punchExempt_(e); }).map(function (e) { return { EmpID: e.EmpID, Name: nm[e.EmpID] }; }).sort(function (a, b) { return String(a.Name).localeCompare(String(b.Name)); }) };
+    office: team.filter(function (e) { return P[e.EmpID]; }).map(function (e) { return { EmpID: e.EmpID, Name: nm[e.EmpID] }; }).sort(function (a, b) { return String(a.Name).localeCompare(String(b.Name)); }) };
 }
 function saveSite_(req, user) {
   var name = String(req.site || '').trim(), lat = parseFloat(req.lat), lng = parseFloat(req.lng), r = num_(req.radius, 100);
@@ -5257,7 +5258,7 @@ function myTeam_(req, user) {
 var DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 function daySet_(s) { var m = {}; String(s || '').split(/[,\s]+/).forEach(function (d) { d = d.charAt(0).toUpperCase() + d.slice(1, 3).toLowerCase(); if (DAYS.indexOf(d) >= 0) m[d] = 1; }); return m; }
 function rosterActive_(r, date) { return r.EmpID && r.StoreCode && (!r.From || r.From <= date) && (!r.To || r.To >= date); }
-function storeMap_() { var m = {}; rows_('Stores').forEach(function (s) { if (s.StoreCode) m[s.StoreCode] = s; }); return m; }
+function storeMap_() { return memo_('storeMap', function () { var m = {}; rows_('Stores').forEach(function (s) { if (s.StoreCode) m[s.StoreCode] = s; }); return m; }); }
 function myStores_(e, date) {
   var sm = storeMap_();
   return rosterRows_().filter(function (r) { return r.EmpID === e.EmpID && rosterActive_(r, date); })
