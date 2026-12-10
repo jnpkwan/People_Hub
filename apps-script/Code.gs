@@ -46,7 +46,7 @@ var AREAS = [
   { key: 'system', label: 'System health', what: 'The health check, activity log and sign-ins.', roles: [] }
 ];
 var AREA_KEYS = {}; AREAS.forEach(function (a) { AREA_KEYS[a.key] = a; });
-var ACTION_AREA = { punchLog: 'attendance', fixPunch: 'attendance', saveSite: 'attendance', matCalc: 'pay', saveMatPay: 'pay', monitoring: 'monitor', monitoringExport: 'monitor', backupStatus: 'system', backupNow: 'system', postMemo: 'memos', deleteMemo: 'memos', employees: 'people', dashboard: 'people', resetPassword: 'records', coe: 'records', file201: 'records', cancelChecklist: 'records', deleteTask: 'records', reminderItems: 'records', sendReminder: 'records', addEmployee: 'records', startChecklist: 'records', saveDocRecord: 'records', uploadRecordFile: 'records', closeFollowUp: 'records', importAttendance: 'attendance', deleteExtra: 'attendance', cutoffSheet: 'attendance', cutoffApply: 'attendance', cutoffClear: 'attendance', saveMerch: 'stores', stores: 'stores', saveStore: 'stores', saveRoster: 'stores', endRoster: 'stores', saveSurvey: 'surveys', deleteSurvey: 'surveys', deleteRequest: 'leave', deleteLeave: 'leave', payrollRuns: 'pay', computePayroll: 'pay', payrollRegister: 'pay', earnings: 'pay', separation: 'pay', deleteRun: 'pay', extraRates: 'pay', logExtra: 'pay', logIncentives: 'pay', runIncentives: 'pay', loans: 'pay', saveLoan: 'pay', deleteLoan: 'pay', remittances: 'pay', saveRemit: 'pay', deleteRemit: 'pay', payRules: 'pay', savePayRules: 'pay', saveTaxTable: 'pay', deleteHistory: 'pay', yearEnd: 'pay', saveYearEnd: 'pay', addHistory: 'pay', ceoReport: 'pay', bir2316: 'pay', finalizePayroll: 'finalize', reopenPayroll: 'finalize', releasePayslips: 'finalize', holidayList: 'holidays', saveHoliday: 'holidays', deleteHoliday: 'holidays', openEval: 'evalopen', evalOpenings: 'evalopen', evalReport: 'evals', cases: 'cases', saveCase: 'cases', uploadCaseFile: 'cases', deleteCase: 'cases', courses: 'training', trainingOverview: 'training', assignTraining: 'training', assignRequired: 'training', updateTraining: 'training', deleteTraining: 'training', productModules: 'training', saveModule: 'training', recordTraining: 'training', deleteTrainingRec: 'training', report: 'reports', activity: 'history', deleteEvalPeriod: 'setup', saveEvalPeriod: 'setup', addBrand: 'setup', deletePerson: 'setup', deletePersonCheck: 'setup', deleteStore: 'setup', editHistory: 'setup', saveLeaveAdj: 'setup', deleteLeaveAdj: 'setup', deleteRoster: 'setup', saveCourse: 'setup', deleteCourse: 'setup', deleteModule: 'setup', health: 'system' };
+var ACTION_AREA = { punchLog: 'attendance', fixPunch: 'attendance', closePunchReport: 'attendance', saveSite: 'attendance', matCalc: 'pay', saveMatPay: 'pay', monitoring: 'monitor', monitoringExport: 'monitor', backupStatus: 'system', backupNow: 'system', postMemo: 'memos', deleteMemo: 'memos', employees: 'people', dashboard: 'people', resetPassword: 'records', coe: 'records', file201: 'records', cancelChecklist: 'records', deleteTask: 'records', reminderItems: 'records', sendReminder: 'records', addEmployee: 'records', startChecklist: 'records', saveDocRecord: 'records', uploadRecordFile: 'records', closeFollowUp: 'records', importAttendance: 'attendance', deleteExtra: 'attendance', cutoffSheet: 'attendance', cutoffApply: 'attendance', cutoffClear: 'attendance', saveMerch: 'stores', stores: 'stores', saveStore: 'stores', saveRoster: 'stores', endRoster: 'stores', saveSurvey: 'surveys', deleteSurvey: 'surveys', deleteRequest: 'leave', deleteLeave: 'leave', payrollRuns: 'pay', computePayroll: 'pay', payrollRegister: 'pay', earnings: 'pay', separation: 'pay', deleteRun: 'pay', extraRates: 'pay', logExtra: 'pay', logIncentives: 'pay', runIncentives: 'pay', loans: 'pay', saveLoan: 'pay', deleteLoan: 'pay', remittances: 'pay', saveRemit: 'pay', deleteRemit: 'pay', payRules: 'pay', savePayRules: 'pay', saveTaxTable: 'pay', deleteHistory: 'pay', yearEnd: 'pay', saveYearEnd: 'pay', addHistory: 'pay', ceoReport: 'pay', bir2316: 'pay', finalizePayroll: 'finalize', reopenPayroll: 'finalize', releasePayslips: 'finalize', holidayList: 'holidays', saveHoliday: 'holidays', deleteHoliday: 'holidays', openEval: 'evalopen', evalOpenings: 'evalopen', evalReport: 'evals', cases: 'cases', saveCase: 'cases', uploadCaseFile: 'cases', deleteCase: 'cases', courses: 'training', trainingOverview: 'training', assignTraining: 'training', assignRequired: 'training', updateTraining: 'training', deleteTraining: 'training', productModules: 'training', saveModule: 'training', recordTraining: 'training', deleteTrainingRec: 'training', report: 'reports', activity: 'history', deleteEvalPeriod: 'setup', saveEvalPeriod: 'setup', addBrand: 'setup', deletePerson: 'setup', deletePersonCheck: 'setup', deleteStore: 'setup', editHistory: 'setup', saveLeaveAdj: 'setup', deleteLeaveAdj: 'setup', deleteRoster: 'setup', saveCourse: 'setup', deleteCourse: 'setup', deleteModule: 'setup', health: 'system' };
 function roleKey_(r) { return r === 'HR' ? 'Associate' : r; }
 function perms_() {
   return memo_('perms', function () {
@@ -100,6 +100,7 @@ var SCHEMA = {
   Attendance: ['EmpID', 'Date', 'TimeIn', 'TimeOut', 'LateMins', 'UndertimeMins', 'OTHours', 'Remarks', 'Source'],
   Sites: ['Site', 'Latitude', 'Longitude', 'RadiusM', 'Active', 'ShiftStart', 'ShiftEnd'],
   Punches: ['PunchID', 'EmpID', 'At', 'Date', 'Action', 'Status', 'Reason', 'Site', 'Latitude', 'Longitude', 'AccuracyM', 'DistanceM', 'Device'],
+  PunchReports: ['RepID', 'EmpID', 'Date', 'Missed', 'TimeIn', 'TimeOut', 'Note', 'ReportedBy', 'ReportedAt', 'Status', 'HandledBy', 'HandledAt', 'HRNote'],
   PayAdjustments: ['EmpID', 'Kind', 'Taxable', 'Amount', 'Description', 'From', 'To', 'EnteredBy', 'Type', 'Hours', 'PaidRun', 'Reversed', 'ReversedBy', 'ReversedAt'],
   Absences: ['AbsID', 'EmpID', 'Date', 'Kind', 'Minutes', 'Notes', 'EnteredBy', 'EnteredAt', 'PaidRun', 'Reversed', 'ReversedBy', 'ReversedAt'],
   LeaveYearEnd: ['Year', 'EmpID', 'LeaveCode', 'Balance', 'CarryOver', 'PayOut', 'Forfeit', 'PayDate', 'Amount', 'DecidedBy', 'DecidedAt'],
@@ -295,7 +296,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = '3125ec041e';
+var CODE_VERSION = '0ada2dfe0d';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -475,6 +476,9 @@ var ACTIONS = {
   home: A_(home_),
   forgotPassword: A_(forgotPassword_, { pub: true }),
   myTeam: A_(myTeam_),
+  leadDash: A_(leadDash_),
+  reportPunch: A_(reportPunch_, { write: true }),
+  closePunchReport: A_(closePunchReport_, { role: 'HR', write: true }),
   stores: A_(stores_, { role: 'HR' }),
   saveStore: A_(saveStore_, { role: 'HR', write: true }),
   saveRoster: A_(saveRoster_, { role: 'HR', write: true }),
@@ -640,6 +644,8 @@ function scopeTab_(name, c) {
         return out.push(o);
       case 'Punches':
         if (A.attendance || A.people || id === c.me) out.push(o); return;
+      case 'PunchReports':
+        if (A.attendance || c.mine(id) || o.ReportedBy === c.me) out.push(o); return;
       case 'LeaveRequests': case 'LeaveAdjustments': case 'Attendance': case 'Absences':
         if (!(A.people || A.leave || A.attendance || c.mine(id))) return;
         if (name === 'LeaveRequests' && !A.leave && id !== c.me && privLv_(o.LeaveCode)) { o.LeaveCode = 'Leave'; o.Reason = ''; o.DecisionNote = ''; o.MgrNote = ''; }
@@ -692,8 +698,8 @@ function scopeTab_(name, c) {
         if (A.surveys || id === c.me) out.push(o); return;
       case 'Memos':
         if (A.memos || memoMine_(o, c.me)) out.push(o); return;
-      case 'MemoAcks':
-        if (A.memos || id === c.me) out.push(o); return;
+      case 'MemoAcks': // leads see whether their own team acknowledged
+        if (A.memos || c.mine(id)) out.push(o); return;
       case 'Surveys':
         if (A.surveys) return out.push(o);
         if (o.Status === 'Open') out.push(blankCols_(o, ['FormURL', 'CreatedBy'])); return;
@@ -3012,6 +3018,7 @@ function punchLog_(req, user) {
       watch.push({ EmpID: id, Name: nm[id] || id, What: 'Rejected ' + (p.DistanceM ? Math.round(p.DistanceM) + ' m away' : '') + ', then accepted ' + Math.round(hrsBetween_(p.At, n.At) * 60) + ' min later (' + ld_(p.Date) + ')' }); });
   });
   return { from: from, to: to, rows: rows, punches: P.map(function (p) { var o = clean_(p); o.Name = nm[p.EmpID] || p.EmpID; return o; }).sort(function (a, b) { return a.At < b.At ? 1 : -1; }),
+    reports: prRows_().filter(function (r) { return r.Status === 'Open'; }).map(function (r) { var o = clean_(r); try { o.Name = name_(emp_(r.EmpID)); } catch (x) { o.Name = r.EmpID; } try { o.By = name_(emp_(r.ReportedBy)); } catch (x) { o.By = r.ReportedBy; } return o; }).sort(function (a, b) { return a.Date < b.Date ? -1 : 1; }),
     watch: watch, sites: (function () { try { return rows_('Sites').map(clean_); } catch (x) { return []; } })(), use: useAtt_(), hours: { s: normTime_(S_('ShiftStart')) || '08:00', e: normTime_(S_('ShiftEnd')) || '17:00' } };
 }
 /** HR fixes a missed or wrong punch: sets that day's time in / out, with a reason. Logged as a MANUAL punch. */
@@ -3031,7 +3038,93 @@ function fixPunch_(req, user) {
   rows_('Punches').forEach(function (p) { if (p.EmpID === e.EmpID && p.Date === d && kinds[p.Action] && p.Status === 'ACCEPTED') repl.push(p); });
   repl.forEach(function (p) { update_('Punches', p, { Status: 'REPLACED', Reason: (p.Reason ? p.Reason + ' · ' : '') + 'replaced by HR' }); });
   append_('Punches', add); MEMO = {};
+  prRows_().forEach(function (r) { if (r.EmpID === e.EmpID && r.Date === d && r.Status === 'Open') update_('PunchReports', r, { Status: 'Fixed', HandledBy: user.empId, HandledAt: now_() }); });
   return attFromPunches_(e, d, 'Fixed by HR');
+}
+/* ----- Missed time in / out reports. A lead (or the person) tells HR a time was missed; HR fixes it (which closes the report) or closes it with a note. ----- */
+function prRows_() { try { return rows_('PunchReports').filter(function (r) { return r.RepID && r.EmpID; }); } catch (x) { return []; } }
+function reportPunch_(req, user) {
+  var e = emp_(req.empId), d = String(req.date || ''), t = today_(), missed = String(req.missed || '');
+  if (e.EmpID !== user.empId && !downline_(user.empId)[e.EmpID] && !can_(user, 'attendance')) fail_('You can report this only for yourself or people on your team.');
+  if (!canPunch_(e)) fail_(name_(e) + ' doesn’t time in or out.');
+  if (!isIso_(d) || d > t) fail_('Pick a date up to today.');
+  if (d < addDays_(t, -31)) fail_('That’s over a month ago. Tell HR directly.');
+  if (['IN', 'OUT', 'BOTH'].indexOf(missed) < 0) fail_('Pick what was missed.');
+  var tin = req.timeIn ? normTime_(req.timeIn) : '', tout = req.timeOut ? normTime_(req.timeOut) : '';
+  if ((req.timeIn && !tin) || (req.timeOut && !tout)) fail_('Times must be like 08:00.');
+  if ((missed !== 'OUT' && !tin) || (missed !== 'IN' && !tout)) fail_(missed === 'BOTH' ? 'Enter the time they came in and the time they left.' : missed === 'IN' ? 'Enter the time they came in.' : 'Enter the time they left.');
+  if (tin && tout && mins_(tout) <= mins_(tin)) fail_('Time out has to be after time in.');
+  var note = String(req.note || '').trim().slice(0, 300);
+  if (!note) fail_('Add what happened (for example: phone died, GPS wouldn’t lock).');
+  ensureCols_('PunchReports', SCHEMA.PunchReports);
+  var old = prRows_().filter(function (r) { return r.EmpID === e.EmpID && r.Date === d && r.Status === 'Open'; })[0];
+  var row = { RepID: old ? old.RepID : 'PR-' + d.replace(/-/g, '') + '-' + e.EmpID, EmpID: e.EmpID, Date: d, Missed: missed, TimeIn: missed === 'OUT' ? '' : tin, TimeOut: missed === 'IN' ? '' : tout, Note: note,
+    ReportedBy: user.empId, ReportedAt: now_(), Status: 'Open', HandledBy: '', HandledAt: '', HRNote: '' };
+  if (old) update_('PunchReports', old, row); else append_('PunchReports', [row]);
+  MEMO = {}; return { ok: true, RepID: row.RepID };
+}
+function closePunchReport_(req, user) {
+  var r = prRows_().filter(function (x) { return x.RepID === req.repId; })[0]; if (!r) fail_('That report is gone. Refresh the page.');
+  var note = String(req.note || '').trim(); if (!note) fail_('Add a short note on why (the lead sees it).');
+  update_('PunchReports', r, { Status: 'Closed', HandledBy: user.empId, HandledAt: now_(), HRNote: note.slice(0, 300) }); MEMO = {}; return { ok: true };
+}
+/* ----- Lead dashboard (My team). Their own team only: who's in today, what needs them, leave coming up, and attendance patterns over 90 days.
+   No pay, IDs, addresses, 201 files or cases. ----- */
+function leadDash_(req, user) {
+  var t = today_(), d90 = addDays_(t, -90), d14 = addDays_(t, 14), down = downline_(user.empId);
+  var team = people_().filter(function (e) { return down[e.EmpID] && isActive_(e, t); }); if (!team.length) return { none: true };
+  var nm = {}, ids = {}; team.forEach(function (e) { nm[e.EmpID] = name_(e); ids[e.EmpID] = e; });
+  var days = function (a, b) { return Math.round((Date.parse(String(b).slice(0, 10)) - Date.parse(String(a).slice(0, 10))) / 864e5); };
+  var leave = rows_('LeaveRequests').filter(function (r) { return ids[r.EmpID]; }), types = leaveNames_();
+  var lvName = function (r) { return r.LeaveCode === 'Leave' ? 'Leave' : types[r.LeaveCode] || r.LeaveCode; };
+  var att = {}; rows_('Attendance').forEach(function (a) { if (ids[a.EmpID] && a.Date === t) att[a.EmpID] = a; });
+  var onLeave = {}; leave.forEach(function (r) { if (r.Status === 'Approved' && r.StartDate <= t && r.EndDate >= t) onLeave[r.EmpID] = r; });
+  // Today: office staff who time in (not exempt), on a workday.
+  var today = { in: [], late: [], notIn: [], onLeave: [], off: [], out: [] };
+  team.forEach(function (e) { var id = e.EmpID, a = att[id];
+    if (onLeave[id]) return today.onLeave.push({ EmpID: id, Name: nm[id], What: lvName(onLeave[id]), Until: onLeave[id].EndDate });
+    if (!canPunch_(e) || punchExempt_(e)) return;
+    if (!workDates_(e, t, t).length) return today.off.push({ EmpID: id, Name: nm[id] });
+    if (!a || !a.TimeIn) return today.notIn.push({ EmpID: id, Name: nm[id] });
+    var o = { EmpID: id, Name: nm[id], TimeIn: a.TimeIn, TimeOut: a.TimeOut || '', Late: num_(a.LateMins, 0) };
+    (o.Late > 0 ? today.late : today.in).push(o); });
+  var punchers = team.filter(function (e) { return canPunch_(e) && !punchExempt_(e); }).length;
+  // Needs you
+  var needs = [], me = user.empId;
+  // Leave to approve has its own card on the page (with approve buttons), so it isn't repeated here.
+  rows_('Evaluations').forEach(function (v) { var e = ids[v.EmpID]; if (!e || !(v.Status === 'Open' || v.Status === 'Draft')) return; if (v.EvaluatorID ? v.EvaluatorID !== me : e.SupervisorID !== me) return;
+    needs.push({ Kind: 'eval', Name: nm[v.EmpID], EmpID: v.EmpID, EvalID: v.EvalID, What: v.Type + ' evaluation' + (v.Status === 'Draft' ? ', in draft' : ', not started'), Days: isIso_(v.EvalDate) ? Math.max(0, days(v.EvalDate, t)) : '' }); });
+  var probM = SN_('ProbationMonths');
+  team.forEach(function (e) { if (e.SupervisorID !== me || !e.HireDate || e.RegularizationDate || !/probation/i.test(e.EmploymentStatus || '')) return; var end = addMonths_(e.HireDate, probM), left = days(t, end);
+    if (left <= 45) needs.push({ Kind: 'probation', Name: nm[e.EmpID], EmpID: e.EmpID, What: (left < 0 ? 'Probation passed six months on ' : 'Probation ends ') + ld_(end) + '. Finish their probation evaluation so HR can decide.', Days: left }); });
+  var plan = []; try { plan = rows_('TrainingPlan'); } catch (x) { } var cn = {}; try { rows_('Courses').forEach(function (c) { cn[c.CourseID] = c.Title; }); } catch (x) { }
+  plan.forEach(function (p) { if (ids[p.EmpID] && isIso_(p.DueDate) && p.DueDate < t && !/complet|done|passed|waived/i.test(p.Status || '') && !p.CompletedDate)
+    needs.push({ Kind: 'training', Name: nm[p.EmpID], EmpID: p.EmpID, What: (cn[p.CourseID] || 'A course') + ' was due ' + ld_(p.DueDate), Days: days(p.DueDate, t) }); });
+  // Missed time in / out reports for the team
+  var reports = prRows_().filter(function (r) { return ids[r.EmpID] && (r.Status === 'Open' || String(r.HandledAt).slice(0, 10) >= addDays_(t, -14)); })
+    .map(function (r) { var o = clean_(r); o.Name = nm[r.EmpID]; o.By = r.ReportedBy === me ? 'You' : (function () { try { return name_(emp_(r.ReportedBy)); } catch (x) { return r.ReportedBy; } })(); return o; })
+    .sort(function (a, b) { return (a.Status === 'Open' ? 0 : 1) - (b.Status === 'Open' ? 0 : 1) || (a.Date < b.Date ? 1 : -1); });
+  // Memos not acknowledged
+  var memos = [], acks = {}; try { memos = rows_('Memos').filter(function (m) { return m.MemoID && m.Kind === 'Memo'; }); rows_('MemoAcks').forEach(function (a) { acks[a.MemoID + '|' + a.EmpID] = 1; }); } catch (x) { }
+  var unread = []; team.forEach(function (e) { if (noLogin_(e)) return; var n = memos.filter(function (m) { return memoFor_(m, e) && !acks[m.MemoID + '|' + e.EmpID] && String(m.PostedAt).slice(0, 10) >= (e.HireDate || ''); });
+    if (n.length) unread.push({ EmpID: e.EmpID, Name: nm[e.EmpID], N: n.length, Titles: n.map(function (m) { return m.Title; }).slice(0, 3).join(', ') }); });
+  // Coming up: leave in the next 14 days (approved and waiting)
+  var coming = leave.filter(function (r) { return (r.Status === 'Approved' || r.Status === 'Pending') && r.EndDate >= t && r.StartDate <= d14; })
+    .map(function (r) { return { EmpID: r.EmpID, Name: nm[r.EmpID], What: lvName(r), From: r.StartDate < t ? t : r.StartDate, To: r.EndDate, Status: r.Status, Days: num_(r.Days, 0) }; })
+    .sort(function (a, b) { return a.From < b.From ? -1 : a.From > b.From ? 1 : String(a.Name).localeCompare(String(b.Name)); });
+  // Watch (90 days): lates (cutoff sheet and time-in), absences, undertime, Sick Leave next to a day off
+  var late = {}, absent = {}, under = {}, slNear = {};
+  rows_('Absences').forEach(function (a) { if (!ids[a.EmpID] || a.Reversed === 'Y' || !isIso_(a.Date) || a.Date < d90 || a.Date > t) return; var k = a.EmpID + '|' + a.Date;
+    if (a.Kind === 'Late') late[k] = 1; else if (a.Kind === 'Absent') absent[k] = 1; else if (a.Kind === 'Undertime') under[k] = 1; });
+  rows_('Attendance').forEach(function (a) { if (!ids[a.EmpID] || !isIso_(a.Date) || a.Date < d90 || a.Date > t) return; var k = a.EmpID + '|' + a.Date;
+    if (num_(a.LateMins, 0) > 0) late[k] = 1; if (num_(a.UndertimeMins, 0) > 0 && a.TimeOut) under[k] = 1; });
+  leave.forEach(function (r) { if (r.Status !== 'Approved' || r.LeaveCode !== 'SL' || r.EndDate < d90) return; var e = ids[r.EmpID];
+    workDates_(e, r.StartDate < d90 ? d90 : r.StartDate, r.EndDate > t ? t : r.EndDate).forEach(function (d) { var pv = addDays_(d, -1), nx = addDays_(d, 1); if (!workDates_(e, pv, pv).length || !workDates_(e, nx, nx).length) slNear[r.EmpID] = (slNear[r.EmpID] || 0) + 1; }); });
+  var tally = function (m) { var c = {}; Object.keys(m).forEach(function (k) { var id = k.split('|')[0]; c[id] = (c[id] || 0) + 1; }); return Object.keys(c).map(function (id) { return { EmpID: id, Name: nm[id], N: c[id] }; }).sort(function (a, b) { return b.N - a.N || String(a.Name).localeCompare(String(b.Name)); }); };
+  var watch = [{ Key: 'late', Title: 'Most lates', Unit: 'late', List: tally(late) }, { Key: 'absent', Title: 'Most absences', Unit: 'absence', List: tally(absent) }, { Key: 'under', Title: 'Most undertime', Unit: 'day', List: tally(under) },
+    { Key: 'sl', Title: 'Sick Leave next to a day off', Unit: 'day', List: Object.keys(slNear).map(function (id) { return { EmpID: id, Name: nm[id], N: slNear[id] }; }).sort(function (a, b) { return b.N - a.N; }) }];
+  return { today: today, punchers: punchers, needs: needs.sort(function (a, b) { return (+b.Days || 0) - (+a.Days || 0); }), reports: reports, unread: unread, coming: coming, watch: watch,
+    office: team.filter(function (e) { return canPunch_(e) && !punchExempt_(e); }).map(function (e) { return { EmpID: e.EmpID, Name: nm[e.EmpID] }; }).sort(function (a, b) { return String(a.Name).localeCompare(String(b.Name)); }) };
 }
 function saveSite_(req, user) {
   var name = String(req.site || '').trim(), lat = parseFloat(req.lat), lng = parseFloat(req.lng), r = num_(req.radius, 100);
@@ -5961,6 +6054,9 @@ function inbox_(req, user) {
     });
     rows_('LeaveRequests').forEach(function (r) { if (r.Status === 'Approved' && nm[r.EmpID] && r.EndDate >= t) C(r.StartDate < t ? t : r.StartDate, 'Leave', nm[r.EmpID] + ' on leave', r.LeaveCode + ' until ' + fmt(r.EndDate), '#/team/leave'); });
   }
+  // ---- Missed time in / out reported by leads
+  if (can_(user, 'attendance')) { var pr = prRows_().filter(function (r) { return r.Status === 'Open'; });
+    if (pr.length) F('high', 'Attendance', plural(pr.length, 'missed time-in/out report'), 'A lead or the person says a time was missed. Fix it on Time in / out, or close it with a note.', '#/team/punches', 'Open', pr.map(function (r) { var n = r.EmpID; try { n = name_(emp_(r.EmpID)); } catch (x) { } return n + ' · ' + ld_(r.Date); })); }
   // ---- Merchandiser monthly reports flagged for HR
   if (can_(user, 'people') || can_(user, 'stores')) { var mf = mrFlags_(mrRows_());
     if (mf.length) F('high', 'Merchandisers', plural(mf.length, 'merchandiser report flag') + ' for HR', 'Missing a monthly report, or late two months in a row. Talk to them, then mark it handled.', '#/merch/reports', 'Open', mf.map(function (f) { return (nm[f.EmpID] || f.EmpID) + ' · ' + f.Why; })); }
