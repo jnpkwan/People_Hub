@@ -248,6 +248,7 @@ var SETTINGS_DEFAULTS = [
   ['HiddenLeaveTypes', 'None', 'Leave type codes hidden everywhere (comma-separated). None = show every type in the LeaveTypes tab.'],
   ['PunchMaxAccuracyM', '100', 'Time in / out: rejects a punch when the phone’s GPS accuracy is worse than this many meters.'],
   ['PunchMaxShiftHours', '16', 'Time in / out: a time-in older than this with no time-out counts as a missed time-out.'],
+  ['NoOTDepartments', 'Sales', 'Departments with no overtime scheme (comma-separated). Nobody can ask for, approve or log overtime or holiday/day-off work for them (Admins can still log it). None = every department.'],
   ['OvertimeDays', 'Sat', 'Days off where work is paid as overtime (hours × hourly rate × OTMultiplier) instead of day-off pay. Comma-separated, e.g. Sat. Work on other days off (Sunday) is day-off work at 130%. None = no overtime days.'],
   ['UseAttendance', 'N', 'N = no attendance yet: payroll pays every scheduled workday, minus unpaid leave. Put OT and holiday work in PayAdjustments. Y = payroll uses uploaded fingerprint attendance (absences, lates, OT) and the portal shows attendance pages.'],
   ['NoLoginLevels', 'Merchandiser,Roving Merchandiser', 'Job levels that never log in (comma-separated; None = everyone can). Their records are kept by HR and their coordinator (supervisor), who can log their leave.'],
@@ -298,7 +299,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = '050d1699dd';
+var CODE_VERSION = '99a645fb6e';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -1914,6 +1915,7 @@ function logExtra_(req, user) {
   var timed = ['ot', 'regular', 'special', 'rest'].indexOf(type) >= 0;
   if (timed && !(hours > 0 && hours <= 24)) fail_('Enter the hours, e.g. 2.5.');
   if (timed) { var room = otRoom_(e, date, user); if (room !== null) {
+    if (noOT_(e)) fail_(name_(e) + ' is in ' + (summary_(e, false) || {}).Department + ', which has no overtime scheme.');
     if (room <= 0) fail_('No approved overtime for ' + name_(e) + ' on ' + ld_(date) + '. Their manager files an overtime request first (My team → Request overtime).');
     if (hours > room + 1e-9) fail_('Only ' + num_(r2_(room), 0) + ' approved hour' + (room === 1 ? '' : 's') + ' left for ' + name_(e) + ' on ' + ld_(date) + '. More needs a new overtime request.'); } }
   if (timed && !(amt > 0)) {
@@ -3109,6 +3111,9 @@ function closePunchReport_(req, user) {
 /* ----- Overtime requests. Any extra work (weekday overtime, Saturdays, Sundays, holidays) needs one, approved, before HR can log it.
    A lead asks for people on their team (date, hours, why); their own manager approves (some or all); HR is told and logs the actual
    hours after the day, up to what was approved. Admins are never blocked: their requests approve themselves, and they can log without one. ----- */
+/** Departments with no overtime scheme (Settings → NoOTDepartments, e.g. Sales). */
+function noOT_(e) { var d = String((summary_(e, false) || {}).Department || '').trim().toLowerCase(); if (!d) return false;
+  return String(S_('NoOTDepartments') || '').split(',').map(function (x) { return x.trim().toLowerCase(); }).filter(function (x) { return x && x !== 'none'; }).indexOf(d) >= 0; }
 function otRows_() { try { return rows_('OTRequests').filter(function (r) { return r.OTID && r.EmpID; }); } catch (x) { return []; } }
 function otApprover_(reqBy) { var r = emp_(reqBy); return r.SupervisorID && r.SupervisorID !== r.EmpID ? r.SupervisorID : ''; }
 /** Approved hours left for a person on a day (approved minus what's already logged), or null when no request is needed (an Admin logging). */
@@ -3123,6 +3128,7 @@ function otRequest_(req, user) {
   var me = emp_(user.empId), down = downline_(user.empId), hr = can_(user, 'attendance'), d = String(req.date || ''), t = today_();
   var ids = (Array.isArray(req.empIds) ? req.empIds : String(req.empIds || '').split(',')).map(function (x) { return String(x).trim(); }).filter(Boolean);
   if (!ids.length) fail_('Pick who needs to work.');
+  if (ids.indexOf(user.empId) >= 0 && role_(me) !== 'Admin') fail_('You can’t ask for your own overtime. Your manager asks for it.');
   if (!isIso_(d)) fail_('Pick the date.');
   if (d < addDays_(t, -7)) fail_('That’s over a week ago. Talk to HR.');
   if (d > addDays_(t, 120)) fail_('Pick a date within the next four months.');
@@ -3131,6 +3137,7 @@ function otRequest_(req, user) {
   var people = ids.map(function (id) { var e = emp_(id);
     if (!down[id] && !hr) fail_(name_(e) + ' isn’t on your team.');
     if (e._agency || noLogin_(e)) fail_(name_(e) + ' is a merchandiser; their agency handles overtime.');
+    if (noOT_(e)) fail_(name_(e) + ' is in ' + (summary_(e, false) || {}).Department + ', which has no overtime scheme.');
     if (!isActive_(e, d)) fail_(name_(e) + ' isn’t employed on ' + ld_(d) + '.');
     if (otRows_().some(function (r) { return r.EmpID === id && r.Date === d && (r.Status === 'Pending' || r.Status === 'Approved'); })) fail_(name_(e) + ' already has overtime asked for on ' + ld_(d) + '. Cancel that one to change it.');
     return e; });
@@ -3181,7 +3188,7 @@ function otList_(req, user) {
   var toLog = hr ? all.filter(function (r) { return r.Status === 'Approved' && r.Date <= t && r.Date >= addDays_(t, -45) && (logged[r.EmpID + '|' + r.Date] || 0) < num_(r.Hours, 0) - 1e-9; }).map(out).sort(function (a, b) { return a.Date < b.Date ? -1 : 1; }) : [];
   var upcoming = hr ? all.filter(function (r) { return r.Status === 'Approved' && r.Date > t; }).map(out).sort(function (a, b) { return a.Date < b.Date ? -1 : 1; }) : [];
   var down = downline_(me);
-  var team = Object.keys(down).length || hr ? people_().filter(function (p) { return (down[p.EmpID] || hr) && !p._agency && !noLogin_(p) && isActive_(p, t) && p.EmpID !== me; }).map(function (p) { return { EmpID: p.EmpID, Name: name_(p), Position: (summary_(p, false) || {}).Position || '' }; }).sort(function (a, b) { return a.Name.localeCompare(b.Name); }) : [];
+  var team = Object.keys(down).length || hr ? people_().filter(function (p) { return (down[p.EmpID] || hr) && !p._agency && !noLogin_(p) && isActive_(p, t) && p.EmpID !== me && !noOT_(p); }).map(function (p) { return { EmpID: p.EmpID, Name: name_(p), Position: (summary_(p, false) || {}).Position || '' }; }).sort(function (a, b) { return a.Name.localeCompare(b.Name); }) : [];
   return { toDecide: toDecide, mine: mine, toLog: toLog, upcoming: upcoming, team: team, approver: admin ? '' : (otApprover_(me) ? nm(otApprover_(me)) : 'an Admin'), admin: admin };
 }
 /* ----- Lead dashboard (My team). Their own team only: who's in today, what needs them, leave coming up, and attendance patterns over 90 days.
