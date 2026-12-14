@@ -2298,7 +2298,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = 'cc60171c66';
+var CODE_VERSION = 'dd629c015b';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -6978,17 +6978,21 @@ function saveMerch_(req, user) {
   return row;
 }
 
-/** The company employee number (AHBC-0001): for insurance, government and HR forms. Numbered once, by hire date, and never reused or changed. Usernames (EmpID) stay for logging in. */
-var EMPNO_PREFIX = 'AHBC-';
-function empNoN_(v) { var m = /^AHBC-(\d+)$/i.exec(String(v || '').trim()); return m ? +m[1] : 0; }
-function nextEmpNo_() { var n = 0; rows_('Employees').forEach(function (r) { n = Math.max(n, empNoN_(r.EmployeeNo)); }); return EMPNO_PREFIX + ('000' + (n + 1)).slice(-4); }
-/** Anyone in Employees without a number gets the next ones, oldest hire first. Run by Set up / repair tabs. */
+/** The company Employee ID: initials of first name, middle name and last name, then hire month and year (Justin Nathan P. Kwan, hired 03/2026 → JPK032026).
+   Given once and never changed; HR can still correct it in the Employees tab (EmployeeNo). If two people would get the same one, the second gets -2, and so on. Usernames (EmpID) stay for logging in. */
+function empNoFor_(r, taken) {
+  var ini = function (v) { var w = String(v || '').trim().replace(/[^A-Za-zÑñ ]/g, ''); return w ? w.charAt(0).toUpperCase() : ''; };
+  var d = String(norm_('HireDate', r.HireDate) || today_()).slice(0, 10), base = ini(r.FirstName) + ini(r.MiddleName) + ini(r.LastName) + d.slice(5, 7) + d.slice(0, 4);
+  var id = base, n = 1; while (taken[id.toUpperCase()]) id = base + '-' + (++n);
+  taken[id.toUpperCase()] = 1; return id;
+}
+function takenEmpNos_() { var t = {}; rows_('Employees').forEach(function (r) { var v = String(r.EmployeeNo || '').trim(); if (v) t[v.toUpperCase()] = 1; }); return t; }
+/** Anyone in Employees without an Employee ID gets one. Run by Set up / repair tabs. */
 function fillEmpNos_() {
   var need = rows_('Employees').filter(function (r) { return String(r.EmpID || '').trim() && !String(r.EmployeeNo || '').trim(); });
   if (!need.length) return 0;
-  need.sort(function (a, b) { var x = norm_(a.HireDate) || '9999', y = norm_(b.HireDate) || '9999'; return x < y ? -1 : x > y ? 1 : a._row - b._row; });
-  var n = 0; rows_('Employees').forEach(function (r) { n = Math.max(n, empNoN_(r.EmployeeNo)); });
-  need.forEach(function (r) { n++; update_('Employees', r, { EmployeeNo: EMPNO_PREFIX + ('000' + n).slice(-4) }); });
+  var taken = takenEmpNos_();
+  need.forEach(function (r) { update_('Employees', r, { EmployeeNo: empNoFor_(r, taken) }); });
   MEMO = {}; return need.length;
 }
 function addEmployee_(req, user) {
@@ -6997,8 +7001,9 @@ function addEmployee_(req, user) {
   var id = String(f.EmpID || '').trim() || nextId_(f.FirstName, f.LastName);
   if (!/^[A-Za-z0-9._-]{2,40}$/.test(id)) fail_('Username can use letters, numbers, dot, dash or underscore.');
   if (people_().some(function (p) { return p.EmpID.toLowerCase() === id.toLowerCase(); })) fail_('Username ' + id + ' is already taken.');
-  var row = { EmpID: id, EmployeeNo: nextEmpNo_(), PortalRole: 'Employee', MustChangePassword: 'Y' };
+  var row = { EmpID: id, PortalRole: 'Employee', MustChangePassword: 'Y' };
   HR_FIELDS.forEach(function (k) { if (f[k] !== undefined && f[k] !== '') row[k] = cleanField_(k, f[k]); });
+  row.EmployeeNo = empNoFor_(row, takenEmpNos_());
   if (user.role === 'Admin' && f.PortalRole) row.PortalRole = cleanField_('PortalRole', f.PortalRole);
   var hist = histRow_(id, h);
   if (!hist.EffectiveDate && row.HireDate) hist.EffectiveDate = row.HireDate;
@@ -9535,7 +9540,7 @@ function sectionTabs(path) {
 }
 
 /* Bugs on someone's screen go to the Admin health check: code errors only (not messages for the person), at most 5 a visit. */
-const PAGE_CODE_VERSION = 'cc60171c66';
+const PAGE_CODE_VERSION = 'dd629c015b';
 let BUGS = 0; const BUG_SEEN = new Set();
 function reportBug(e, where) {
   if (!e || e.user || e.net || e.auth || e.server || !/^(TypeError|ReferenceError|SyntaxError|RangeError|URIError)$/.test(e.name || '')) return;
