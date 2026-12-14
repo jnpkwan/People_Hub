@@ -277,6 +277,7 @@ function doPost(e) {
     if (!a) fail_('Unknown action: ' + req.action);
     FAST = !a.pub; // reads come from the 5-minute tab cache; a write drops the tabs it touches, and update_ checks the row is still where the cache says
     user = a.pub ? null : session_(req.token);
+    if (user && req.pv) try { seenVersion_(user.empId, String(req.pv).slice(0, 12)); } catch (x) { }
     if (!a.pub && !allowed_(a, user)) fail_('You don’t have access to that.');
     if (!a.write) return json_({ ok: true, data: a.fn(req, user) });
     // A save answers with the rows it changed (only those this person may see), so the browser updates its copy without reloading.
@@ -300,7 +301,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = '477913a6b0';
+var CODE_VERSION = '203ed5d73e';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -1030,11 +1031,28 @@ function selfTest_() {
 }
 /* ---------- System health (Admins): is everything running, and is any data missing or out of place? ----------
    Each check returns ok / warn / bad, a plain sentence, the people or rows involved, and where to fix it. */
+/** Remembers which site version each person last used (written only when it changes), so System Health can show who's behind. */
+function seenVersion_(empId, pv) {
+  if (!/^\d+\.\d+$/.test(pv)) return;
+  var c = CacheService.getScriptCache(), k = 'pv:' + empId; if (c.get(k) === pv) return;
+  PropertiesService.getScriptProperties().setProperty('PV:' + empId, pv + '|' + now_()); c.put(k, pv, 21600);
+}
+function verNum_(v) { var p = String(v || '0').split('.'); return (+p[0] || 0) * 1000 + (+(p[1] || 0) || 0); }
 function health_(req, user) {
   serverOnly_();
   var out = [], t = today_(), y = +t.slice(0, 4), mo = +t.slice(5, 7);
   var add = function (area, level, title, detail, items, href) { out.push({ area: area, level: level, title: title, detail: detail || '', items: (items || []).slice(0, 200), count: (items || []).length, href: href || '' }); };
   var who = function (e, note) { return { id: e.EmpID, name: name_(e), note: note || '' }; };
+  // --- Site version: who is still on an older copy of the page
+  try {
+    var pvs = PropertiesService.getScriptProperties().getProperties(), seen = [];
+    Object.keys(pvs).forEach(function (k) { if (k.indexOf('PV:') !== 0) return; var v = String(pvs[k]).split('|'); seen.push({ id: k.slice(3), v: v[0], at: v[1] || '' }); });
+    var newest = String(req.siteVersion || ''); seen.forEach(function (x) { if (verNum_(x.v) > verNum_(newest)) newest = x.v; });
+    var behind = seen.filter(function (x) { return verNum_(x.v) < verNum_(newest); }).sort(function (a, b) { return a.at < b.at ? 1 : -1; });
+    add('Code', behind.length ? 'warn' : 'ok', behind.length ? behind.length + (behind.length === 1 ? ' person is' : ' people are') + ' on an older version of the site' : 'Everyone who has signed in since versions were added is on ' + (newest || 'the newest version'),
+      behind.length ? 'Newest is ' + newest + '. They need to refresh the page (or close and reopen it). The hub also tells them a newer version is ready.' : '',
+      behind.map(function (x) { var e = null; try { e = emp_(x.id); } catch (z) { } return { id: x.id, name: e ? name_(e) : x.id, note: 'On ' + x.v + (x.at ? ' · last used ' + ld_(String(x.at).slice(0, 10)) : '') }; }));
+  } catch (x) { }
   // --- Code
   var pv = String(req.pageVersion || '');
   add('Code', pv && pv !== CODE_VERSION ? 'bad' : 'ok', pv && pv !== CODE_VERSION ? 'Apps Script and the page are different versions' : 'Apps Script and the page match',
