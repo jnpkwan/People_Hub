@@ -509,7 +509,7 @@ nav.tabs a{border-bottom:0!important;padding-bottom:16px}
 .subtabs.sect a{font-size:13px;padding:9px 16px}
 .link.strong{font:700 15px var(--mont);text-align:left}
 .link.danger{color:var(--red700)}
-.nowrap{white-space:nowrap}.tw.stack .nowrap{white-space:normal}#pl th,#pl td{padding-left:8px;padding-right:8px}#pl td{padding-top:6px;padding-bottom:6px;vertical-align:middle;white-space:nowrap}#pl td .pl-wrap{white-space:normal;display:inline-block;min-width:120px;line-height:1.3}#pl .pl-sub{display:none}
+.nowrap{white-space:nowrap}.tw.stack .nowrap{white-space:normal}#pl th,#pl td{padding-left:8px;padding-right:8px}#pl td{padding-top:6px;padding-bottom:6px;vertical-align:middle}#pl .tw:not(.stack) td{white-space:nowrap}#pl .tw:not(.stack) td .pl-wrap{white-space:normal;display:inline-block;min-width:125px;max-width:200px;line-height:1.3}#pl .tw:not(.stack) .whocell b.nowrap{white-space:normal;line-height:1.3;min-width:105px;max-width:190px;display:inline-block}#pl .tw:not(.stack) td{padding-left:6px;padding-right:6px}#pl .tw:not(.stack) th{letter-spacing:.08em;white-space:normal;vertical-align:bottom}#pl .tw.pl-x{overflow-x:auto}#pl td .pl-wrap{white-space:normal;display:inline-block;min-width:120px;line-height:1.3}#pl .pl-sub{display:none}
 #pl .tw.stack tr{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 12px;padding:10px 0}
 #pl .tw.stack td{display:none}#pl .tw.stack td:first-child,#pl .tw.stack td:nth-last-child(2){display:block;grid-column:auto;font-size:inherit}
 #pl .tw.stack td::before{display:none}
@@ -9343,6 +9343,7 @@ function fitTables(root = document) {
       $$('tbody tr, tfoot tr', t).forEach(tr => Array.from(tr.children).forEach((td, i) => { if (!td.hasAttribute('data-label')) td.setAttribute('data-label', heads[i] || ''); }));
       t.dataset.lab = 1;
     }
+    if (tw.closest('#pl') && innerWidth >= 700) { tw.classList.remove('stack'); tw.classList.toggle('pl-x', t.scrollWidth > tw.clientWidth + 1); return; } // the People list keeps real columns on computers and tablets; if they still don't fit, it scrolls sideways
     if (tw.classList.contains('scroll')) return; // wide editing grids scroll sideways instead of stacking
     tw.classList.remove('stack');
     if (t.scrollWidth > tw.clientWidth + 1) tw.classList.add('stack');
