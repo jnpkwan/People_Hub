@@ -1612,7 +1612,7 @@ html[data-theme=dark] .cs-del{color:#ff8f86}html[data-theme=dark] .cs-del i{back
 @media (prefers-reduced-motion:reduce){.unsaved,.unsaved.nudge{animation:none}}
 .mk-k{display:inline-block;margin:0 10px 6px 0;padding:4px 10px;border-radius:999px;background:var(--b50);color:var(--blue-ink,var(--blue));font:800 11px var(--mont);letter-spacing:.06em;text-transform:uppercase;vertical-align:middle}.mk-k.ann{background:var(--g50);color:var(--green-ink,var(--g700))}
 .mk-t{vertical-align:middle}.mk-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}.mk-head .mk-k{margin:0}
-.mk-body{white-space:pre-wrap;font-size:17px;line-height:1.7;max-width:70ch}.mk-file{margin-top:22px}
+.mk-body{white-space:pre-wrap;font-size:17px;line-height:1.7;max-width:70ch;overflow-wrap:anywhere}.mk-body a{color:var(--blue);text-decoration:underline;font-weight:600}.mk-file{margin-top:22px}
 .mk-ackbox{margin-top:28px;padding:22px;border-radius:16px;background:var(--b50)}.mk-ackbox p{margin:0 0 14px;max-width:60ch}
 .mk-ackbtn{min-height:56px;padding:0 26px;font-size:16px;gap:10px}.mk-ackbtn svg{width:20px;height:20px}.mk-ack{margin-top:28px;display:flex;align-items:center;gap:10px}.mk-ack svg{width:20px;height:20px;flex:none}
 .mk-who{list-style:none;margin:8px 0 0;padding:0}.mk-who li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--silver)}.mk-who li span{display:flex;flex-direction:column}.mk-who small{color:var(--muted);font-size:13px}.mk-who em{font-style:normal;color:var(--muted);font-size:14px;white-space:nowrap}
@@ -1942,6 +1942,9 @@ const S = { token: null, user: null, mode: 'me' };
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => Array.from(el.querySelectorAll(s));
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+/* Escaped text with web links made clickable (http, https, www.). Trailing punctuation stays outside the link. */
+const linkify = v => esc(v).replace(/\b(https?:\/\/|www\.)[^\s<]+/gi, u => { const m = u.match(/[.,;:!?)\]]+$/), tail = m ? m[0] : '', url = tail ? u.slice(0, -tail.length) : u, href = /^www\./i.test(url) ? 'https://' + url : url;
+  return `<a href="${href}" target="_blank" rel="noopener">${url}</a>${tail}`; });
 const MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const blank = v => v === '' || v === null || v === undefined;
 const money = v => blank(v) || isNaN(+v) ? '—' : (+v < 0 ? '−₱' : '₱') + Math.abs(+v).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -2298,7 +2301,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = 'dd629c015b';
+var CODE_VERSION = '17b494e534';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -4649,7 +4652,7 @@ function postMemo_(req, user) {
     var first = e.FirstName || name_(e).split(' ')[0];
     var html = '<p>Good day, ' + h_(first) + '!</p><p>HR posted ' + (memo ? 'a memo' : 'an announcement') + ' for you in People Hub.</p>' +
       '<div style="border-left:4px solid #1B4DA0;padding:2px 0 2px 16px;margin:20px 0"><div style="font-size:19px;font-weight:bold;color:#10213B;line-height:1.3">' + h_(title) + '</div>' +
-      '<div style="margin-top:10px">' + h_(body).replace(/\n/g, '<br>') + '</div></div>' +
+      '<div style="margin-top:10px">' + hLinks_(body).replace(/\n/g, '<br>') + '</div></div>' +
       (m.FileID ? '<p>A file is attached to it in People Hub.</p>' : '') +
       (memo ? '<p>Please read it and press <b>I’ve read and understood this</b> in People Hub.</p>' : '') + '<p>' + btn + '</p><p>Thank you!</p>';
     if (notify_(e, (memo ? 'Memo: ' : 'Announcement: ') + title, html) === 'sent') sent++;
@@ -7258,6 +7261,9 @@ function mailHtml_(html, logoSrc, link, email) {
     '</table></div>';
 }
 /* ---------- Manual reminder: HR picks what to mention, nothing goes out on its own ---------- */
+/** Escaped text with web links made clickable, for emails. */
+function hLinks_(x) { return h_(x).replace(/\b(https?:\/\/|www\.)[^\s<]+/gi, function (u) { var m = u.match(/[.,;:!?)\]]+$/), tail = m ? m[0] : '', url = tail ? u.slice(0, -tail.length) : u, href = /^www\./i.test(url) ? 'https://' + url : url;
+  return '<a href="' + href + '" style="color:#1B4DA0">' + url + '</a>' + tail; }); }
 function h_(x) { return String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 /** Everything this person still owes, each with the line that goes in the email and the page that fixes it. */
 function owed_(e) {
@@ -9540,7 +9546,7 @@ function sectionTabs(path) {
 }
 
 /* Bugs on someone's screen go to the Admin health check: code errors only (not messages for the person), at most 5 a visit. */
-const PAGE_CODE_VERSION = 'dd629c015b';
+const PAGE_CODE_VERSION = '17b494e534';
 let BUGS = 0; const BUG_SEEN = new Set();
 function reportBug(e, where) {
   if (!e || e.user || e.net || e.auth || e.server || !/^(TypeError|ReferenceError|SyntaxError|RangeError|URIError)$/.test(e.name || '')) return;
@@ -11924,7 +11930,7 @@ on(/^announcements\/([^/]+)$/, async id => {
   const who = (arr, done) => arr.length ? `<ul class="mk-who">${arr.map(p => `<li><span><b>${esc(p.Name)}</b><small>${esc([p.Position, p.Department].filter(Boolean).join(' · '))}</small></span>${done ? `<em>${memoWhen(p.AckAt)} · ${memoTime(p.AckAt)}</em>` : ''}</li>`).join('')}</ul>` : `<p class="meta">${done ? 'Nobody yet.' : 'Everyone has acknowledged it.'}</p>`;
   return `${backBtn('#/announcements', T('Announcements'))}
   <div class="card lead mk-post"><div class="mk-head">${memoKind(m)}<span class="meta">${hr ? esc(T('To') + ': ' + memoTo(m)) : ''}</span></div>
-    <div class="mk-body">${esc(m.Body)}</div>
+    <div class="mk-body">${linkify(m.Body)}</div>
     ${m.HasFile ? `<button type="button" class="ra mk-file" data-act="mmFile"><i aria-hidden="true"><span class="fx-drop">${I('<path d="M12 4v11M7 10l5 5 5-5"/><path d="M5 20h14"/>')}</span></i>${T('Download the attached file')}</button>` : ''}
     ${ack}</div>
   ${hr ? `<div class="card">${cardHead(m.Kind === 'Memo' ? 'Acknowledgments' : 'Sent to', m.Kind === 'Memo' ? `${m.Acked} of ${m.Reach} have acknowledged` : `${m.Reach} ${m.Reach === 1 ? 'person' : 'people'}`)}

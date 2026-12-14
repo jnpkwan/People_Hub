@@ -299,7 +299,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = 'dd629c015b';
+var CODE_VERSION = '17b494e534';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -2650,7 +2650,7 @@ function postMemo_(req, user) {
     var first = e.FirstName || name_(e).split(' ')[0];
     var html = '<p>Good day, ' + h_(first) + '!</p><p>HR posted ' + (memo ? 'a memo' : 'an announcement') + ' for you in People Hub.</p>' +
       '<div style="border-left:4px solid #1B4DA0;padding:2px 0 2px 16px;margin:20px 0"><div style="font-size:19px;font-weight:bold;color:#10213B;line-height:1.3">' + h_(title) + '</div>' +
-      '<div style="margin-top:10px">' + h_(body).replace(/\n/g, '<br>') + '</div></div>' +
+      '<div style="margin-top:10px">' + hLinks_(body).replace(/\n/g, '<br>') + '</div></div>' +
       (m.FileID ? '<p>A file is attached to it in People Hub.</p>' : '') +
       (memo ? '<p>Please read it and press <b>I’ve read and understood this</b> in People Hub.</p>' : '') + '<p>' + btn + '</p><p>Thank you!</p>';
     if (notify_(e, (memo ? 'Memo: ' : 'Announcement: ') + title, html) === 'sent') sent++;
@@ -5259,6 +5259,9 @@ function mailHtml_(html, logoSrc, link, email) {
     '</table></div>';
 }
 /* ---------- Manual reminder: HR picks what to mention, nothing goes out on its own ---------- */
+/** Escaped text with web links made clickable, for emails. */
+function hLinks_(x) { return h_(x).replace(/\b(https?:\/\/|www\.)[^\s<]+/gi, function (u) { var m = u.match(/[.,;:!?)\]]+$/), tail = m ? m[0] : '', url = tail ? u.slice(0, -tail.length) : u, href = /^www\./i.test(url) ? 'https://' + url : url;
+  return '<a href="' + href + '" style="color:#1B4DA0">' + url + '</a>' + tail; }); }
 function h_(x) { return String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 /** Everything this person still owes, each with the line that goes in the email and the page that fixes it. */
 function owed_(e) {
