@@ -124,6 +124,7 @@ var SCHEMA = {
   Settings: ['Key', 'Value', 'Notes'],
   Photos: ['EmpID', 'Thumb', 'Photo', 'UpdatedAt', 'UpdatedBy'],
   ChangeLog: ['ChangedAt', 'EmpID', 'Field', 'OldValue', 'NewValue', 'ChangedBy'],
+  Reminders: ['SentAt', 'EmpID', 'To', 'Subject', 'Items', 'Note', 'SentBy'],
   Activity: ['At', 'By', 'Action', 'Summary', 'EmpID', 'Ref'],
   Loans: ['LoanID', 'EmpID', 'Kind', 'Description', 'Principal', 'PerCutoff', 'StartDate', 'Status', 'Notes', 'EnteredBy', 'EnteredAt'],
   Remittances: ['Month', 'Agency', 'Amount', 'PaidOn', 'Reference', 'Notes', 'EnteredBy', 'EnteredAt'],
@@ -299,7 +300,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = 'd991de1e2f';
+var CODE_VERSION = '477913a6b0';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -699,6 +700,8 @@ function scopeTab_(name, c) {
         if (A.pay) out.push(o); return;
       case 'ChangeLog':
         if (A.history) out.push(o); return;
+      case 'Reminders':
+        if (A.records) out.push(o); return;
       case 'Incidents':
         if (A.cases) return out.push(o);
         if (id === c.me && caseShared_(o)) out.push(caseForEmp_(o)); return; // the employee's copy: only what was served on them
@@ -1596,8 +1599,8 @@ function profile_(req, user) {
   base.CanEditPhoto = self || hr;
   base.Editable = hr ? HR_FIELDS.concat(user.role === 'Admin' ? ['PortalRole'] : []) : (self ? SELF_FIELDS : []);
   if (hr) { base.MiddleName = e.MiddleName; base.SupervisorID = e.SupervisorID; }
-  var lastRem = hr && !self ? rows_('ChangeLog').filter(function (c) { return c.EmpID === e.EmpID && c.Field === 'Reminder sent'; }).map(function (c) { return String(c.ChangedAt); }).sort().pop() || '' : '';
-  return { employee: base, history: history, canSeePay: seePay, followUps: can_(user, 'pay') && !self ? followUps_(e.EmpID) : [], lastReminder: lastRem };
+  var rems = hr && !self ? remindersFor_(e.EmpID) : [], lastRem = rems.length ? rems[0].At : '';
+  return { employee: base, history: history, canSeePay: seePay, followUps: can_(user, 'pay') && !self ? followUps_(e.EmpID) : [], lastReminder: lastRem, reminders: rems };
 }
 
 function employees_(req, user) {
@@ -5317,9 +5320,18 @@ function owed_(e) {
   } catch (x) { }
   return out;
 }
+/** Reminder emails sent to one person, newest first: the Reminders tab, plus older ones that were only noted in the ChangeLog. */
+function remindersFor_(empId) {
+  var nm = function (id) { try { return name_(emp_(id)); } catch (x) { return id || ''; } }, seen = {}, out = [];
+  try { rows_('Reminders').forEach(function (r) { if (r.EmpID !== empId) return; var at = String(r.SentAt || ''); seen[at.slice(0, 16)] = 1;
+    out.push({ At: at, Subject: String(r.Subject || ''), Items: String(r.Items || ''), Note: String(r.Note || ''), By: nm(r.SentBy), To: String(r.To || '') }); }); } catch (x) { }
+  try { rows_('ChangeLog').forEach(function (c) { if (c.EmpID !== empId || c.Field !== 'Reminder sent') return; var at = String(c.ChangedAt || ''); if (seen[at.slice(0, 16)]) return;
+    out.push({ At: at, Subject: '', Items: String(c.NewValue || ''), Note: '', By: nm(c.ChangedBy), To: '' }); }); } catch (x) { }
+  return out.sort(function (a, b) { return a.At < b.At ? 1 : -1; });
+}
 function reminderItems_(req, user) {
   var e = emp_(req.empId), why = mailBlock_(e), sup = e.SupervisorID ? people_().filter(function (p) { return p.EmpID === e.SupervisorID; })[0] : null;
-  return { name: name_(e), first: e.FirstName || name_(e).split(' ')[0], email: String(e.Email || '').trim(), blocked: why === 'error' ? '' : why, coordinator: sup ? name_(sup) : '', lastReminder: rows_('ChangeLog').filter(function (c) { return c.EmpID === e.EmpID && c.Field === 'Reminder sent'; }).map(function (c) { return String(c.ChangedAt); }).sort().pop() || '', items: owed_(e).map(function (i) { return { key: i.key, title: i.title, detail: i.detail }; }) };
+  return { name: name_(e), first: e.FirstName || name_(e).split(' ')[0], email: String(e.Email || '').trim(), blocked: why === 'error' ? '' : why, coordinator: sup ? name_(sup) : '', lastReminder: (remindersFor_(e.EmpID)[0] || {}).At || '', items: owed_(e).map(function (i) { return { key: i.key, title: i.title, detail: i.detail }; }) };
 }
 function sendReminder_(req, user) {
   var e = emp_(req.empId), keys = req.keys || [], first = e.FirstName || name_(e).split(' ')[0];
@@ -5339,7 +5351,10 @@ function sendReminder_(req, user) {
     '<p>Thank you!</p>';
   var r = sendNow_(String(e.Email).trim(), subject, html); logMail_(e, subject, r);
   if (r !== 'sent') fail_('The email didn’t go out. Try again in a minute.');
-  append_('ChangeLog', [{ ChangedAt: now_(), EmpID: e.EmpID, Field: 'Reminder sent', OldValue: '', NewValue: items.map(function (i) { return i.title; }).join('; '), ChangedBy: user.empId }]);
+  var at = now_(), what = items.map(function (i) { return i.title; }).join('; ');
+  append_('ChangeLog', [{ ChangedAt: at, EmpID: e.EmpID, Field: 'Reminder sent', OldValue: '', NewValue: what, ChangedBy: user.empId }]);
+  try { ensureCols_('Reminders', SCHEMA.Reminders); } catch (x) { }
+  append_('Reminders', [{ SentAt: at, EmpID: e.EmpID, To: String(e.Email).trim(), Subject: subject, Items: what, Note: note.slice(0, 1000), SentBy: user.empId }]);
   return { sent: items.length, to: String(e.Email).trim() };
 }
 
