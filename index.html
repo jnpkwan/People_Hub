@@ -1621,7 +1621,7 @@ html[data-theme=dark] .cs-del{color:#ff8f86}html[data-theme=dark] .cs-del i{back
 .mk-body{white-space:pre-wrap;font-size:17px;line-height:1.7;max-width:70ch;overflow-wrap:anywhere}.mk-body a{color:var(--blue);text-decoration:underline;font-weight:600}.mk-file{margin-top:22px}
 .mk-ackbox{margin-top:28px;padding:22px;border-radius:16px;background:var(--b50)}.mk-ackbox p{margin:0 0 14px;max-width:60ch}
 .mk-ackbtn{min-height:56px;padding:0 26px;font-size:16px;gap:10px}.mk-ackbtn svg{width:20px;height:20px}.mk-ack{margin-top:28px;display:flex;align-items:center;gap:10px}.mk-ack svg{width:20px;height:20px;flex:none}
-.mk-who{list-style:none;margin:8px 0 0;padding:0}.mk-who li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--silver)}.mk-who li span{display:flex;flex-direction:column}.mk-who small{color:var(--muted);font-size:13px}.mk-who em{font-style:normal;color:var(--muted);font-size:14px;white-space:nowrap}
+.mk-who{list-style:none;margin:8px 0 0;padding:0}.mk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));column-gap:24px}.mk-grid li{padding:8px 0}.mk-grid li em{white-space:nowrap}.mk-grid li{flex-wrap:wrap;gap:0 10px}.mk-find{max-width:420px;margin:4px 0 6px}.mk-sets>div+div{margin-top:22px}.mk-grid li em{font-size:13px}.mk-who li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--silver)}.mk-who li span{display:flex;flex-direction:column}.mk-who small{color:var(--muted);font-size:13px}.mk-who em{font-style:normal;color:var(--muted);font-size:14px;white-space:nowrap}
 .mk-cols{gap:28px;align-items:start}.aud-c em,.aud-all em{font-style:normal;font-weight:600;color:var(--muted);margin-left:4px}.aud-all b{white-space:nowrap}
 
 .as-form .chips{margin:6px 0 0;gap:8px}.as-form .chips button{font-size:14px;padding:10px 16px;min-height:42px;transition:background .15s,color .15s}.as-form .chips button.on{background:var(--blue);color:#fff}.as-form .chips button.on::before{content:'✓ ';}.as-quick{margin-top:8px}.as-quick>small{color:var(--muted);font-size:13px}
@@ -11981,6 +11981,8 @@ on(/^announcements\/([^/]+)$/, async id => {
     const url = URL.createObjectURL(new Blob([u8], { type: f.mime })), x = document.createElement('a'); x.href = url; x.download = f.name; x.click(); setTimeout(() => URL.revokeObjectURL(url), 5000); } finally { b.disabled = false; } };
   ACT.mmAck = async b => { b.disabled = true; try { await api('ackMemo', { memoId: id }); burst(b); toast(T('Thank you. HR can see that you’ve read it.')); route(); } catch (x) { b.disabled = false; throw x; } };
   ACT.mmDel = () => delThing('this post', 'deleteMemo', { memoId: id }, () => { location.hash = '#/announcements'; });
+  after(() => { const q = $('.mk-find'); if (!q) return; q.addEventListener('input', () => { const s = q.value.trim().toLowerCase(); let n = 0;
+    $$('.mk-grid li').forEach(li => { const hit = !s || li.dataset.s.includes(s); li.hidden = !hit; if (hit) n++; }); $('.mk-none').hidden = n > 0; }); });
   ACT.mmMore = () => {
     const left = (r.depts || []).filter(d => !m.Departments.includes(d.name)), now = m.Reach, more = r.staff - now;
     formModal(`<div class="eyebrow">${esc(m.Kind === 'Memo' ? T('Memo') : T('Announcement'))}</div><h2 class="h2">${T('Send to more people')}</h2><p class="meta" style="margin:4px 0 16px">${T('Now going to')} ${esc(memoTo(m))} (${now}). ${T('Only the people you add get an email. Nobody gets it twice.')}</p>
@@ -12002,7 +12004,7 @@ on(/^announcements\/([^/]+)$/, async id => {
     ? `<div class="callout g mk-ack">${I('<path d="M20 6 9 17l-5-5"/>')}<span>${T('You acknowledged this on')} ${memoWhen(m.AckAt)} ${T('at')} ${memoTime(m.AckAt)}.</span></div>`
     : `<div class="mk-ackbox"><p>${T('Please read the whole memo. Pressing the button records that you’ve read and understood it.')}</p><button type="button" class="btn mk-ackbtn" data-act="mmAck">${I('<path d="M20 6 9 17l-5-5"/>')}${T('I’ve read and understood this')}</button></div>`) : '';
   const ppl = m.People || [], yes = ppl.filter(p => p.AckAt), no = ppl.filter(p => !p.AckAt);
-  const who = (arr, done) => arr.length ? `<ul class="mk-who">${arr.map(p => `<li><span><b>${esc(p.Name)}</b><small>${esc([p.Position, p.Department].filter(Boolean).join(' · '))}</small></span>${done ? `<em>${memoWhen(p.AckAt)} · ${memoTime(p.AckAt)}</em>` : ''}</li>`).join('')}</ul>` : `<p class="meta">${done ? 'Nobody yet.' : 'Everyone has acknowledged it.'}</p>`;
+  const who = (arr, done) => arr.length ? `<ul class="mk-who mk-grid">${arr.map(p => `<li data-s="${esc([p.Name, p.Position, p.Department].join(' ').toLowerCase())}"><span><b>${esc(p.Name)}</b><small>${esc([p.Position, p.Department].filter(Boolean).join(' · '))}</small></span>${done ? `<em>${memoWhen(p.AckAt)} · ${memoTime(p.AckAt)}</em>` : ''}</li>`).join('')}</ul>` : `<p class="meta">${done ? 'Nobody yet.' : 'Everyone has acknowledged it.'}</p>`;
   return `${backBtn('#/announcements', T('Announcements'))}
   <div class="card lead mk-post"><div class="mk-head">${memoKind(m)}<span class="meta">${hr ? esc(T('To') + ': ' + memoTo(m)) : ''}</span></div>
     <div class="mk-body">${linkify(m.Body)}</div>
@@ -12010,7 +12012,8 @@ on(/^announcements\/([^/]+)$/, async id => {
     ${ack}</div>
   ${hr ? `<div class="card">${cardHead(m.Kind === 'Memo' ? 'Acknowledgments' : 'Sent to', m.Kind === 'Memo' ? `${m.Acked} of ${m.Reach} have acknowledged` : `${m.Reach} ${m.Reach === 1 ? 'person' : 'people'}`)}
     ${m.Emailed ? `<p class="meta">Emailed to ${esc(m.Emailed)}. People without an email address on their profile see it when they sign in.</p>` : ''}
-    ${m.Kind === 'Memo' ? `<div class="grid g2 mk-cols"><div><h3 class="h3">Not yet (${no.length})</h3>${who(no, false)}</div><div><h3 class="h3">Acknowledged (${yes.length})</h3>${who(yes, true)}</div></div>` : who(ppl, false)}
+    ${ppl.length > 8 ? `<input class="input mk-find" type="search" placeholder="${esc(T('Find a person, position or department'))}" aria-label="${esc(T('Find a person'))}"><p class="meta mk-none" hidden>${T('Nobody matches.')}</p>` : ''}
+    ${m.Kind === 'Memo' ? `<div class="mk-sets"><div><h3 class="h3">Not yet (${no.length})</h3>${who(no, false)}</div><div><h3 class="h3">Acknowledged (${yes.length})</h3>${who(yes, true)}</div></div>` : who(ppl, false)}
     <div class="row" style="margin-top:22px">${m.Departments.length ? `<button type="button" class="btn sec" data-act="mmMore">${I('<path d="M12 5v14M5 12h14"/>')}${T('Send to more people')}</button>` : ''}<span class="sp"></span>${delBtn('mmDel', '', 'Delete post')}</div></div>` : ''}`;
 });
 on(/^survey\/([^/]+)$/, async id => {
