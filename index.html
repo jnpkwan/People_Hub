@@ -11972,7 +11972,7 @@ on(/^announcements$/, async () => {
       && (!F.st || (F.st === 'wait' ? m.Kind === 'Memo' && (hr ? m.Acked < m.Reach : !m.AckAt) : F.st === 'done' ? m.Kind === 'Memo' && (hr ? m.Reach && m.Acked >= m.Reach : !!m.AckAt) : true))
       && (!q || [m.Title, m.Body, m.PostedBy, m.FileName, memoTo(m)].join(' ').toLowerCase().includes(q)));
     const filt = F.q || F.kind || F.by || F.year || F.st;
-    $('#mmL').innerHTML = (list.length > 3 ? `<p class="meta" style="margin:14px 0 0">${rows.length} ${T('of')} ${list.length}${filt ? ` · <button type="button" class="link" data-act="mmClear">${T('Clear filters')}</button>` : ''}</p>` : '') + mmTable(rows, filt);
+    $('#mmL').innerHTML = (list.length > 0 ? `<p class="meta" style="margin:14px 0 0">${rows.length} ${T('of')} ${list.length}${filt ? ` · <button type="button" class="link" data-act="mmClear">${T('Clear filters')}</button>` : ''}</p>` : '') + mmTable(rows, filt);
   };
   ACT.mmClear = () => { MM_F = { q: '', kind: '', by: '', year: '', st: '' }; route(); };
   after(() => { const f = $('#mmF'); if (f) f.addEventListener('input', e => { const el = e.target; if (el.name) F[el.name] = el.value; draw(); }); draw(); });
@@ -11983,14 +11983,14 @@ on(/^announcements$/, async () => {
       rows, { act: 'mmOpen', actId: m => m.MemoID, none: filt ? `<p class="meta" style="padding:18px 0">${T('No posts match.')}</p>` : nothing(T('Nothing posted yet'), hr ? 'Post a memo when everyone needs to read and acknowledge something, or an announcement for news.' : T('Memos and announcements from HR show up here.')) });
   const opt = (name, all, items) => `<select class="input" name="${name}"><option value="">${all}</option>${items.map(([v, l]) => `<option value="${esc(v)}" ${F[name] === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
   return `<div class="card lead">${cardHead(T('From HR'), T('Posts'), hr ? addBtn('New post', 'data-act="mmNew"') : '')}
-    ${list.length > 3 ? `<form id="mmF" class="filters mm-f" onsubmit="return false">
+    ${list.length > 0 ? `<form id="mmF" class="filters mm-f" onsubmit="return false">
       <input class="input" type="search" name="q" value="${esc(F.q)}" placeholder="${esc(T('Search title, text or sender'))}" aria-label="${esc(T('Search posts'))}">
       ${opt('kind', T('Memos and announcements'), [['Memo', T('Memos only')], ['Announcement', T('Announcements only')]])}
       ${opt('st', T('Any status'), hr ? [['wait', T('Waiting on people')], ['done', T('All acknowledged')]] : [['wait', T('Needs my acknowledgment')], ['done', T('I’ve acknowledged')]])}
       ${senders.length > 1 ? opt('by', T('Anyone'), senders.map(s => [s, s])) : ''}
       ${years.length > 1 ? opt('year', T('Any year'), years.map(y => [y, y])) : ''}
     </form>` : ''}
-    <div id="mmL">${list.length > 3 ? '' : mmTable(list, false)}</div></div>`;
+    <div id="mmL">${list.length > 0 ? '' : mmTable(list, false)}</div></div>`;
 });
 let MM_F = { q: '', kind: '', by: '', year: '', st: '' };
 on(/^announcements\/([^/]+)$/, async id => {
