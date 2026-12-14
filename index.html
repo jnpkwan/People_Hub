@@ -1612,7 +1612,7 @@ html[data-theme=dark] .cs-del{color:#ff8f86}html[data-theme=dark] .cs-del i{back
 @media (prefers-reduced-motion:reduce){.unsaved,.unsaved.nudge{animation:none}}
 .mk-k{display:inline-block;margin:0 10px 6px 0;padding:4px 10px;border-radius:999px;background:var(--b50);color:var(--blue-ink,var(--blue));font:800 11px var(--mont);letter-spacing:.06em;text-transform:uppercase;vertical-align:middle}.mk-k.ann{background:var(--g50);color:var(--green-ink,var(--g700))}
 .mk-t{vertical-align:middle}.mk-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}.mk-head .mk-k{margin:0}
-.mk-body{white-space:pre-wrap;font-size:17px;line-height:1.7;max-width:70ch;overflow-wrap:anywhere}.mk-body a{color:var(--blue);text-decoration:underline;font-weight:600}.mk-file{margin-top:22px}
+.pl-mail{overflow-wrap:normal;word-break:normal}.mk-body{white-space:pre-wrap;font-size:17px;line-height:1.7;max-width:70ch;overflow-wrap:anywhere}.mk-body a{color:var(--blue);text-decoration:underline;font-weight:600}.mk-file{margin-top:22px}
 .mk-ackbox{margin-top:28px;padding:22px;border-radius:16px;background:var(--b50)}.mk-ackbox p{margin:0 0 14px;max-width:60ch}
 .mk-ackbtn{min-height:56px;padding:0 26px;font-size:16px;gap:10px}.mk-ackbtn svg{width:20px;height:20px}.mk-ack{margin-top:28px;display:flex;align-items:center;gap:10px}.mk-ack svg{width:20px;height:20px;flex:none}
 .mk-who{list-style:none;margin:8px 0 0;padding:0}.mk-who li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--silver)}.mk-who li span{display:flex;flex-direction:column}.mk-who small{color:var(--muted);font-size:13px}.mk-who em{font-style:normal;color:var(--muted);font-size:14px;white-space:nowrap}
@@ -12128,10 +12128,10 @@ function addEmployeeModal(list, pre = {}, done) {
 function filterPeople(list) {
   const f = $('#pf'); if (!f) return;
   const q = f.q.value.trim().toLowerCase(), dept = f.dept.value, level = f.level.value, all = f.all.checked, sup = f.sup.value, who = f.who.value;
-  const rows = list.filter(p => (all || p.Active) && (who === 'all' || (who === 'agency') === !!p.Agency) && (!dept || p.Department === dept) && (!level || p.Level === level) && (!sup || (sup === '-' ? !p.SupervisorID : p.SupervisorID === sup)) && (!q || [p.Name, p.EmpID, p.Position, p.Level, p.Location, p.Department, p.Supervisor].join(' ').toLowerCase().includes(q)));
+  const rows = list.filter(p => (all || p.Active) && (who === 'all' || (who === 'agency') === !!p.Agency) && (!dept || p.Department === dept) && (!level || p.Level === level) && (!sup || (sup === '-' ? !p.SupervisorID : p.SupervisorID === sup)) && (!q || [p.Name, p.EmpID, p.EmployeeNo, p.Email, p.Position, p.Level, p.Location, p.Department, p.Supervisor].join(' ').toLowerCase().includes(q)));
   $('#pl').innerHTML = `<p class="meta">${rows.length} of ${list.filter(p => who === 'all' || (who === 'agency') === !!p.Agency).length}</p>` + tbl([{ k: 'Name', l: 'Name', f: (v, r) => `<div class="whocell">${avatar(v, r.Thumb, 'sm')}<div><b>${esc(v)}</b><div class="meta">${esc(r.EmpID)}</div></div></div>` },
-    { k: 'Position', l: 'Position', f: (v, r) => `${esc(v || '—')}<div class="meta">${esc(r.Level)}</div>` }, { k: 'Department', l: 'Department', f: v => v ? esc(v) : '<span class="meta">—</span>' }, { k: 'Location', l: 'Location', h: 1 },
-    { k: 'EmploymentStatus', l: 'Status', f: (v, r) => r.Agency ? pill(r.Agency === 'Agency' ? 'Agency' : r.Agency, 'info') : pill(r.Active ? v : (v || 'Separated')) }, { k: 'Tenure', l: 'Tenure', h: 1 }], rows, { href: r => '#/team/person/' + r.EmpID });
+    { k: 'Position', l: 'Position', f: (v, r) => `${esc(v || '—')}<div class="meta">${esc(r.Level)}</div>` }, { k: 'Department', l: 'Department', f: v => v ? esc(v) : '<span class="meta">—</span>' }, { k: 'Email', l: 'Email', f: v => v ? `<span class="pl-mail">${esc(v).replace('@', '<wbr>@')}</span>` : '<span class="meta">—</span>' }, { k: 'Location', l: 'Location', h: 1 },
+    { k: 'EmploymentStatus', l: 'Status', f: (v, r) => r.Agency ? pill(r.Agency === 'Agency' ? 'Agency' : r.Agency, 'info') : pill(r.Active ? v : (v || 'Separated')) }], rows, { href: r => '#/team/person/' + r.EmpID });
   fitTables($('#pl'));
 }
 
