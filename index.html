@@ -509,7 +509,7 @@ nav.tabs a{border-bottom:0!important;padding-bottom:16px}
 .subtabs.sect a{font-size:13px;padding:9px 16px}
 .link.strong{font:700 15px var(--mont);text-align:left}
 .link.danger{color:var(--red700)}
-.nowrap{white-space:nowrap}.tw.stack .nowrap{white-space:normal}#pl th,#pl td{padding-left:8px;padding-right:8px}#pl td{padding-top:6px;padding-bottom:6px;vertical-align:middle}#pl .pl-sub{display:none}
+.nowrap{white-space:nowrap}.tw.stack .nowrap{white-space:normal}#pl th,#pl td{padding-left:8px;padding-right:8px}#pl td{padding-top:6px;padding-bottom:6px;vertical-align:middle;white-space:nowrap}#pl td .pl-wrap{white-space:normal;display:inline-block;min-width:120px;line-height:1.3}#pl .pl-sub{display:none}
 #pl .tw.stack tr{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 12px;padding:10px 0}
 #pl .tw.stack td{display:none}#pl .tw.stack td:first-child,#pl .tw.stack td:last-child{display:block;grid-column:auto;font-size:inherit}
 #pl .tw.stack td::before{display:none}
@@ -12159,8 +12159,8 @@ function filterPeople(list) {
   const f = $('#pf'); if (!f) return;
   const q = f.q.value.trim().toLowerCase(), dept = f.dept.value, level = f.level.value, all = f.all.checked, sup = f.sup.value, who = f.who.value;
   const rows = list.filter(p => (all || p.Active) && (who === 'all' || (who === 'agency') === !!p.Agency) && (!dept || p.Department === dept) && (!level || p.Level === level) && (!sup || (sup === '-' ? !p.SupervisorID : p.SupervisorID === sup)) && (!q || [p.Name, p.EmpID, p.EmployeeNo, p.Email, p.Position, p.Level, p.Location, p.Department, p.Supervisor].join(' ').toLowerCase().includes(q)));
-  $('#pl').innerHTML = `<p class="meta">${rows.length} of ${list.filter(p => who === 'all' || (who === 'agency') === !!p.Agency).length}</p>` + tbl([{ k: 'Name', l: 'Name', f: (v, r) => `<div class="whocell">${avatar(v, r.Thumb, 'sm')}<div class="pl-who"><b class="nowrap">${esc(v)}</b>${r.Active ? '' : ` <span class="meta">${T('Separated')}</span>`}<div class="pl-sub">${esc([r.EmployeeNo || (r.Agency ? T('Agency') : ''), r.Position, r.Department, r.Location].filter(Boolean).join(' · '))}</div></div></div>` },
-    { k: 'EmployeeNo', l: 'Employee ID', f: (v, r) => v ? `<span class="nowrap">${esc(v)}</span>` : `<span class="meta">${r.Agency ? T('Agency') : '—'}</span>` }, { k: 'Position', l: 'Position', f: v => v ? esc(v) : '<span class="meta">—</span>' }, { k: 'Department', l: 'Department', f: v => v ? esc(v) : '<span class="meta">—</span>' }, { k: 'Location', l: 'Location', h: 1 },
+  $('#pl').innerHTML = `<p class="meta">${rows.length} of ${list.filter(p => who === 'all' || (who === 'agency') === !!p.Agency).length}</p>` + tbl([{ k: 'Name', l: 'Name', f: (v, r) => `<div class="whocell">${avatar(v, r.Thumb, 'sm')}<div class="pl-who"><b class="nowrap">${esc(v)}</b>${r.Active ? '' : ` <span class="meta">${T('Separated')}</span>`}<div class="pl-sub">${esc([r.EmployeeNo || (r.Agency ? T('Agency') : ''), r.Position, r.Department, r.Location, r.Tenure].filter(Boolean).join(' · '))}</div></div></div>` },
+    { k: 'EmployeeNo', l: 'Employee ID', f: (v, r) => v ? `<span class="nowrap">${esc(v)}</span>` : `<span class="meta">${r.Agency ? T('Agency') : '—'}</span>` }, { k: 'Position', l: 'Position', f: v => v ? `<span class="pl-wrap">${esc(v)}</span>` : '<span class="meta">—</span>' }, { k: 'Department', l: 'Department', f: v => v ? esc(v) : '<span class="meta">—</span>' }, { k: 'Location', l: 'Location', f: v => v ? `<span class="pl-wrap">${esc(v)}</span>` : '<span class="meta">—</span>' }, { k: 'Tenure', l: 'Tenure', f: v => v ? `<span class="nowrap">${esc(v)}</span>` : '<span class="meta">—</span>' },
     { k: 'EmploymentStatus', l: 'Status', f: (v, r) => r.Agency ? pill(r.Agency === 'Agency' ? 'Agency' : r.Agency, 'info') : pill(r.Active ? v : (v || 'Separated')) }], rows, { href: r => '#/team/person/' + r.EmpID });
   fitTables($('#pl'));
 }
