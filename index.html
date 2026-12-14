@@ -663,7 +663,7 @@ html[data-theme=dark] .gs .gs-hit .gs-t{color:#ededed}
 html[data-theme=dark] .gs .gs-hit.on .gs-i{color:#8fb1ea}
 
 .filters{display:grid;grid-template-columns:2fr repeat(4,minmax(0,1fr));gap:10px;margin-top:16px}
-.filters .input{padding:10px 12px;font-size:14px}
+.filters .input{padding:10px 12px;font-size:14px}.mm-f{grid-template-columns:minmax(240px,2fr) repeat(auto-fit,minmax(200px,1fr))}
 @media(max-width:900px){.filters{grid-template-columns:1fr 1fr}.filters [name=q]{grid-column:1/-1}}
 .wk{display:inline-flex;gap:3px}
 .wk i{font:700 10px/18px var(--mont);font-style:normal;width:18px;height:18px;text-align:center;border-radius:4px}
@@ -11966,13 +11966,33 @@ on(/^announcements$/, async () => {
   hero(T('My HR'), T('Announcements'), hr ? T('Memos and announcements to the office staff. Posting one emails everyone it goes to.') : T('Memos and announcements from HR.'));
   const r = await api('memos', hr ? {} : { mine: true }), list = r.memos;
   ACT.mmOpen = a => { location.hash = '#/announcements/' + a.dataset.id; };
-  return `<div class="card lead">${cardHead(T('From HR'), T('Posts'), hr ? addBtn('New post', 'data-act="mmNew"') : '')}
-    ${tbl([{ k: 'Title', l: T('Post'), f: (v, m) => `${memoKind(m)}<b class="mk-t">${esc(v)}</b><div class="meta">${memoWhen(m.PostedAt)} · ${esc(m.PostedBy)}${hr ? ' · ' + esc(memoTo(m)) : ''}</div>` },
+  const F = MM_F, senders = [...new Set(list.map(m => m.PostedBy).filter(Boolean))].sort(), years = [...new Set(list.map(m => String(m.PostedAt).slice(0, 4)).filter(Boolean))].sort().reverse();
+  const draw = () => {
+    const q = F.q.trim().toLowerCase(), rows = list.filter(m => (!F.kind || m.Kind === F.kind) && (!F.by || m.PostedBy === F.by) && (!F.year || String(m.PostedAt).startsWith(F.year))
+      && (!F.st || (F.st === 'wait' ? m.Kind === 'Memo' && (hr ? m.Acked < m.Reach : !m.AckAt) : F.st === 'done' ? m.Kind === 'Memo' && (hr ? m.Reach && m.Acked >= m.Reach : !!m.AckAt) : true))
+      && (!q || [m.Title, m.Body, m.PostedBy, m.FileName, memoTo(m)].join(' ').toLowerCase().includes(q)));
+    const filt = F.q || F.kind || F.by || F.year || F.st;
+    $('#mmL').innerHTML = (list.length > 3 ? `<p class="meta" style="margin:14px 0 0">${rows.length} ${T('of')} ${list.length}${filt ? ` · <button type="button" class="link" data-act="mmClear">${T('Clear filters')}</button>` : ''}</p>` : '') + mmTable(rows, filt);
+  };
+  ACT.mmClear = () => { MM_F = { q: '', kind: '', by: '', year: '', st: '' }; route(); };
+  after(() => { const f = $('#mmF'); if (f) f.addEventListener('input', e => { const el = e.target; if (el.name) F[el.name] = el.value; draw(); }); draw(); });
+  const mmTable = (rows, filt) => tbl([{ k: 'Title', l: T('Post'), f: (v, m) => `${memoKind(m)}<b class="mk-t">${esc(v)}</b><div class="meta">${memoWhen(m.PostedAt)} · ${esc(m.PostedBy)}${hr ? ' · ' + esc(memoTo(m)) : ''}</div>` },
       { k: 'MemoID', l: hr ? T('Acknowledged') : '', f: (v, m) => hr
         ? (m.Kind === 'Memo' ? `<div style="min-width:150px"><b>${m.Acked}</b> of ${m.Reach}<div class="prog" style="margin-top:6px"><i style="width:${m.Reach ? Math.round(m.Acked / m.Reach * 100) : 0}%"></i></div></div>` : `<span class="meta">${T('Sent to')} ${m.Reach}</span>`)
         : (m.Kind === 'Memo' ? (m.AckAt ? pill(T('Acknowledged') + ' ' + memoWhen(m.AckAt).replace(/<[^>]+>/g, ''), 'ok') : pill(T('Needs your acknowledgment'), 'warn')) : '') }],
-      list, { act: 'mmOpen', actId: m => m.MemoID, none: nothing(T('Nothing posted yet'), hr ? 'Post a memo when everyone needs to read and acknowledge something, or an announcement for news.' : T('Memos and announcements from HR show up here.')) })}</div>`;
+      rows, { act: 'mmOpen', actId: m => m.MemoID, none: filt ? `<p class="meta" style="padding:18px 0">${T('No posts match.')}</p>` : nothing(T('Nothing posted yet'), hr ? 'Post a memo when everyone needs to read and acknowledge something, or an announcement for news.' : T('Memos and announcements from HR show up here.')) });
+  const opt = (name, all, items) => `<select class="input" name="${name}"><option value="">${all}</option>${items.map(([v, l]) => `<option value="${esc(v)}" ${F[name] === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+  return `<div class="card lead">${cardHead(T('From HR'), T('Posts'), hr ? addBtn('New post', 'data-act="mmNew"') : '')}
+    ${list.length > 3 ? `<form id="mmF" class="filters mm-f" onsubmit="return false">
+      <input class="input" type="search" name="q" value="${esc(F.q)}" placeholder="${esc(T('Search title, text or sender'))}" aria-label="${esc(T('Search posts'))}">
+      ${opt('kind', T('Memos and announcements'), [['Memo', T('Memos only')], ['Announcement', T('Announcements only')]])}
+      ${opt('st', T('Any status'), hr ? [['wait', T('Waiting on people')], ['done', T('All acknowledged')]] : [['wait', T('Needs my acknowledgment')], ['done', T('I’ve acknowledged')]])}
+      ${senders.length > 1 ? opt('by', T('Anyone'), senders.map(s => [s, s])) : ''}
+      ${years.length > 1 ? opt('year', T('Any year'), years.map(y => [y, y])) : ''}
+    </form>` : ''}
+    <div id="mmL">${list.length > 3 ? '' : mmTable(list, false)}</div></div>`;
 });
+let MM_F = { q: '', kind: '', by: '', year: '', st: '' };
 on(/^announcements\/([^/]+)$/, async id => {
   const hr = can('memos'), r = await api('memos', hr ? { memoId: id } : { mine: true }), m = r.memos.find(x => x.MemoID === id);
   if (!m) { hero(T('My HR'), T('Announcements')); return `${backBtn('#/announcements', T('Announcements'))}<div class="card lead">${nothing(T('This post isn’t here'), T('It may have been removed.'))}</div>`; }
