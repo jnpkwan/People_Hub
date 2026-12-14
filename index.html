@@ -11847,6 +11847,7 @@ on(/^team\/surveys$/, async () => {
       ${audPick(x.Audience)}
       <label class="field"><span>Note on the survey (optional)</span><input name="Description" value="${esc(x.Description || '')}"></label>${mFoot('Save')}</form>`,
     async (d, b, f) => {
+      if (!d.Kind) throw new Error('Pick Memo or Announcement.');
       const all = f.audAll.checked, picked = [...f.querySelectorAll('input[name=aud]:checked')].map(i => i.value);
       if (!all && !picked.length) throw new Error('Tick Everyone, or at least one department.');
       const sv = { SurveyID: x.SurveyID || '', Status: x.Status || 'Open', FormURL: d.FormURL, Opens: d.Opens, Closes: d.Closes, Description: d.Description, Audience: all ? 'All' : picked.join(', ') };
@@ -11877,13 +11878,13 @@ ACT.mmNew = async () => {
   formModal(`<div class="eyebrow">New post</div><h2 class="h2">Post to the office staff</h2>
     <form id="mForm" class="form mk-form"><div class="mk-cols2"><div class="mk-left">
       <div class="field"><span>What is it?</span><div class="mk-opts">
-        <label class="mk-opt"><input type="radio" name="Kind" value="Memo" checked><b>Memo</b><small>Each person must read it and acknowledge it. You see who has.</small></label>
+        <label class="mk-opt"><input type="radio" name="Kind" value="Memo"><b>Memo</b><small>Each person must read it and acknowledge it. You see who has.</small></label>
         <label class="mk-opt"><input type="radio" name="Kind" value="Announcement"><b>Announcement</b><small>For their information. No acknowledgment.</small></label></div></div>
       <label class="field"><span>Title</span><input name="Title" required maxlength="150" placeholder="e.g. New leave filing deadline"></label>
       <label class="field"><span>Message</span><textarea class="tall" name="Body" required></textarea></label></div>
       <div class="mk-right"><div class="field"><span>Who gets it</span><div class="aud">
-        <label class="aud-all"><input type="checkbox" name="audAll" checked><b>All office staff <em>${r.staff}</em></b></label>
-        <div class="aud-d" hidden><small>Or only these departments</small><div class="aud-c">${depts.map(d => `<label><input type="checkbox" name="aud" value="${esc(d.name)}"><span>${esc(d.name)} <em>${d.n}</em></span></label>`).join('')}</div></div></div></div>
+        <label class="aud-all"><input type="checkbox" name="audAll"><b>All office staff <em>${r.staff}</em></b></label>
+        <div class="aud-d"><small>Or only these departments</small><div class="aud-c">${depts.map(d => `<label><input type="checkbox" name="aud" value="${esc(d.name)}"><span>${esc(d.name)} <em>${d.n}</em></span></label>`).join('')}</div></div></div></div>
       <div class="field"><span>Attach a file (optional)</span>${fileDrop('memoFile', '', 'The signed memo, for example. They can download it from the post.')}</div></div></div>
       ${mFoot('Post and email')}</form>`,
     async (d, b, f) => {
@@ -11893,7 +11894,7 @@ ACT.mmNew = async () => {
       const res = await api('postMemo', { memo: { Kind: d.Kind, Title: d.Title, Body: d.Body, Departments: all ? [] : picked }, data: fx.data || '', mime: fx.mime || '' });
       closeModal(); burst(b); toast(`Posted. ${res.emailed} of ${res.reach} ${res.reach === 1 ? 'person was' : 'people were'} emailed.`); location.hash = '#/announcements/' + res.MemoID;
     });
-  const f = $('#mForm'), sub = $('button.btn:not(.sec)', f), upd = () => { const n = reach(f); sub.disabled = !n; sub.textContent = n ? `Post and email ${n} ${n === 1 ? 'person' : 'people'}` : 'Pick who gets it'; const er = $('#mErr', f); if (n && er) er.classList.add('hidden'); };
+  const f = $('#mForm'), sub = $('button.btn:not(.sec)', f), upd = () => { const n = reach(f), k = f.querySelector('input[name=Kind]:checked'); sub.disabled = !n || !k; sub.textContent = !k ? 'Pick memo or announcement' : n ? `Post and email ${n} ${n === 1 ? 'person' : 'people'}` : 'Pick who gets it'; const er = $('#mErr', f); if (n && er) er.classList.add('hidden'); };
   f.addEventListener('change', e => { SV_AUD(e); upd(); }); upd(); wireDrop(f);
 };
 on(/^announcements$/, async () => {
