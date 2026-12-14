@@ -46,7 +46,7 @@ var AREAS = [
   { key: 'system', label: 'System health', what: 'The health check, activity log and sign-ins.', roles: [] }
 ];
 var AREA_KEYS = {}; AREAS.forEach(function (a) { AREA_KEYS[a.key] = a; });
-var ACTION_AREA = { punchLog: 'attendance', fixPunch: 'attendance', closePunchReport: 'attendance', saveSite: 'attendance', matCalc: 'pay', saveMatPay: 'pay', monitoring: 'monitor', monitoringExport: 'monitor', backupStatus: 'system', backupNow: 'system', postMemo: 'memos', deleteMemo: 'memos', employees: 'people', dashboard: 'people', resetPassword: 'records', coe: 'records', file201: 'records', cancelChecklist: 'records', deleteTask: 'records', reminderItems: 'records', sendReminder: 'records', addEmployee: 'records', startChecklist: 'records', saveDocRecord: 'records', uploadRecordFile: 'records', closeFollowUp: 'records', importAttendance: 'attendance', deleteExtra: 'attendance', cutoffSheet: 'attendance', cutoffApply: 'attendance', cutoffClear: 'attendance', saveMerch: 'stores', stores: 'stores', saveStore: 'stores', saveRoster: 'stores', endRoster: 'stores', saveSurvey: 'surveys', deleteSurvey: 'surveys', deleteRequest: 'leave', deleteLeave: 'leave', payrollRuns: 'pay', computePayroll: 'pay', payrollRegister: 'pay', earnings: 'pay', separation: 'pay', deleteRun: 'pay', extraRates: 'pay', logExtra: 'pay', logIncentives: 'pay', runIncentives: 'pay', loans: 'pay', saveLoan: 'pay', deleteLoan: 'pay', remittances: 'pay', saveRemit: 'pay', deleteRemit: 'pay', payRules: 'pay', savePayRules: 'pay', saveTaxTable: 'pay', deleteHistory: 'pay', yearEnd: 'pay', saveYearEnd: 'pay', addHistory: 'pay', ceoReport: 'pay', bir2316: 'pay', finalizePayroll: 'finalize', reopenPayroll: 'finalize', releasePayslips: 'finalize', holidayList: 'holidays', saveHoliday: 'holidays', deleteHoliday: 'holidays', openEval: 'evalopen', evalOpenings: 'evalopen', evalReport: 'evals', cases: 'cases', saveCase: 'cases', uploadCaseFile: 'cases', deleteCase: 'cases', courses: 'training', trainingOverview: 'training', assignTraining: 'training', assignRequired: 'training', updateTraining: 'training', deleteTraining: 'training', productModules: 'training', saveModule: 'training', recordTraining: 'training', deleteTrainingRec: 'training', report: 'reports', activity: 'history', deleteEvalPeriod: 'setup', saveEvalPeriod: 'setup', addBrand: 'setup', deletePerson: 'setup', deletePersonCheck: 'setup', deleteStore: 'setup', editHistory: 'setup', saveLeaveAdj: 'setup', deleteLeaveAdj: 'setup', deleteRoster: 'setup', saveCourse: 'setup', deleteCourse: 'setup', deleteModule: 'setup', health: 'system' };
+var ACTION_AREA = { punchLog: 'attendance', fixPunch: 'attendance', closePunchReport: 'attendance', saveSite: 'attendance', matCalc: 'pay', saveMatPay: 'pay', monitoring: 'monitor', monitoringExport: 'monitor', backupStatus: 'system', backupNow: 'system', postMemo: 'memos', memoAudience: 'memos', deleteMemo: 'memos', employees: 'people', dashboard: 'people', resetPassword: 'records', coe: 'records', file201: 'records', cancelChecklist: 'records', deleteTask: 'records', reminderItems: 'records', sendReminder: 'records', addEmployee: 'records', startChecklist: 'records', saveDocRecord: 'records', uploadRecordFile: 'records', closeFollowUp: 'records', importAttendance: 'attendance', deleteExtra: 'attendance', cutoffSheet: 'attendance', cutoffApply: 'attendance', cutoffClear: 'attendance', saveMerch: 'stores', stores: 'stores', saveStore: 'stores', saveRoster: 'stores', endRoster: 'stores', saveSurvey: 'surveys', deleteSurvey: 'surveys', deleteRequest: 'leave', deleteLeave: 'leave', payrollRuns: 'pay', computePayroll: 'pay', payrollRegister: 'pay', earnings: 'pay', separation: 'pay', deleteRun: 'pay', extraRates: 'pay', logExtra: 'pay', logIncentives: 'pay', runIncentives: 'pay', loans: 'pay', saveLoan: 'pay', deleteLoan: 'pay', remittances: 'pay', saveRemit: 'pay', deleteRemit: 'pay', payRules: 'pay', savePayRules: 'pay', saveTaxTable: 'pay', deleteHistory: 'pay', yearEnd: 'pay', saveYearEnd: 'pay', addHistory: 'pay', ceoReport: 'pay', bir2316: 'pay', finalizePayroll: 'finalize', reopenPayroll: 'finalize', releasePayslips: 'finalize', holidayList: 'holidays', saveHoliday: 'holidays', deleteHoliday: 'holidays', openEval: 'evalopen', evalOpenings: 'evalopen', evalReport: 'evals', cases: 'cases', saveCase: 'cases', uploadCaseFile: 'cases', deleteCase: 'cases', courses: 'training', trainingOverview: 'training', assignTraining: 'training', assignRequired: 'training', updateTraining: 'training', deleteTraining: 'training', productModules: 'training', saveModule: 'training', recordTraining: 'training', deleteTrainingRec: 'training', report: 'reports', activity: 'history', deleteEvalPeriod: 'setup', saveEvalPeriod: 'setup', addBrand: 'setup', deletePerson: 'setup', deletePersonCheck: 'setup', deleteStore: 'setup', editHistory: 'setup', saveLeaveAdj: 'setup', deleteLeaveAdj: 'setup', deleteRoster: 'setup', saveCourse: 'setup', deleteCourse: 'setup', deleteModule: 'setup', health: 'system' };
 function roleKey_(r) { return r === 'HR' ? 'Associate' : r; }
 function perms_() {
   return memo_('perms', function () {
@@ -299,7 +299,7 @@ function json_(o) {
 
 // A refusal or a message for the person (not a bug). Anything else that's thrown is a bug, and goes in the error log.
 function fail_(msg, auth) { var e = new Error(msg); e.auth = !!auth; e.user = true; throw e; }
-var CODE_VERSION = '17b494e534';
+var CODE_VERSION = 'd991de1e2f';
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
@@ -362,6 +362,7 @@ var ACTIONS = {
   memos: A_(memos_),
   memoFile: A_(memoFile_),
   postMemo: A_(postMemo_, { role: 'HR', write: true }),
+  memoAudience: A_(memoAudience_, { role: 'HR', write: true }),
   ackMemo: A_(ackMemo_, { write: true }),
   deleteMemo: A_(deleteMemo_, { role: 'HR', write: true }),
   deleteLeave: A_(deleteLeave_, { role: 'Manager', write: true }),
@@ -2644,6 +2645,14 @@ function postMemo_(req, user) {
     m.FileID = f.getId(); m.FileName = f.getName();
   }
   append_('Memos', [m]);
+  var sent = memoMail_(m, who);
+  var row = rows_('Memos').filter(function (r) { return r.MemoID === m.MemoID; })[0];
+  if (row) update_('Memos', row, { Emailed: sent + ' of ' + who.length });
+  return { MemoID: m.MemoID, reach: who.length, emailed: sent };
+}
+/** Emails a memo or announcement to these people. Returns how many emails went out. */
+function memoMail_(m, who) {
+  var title = m.Title, body = m.Body, kind = m.Kind === 'Announcement' ? 'Announcement' : 'Memo';
   var link = String(S_('PortalURL') || '').replace(/#.*$/, '') + '#/announcements/' + m.MemoID, sent = 0, memo = kind === 'Memo';
   var btn = '<a href="' + h_(link) + '" style="display:inline-block;background:#1B4DA0;color:#fff;text-decoration:none;font-weight:bold;padding:11px 22px;border-radius:999px">' + (memo ? 'Read and acknowledge' : 'Open in People Hub') + '</a>';
   who.forEach(function (e) {
@@ -2655,9 +2664,27 @@ function postMemo_(req, user) {
       (memo ? '<p>Please read it and press <b>I’ve read and understood this</b> in People Hub.</p>' : '') + '<p>' + btn + '</p><p>Thank you!</p>';
     if (notify_(e, (memo ? 'Memo: ' : 'Announcement: ') + title, html) === 'sent') sent++;
   });
-  var row = rows_('Memos').filter(function (r) { return r.MemoID === m.MemoID; })[0];
-  if (row) update_('Memos', row, { Emailed: sent + ' of ' + who.length });
-  return { MemoID: m.MemoID, reach: who.length, emailed: sent };
+  return sent;
+}
+/** Widen who a post goes to: more departments, or all office staff. Only the people it newly reaches are emailed. */
+function memoAudience_(req, user) {
+  var m = rows_('Memos').filter(function (r) { return r.MemoID === req.memoId; })[0];
+  if (!m) fail_('Post not found.');
+  var t = today_(), staff = officeStaff_(t), known = {};
+  staff.forEach(function (e) { known[summary_(e, false).Department || ''] = 1; });
+  var had = memoDepts_(m); if (!had.length) fail_('This post already goes to all office staff.');
+  var add = [].concat(req.departments || []).map(function (d) { return String(d).trim(); }).filter(function (d) { return d && had.indexOf(d) < 0; });
+  add.forEach(function (d) { if (!known[d]) fail_('Nobody in ' + d + ' signs in to the hub.'); });
+  if (!req.all && !add.length) fail_('Pick who else gets it.');
+  var before = {}; staff.forEach(function (e) { if (memoFor_(m, e)) before[e.EmpID] = 1; });
+  var deps = req.all ? '' : had.concat(add).join(', ');
+  update_('Memos', m, { Departments: deps }); MEMO = {};
+  var m2 = rows_('Memos').filter(function (r) { return r.MemoID === req.memoId; })[0];
+  var fresh = staff.filter(function (e) { return !before[e.EmpID] && memoFor_(m2, e); });
+  var sent = fresh.length ? memoMail_(m2, fresh) : 0;
+  var was = /^(\d+) of (\d+)$/.exec(String(m2.Emailed || '').trim());
+  update_('Memos', m2, { Emailed: was ? (+was[1] + sent) + ' of ' + (+was[2] + fresh.length) : sent + ' of ' + fresh.length });
+  return { added: fresh.length, emailed: sent };
 }
 function ackMemo_(req, user) {
   var m = rows_('Memos').filter(function (r) { return r.MemoID === req.memoId; })[0];
