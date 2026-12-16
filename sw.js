@@ -1,5 +1,5 @@
 // People Hub service worker: network first (always the latest version), cached copy when offline.
-const C = 'people-hub-v2';
+const C = 'acacia-icons-2026-12-16';
 self.addEventListener('install', e => { e.waitUntil(caches.open(C).then(c => c.addAll(['./', './manifest.webmanifest', './icon-192.png']))); self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== C).map(x => caches.delete(x)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {
